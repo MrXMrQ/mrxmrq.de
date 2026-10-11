@@ -14,6 +14,12 @@ http://<SERVER-IP>:5173
 
 This is only intended for local development inside the LAN.
 
+To see real Minecraft stats in development, export them once into `static/data` first (git-ignored):
+
+```bash
+npm run stats:dev
+```
+
 ## Test Production Build
 
 ```bash
@@ -30,9 +36,9 @@ docker compose up -d --build
 
 This will:
 
-1. rebuild the Docker image
+1. rebuild the Docker images (`web` and `stats-exporter`)
 2. run the SvelteKit production build
-3. recreate the container if required
+3. recreate the containers if required
 4. deploy the new version to `https://mrxmrq.de`
 
 ## Force Container Recreation
@@ -55,10 +61,15 @@ docker compose ps
 docker compose logs -f
 ```
 
+## Minecraft Stats
+
+The Minecraft pages get their data from the `stats-exporter` container (logs: `docker compose logs -f stats-exporter`). Registering servers, tracking stats, archiving, world downloads and all settings are described in [docs/minecraft.md](docs/minecraft.md).
+
 ## Quick Reference
 
 ```bash
 # Development
+npm run stats:dev
 npm run dev -- --host
 
 # Test production build

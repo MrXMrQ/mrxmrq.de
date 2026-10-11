@@ -1,8 +1,20 @@
 <script lang="ts">
+	import { onNavigate } from '$app/navigation';
 	import Header from './Header.svelte';
 	import './layout.css';
 
 	let { children } = $props();
+
+	// Smooth cross-fade between pages where the View Transitions API is available.
+	onNavigate((navigation) => {
+		if (!document.startViewTransition) return;
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+		});
+	});
 </script>
 
 <div class="app">
@@ -13,9 +25,10 @@
 	</main>
 
 	<footer>
-		<p>
-			visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to learn about SvelteKit
-		</p>
+		<div class="wrap foot">
+			<span class="mono">mrxmrq.de</span>
+			<span class="note">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt.</span>
+		</div>
 	</footer>
 </div>
 
@@ -28,30 +41,24 @@
 
 	main {
 		flex: 1;
-		display: flex;
-		flex-direction: column;
-		padding: 1rem;
-		width: 100%;
-		max-width: 64rem;
-		margin: 0 auto;
-		box-sizing: border-box;
+		padding-bottom: var(--space-block);
 	}
 
 	footer {
+		box-shadow: 0 -2px 0 0 var(--line);
+		background: var(--paper-2);
+	}
+
+	.foot {
 		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		align-items: center;
-		padding: 12px;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 8px 24px;
+		padding-block: 22px;
+		font-size: 0.85rem;
 	}
 
-	footer a {
-		font-weight: bold;
-	}
-
-	@media (min-width: 480px) {
-		footer {
-			padding: 12px 0;
-		}
+	.note {
+		color: var(--ink-soft);
 	}
 </style>

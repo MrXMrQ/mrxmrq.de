@@ -8,8 +8,14 @@ services:
 
     restart: unless-stopped
 
+    depends_on:
+      - stats-exporter
+
     networks:
       - cf-web
+
+    volumes:
+      - stats-data:/usr/share/nginx/html/data:ro
 
     read_only: true
 
@@ -33,6 +39,57 @@ services:
       retries: 3
       start_period: 5s
 
+  # Reads Minecraft world stats and writes JSON for /data/ (see projects.json)
+  stats-exporter:
+    build:
+      context: .
+      dockerfile: stats-exporter/Dockerfile
+
+    container_name: ${WEB_CONTAINER_NAME}-stats
+
+    restart: unless-stopped
+
+    # One network per Minecraft server so the exporter can ping it
+    networks:
+      - craftattack1-net
+
+    environment:
+      STATS_INTERVAL_MINUTES: ${STATS_INTERVAL_MINUTES:-5}
+      STATS_HEAD_REFRESH_HOURS: ${STATS_HEAD_REFRESH_HOURS:-24}
+      STATS_WORLD_DOWNLOADS: ${STATS_WORLD_DOWNLOADS:-1}
+      STATS_WORLD_DOWNLOAD_HOURS: ${STATS_WORLD_DOWNLOAD_HOURS:-24}
+
+    volumes:
+      - ${WORLDS_DIR:-/home/server/worlds}:/worlds:ro
+      - stats-data:/out
+
+    read_only: true
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const m = Number(process.env.STATS_INTERVAL_MINUTES) || 5; process.exit(Date.now() - require('fs').statSync('/out/projects.json').mtimeMs < (3 * m + 1) * 60000 ? 0 : 1)"
+        ]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  stats-data:
+
 networks:
   cf-web:
+    external: true
+
+  craftattack1-net:
     external: true

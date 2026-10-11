@@ -1,0 +1,113 @@
+import type { MetricDef } from './types';
+
+const numberFormats = new Map<number, Intl.NumberFormat>();
+
+export function fmtNumber(value: number, decimals = 0): string {
+	let nf = numberFormats.get(decimals);
+	if (!nf) {
+		nf = new Intl.NumberFormat('de-DE', {
+			minimumFractionDigits: decimals,
+			maximumFractionDigits: decimals
+		});
+		numberFormats.set(decimals, nf);
+	}
+	return nf.format(value);
+}
+
+export function fmtMetric(value: number, metric: MetricDef): string {
+	const n = fmtNumber(value, metric.decimals ?? 0);
+	return metric.unit ? `${n} ${metric.unit}` : n;
+}
+
+export function timeAgo(iso: string, now = Date.now()): string {
+	const sec = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+	if (sec < 60) return 'gerade eben';
+	const min = Math.round(sec / 60);
+	if (min < 60) return `vor ${min} Min.`;
+	const h = Math.round(min / 60);
+	if (h < 24) return `vor ${h} Std.`;
+	const d = Math.round(h / 24);
+	return d === 1 ? 'vor 1 Tag' : `vor ${d} Tagen`;
+}
+
+/** Parses ISO dates and Minecraft's "2026-10-11 16:07:17 +0200" format. */
+function parseDate(value: string): Date {
+	const mc = value.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/);
+	return new Date(mc ? `${mc[1]}T${mc[2]}${mc[3]}:${mc[4]}` : value);
+}
+
+export function fmtDate(value: string): string {
+	return parseDate(value).toLocaleString('de-DE', {
+		dateStyle: 'medium',
+		timeStyle: 'short'
+	});
+}
+
+/** "minecraft:deepslate_diamond_ore" → "Deepslate Diamond Ore" */
+export function prettyId(id: string): string {
+	const name = id.includes(':') ? id.slice(id.indexOf(':') + 1) : id;
+	return name
+		.split(/[_/]/)
+		.filter(Boolean)
+		.map((w) => w[0].toUpperCase() + w.slice(1))
+		.join(' ');
+}
+
+export function fmtBytes(bytes: number): string {
+	const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+	let i = 0;
+	while (bytes >= 1024 && i < units.length - 1) {
+		bytes /= 1024;
+		i++;
+	}
+	return `${fmtNumber(bytes, i >= 3 ? 1 : 0)} ${units[i]}`;
+}
+
+/** Duration from game ticks (20 per second). */
+export function fmtTicks(ticks: number): string {
+	const min = Math.floor(ticks / 20 / 60);
+	const h = Math.floor(min / 60);
+	const d = Math.floor(h / 24);
+	if (d > 0) return `${d} T. ${h % 24} Std.`;
+	if (h > 0) return `${h} Std. ${min % 60} Min.`;
+	return `${min} Min.`;
+}
+
+/** Distance from centimetres. */
+export function fmtDistance(cm: number): string {
+	const m = cm / 100;
+	return m >= 1000 ? `${fmtNumber(m / 1000, 2)} km` : `${fmtNumber(m)} m`;
+}
+
+const TIME_STATS = new Set([
+	'minecraft:play_time',
+	'minecraft:total_world_time',
+	'minecraft:time_since_death',
+	'minecraft:time_since_rest',
+	'minecraft:sneak_time'
+]);
+
+export type CustomKind = 'distance' | 'time' | 'damage' | 'count';
+
+/** Unit kind of a minecraft:custom stat; values are only comparable within a kind. */
+export function customKind(key: string): CustomKind {
+	if (key.endsWith('_one_cm')) return 'distance';
+	if (TIME_STATS.has(key)) return 'time';
+	if (key.startsWith('minecraft:damage_')) return 'damage';
+	return 'count';
+}
+
+/** Formats a value of the minecraft:custom category according to its unit. */
+export function fmtCustom(key: string, value: number): string {
+	switch (customKind(key)) {
+		case 'distance':
+			return fmtDistance(value);
+		case 'time':
+			return fmtTicks(value);
+		case 'damage':
+			// stored in tenths of a health point (half heart)
+			return `${fmtNumber(value / 20, 1)} ♥`;
+		default:
+			return fmtNumber(value);
+	}
+}

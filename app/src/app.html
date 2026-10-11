@@ -1,7 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
 	<head>
 		<meta charset="utf-8" />
+		<meta name="theme-color" content="#fcf7ea" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#15120f" media="(prefers-color-scheme: dark)" />
+		<script>
+			// Apply a saved theme before the first paint (no flash); otherwise CSS follows the system.
+			try {
+				const theme = localStorage.getItem('theme');
+				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+			} catch {}
+		</script>
+		<link rel="preload" href="%sveltekit.assets%/fonts/Monocraft.ttf" as="font" type="font/ttf" crossorigin />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />

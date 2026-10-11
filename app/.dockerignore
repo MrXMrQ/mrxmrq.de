@@ -4,4 +4,4 @@ build
 .git
 .github
 .env
-.env.*
+.env.*static/data

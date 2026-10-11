@@ -1,1 +1,88 @@
 # mrxmrq.de
+
+Personal website of MrXMrQ, served from the home server through a Cloudflare tunnel.
+
+| Section | Route | Status |
+|---|---|---|
+| Portfolio | `/` | placeholder |
+| Game Download | `/games/` | placeholder |
+| Minecraft | `/minecraft/` | live: project list, leaderboards, per-player stats, world downloads |
+
+The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page has key figures, the players currently online, top-10 leaderboards and a sortable table of all players. Each player has a page with all of their stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.
+
+The site has a light and a dark theme (follows the system, switchable in the header). It is public and read-only: no accounts, no logins, no cookies (the theme choice is kept in the browser's local storage).
+
+## How It Works
+
+```
+app/projects.json ──build──▶ SvelteKit (static) ──▶ nginx container (web)
+        │                                               ▲ serves /data/ read-only
+        └──runtime──▶ stats-exporter container ──JSON/PNG/ZIP──▶ volume stats-data
+                        reads /home/server/worlds (read-only)
+                        pings the Minecraft servers
+```
+
+- **web**: SvelteKit with `adapter-static`; every page is prerendered and served by a hardened nginx container.
+- **stats-exporter**: a small Node script without dependencies. Every few minutes it reads the stat files of each world, pings the servers and writes JSON (plus player heads and world zips) into a shared volume.
+- The browser loads that JSON from `/data/…` and refreshes it every minute.
+
+Details: [docs/architecture.md](docs/architecture.md).
+
+## Quick Start
+
+```bash
+cd app
+npm install
+npm run stats:dev        # export real stats into static/data (git-ignored)
+npm run dev -- --host    # http://<SERVER-IP>:5173
+```
+
+Deploy:
+
+```bash
+cd app
+npm run build            # optional: check that the build succeeds
+docker compose up -d --build
+```
+
+Everything about the development workflow is in [DEV.md](DEV.md).
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [DEV.md](DEV.md) | development, build, deploy, logs |
+| [docs/minecraft.md](docs/minecraft.md) | registering Minecraft projects, groups, stat paths and leaderboards, archiving, world downloads, settings, troubleshooting |
+| [docs/architecture.md](docs/architecture.md) | containers, data flow, exporter run cycle, data format, security |
+| [docs/frontend.md](docs/frontend.md) | routes, design system, components, Minecraft GUI styles |
+
+## Repository Layout
+
+```
+.
+├── README.md                 this file
+├── DEV.md                    development workflow
+├── docs/                     detailed documentation
+└── app/
+    ├── projects.json         Minecraft project registry (groups + projects)
+    ├── docker-compose.yml    web + stats-exporter
+    ├── Dockerfile            web image (SvelteKit build → nginx)
+    ├── nginx.conf
+    ├── .env.example          settings (copy to .env)
+    ├── stats-exporter/       exporter script + its Dockerfile
+    ├── src/
+    │   ├── routes/           pages, layout, global CSS
+    │   └── lib/
+    │       ├── components/   generic components
+    │       └── minecraft/    Minecraft data layer and components
+    └── static/               fonts, favicon, fallback head
+```
+
+## Credits
+
+- [Monocraft](https://github.com/IdreesInc/Monocraft) font (SIL Open Font License, see `app/static/fonts/Monocraft-LICENSE.txt`)
+- [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) via Fontsource
+- Player heads from [mc-heads.net](https://mc-heads.net), cached by the exporter
+- Design inspired by [craftattack.one](https://craftattack.one/stats/)
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

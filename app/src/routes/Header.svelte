@@ -1,127 +1,200 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import github from '$lib/images/github.svg';
-	import logo from '$lib/images/svelte-logo.svg';
+	import { onMount } from 'svelte';
+
+	const links = [
+		{ href: resolve('/'), label: 'Portfolio', match: (p: string) => p === '/' },
+		{ href: resolve('/games/'), label: 'Game Download', match: (p: string) => p.startsWith('/games') },
+		{ href: resolve('/minecraft/'), label: 'Minecraft', match: (p: string) => p.startsWith('/minecraft') }
+	];
+
+	// Theme: the saved choice (set in app.html) or the system preference
+	let dark = $state(false);
+
+	onMount(() => {
+		const saved = document.documentElement.dataset.theme;
+		dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+	});
+
+	function toggleTheme() {
+		const apply = () => {
+			dark = !dark;
+			const theme = dark ? 'dark' : 'light';
+			document.documentElement.dataset.theme = theme;
+			try {
+				localStorage.setItem('theme', theme);
+			} catch {
+				// private mode: theme still applies for this page view
+			}
+		};
+		if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			document.startViewTransition(apply);
+		} else {
+			apply();
+		}
+	}
 </script>
 
 <header>
-	<div class="corner">
-		<a href="https://svelte.dev/docs/kit">
-			<img src={logo} alt="SvelteKit" />
+	<div class="wrap bar">
+		<a class="brand" href={resolve('/')}>
+			<img src="/favicon.svg" alt="" width="26" height="26" />
+			<span>mrxmrq</span>
 		</a>
-	</div>
 
-	<nav>
-		<svg viewBox="0 0 2 3" aria-hidden="true">
-			<path d="M0,0 L1,2 C1.5,3 1.5,3 2,3 L2,0 Z" />
-		</svg>
-		<ul>
-			<li aria-current={page.url.pathname === '/' ? 'page' : undefined}>
-				<a href={resolve('/')}>Home</a>
-			</li>
-			<li aria-current={page.url.pathname === '/about' ? 'page' : undefined}>
-				<a href={resolve('/about')}>About</a>
-			</li>
-		</ul>
-		<svg viewBox="0 0 2 3" aria-hidden="true">
-			<path d="M0,0 L0,3 C0.5,3 0.5,3 1,2 L2,0 Z" />
-		</svg>
-	</nav>
+		<nav aria-label="Hauptnavigation">
+			<ul>
+				{#each links as link (link.href)}
+					<li>
+						<a href={link.href} aria-current={link.match(page.url.pathname) ? 'page' : undefined}>
+							{link.label}
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</nav>
 
-	<div class="corner">
-		<a href="https://github.com/sveltejs/kit">
-			<img src={github} alt="GitHub" />
-		</a>
+		<button
+			class="theme"
+			onclick={toggleTheme}
+			aria-label={dark ? 'Helles Design' : 'Dunkles Design'}
+			title={dark ? 'Helles Design' : 'Dunkles Design'}
+		>
+			<svg viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
+				{#if dark}
+					<!-- pixel sun -->
+					<path fill="currentColor" d="M3 0h2v1H3zM3 7h2v1H3zM0 3h1v2H0zM7 3h1v2H7zM1 1h1v1H1zM6 1h1v1H6zM1 6h1v1H1zM6 6h1v1H6zM2 2h4v4H2z" />
+				{:else}
+					<!-- pixel moon -->
+					<path fill="currentColor" d="M3 0h3v1H3zM2 1h1v1H2zM1 2h1v4H1zM2 6h1v1H2zM3 7h3v1H3zM6 6h1v1H6zM5 5h1v1H5zM4 4h1v1H4zM3 2h1v2H3zM4 1h1v1H4z" />
+				{/if}
+			</svg>
+		</button>
 	</div>
 </header>
 
 <style>
 	header {
-		display: flex;
-		justify-content: space-between;
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: color-mix(in srgb, var(--paper) 82%, transparent);
+		backdrop-filter: blur(10px) saturate(1.2);
+		-webkit-backdrop-filter: blur(10px) saturate(1.2);
+		box-shadow: 0 2px 0 0 var(--line);
+		view-transition-name: site-header;
 	}
 
-	.corner {
-		width: 3em;
-		height: 3em;
-	}
-
-	.corner a {
+	.bar {
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		width: 100%;
-		height: 100%;
+		justify-content: space-between;
+		gap: 12px 16px;
+		min-height: 64px;
+		flex-wrap: wrap;
+		padding-block: 8px;
 	}
 
-	.corner img {
-		width: 2em;
-		height: 2em;
-		object-fit: contain;
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		font-family: var(--font-display);
+		font-size: 1.2rem;
+		text-decoration: none;
+	}
+
+	.brand img {
+		image-rendering: pixelated;
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.brand:hover img {
+		transform: rotate(-8deg) scale(1.08);
 	}
 
 	nav {
-		display: flex;
-		justify-content: center;
-		--background: rgba(255, 255, 255, 0.7);
-	}
-
-	svg {
-		width: 2em;
-		height: 3em;
-		display: block;
-	}
-
-	path {
-		fill: var(--background);
+		margin-left: auto;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 
 	ul {
-		position: relative;
-		padding: 0;
-		margin: 0;
-		height: 3em;
 		display: flex;
-		justify-content: center;
-		align-items: center;
+		gap: 2px;
+		margin: 0;
+		padding: 4px;
 		list-style: none;
-		background: var(--background);
-		background-size: contain;
-	}
-
-	li {
-		position: relative;
-		height: 100%;
-	}
-
-	li[aria-current='page']::before {
-		--size: 6px;
-		content: '';
-		width: 0;
-		height: 0;
-		position: absolute;
-		top: 0;
-		left: calc(50% - var(--size));
-		border: var(--size) solid transparent;
-		border-top: var(--size) solid var(--color-theme-1);
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
 	}
 
 	nav a {
-		display: flex;
-		height: 100%;
-		align-items: center;
-		padding: 0 0.5rem;
-		color: var(--color-text);
-		font-weight: 700;
+		display: block;
+		padding: 6px 12px;
+		font-family: var(--font-display);
 		font-size: 0.8rem;
-		text-transform: uppercase;
-		letter-spacing: 0.1em;
 		text-decoration: none;
-		transition: color 0.2s linear;
+		white-space: nowrap;
+		transition:
+			background var(--fast) var(--ease),
+			color var(--fast) var(--ease);
 	}
 
-	a:hover {
-		color: var(--color-theme-1);
+	nav a:hover {
+		background: var(--white);
+	}
+
+	nav a[aria-current='page'] {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.theme {
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+		flex: none;
+		border: 0;
+		padding: 0;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			transform var(--fast) var(--ease);
+	}
+
+	.theme:hover {
+		background: var(--white);
+		transform: rotate(-12deg);
+	}
+
+	/* Phone: logo + theme toggle in the first row, navigation below */
+	@media (max-width: 560px) {
+		.brand {
+			order: 1;
+		}
+
+		.theme {
+			order: 2;
+			margin-left: auto;
+		}
+
+		nav {
+			order: 3;
+			flex-basis: 100%;
+			margin-left: 0;
+		}
+
+		nav ul {
+			justify-content: center;
+		}
 	}
 </style>
