@@ -131,12 +131,15 @@ async function cacheHeads(uuids) {
 	if (fetched) log(`cached ${fetched} heads`);
 }
 
-async function exportProject(project) {
+async function exportProject(project, { ping = true } = {}) {
 	const serverDir = join(WORLDS_DIR, project.world);
 	const dirs = await playerDirs(join(serverDir, await levelName(serverDir)));
 	if (!dirs) throw new Error(`world not found in ${serverDir}`);
 
-	const [names, server] = await Promise.all([playerNames(serverDir), serverStatus(project)]);
+	const [names, server] = await Promise.all([
+		playerNames(serverDir),
+		ping ? serverStatus(project) : { reachable: false, online: [], count: 0, max: 0 }
+	]);
 	const metrics = resolveMetrics(project);
 	const outDir = join(OUT_DIR, project.slug);
 	const players = [];
@@ -225,10 +228,19 @@ async function run() {
 			tone: project.tone,
 			archived: project.archived === true
 		};
-		const previous = await readJson(join(OUT_DIR, project.slug, 'summary.json'), null);
+		let previous = await readJson(join(OUT_DIR, project.slug, 'summary.json'), null);
 
-		// Archived: keep the last export frozen, no world access and no ping.
+		// Archived: keep the last export frozen, no ping. Only if nothing was ever exported,
+		// read the world once so a project can be registered as archived right away.
 		if (entry.archived) {
+			if (!previous) {
+				try {
+					previous = await exportProject(project, { ping: false });
+					log(`[${project.slug}] archived, exported once: ${previous.players.length} players`);
+				} catch (err) {
+					log(`[${project.slug}] archived, no data and world not readable:`, err.message);
+				}
+			}
 			for (const p of previous?.players ?? []) uuids.add(p.uuid);
 			index.push({
 				...entry,
@@ -237,7 +249,6 @@ async function run() {
 				players: previous?.players.length ?? 0,
 				server: { reachable: false, online: 0, max: 0 }
 			});
-			if (!previous) log(`[${project.slug}] archived, but no data was ever exported`);
 			continue;
 		}
 
