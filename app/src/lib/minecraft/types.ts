@@ -10,6 +10,8 @@ export interface ProjectConfig {
 	preset?: string;
 	highlights?: string[];
 	boards?: string[];
+	/** Extra metrics defined by stat paths, see stats-exporter/metrics.mjs */
+	track?: { id?: string; label: string; paths: string | string[]; board?: unknown }[];
 	active?: boolean;
 }
 

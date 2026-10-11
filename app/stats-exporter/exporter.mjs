@@ -5,25 +5,26 @@
 //   WORLDS_DIR     directory containing all server data dirs   (default /worlds)
 //   OUT_DIR        output directory served under /data/         (default /out)
 //   PROJECTS_FILE  project registry                             (default ../projects.json)
-//   INTERVAL_SEC   seconds between runs                         (default 300)
-//   ONCE=1         run once and exit
-//   PING_VIA_HOST=1  ping localhost:<server.hostPort> instead of the container (local dev)
+//   STATS_INTERVAL_MINUTES     minutes between runs                  (default 5)
+//   STATS_HEAD_REFRESH_HOURS   re-download player heads after        (default 24)
+//   ONCE=1                     run once and exit
+//   PING_VIA_HOST=1            ping localhost:<server.hostPort> instead of the container (local dev)
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeMetric, publicMetric, resolveMetrics } from './metrics.mjs';
+import { computeMetric, publicMetric, resolveBoards, resolveMetrics } from './metrics.mjs';
 import { ping } from './slp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORLDS_DIR = process.env.WORLDS_DIR ?? '/worlds';
 const OUT_DIR = resolve(process.env.OUT_DIR ?? '/out');
 const PROJECTS_FILE = process.env.PROJECTS_FILE ?? join(here, '..', 'projects.json');
-const INTERVAL_SEC = Number(process.env.INTERVAL_SEC ?? 300);
+const INTERVAL_MIN = Number(process.env.STATS_INTERVAL_MINUTES) || 5;
 const ONCE = process.env.ONCE === '1';
 const PING_VIA_HOST = process.env.PING_VIA_HOST === '1';
 const HEAD_URL = (uuid) => `https://mc-heads.net/avatar/${uuid}/64`;
-const HEAD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const HEAD_MAX_AGE_MS = (Number(process.env.STATS_HEAD_REFRESH_HOURS) || 24) * 60 * 60 * 1000;
 
 const UUID_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
 
@@ -64,14 +65,18 @@ async function levelName(serverDir) {
 	}
 }
 
-/** Stats/advancements dirs: 26.x uses world/players/*, older versions world/*. */
+/**
+ * Stats/advancements dirs: 26.x uses world/players/*, older versions world/*.
+ * A fresh world without any player yet has no stats dir; that is not an error.
+ */
 async function playerDirs(levelDir) {
+	if (!(await exists(levelDir))) return null;
 	for (const base of [join(levelDir, 'players'), levelDir]) {
 		if (await exists(join(base, 'stats'))) {
 			return { stats: join(base, 'stats'), advancements: join(base, 'advancements') };
 		}
 	}
-	return null;
+	return { stats: join(levelDir, 'players', 'stats'), advancements: join(levelDir, 'players', 'advancements') };
 }
 
 /** uuid → name from usercache, whitelist and ops. */
@@ -129,14 +134,14 @@ async function cacheHeads(uuids) {
 async function exportProject(project) {
 	const serverDir = join(WORLDS_DIR, project.world);
 	const dirs = await playerDirs(join(serverDir, await levelName(serverDir)));
-	if (!dirs) throw new Error(`no stats directory found in ${serverDir}`);
+	if (!dirs) throw new Error(`world not found in ${serverDir}`);
 
 	const [names, server] = await Promise.all([playerNames(serverDir), serverStatus(project)]);
 	const metrics = resolveMetrics(project);
 	const outDir = join(OUT_DIR, project.slug);
 	const players = [];
 
-	for (const file of await readdir(dirs.stats)) {
+	for (const file of await readdir(dirs.stats).catch(() => [])) {
 		const uuid = file.match(UUID_FILE)?.[1];
 		if (!uuid) continue;
 
@@ -147,7 +152,7 @@ async function exportProject(project) {
 			stat(statsPath)
 		]);
 		const advancements = parseAdvancements(advRaw);
-		const done = advancements.filter((a) => a.done).length;
+		const done = advancements.filter((a) => a.done).map((a) => a.id);
 
 		const player = {
 			uuid,
@@ -177,7 +182,7 @@ async function exportProject(project) {
 		server,
 		totals: { players: players.length, ...totals },
 		metrics: metrics.map(publicMetric),
-		boards: project.boards ?? metrics.filter((m) => m.board).map((m) => m.id),
+		boards: resolveBoards(project, metrics),
 		highlights: project.highlights ?? [],
 		players
 	};
@@ -230,5 +235,6 @@ process.on('SIGINT', () => process.exit(0));
 
 await run().catch((err) => log('run failed:', err));
 if (!ONCE) {
-	setInterval(() => run().catch((err) => log('run failed:', err)), INTERVAL_SEC * 1000);
+	log(`next runs every ${INTERVAL_MIN} min`);
+	setInterval(() => run().catch((err) => log('run failed:', err)), INTERVAL_MIN * 60 * 1000);
 }

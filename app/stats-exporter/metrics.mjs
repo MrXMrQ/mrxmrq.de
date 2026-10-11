@@ -1,14 +1,17 @@
-// Declarative metric definitions.
+// Metrics are defined by stat paths, written the way they appear in a player's stats file:
 //
-// A metric sums one or more sources from a player's stats file:
-//   { stat: 'custom', key: 'deaths' }                  single key
-//   { stat: 'mined', keys: ['diamond_ore', ...] }       several keys
-//   { stat: 'mined' }                                    whole category
-//   { stat: 'custom', suffix: '_one_cm', exclude: [] }   all keys ending in suffix
-//   { advancements: true }                               completed advancements
-// Names without a namespace get "minecraft:" prepended. The raw sum is divided by
-// `divisor` (default 1). Projects pick a preset and may add or override metrics by id
-// via the `metrics` array in projects.json.
+//   "mined/diamond_ore"           one stat (category/key)
+//   "custom/*_one_cm"             wildcard: every matching key is summed
+//   "!custom/fall_one_cm"         exclude matches from the sum
+//   "mined/*"                     whole category
+//   "advancements"                completed advancements (recipes excluded)
+//   "advancements/nether/*"       completed advancements matching a pattern
+//
+// Without a namespace, categories default to "minecraft:" and keys match the name part in
+// any namespace ("diamond_ore" matches "minecraft:diamond_ore"). Use "mod:key" to be exact.
+// The summed value is divided by `divide` and rounded to `decimals`.
+
+const TONES = ['grass', 'diamond', 'gold', 'redstone', 'lava', 'sky', 'amethyst', 'pink'];
 
 /** @type {Record<string, object[]>} */
 export const PRESETS = {
@@ -16,125 +19,185 @@ export const PRESETS = {
 		{
 			id: 'playtime',
 			label: 'Spielzeit',
-			unit: 'h',
-			divisor: 72000,
+			paths: ['custom/play_time'],
+			divide: 72000,
 			decimals: 1,
+			unit: 'h',
 			tone: 'gold',
-			board: { title: 'Dauerzocker', subtitle: 'Meiste Spielzeit' },
-			sources: [{ stat: 'custom', key: 'play_time' }]
+			board: { title: 'Dauerzocker', subtitle: 'Meiste Spielzeit' }
 		},
 		{
 			id: 'diamonds',
 			label: 'Diamanten',
-			unit: '',
+			paths: ['mined/diamond_ore', 'mined/deepslate_diamond_ore'],
 			tone: 'diamond',
-			board: { title: 'Diamantenbank', subtitle: 'Meiste Diamanterze abgebaut' },
-			sources: [{ stat: 'mined', keys: ['diamond_ore', 'deepslate_diamond_ore'] }]
+			board: { title: 'Diamantenbank', subtitle: 'Meiste Diamanterze abgebaut' }
 		},
 		{
 			id: 'deaths',
 			label: 'Tode',
-			unit: '',
+			paths: ['custom/deaths'],
 			tone: 'redstone',
-			board: { title: 'Friedhof', subtitle: 'Meiste Tode' },
-			sources: [{ stat: 'custom', key: 'deaths' }]
+			board: { title: 'Friedhof', subtitle: 'Meiste Tode' }
 		},
 		{
 			id: 'blocks',
 			label: 'Blöcke abgebaut',
-			unit: '',
+			paths: ['mined/*'],
 			tone: 'lava',
-			board: { title: 'Abrissbirne', subtitle: 'Meiste Blöcke abgebaut' },
-			sources: [{ stat: 'mined' }]
+			board: { title: 'Abrissbirne', subtitle: 'Meiste Blöcke abgebaut' }
 		},
 		{
 			id: 'mobkills',
 			label: 'Mob-Kills',
-			unit: '',
+			paths: ['custom/mob_kills'],
 			tone: 'amethyst',
-			board: { title: 'Monsterjäger', subtitle: 'Meiste Mobs erledigt' },
-			sources: [{ stat: 'custom', key: 'mob_kills' }]
+			board: { title: 'Monsterjäger', subtitle: 'Meiste Mobs erledigt' }
 		},
 		{
 			id: 'distance',
 			label: 'Strecke',
-			unit: 'km',
-			divisor: 100000,
+			paths: ['custom/*_one_cm', '!custom/fall_one_cm'],
+			divide: 100000,
 			decimals: 1,
+			unit: 'km',
 			tone: 'sky',
-			board: { title: 'Weltenbummler', subtitle: 'Weiteste Strecke' },
-			sources: [{ stat: 'custom', suffix: '_one_cm', exclude: ['fall_one_cm'] }]
+			board: { title: 'Weltenbummler', subtitle: 'Weiteste Strecke' }
 		},
 		{
 			id: 'playerkills',
 			label: 'PvP-Kills',
-			unit: '',
+			paths: ['custom/player_kills'],
 			tone: 'redstone',
-			board: { title: 'Kopfgeldjäger', subtitle: 'Meiste Spieler besiegt' },
-			sources: [{ stat: 'custom', key: 'player_kills' }]
+			board: { title: 'Kopfgeldjäger', subtitle: 'Meiste Spieler besiegt' }
 		},
 		{
 			id: 'jumps',
 			label: 'Sprünge',
-			unit: '',
+			paths: ['custom/jump'],
 			tone: 'grass',
-			board: { title: 'Flummi', subtitle: 'Meiste Sprünge' },
-			sources: [{ stat: 'custom', key: 'jump' }]
+			board: { title: 'Flummi', subtitle: 'Meiste Sprünge' }
 		},
 		{
 			id: 'damage',
 			label: 'Schaden verteilt',
+			paths: ['custom/damage_dealt'],
+			divide: 20,
 			unit: '♥',
-			divisor: 20,
-			decimals: 0,
 			tone: 'pink',
-			board: { title: 'Schläger', subtitle: 'Meisten Schaden verteilt' },
-			sources: [{ stat: 'custom', key: 'damage_dealt' }]
+			board: { title: 'Schläger', subtitle: 'Meisten Schaden verteilt' }
 		},
 		{
 			id: 'advancements',
 			label: 'Fortschritte',
-			unit: '',
+			paths: ['advancements'],
 			tone: 'gold',
-			board: { title: 'Streber', subtitle: 'Meiste Fortschritte' },
-			sources: [{ advancements: true }]
+			board: { title: 'Streber', subtitle: 'Meiste Fortschritte' }
 		}
 	]
 };
 
-const ns = (id) => (id.includes(':') ? id : `minecraft:${id}`);
+const withNs = (id) => (id.includes(':') ? id : `minecraft:${id}`);
+const nameOf = (id) => id.slice(id.indexOf(':') + 1);
+const slugify = (s) =>
+	s
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-|-$/g, '');
 
-/** Preset metrics merged with project-specific ones (same id overrides). */
+/** Glob pattern → predicate on a namespaced id. */
+function matcher(pattern) {
+	const re = new RegExp(
+		`^${pattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`
+	);
+	return pattern.includes(':') ? (id) => re.test(id) : (id) => re.test(nameOf(id));
+}
+
+/** Parses a path string into { exclude, kind, category?, test }. */
+export function parsePath(path) {
+	const exclude = path.startsWith('!');
+	const raw = exclude ? path.slice(1).trim() : path.trim();
+	if (raw === 'advancements' || raw.startsWith('advancements/')) {
+		return { exclude, kind: 'advancements', test: matcher(raw.slice('advancements/'.length) || '*') };
+	}
+	const slash = raw.indexOf('/');
+	if (slash < 1) throw new Error(`invalid stat path "${path}" (expected category/key)`);
+	return {
+		exclude,
+		kind: 'stat',
+		category: withNs(raw.slice(0, slash)),
+		test: matcher(raw.slice(slash + 1) || '*')
+	};
+}
+
+/** Normalizes a metric from a preset or a project's `track` list. */
+function normalize(def, index) {
+	const paths = [def.paths ?? def.path ?? []].flat();
+	if (!def.label || !paths.length) throw new Error(`metric needs "label" and "paths": ${JSON.stringify(def)}`);
+	const board =
+		typeof def.board === 'string'
+			? { title: def.board, subtitle: def.subtitle ?? def.label }
+			: def.board;
+	return {
+		...def,
+		id: def.id ?? slugify(def.label),
+		unit: def.unit ?? '',
+		tone: def.tone ?? TONES[index % TONES.length],
+		board,
+		paths,
+		parsed: paths.map(parsePath)
+	};
+}
+
+/** Preset metrics plus the project's `track` entries (same id replaces the preset one). */
 export function resolveMetrics(project) {
-	const base = PRESETS[project.preset ?? 'vanilla'] ?? [];
-	const byId = new Map(base.map((m) => [m.id, m]));
-	for (const m of project.metrics ?? []) byId.set(m.id, { ...byId.get(m.id), ...m });
+	const preset = project.preset === 'none' ? [] : (PRESETS[project.preset ?? 'vanilla'] ?? []);
+	const byId = new Map();
+	[...preset, ...(project.track ?? [])].forEach((def, i) => {
+		const metric = normalize(def, i);
+		byId.set(metric.id, metric);
+	});
 	return [...byId.values()];
 }
 
-function sourceValue(source, stats, advancementsDone) {
-	if (source.advancements) return advancementsDone;
-	const category = stats[ns(source.stat)] ?? {};
-	if (source.key) return category[ns(source.key)] ?? 0;
-	if (source.keys) return source.keys.reduce((sum, k) => sum + (category[ns(k)] ?? 0), 0);
-	if (source.suffix) {
-		const exclude = new Set((source.exclude ?? []).map(ns));
-		return Object.entries(category)
-			.filter(([k]) => k.endsWith(source.suffix) && !exclude.has(k))
-			.reduce((sum, [, v]) => sum + v, 0);
+/** Leaderboards shown when a project does not list `boards` itself. */
+export const DEFAULT_BOARDS = {
+	vanilla: ['playtime', 'diamonds', 'deaths', 'blocks', 'mobkills', 'distance']
+};
+
+/** Leaderboards: `boards` (or the preset defaults) plus every tracked metric with a board. */
+export function resolveBoards(project, metrics) {
+	const ids = [...(project.boards ?? DEFAULT_BOARDS[project.preset ?? 'vanilla'] ?? [])];
+	for (const def of project.track ?? []) {
+		const id = def.id ?? slugify(def.label);
+		if (def.board && !ids.includes(id)) ids.push(id);
 	}
-	return Object.values(category).reduce((sum, v) => sum + v, 0);
+	return ids.filter((id) => metrics.some((m) => m.id === id));
+}
+
+function sumPaths(parsed, stats, doneAdvancements) {
+	let total = 0;
+	for (const p of parsed) {
+		let value = 0;
+		if (p.kind === 'advancements') {
+			value = doneAdvancements.filter(p.test).length;
+		} else {
+			for (const [key, v] of Object.entries(stats[p.category] ?? {})) if (p.test(key)) value += v;
+		}
+		total += p.exclude ? -value : value;
+	}
+	return total;
 }
 
 /** Computes a metric value for one player, already divided and rounded. */
-export function computeMetric(metric, stats, advancementsDone) {
-	const raw = metric.sources.reduce((sum, s) => sum + sourceValue(s, stats, advancementsDone), 0);
+export function computeMetric(metric, stats, doneAdvancements) {
+	const raw = sumPaths(metric.parsed, stats, doneAdvancements);
 	const factor = 10 ** (metric.decimals ?? 0);
-	return Math.round((raw / (metric.divisor ?? 1)) * factor) / factor;
+	return Math.round((raw / (metric.divide ?? 1)) * factor) / factor;
 }
 
-/** Metric definition as exposed to the frontend (no source internals). */
-export function publicMetric(metric) {
-	const { sources, divisor, ...rest } = metric;
-	return rest;
+/** Metric definition as exposed to the frontend. */
+export function publicMetric({ id, label, unit, decimals, tone, board }) {
+	return { id, label, unit, decimals, tone, board };
 }
