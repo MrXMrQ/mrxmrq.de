@@ -183,6 +183,7 @@
 			<div class="tabs" role="tablist" aria-label="Kategorien">
 				{#each tabs as tab (tab.id)}
 					<button
+						class="mc-button"
 						role="tab"
 						aria-selected={currentTab?.id === tab.id}
 						onclick={() => (activeTab = tab.id)}
@@ -192,7 +193,7 @@
 				{/each}
 			</div>
 
-			<div class="card panel" role="tabpanel">
+			<div class="mc-panel panel" role="tabpanel">
 				{#key currentTab?.id}
 					{#if currentTab?.id === 'minecraft:custom'}
 						<div class="grid" style:--min="280px">
@@ -215,26 +216,30 @@
 							</div>
 						</div>
 					{:else if currentTab?.id === 'advancements'}
-						<p class="muted adv-summary">
-							<strong class="num">{doneAdvancements.length}</strong> erledigt ·
-							<strong class="num">{openAdvancements.length}</strong> begonnen
+						<p class="adv-summary">
+							<strong>{doneAdvancements.length}</strong> erledigt ·
+							<strong>{openAdvancements.length}</strong> begonnen
 						</p>
 						<div class="grid adv-grid" style:--min="240px">
 							{#each doneAdvancements as adv, i (adv.id)}
-								<div class="adv reveal" style:--i={Math.min(i, 12)}>
+								<div class="toast reveal" style:--i={Math.min(i, 12)}>
 									<span class="group">{advGroup(adv.id)}</span>
-									<strong>{advName(adv.id)}</strong>
-									{#if adv.date}<span class="muted date">{fmtDate(adv.date)}</span>{/if}
+									<strong class="mc-text">{advName(adv.id)}</strong>
+									{#if adv.date}<span class="date">{fmtDate(adv.date)}</span>{/if}
 								</div>
 							{/each}
 							{#each openAdvancements as adv (adv.id)}
-								<div class="adv open">
+								<div class="toast open">
 									<span class="group">{advGroup(adv.id)} · in Arbeit</span>
-									<strong>{advName(adv.id)}</strong>
+									<strong class="mc-text">{advName(adv.id)}</strong>
 								</div>
 							{/each}
 						</div>
 					{:else if currentTab}
+						<h3>
+							<span class="swatch" data-tone={currentTab.id === 'minecraft:mined' ? 'lava' : 'grass'}></span>
+							{currentTab.label}
+						</h3>
 						<StatList
 							rows={rowsFor(currentTab.id)}
 							tone={currentTab.id === 'minecraft:mined' ? 'lava' : 'grass'}
@@ -342,49 +347,24 @@
 		font-size: clamp(1.4rem, 3vw, 2rem);
 	}
 
-	/* Segmented tab control */
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 2px;
-		padding: 4px;
-		margin: 2px 2px 18px;
-		background: var(--paper-2);
-		box-shadow: var(--outline-thin);
-		width: fit-content;
-		max-width: calc(100% - 4px);
-	}
-
-	.tabs button {
-		border: 0;
-		background: none;
-		padding: 7px 12px;
-		font-family: var(--font-display);
-		font-size: 0.78rem;
-		cursor: pointer;
-		transition:
-			background var(--fast) var(--ease),
-			color var(--fast) var(--ease);
-	}
-
-	.tabs button:hover {
-		background: var(--white);
-	}
-
-	.tabs button[aria-selected='true'] {
-		background: var(--ink);
-		color: var(--paper);
+		gap: 6px;
+		margin: 2px 2px 16px;
 	}
 
 	.panel {
-		padding: clamp(16px, 3vw, 28px);
+		padding: clamp(16px, 3vw, 26px);
 	}
 
 	.panel h3 {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin-bottom: 14px;
+		margin-bottom: 10px;
+		font-size: 0.95rem;
+		color: var(--mc-text);
 	}
 
 	.panel h3 .swatch {
@@ -393,40 +373,55 @@
 	}
 
 	.adv-summary {
-		margin-bottom: 16px;
-	}
-
-	.adv-summary strong {
-		color: var(--ink);
+		margin-bottom: 14px;
+		font-family: var(--font-display);
+		font-size: 0.85rem;
 	}
 
 	.adv-grid {
-		--gap: 12px;
+		--gap: 10px;
 	}
 
-	.adv {
+	/* Advancement toast */
+	.toast {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 12px 14px;
-		background: var(--white);
-		box-shadow: var(--outline-thin), inset 4px 0 0 0 var(--gold);
+		gap: 3px;
+		padding: 10px 12px;
+		background: #212121;
+		box-shadow:
+			0 0 0 2px #000,
+			inset 0 0 0 2px #5a5a5a;
 		margin: 2px;
-	}
-
-	.adv.open {
-		background: var(--paper);
-		box-shadow: var(--outline-thin);
-		color: var(--ink-soft);
-	}
-
-	.adv .group {
 		font-family: var(--font-display);
-		font-size: 0.7rem;
-		color: var(--ink-soft);
 	}
 
-	.adv .date {
-		font-size: 0.78rem;
+	.toast .group {
+		font-size: 0.68rem;
+		color: #ffff55;
+		text-shadow: 1px 1px 0 #3f3f15;
+	}
+
+	.toast strong {
+		font-weight: 400;
+		font-size: 0.85rem;
+	}
+
+	.toast .date {
+		font-size: 0.68rem;
+		color: #aaa;
+	}
+
+	.toast.open {
+		background: #3a3a3a;
+	}
+
+	.toast.open .group {
+		color: #aaa;
+		text-shadow: none;
+	}
+
+	.toast.open strong {
+		color: #ccc;
 	}
 </style>

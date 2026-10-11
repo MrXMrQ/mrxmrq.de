@@ -390,3 +390,95 @@ a.chip:hover {
 		transition: none !important;
 	}
 }
+
+/* ---------- Minecraft GUI ---------- */
+
+/* Inventory-style panel: light grey with bevelled edges */
+.mc-panel {
+	--mc-text: #3f3f3f;
+	background: #c6c6c6;
+	color: var(--mc-text);
+	box-shadow:
+		0 0 0 3px var(--ink),
+		inset 4px 4px 0 0 #fff,
+		inset -4px -4px 0 0 #555;
+	margin: 3px;
+}
+
+/* Dark inset area like a slot or the statistics list */
+.mc-inset {
+	background: #373737;
+	color: #fff;
+	box-shadow:
+		inset 2px 2px 0 0 #1c1c1c,
+		inset -2px -2px 0 0 #6a6a6a;
+}
+
+/* White text with the hard drop shadow of the Minecraft font */
+.mc-text {
+	color: #fff;
+	text-shadow: 2px 2px 0 #3f3f3f;
+}
+
+.mc-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 14px;
+	border: 0;
+	background: #727272;
+	color: #fff;
+	text-shadow: 2px 2px 0 #3f3f3f;
+	font-family: var(--font-display);
+	font-size: 0.8rem;
+	text-decoration: none;
+	cursor: pointer;
+	box-shadow:
+		0 0 0 2px #000,
+		inset 2px 2px 0 0 #a9a9a9,
+		inset -2px -3px 0 0 #4b4b4b;
+	margin: 2px;
+	transition:
+		background var(--fast) var(--ease),
+		box-shadow var(--fast) var(--ease);
+}
+
+.mc-button:hover {
+	background: #7f86b8;
+	box-shadow:
+		0 0 0 2px #fff,
+		0 0 0 4px #000,
+		inset 2px 2px 0 0 #b9bee0,
+		inset -2px -3px 0 0 #545a85;
+}
+
+.mc-button[aria-selected='true'],
+.mc-button[aria-pressed='true'] {
+	background: #4a4a4a;
+	box-shadow:
+		0 0 0 2px #fff,
+		0 0 0 4px #000,
+		inset 2px 2px 0 0 #2e2e2e,
+		inset -2px -2px 0 0 #6a6a6a;
+}
+
+.mc-input {
+	width: min(100%, 320px);
+	padding: 7px 10px;
+	border: 0;
+	background: #000;
+	color: #fff;
+	font-family: var(--font-display);
+	font-size: 0.8rem;
+	box-shadow: 0 0 0 2px #a0a0a0;
+	margin: 2px;
+}
+
+.mc-input::placeholder {
+	color: #8a8a8a;
+}
+
+.mc-input:focus {
+	outline: none;
+	box-shadow: 0 0 0 2px #fff;
+}
