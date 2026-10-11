@@ -74,7 +74,8 @@
 
 {#each sections as { group, projects } (group.id)}
 	<section class="wrap section">
-		<div class="section-title group-title">
+		<div class="section-title group-title" data-tone={group.tone ?? 'grass'}>
+			<span class="block" aria-hidden="true"></span>
 			<h2>{group.name}</h2>
 			{#if group.description}<small>{group.description}</small>{/if}
 		</div>
@@ -156,15 +157,40 @@
 		height: 1em;
 	}
 
-	/* Separator line next to each group title */
+	/* Group header: grass-block icon + grass/dirt strip as separator */
+	.group-title {
+		align-items: center;
+		--grass-top: var(--tone);
+		--dirt-1: #8a5a3b;
+		--dirt-2: #6b4329;
+		--dirt-3: #a3714c;
+	}
+
+	.block,
+	.group-title::after {
+		background:
+			linear-gradient(var(--grass-top) 0 0) 0 0 / 100% 5px no-repeat,
+			repeating-linear-gradient(90deg, var(--grass-top) 0 4px, transparent 4px 10px, var(--grass-top) 10px 12px, transparent 12px 18px) 0 5px / 100% 3px no-repeat,
+			repeating-linear-gradient(90deg, transparent 0 8px, var(--dirt-2) 8px 10px, transparent 10px 19px) 0 17px / 100% 2px no-repeat,
+			repeating-linear-gradient(90deg, transparent 0 5px, var(--dirt-2) 5px 7px, transparent 7px 13px, var(--dirt-3) 13px 15px, transparent 15px 22px) 0 9px / 100% 2px no-repeat,
+			repeating-linear-gradient(90deg, var(--dirt-3) 0 2px, transparent 2px 9px, var(--dirt-2) 9px 11px, transparent 11px 17px) 0 13px / 100% 2px no-repeat,
+			linear-gradient(var(--dirt-1) 0 0) 0 4px / 100% 100% no-repeat;
+		box-shadow: 0 0 0 2px var(--ink);
+	}
+
+	.block {
+		width: 22px;
+		height: 22px;
+		flex: none;
+		margin: 2px 2px 2px 2px;
+	}
+
 	.group-title::after {
 		content: '';
 		flex: 1;
 		min-width: 40px;
-		height: 2px;
-		align-self: center;
-		background: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 12px);
-		opacity: 0.35;
+		height: 20px;
+		margin: 2px 2px 2px 8px;
 	}
 
 	/* Archived: muted banner */

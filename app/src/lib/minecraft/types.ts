@@ -3,6 +3,8 @@ export interface ProjectGroup {
 	id: string;
 	name: string;
 	description?: string;
+	/** colour of the grass layer in the section separator */
+	tone?: string;
 }
 
 /** Entry of `projects` in projects.json (build-time registry). */

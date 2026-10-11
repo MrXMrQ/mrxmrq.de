@@ -1,8 +1,8 @@
 {
 	"groups": [
-		{ "id": "craft-attack", "name": "Craft Attack", "description": "Die Craft-Attack-Staffeln" },
-		{ "id": "modded", "name": "Modded", "description": "Server mit Mods wie Fabric, Cobblemon oder Create" },
-		{ "id": "grind", "name": "Grinding", "description": "Skyblock und andere Grind-Projekte" }
+		{ "id": "craft-attack", "name": "Craft Attack", "description": "Die Craft-Attack-Staffeln", "tone": "grass" },
+		{ "id": "modded", "name": "Modded", "description": "Server mit Mods wie Fabric, Cobblemon oder Create", "tone": "amethyst" },
+		{ "id": "grind", "name": "Grinding", "description": "Skyblock und andere Grind-Projekte", "tone": "diamond" }
 	],
 	"projects": [
 		{
