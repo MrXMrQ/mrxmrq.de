@@ -290,12 +290,19 @@ async function run() {
 	if (await updateDownloads(projects)) await writeDownloadInfo(projects, index);
 }
 
-/** Adds download info to the project index and writes it. */
+/**
+ * Adds download info to the project index and writes it. A project with "download": true
+ * whose zip does not exist yet is marked as pending, so the site can show it right away.
+ */
 async function writeDownloadInfo(projects, index) {
 	for (const entry of index) {
 		const project = projects.find((p) => p.slug === entry.slug);
-		const info = project?.download ? await downloadInfo(OUT_DIR, entry.slug) : null;
-		entry.download = info && { ...info, note: project.downloadNote ?? null };
+		if (!project?.download) {
+			entry.download = null;
+			continue;
+		}
+		const info = await downloadInfo(OUT_DIR, entry.slug);
+		entry.download = { ...(info ?? { pending: true }), note: project.downloadNote ?? null };
 	}
 	await writeJson(join(OUT_DIR, 'projects.json'), index);
 }

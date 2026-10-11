@@ -47,13 +47,10 @@ export interface ProjectStatus {
 	download?: WorldDownload | null;
 }
 
-export interface WorldDownload {
-	/** path below /data/ */
-	file: string;
-	size: number;
-	updatedAt: string;
-	note: string | null;
-}
+/** World zip; `pending` while the exporter has not built it yet (no file/size then). */
+export type WorldDownload =
+	| { pending?: false; file: string; size: number; updatedAt: string; note: string | null }
+	| { pending: true; note: string | null };
 
 export interface MetricDef {
 	id: string;

@@ -86,7 +86,9 @@
 		<div class="download reveal">
 			<DownloadButton {download} />
 			<span class="muted">
-				Stand {fmtDate(download.updatedAt)}{download.note ? ` · ${download.note}` : ''}
+				{download.pending ? 'Wird gerade gepackt – gleich verfügbar' : `Stand ${fmtDate(download.updatedAt)}`}{download.note
+					? ` · ${download.note}`
+					: ''}
 			</span>
 		</div>
 	{/if}
