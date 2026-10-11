@@ -77,11 +77,27 @@ const TIME_STATS = new Set([
 	'minecraft:sneak_time'
 ]);
 
+export type CustomKind = 'distance' | 'time' | 'damage' | 'count';
+
+/** Unit kind of a minecraft:custom stat; values are only comparable within a kind. */
+export function customKind(key: string): CustomKind {
+	if (key.endsWith('_one_cm')) return 'distance';
+	if (TIME_STATS.has(key)) return 'time';
+	if (key.startsWith('minecraft:damage_')) return 'damage';
+	return 'count';
+}
+
 /** Formats a value of the minecraft:custom category according to its unit. */
 export function fmtCustom(key: string, value: number): string {
-	if (key.endsWith('_one_cm')) return fmtDistance(value);
-	if (TIME_STATS.has(key)) return fmtTicks(value);
-	// damage stats are stored in tenths of a health point (half heart)
-	if (key.startsWith('minecraft:damage_')) return `${fmtNumber(value / 20, 1)} ♥`;
-	return fmtNumber(value);
+	switch (customKind(key)) {
+		case 'distance':
+			return fmtDistance(value);
+		case 'time':
+			return fmtTicks(value);
+		case 'damage':
+			// stored in tenths of a health point (half heart)
+			return `${fmtNumber(value / 20, 1)} ♥`;
+		default:
+			return fmtNumber(value);
+	}
 }

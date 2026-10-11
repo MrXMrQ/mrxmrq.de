@@ -87,7 +87,7 @@
 {:else}
 	<section class="wrap section">
 		<div class="section-title"><h2>Auf einen Blick</h2></div>
-		<div class="grid" style:--min="200px">
+		<div class="grid" style:--min="150px">
 			<StatTile
 				label="Online"
 				value={summary.server.reachable ? `${summary.server.count}/${summary.server.max}` : 'offline'}
