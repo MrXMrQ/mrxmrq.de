@@ -22,6 +22,7 @@
 		flex: none;
 		image-rendering: pixelated;
 		background: var(--paper-2);
-		box-shadow: 0 0 0 2px var(--ink);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
 	}
 </style>

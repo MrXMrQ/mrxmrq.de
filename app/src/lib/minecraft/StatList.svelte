@@ -18,40 +18,39 @@
 	const max = $derived(Math.max(1, ...sorted.map((r) => r.value)));
 </script>
 
-{#if rows.length > 10}
-	<label class="search">
-		<span class="visually-hidden">Filtern</span>
-		<input type="search" placeholder="Filtern …" bind:value={query} />
-	</label>
-{/if}
-
-{#if filtered.length}
-	<ul data-tone={tone}>
-		{#each filtered.slice(0, limit) as row (row.key)}
-			<li>
-				<span class="bar" style:width="{(row.value / max) * 100}%"></span>
-				<span class="label">{row.label}</span>
-				<span class="value num">{row.display}</span>
-			</li>
-		{/each}
-	</ul>
-	{#if filtered.length > limit}
-		<button class="btn" onclick={() => pages++}>
-			Mehr anzeigen ({filtered.length - limit})
-		</button>
+<div class="stat-list" data-tone={tone}>
+	{#if rows.length > 25}
+		<label>
+			<span class="visually-hidden">Filtern</span>
+			<input class="input" type="search" placeholder="Filtern …" bind:value={query} />
+		</label>
 	{/if}
-{:else}
-	<p class="muted">Keine Einträge.</p>
-{/if}
+
+	{#if filtered.length}
+		<ul>
+			{#each filtered.slice(0, limit) as row, i (row.key)}
+				<li style:--i={Math.min(i, 12)}>
+					<div class="line">
+						<span class="label">{row.label}</span>
+						<span class="value num">{row.display}</span>
+					</div>
+					<span class="track"><span class="fill" style:width="{(row.value / max) * 100}%"></span></span>
+				</li>
+			{/each}
+		</ul>
+		{#if filtered.length > limit}
+			<button class="btn more" onclick={() => pages++}>
+				Mehr anzeigen ({filtered.length - limit})
+			</button>
+		{/if}
+	{:else}
+		<p class="muted">Keine Einträge.</p>
+	{/if}
+</div>
 
 <style>
-	.search input {
-		width: min(100%, 320px);
-		padding: 8px 12px;
-		border: 0;
-		background: var(--white);
-		box-shadow: var(--outline);
-		margin: var(--px) var(--px) 16px;
+	label .input {
+		margin-bottom: 14px;
 	}
 
 	ul {
@@ -59,27 +58,19 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 6px;
+		gap: 10px;
 	}
 
 	li {
-		position: relative;
+		animation: rise var(--slow) var(--ease) both;
+		animation-delay: calc(var(--i) * 25ms);
+	}
+
+	.line {
 		display: flex;
 		justify-content: space-between;
 		gap: 16px;
-		padding: 6px 10px;
-		background: var(--white);
-		box-shadow: 0 0 0 2px var(--ink);
-		margin: 2px;
-		isolation: isolate;
-	}
-
-	.bar {
-		position: absolute;
-		inset: 0 auto 0 0;
-		background: var(--bg);
-		opacity: 0.55;
-		z-index: -1;
+		font-size: 0.92rem;
 	}
 
 	.label {
@@ -89,10 +80,34 @@
 
 	.value {
 		white-space: nowrap;
-		font-size: 0.9rem;
+		font-size: 0.85rem;
 	}
 
-	.btn {
-		margin-top: 16px;
+	.track {
+		display: block;
+		height: 6px;
+		margin-top: 4px;
+		background: var(--paper-2);
+	}
+
+	.fill {
+		display: block;
+		height: 100%;
+		min-width: 2px;
+		background: var(--tone);
+		box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--ink) 20%, transparent);
+		transform-origin: left;
+		animation: grow var(--slow) var(--ease) both;
+		animation-delay: calc(var(--i) * 25ms + 80ms);
+	}
+
+	.more {
+		margin-top: 18px;
+	}
+
+	@keyframes grow {
+		from {
+			transform: scaleX(0);
+		}
 	}
 </style>

@@ -11,12 +11,12 @@
 
 <span class="status">
 	{#if reachable}
-		<span class="chip" data-tone="white">
-			<span class="dot"></span>
+		<span class="chip">
+			<span class="dot pulse"></span>
 			Live · {count ?? 0}/{max ?? 0} online
 		</span>
 	{:else}
-		<span class="chip" data-tone="white" style:--dot="var(--redstone)">
+		<span class="chip" style:--dot="var(--redstone)">
 			<span class="dot"></span>
 			Server offline
 		</span>
@@ -35,6 +35,6 @@
 	}
 
 	.updated {
-		font-size: 0.85rem;
+		font-size: 0.82rem;
 	}
 </style>

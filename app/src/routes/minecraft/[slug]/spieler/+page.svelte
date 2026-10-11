@@ -6,6 +6,7 @@
 	import { CATEGORY_LABELS, categoryLabel, customLabel } from '$lib/minecraft/labels';
 	import { Live } from '$lib/minecraft/live.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
+	import Skeleton from '$lib/minecraft/Skeleton.svelte';
 	import StatList from '$lib/minecraft/StatList.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
 	import type { StatRow } from '$lib/minecraft/types';
@@ -105,53 +106,61 @@
 
 {#if !summary}
 	<section class="wrap section">
-		<div class="card" data-tone="white">
-			<p class="mono">
-				{summaryLive.loading ? 'Zahlen werden geladen …' : 'Keine Daten verfügbar.'}
-			</p>
-		</div>
+		{#if summaryLive.loading}
+			<Skeleton count={1} height={150} min={600} />
+			<div class="spacer"></div>
+			<Skeleton count={5} height={104} min={170} />
+		{:else}
+			<div class="card"><p class="mono">Keine Daten verfügbar.</p></div>
+		{/if}
 	</section>
 {:else if !player}
 	<section class="wrap section">
-		<div class="card" data-tone="white">
-			<h1>Spieler nicht gefunden</h1>
-			<p>
-				{#if wantedName || wantedUuid}
-					„{wantedName ?? wantedUuid}“ hat auf {project.name} noch keine Stats.
-				{:else}
-					Kein Spieler angegeben.
-				{/if}
-			</p>
-			<a class="btn" data-tone="grass" href={projectHref(project.slug)}>Zur Übersicht</a>
+		<div class="card notfound reveal">
+			<img src="/minecraft/head-fallback.svg" alt="" width="56" height="56" />
+			<div>
+				<h1>Spieler nicht gefunden</h1>
+				<p class="muted">
+					{#if wantedName || wantedUuid}
+						„{wantedName ?? wantedUuid}“ hat auf {project.name} noch keine Stats.
+					{:else}
+						Kein Spieler angegeben.
+					{/if}
+				</p>
+				<a class="btn" data-tone="grass" href={projectHref(project.slug)}>Zur Übersicht</a>
+			</div>
 		</div>
 	</section>
 {:else}
-	<section class="wrap profile">
-		<div class="avatar card" data-tone={project.tone}>
-			<PlayerHead uuid={player.uuid} name={player.name} size={96} />
-		</div>
-		<div class="who">
-			<p class="eyebrow mono">{project.short} · Spieler</p>
-			<h1>{player.name}</h1>
-			<div class="chips">
-				<span class="chip" data-tone="white" style:--dot={isOnline ? 'var(--grass)' : 'var(--redstone)'}>
-					<span class="dot"></span>
-					{isOnline ? 'Online' : 'Offline'}
-				</span>
-				<span class="chip" data-tone="white">zuletzt aktiv {timeAgo(player.lastSeen)}</span>
+	<section class="wrap profile-wrap">
+		<div class="card profile reveal" data-tone={project.tone}>
+			<div class="avatar">
+				<PlayerHead uuid={player.uuid} name={player.name} size={88} />
+			</div>
+			<div class="who">
+				<p class="eyebrow mono">{project.short} · Spieler</p>
+				<h1>{player.name}</h1>
+				<div class="chips">
+					<span class="chip" style:--dot={isOnline ? 'var(--grass)' : 'var(--redstone)'}>
+						<span class="dot" class:pulse={isOnline}></span>
+						{isOnline ? 'Online' : 'Offline'}
+					</span>
+					<span class="chip">zuletzt aktiv {timeAgo(player.lastSeen)}</span>
+				</div>
 			</div>
 		</div>
 	</section>
 
 	<section class="wrap section">
 		<div class="section-title"><h2>Kennzahlen</h2></div>
-		<div class="grid" style:--min="150px">
-			{#each summary.metrics as metric (metric.id)}
+		<div class="grid tiles">
+			{#each summary.metrics as metric, i (metric.id)}
 				<StatTile
 					label={metric.label}
 					value={fmtMetric(player.values[metric.id] ?? 0, metric)}
 					hint="#{rank(metric.id)} von {summary.players.length}{metric.board ? ` · ${metric.board.title}` : ''}"
 					tone={metric.tone}
+					{i}
 				/>
 			{/each}
 		</div>
@@ -161,14 +170,16 @@
 		<div class="section-title"><h2>Statistiken</h2></div>
 
 		{#if !detail}
-			<p class="mono">{detailLive?.error ? 'Details konnten nicht geladen werden.' : 'Details werden geladen …'}</p>
+			{#if detailLive?.error}
+				<p class="muted">Details konnten nicht geladen werden.</p>
+			{:else}
+				<Skeleton count={3} height={260} min={300} />
+			{/if}
 		{:else}
-			<div class="tabs" role="tablist">
+			<div class="tabs" role="tablist" aria-label="Kategorien">
 				{#each tabs as tab (tab.id)}
 					<button
-						class="btn"
 						role="tab"
-						data-tone={currentTab?.id === tab.id ? 'gold' : 'white'}
 						aria-selected={currentTab?.id === tab.id}
 						onclick={() => (activeTab = tab.id)}
 					>
@@ -177,54 +188,55 @@
 				{/each}
 			</div>
 
-			<div class="panel" role="tabpanel">
-				{#if currentTab?.id === 'minecraft:custom'}
-					<div class="grid" style:--min="300px">
-						{#each customGroups as group (group.kind)}
+			<div class="card panel" role="tabpanel">
+				{#key currentTab?.id}
+					{#if currentTab?.id === 'minecraft:custom'}
+						<div class="grid" style:--min="280px">
+							{#each customGroups as group (group.kind)}
+								<div>
+									<h3><span class="swatch" data-tone={group.tone}></span>{group.title}</h3>
+									<StatList rows={group.rows} tone={group.tone} />
+								</div>
+							{/each}
+						</div>
+					{:else if currentTab?.id === 'combat'}
+						<div class="grid" style:--min="280px">
 							<div>
-								<h3>{group.title}</h3>
-								<StatList rows={group.rows} tone={group.tone} />
+								<h3><span class="swatch" data-tone="amethyst"></span>Getötet</h3>
+								<StatList rows={rowsFor('minecraft:killed')} tone="amethyst" />
 							</div>
-						{/each}
-					</div>
-				{:else if currentTab?.id === 'combat'}
-					<div class="grid" style:--min="300px">
-						<div>
-							<h3>Getötet</h3>
-							<StatList rows={rowsFor('minecraft:killed')} tone="amethyst" />
+							<div>
+								<h3><span class="swatch" data-tone="redstone"></span>Getötet von</h3>
+								<StatList rows={rowsFor('minecraft:killed_by')} tone="redstone" />
+							</div>
 						</div>
-						<div>
-							<h3>Getötet von</h3>
-							<StatList rows={rowsFor('minecraft:killed_by')} tone="redstone" />
+					{:else if currentTab?.id === 'advancements'}
+						<p class="muted adv-summary">
+							<strong class="num">{doneAdvancements.length}</strong> erledigt ·
+							<strong class="num">{openAdvancements.length}</strong> begonnen
+						</p>
+						<div class="grid adv-grid" style:--min="240px">
+							{#each doneAdvancements as adv, i (adv.id)}
+								<div class="adv reveal" style:--i={Math.min(i, 12)}>
+									<span class="group">{advGroup(adv.id)}</span>
+									<strong>{advName(adv.id)}</strong>
+									{#if adv.date}<span class="muted date">{fmtDate(adv.date)}</span>{/if}
+								</div>
+							{/each}
+							{#each openAdvancements as adv (adv.id)}
+								<div class="adv open">
+									<span class="group">{advGroup(adv.id)} · in Arbeit</span>
+									<strong>{advName(adv.id)}</strong>
+								</div>
+							{/each}
 						</div>
-					</div>
-				{:else if currentTab?.id === 'advancements'}
-					<p class="muted">
-						{doneAdvancements.length} erledigt · {openAdvancements.length} begonnen
-					</p>
-					<div class="grid" style:--min="260px">
-						{#each doneAdvancements as adv (adv.id)}
-							<div class="adv card" data-tone="white">
-								<span class="group">{advGroup(adv.id)}</span>
-								<strong>{advName(adv.id)}</strong>
-								{#if adv.date}<span class="muted">{fmtDate(adv.date)}</span>{/if}
-							</div>
-						{/each}
-						{#each openAdvancements as adv (adv.id)}
-							<div class="adv card open" data-tone="paper">
-								<span class="group">{advGroup(adv.id)} · in Arbeit</span>
-								<strong>{advName(adv.id)}</strong>
-							</div>
-						{/each}
-					</div>
-				{:else if currentTab}
-					{#key currentTab.id}
+					{:else if currentTab}
 						<StatList
 							rows={rowsFor(currentTab.id)}
 							tone={currentTab.id === 'minecraft:mined' ? 'lava' : 'grass'}
 						/>
-					{/key}
-				{/if}
+					{/if}
+				{/key}
 			</div>
 		{/if}
 	</section>
@@ -235,27 +247,47 @@
 		padding-top: 24px;
 	}
 
+	.spacer {
+		height: var(--space-block);
+	}
+
+	.profile-wrap {
+		padding-top: 20px;
+	}
+
 	.profile {
 		display: flex;
 		align-items: center;
 		gap: 24px;
 		flex-wrap: wrap;
-		padding-top: 24px;
+		padding: 0;
+		overflow: hidden;
 	}
 
 	.avatar {
-		padding: 16px;
-		margin: 0 12px 12px 4px;
+		align-self: stretch;
+		display: grid;
+		place-items: center;
+		padding: 20px 28px;
+		background-color: var(--tone);
+		background-image: radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1.5px, transparent 1.6px);
+		background-size: 10px 10px;
+		box-shadow: 2px 0 0 0 var(--ink);
+	}
+
+	.who {
+		padding: 20px 20px 20px 0;
+		min-width: 0;
 	}
 
 	.who h1 {
-		margin: 0 0 8px;
+		margin: 0 0 10px;
 		overflow-wrap: anywhere;
 	}
 
 	.eyebrow {
-		margin: 0 0 8px;
-		font-size: 0.85rem;
+		margin: 0 0 6px;
+		font-size: 0.75rem;
 		color: var(--ink-soft);
 	}
 
@@ -265,38 +297,132 @@
 		gap: 4px 8px;
 	}
 
+	.tiles {
+		--min: 190px;
+	}
+
+	@media (max-width: 560px) {
+		.profile {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0;
+		}
+
+		.avatar {
+			box-shadow: 0 2px 0 0 var(--ink);
+		}
+
+		.who {
+			padding: 18px 20px 20px;
+		}
+
+		.tiles {
+			--gap: 12px;
+			--min: 130px;
+		}
+	}
+
+	.notfound {
+		display: flex;
+		align-items: flex-start;
+		gap: 20px;
+	}
+
+	.notfound img {
+		image-rendering: pixelated;
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+	}
+
+	.notfound h1 {
+		font-size: clamp(1.4rem, 3vw, 2rem);
+	}
+
+	/* Segmented tab control */
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
-		margin-bottom: 20px;
+		gap: 2px;
+		padding: 4px;
+		margin: 2px 2px 18px;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
+		width: fit-content;
+		max-width: calc(100% - 4px);
 	}
 
-	.tabs .btn {
-		font-size: 0.8rem;
-		padding: 8px 12px;
+	.tabs button {
+		border: 0;
+		background: none;
+		padding: 7px 12px;
+		font-family: var(--font-display);
+		font-size: 0.78rem;
+		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			color var(--fast) var(--ease);
+	}
+
+	.tabs button:hover {
+		background: var(--white);
+	}
+
+	.tabs button[aria-selected='true'] {
+		background: var(--ink);
+		color: var(--paper);
+	}
+
+	.panel {
+		padding: clamp(16px, 3vw, 28px);
+	}
+
+	.panel h3 {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 14px;
+	}
+
+	.panel h3 .swatch {
+		width: 10px;
+		height: 10px;
+	}
+
+	.adv-summary {
+		margin-bottom: 16px;
+	}
+
+	.adv-summary strong {
+		color: var(--ink);
+	}
+
+	.adv-grid {
+		--gap: 12px;
 	}
 
 	.adv {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 12px 16px;
-		box-shadow: var(--outline);
-		margin: var(--px);
+		padding: 12px 14px;
+		background: var(--white);
+		box-shadow: var(--outline-thin), inset 4px 0 0 0 var(--gold);
+		margin: 2px;
 	}
 
 	.adv.open {
-		opacity: 0.7;
+		background: var(--paper);
+		box-shadow: var(--outline-thin);
+		color: var(--ink-soft);
 	}
 
 	.adv .group {
 		font-family: var(--font-display);
-		font-size: 0.75rem;
+		font-size: 0.7rem;
 		color: var(--ink-soft);
 	}
 
-	.adv .muted {
-		font-size: 0.8rem;
+	.adv .date {
+		font-size: 0.78rem;
 	}
 </style>

@@ -6,6 +6,7 @@
 	import { fmtMetric, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import { Live } from '$lib/minecraft/live.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
+	import Skeleton from '$lib/minecraft/Skeleton.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
 	import StatusChip from '$lib/minecraft/StatusChip.svelte';
 	import type { MetricDef } from '$lib/minecraft/types';
@@ -18,12 +19,10 @@
 
 	const summary = $derived(live.data);
 	const metricById = $derived(new Map((summary?.metrics ?? []).map((m) => [m.id, m])));
-	const boards = $derived(
-		(summary?.boards ?? []).map((id) => metricById.get(id)).filter((m): m is MetricDef => !!m)
-	);
-	const highlights = $derived(
-		(summary?.highlights ?? []).map((id) => metricById.get(id)).filter((m): m is MetricDef => !!m)
-	);
+	const pick = (ids: string[] = []) =>
+		ids.map((id) => metricById.get(id)).filter((m): m is MetricDef => !!m);
+	const boards = $derived(pick(summary?.boards));
+	const highlights = $derived(pick(summary?.highlights));
 
 	// All players table
 	let query = $state('');
@@ -59,7 +58,7 @@
 	<meta name="description" content="Bestenlisten und Spieler-Statistiken von {project.name}" />
 </svelte:head>
 
-<PageHero eyebrow="Minecraft · {project.short}" title="Stats · {project.name}" lead={project.description}>
+<PageHero eyebrow="Minecraft · {project.short}" title={project.name} lead={project.description}>
 	<div class="hero-meta">
 		<a class="btn" href={resolve('/minecraft/')}>← Alle Projekte</a>
 		{#if summary}
@@ -75,30 +74,33 @@
 
 {#if !summary}
 	<section class="wrap section">
-		<div class="card" data-tone="white">
-			{#if live.loading}
-				<p class="mono">Zahlen werden geladen …</p>
-			{:else}
+		{#if live.loading}
+			<Skeleton count={4} height={104} min={180} />
+			<div class="spacer"></div>
+			<Skeleton count={3} height={320} min={300} />
+		{:else}
+			<div class="card">
 				<p class="mono">Keine Daten verfügbar.</p>
-				<p class="muted">Der Stats-Exporter hat für dieses Projekt noch nichts geliefert. ({live.error})</p>
-			{/if}
-		</div>
+				<p class="muted">Der Stats-Exporter hat für dieses Projekt noch nichts geliefert.</p>
+			</div>
+		{/if}
 	</section>
 {:else}
 	<section class="wrap section">
 		<div class="section-title"><h2>Auf einen Blick</h2></div>
-		<div class="grid" style:--min="150px">
+		<div class="grid tiles">
 			<StatTile
 				label="Online"
 				value={summary.server.reachable ? `${summary.server.count}/${summary.server.max}` : 'offline'}
 				tone={summary.server.reachable ? 'grass' : 'redstone'}
 			/>
-			<StatTile label="Spieler" value={fmtNumber(summary.totals.players)} tone="sky" />
-			{#each highlights as metric (metric.id)}
+			<StatTile label="Spieler" value={fmtNumber(summary.totals.players)} tone="sky" i={1} />
+			{#each highlights as metric, i (metric.id)}
 				<StatTile
 					label="{metric.label} gesamt"
 					value={fmtMetric(summary.totals[metric.id] ?? 0, metric)}
 					tone={metric.tone}
+					i={i + 2}
 				/>
 			{/each}
 		</div>
@@ -112,30 +114,32 @@
 		{#if summary.server.online.length}
 			<div class="online">
 				{#each summary.server.online as player (player.uuid)}
-					<a class="chip" data-tone="white" href={playerHref(project.slug, player.name)}>
-						<PlayerHead uuid={player.uuid} name={player.name} size={24} />
+					<a class="chip reveal" data-tone="grass" href={playerHref(project.slug, player.name)}>
+						<PlayerHead uuid={player.uuid} name={player.name} size={22} />
 						{player.name}
 					</a>
 				{/each}
 			</div>
 		{:else}
-			<p class="muted">
+			<p class="muted empty-note">
 				{summary.server.reachable ? 'Gerade ist niemand online.' : 'Der Server ist gerade nicht erreichbar.'}
 			</p>
 		{/if}
 	</section>
 
-	<section class="wrap section">
-		<div class="section-title">
-			<h2>Bestenlisten</h2>
-			<small>Top 10</small>
-		</div>
-		<div class="grid" style:--min="300px">
-			{#each boards as metric (metric.id)}
-				<BoardCard slug={project.slug} {metric} players={summary.players} />
-			{/each}
-		</div>
-	</section>
+	{#if boards.length}
+		<section class="wrap section">
+			<div class="section-title">
+				<h2>Bestenlisten</h2>
+				<small>Top 10</small>
+			</div>
+			<div class="grid" style:--min="300px">
+				{#each boards as metric, i (metric.id)}
+					<BoardCard slug={project.slug} {metric} players={summary.players} {i} />
+				{/each}
+			</div>
+		</section>
+	{/if}
 
 	<section class="wrap section">
 		<div class="section-title">
@@ -145,14 +149,14 @@
 
 		<label class="search">
 			<span class="visually-hidden">Spieler suchen</span>
-			<input type="search" placeholder="Spieler suchen …" bind:value={query} />
+			<input class="input" type="search" placeholder="Spieler suchen …" bind:value={query} />
 		</label>
 
-		<div class="card table-wrap" data-tone="white">
+		<div class="card table-wrap">
 			<table>
 				<thead>
 					<tr>
-						<th aria-sort={ariaSort('name')}>
+						<th class="sticky" aria-sort={ariaSort('name')}>
 							<button onclick={() => sortBy('name')}>Spieler</button>
 						</th>
 						{#each summary.metrics as metric (metric.id)}
@@ -168,14 +172,16 @@
 				<tbody>
 					{#each rows as player (player.uuid)}
 						<tr>
-							<td>
+							<td class="sticky">
 								<a class="player" href={playerHref(project.slug, player.name)}>
-									<PlayerHead uuid={player.uuid} name={player.name} size={24} />
+									<PlayerHead uuid={player.uuid} name={player.name} size={22} />
 									{player.name}
 								</a>
 							</td>
 							{#each summary.metrics as metric (metric.id)}
-								<td class="n num">{fmtMetric(player.values[metric.id] ?? 0, metric)}</td>
+								<td class="n num" class:active={sortKey === metric.id}>
+									{fmtMetric(player.values[metric.id] ?? 0, metric)}
+								</td>
 							{/each}
 							<td class="n muted">{timeAgo(player.lastSeen)}</td>
 						</tr>
@@ -194,6 +200,22 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px 16px;
+		margin-top: 8px;
+	}
+
+	.tiles {
+		--min: 190px;
+	}
+
+	@media (max-width: 560px) {
+		.tiles {
+			--gap: 12px;
+			--min: 130px;
+		}
+	}
+
+	.spacer {
+		height: var(--space-block);
 	}
 
 	.online {
@@ -203,17 +225,16 @@
 	}
 
 	.online .chip {
-		padding: 6px 12px 6px 6px;
+		padding: 4px 12px 4px 4px;
 		font-weight: 600;
 	}
 
-	.search input {
-		width: min(100%, 360px);
-		padding: 10px 14px;
-		border: 0;
-		background: var(--white);
-		box-shadow: var(--outline);
-		margin: var(--px) var(--px) 20px;
+	.empty-note {
+		margin: 0;
+	}
+
+	.search .input {
+		margin-bottom: 18px;
 	}
 
 	.table-wrap {
@@ -224,28 +245,31 @@
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: 0.9rem;
+		font-size: 0.88rem;
 	}
 
 	th,
 	td {
-		padding: 8px 12px;
+		padding: 9px 14px;
 		text-align: left;
 		white-space: nowrap;
 	}
 
-	th {
-		background: var(--ink);
-		color: var(--paper);
-		position: sticky;
-		top: 0;
+	thead th {
+		background: var(--paper-2);
+		box-shadow: inset 0 -2px 0 0 var(--ink);
 	}
 
 	th button {
 		all: unset;
 		cursor: pointer;
 		font-family: var(--font-display);
-		font-size: 0.8rem;
+		font-size: 0.75rem;
+		transition: color var(--fast) var(--ease);
+	}
+
+	th button:hover {
+		color: var(--ink-soft);
 	}
 
 	th[aria-sort] button::after {
@@ -257,19 +281,44 @@
 	}
 
 	th button:focus-visible {
-		outline: 2px solid var(--paper);
+		outline: 2px solid var(--ink);
+		outline-offset: 2px;
+	}
+
+	.sticky {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background: var(--white);
+		box-shadow: inset -2px 0 0 0 var(--paper-2);
+	}
+
+	thead .sticky {
+		background: var(--paper-2);
+		box-shadow:
+			inset 0 -2px 0 0 var(--ink),
+			inset -2px 0 0 0 var(--shade);
 	}
 
 	.n {
 		text-align: right;
 	}
 
-	tbody tr:nth-child(even) {
-		background: var(--paper);
+	td.active {
+		background: color-mix(in srgb, var(--gold) 14%, transparent);
 	}
 
-	tbody tr:hover {
-		background: var(--paper-2);
+	tbody tr {
+		transition: background var(--fast) var(--ease);
+	}
+
+	tbody tr + tr td {
+		border-top: 1px solid var(--paper-2);
+	}
+
+	tbody tr:hover,
+	tbody tr:hover .sticky {
+		background: var(--paper);
 	}
 
 	.player {
@@ -282,5 +331,6 @@
 
 	.player:hover {
 		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 </style>
