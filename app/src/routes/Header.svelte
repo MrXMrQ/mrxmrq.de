@@ -12,7 +12,7 @@
 <header>
 	<div class="wrap bar">
 		<a class="brand" href={resolve('/')}>
-			<img src="/favicon.svg" alt="" width="28" height="28" />
+			<img src="/favicon.svg" alt="" width="26" height="26" />
 			<span>mrxmrq</span>
 		</a>
 
@@ -20,10 +20,7 @@
 			<ul>
 				{#each links as link (link.href)}
 					<li>
-						<a
-							href={link.href}
-							aria-current={link.match(page.url.pathname) ? 'page' : undefined}
-						>
+						<a href={link.href} aria-current={link.match(page.url.pathname) ? 'page' : undefined}>
 							{link.label}
 						</a>
 					</li>
@@ -35,21 +32,24 @@
 
 <style>
 	header {
-		background: var(--paper);
-		box-shadow: 0 var(--px) 0 0 var(--ink);
 		position: sticky;
 		top: 0;
 		z-index: 10;
+		background: color-mix(in srgb, var(--paper) 82%, transparent);
+		backdrop-filter: blur(10px) saturate(1.2);
+		-webkit-backdrop-filter: blur(10px) saturate(1.2);
+		box-shadow: 0 2px 0 0 var(--ink);
+		view-transition-name: site-header;
 	}
 
 	.bar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 16px;
-		min-height: 68px;
+		gap: 12px 16px;
+		min-height: 64px;
 		flex-wrap: wrap;
-		padding-block: 10px;
+		padding-block: 8px;
 	}
 
 	.brand {
@@ -57,43 +57,55 @@
 		align-items: center;
 		gap: 10px;
 		font-family: var(--font-display);
-		font-size: 1.3rem;
+		font-size: 1.2rem;
 		text-decoration: none;
 	}
 
 	.brand img {
 		image-rendering: pixelated;
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.brand:hover img {
+		transform: rotate(-8deg) scale(1.08);
 	}
 
 	nav {
 		max-width: 100%;
 		overflow-x: auto;
+		scrollbar-width: none;
 	}
 
 	ul {
 		display: flex;
-		gap: 4px;
+		gap: 2px;
 		margin: 0;
-		padding: var(--px);
+		padding: 4px;
 		list-style: none;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
 	}
 
 	nav a {
 		display: block;
-		padding: 8px 12px;
+		padding: 6px 12px;
 		font-family: var(--font-display);
-		font-size: 0.85rem;
+		font-size: 0.8rem;
 		text-decoration: none;
 		white-space: nowrap;
+		transition:
+			background var(--fast) var(--ease),
+			color var(--fast) var(--ease);
 	}
 
 	nav a:hover {
-		background: var(--paper-2);
+		background: var(--white);
 	}
 
 	nav a[aria-current='page'] {
-		background: var(--grass);
-		box-shadow: var(--outline);
+		background: var(--ink);
+		color: var(--paper);
 	}
 
 	@media (max-width: 560px) {
