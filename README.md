@@ -75,7 +75,7 @@ Everything about the development workflow is in [DEV.md](DEV.md).
     │   └── lib/
     │       ├── components/   generic components
     │       └── minecraft/    Minecraft data layer and components
-    └── static/               fonts, favicon, fallback head
+    └── static/               fonts, fallback head (the logo/favicon is src/lib/assets/logo.svg)
 ```
 
 ## Credits

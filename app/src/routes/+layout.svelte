@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
+	// imported (not in static/) so it is bundled with the build and never served stale from a cache
+	import logo from '$lib/assets/logo.svg';
 	import Header from './Header.svelte';
 	import './layout.css';
 
@@ -16,6 +18,10 @@
 		});
 	});
 </script>
+
+<svelte:head>
+	<link rel="icon" href={logo} type="image/svg+xml" />
+</svelte:head>
 
 <div class="app">
 	<Header />

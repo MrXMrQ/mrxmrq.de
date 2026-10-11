@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import logo from '$lib/assets/logo.svg';
 
 	const links = [
 		{ href: resolve('/'), label: 'Portfolio', match: (p: string) => p === '/' },
@@ -39,7 +40,7 @@
 <header>
 	<div class="wrap bar">
 		<a class="brand" href={resolve('/')}>
-			<img src="/favicon.svg" alt="" width="26" height="26" />
+			<img src={logo} alt="" width="26" height="26" />
 			<span>mrxmrq</span>
 		</a>
 
