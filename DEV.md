@@ -65,12 +65,22 @@ docker compose logs -f
 
 The `/minecraft/` pages are static. Their data comes from the `stats-exporter` container:
 
-- reads every project in `projects.json` from `WORLDS_DIR` (default `/home/server/worlds`, mounted read-only)
+- reads every project in `app/projects.json` from `WORLDS_DIR` (mounted read-only)
 - pings each server (Server List Ping) for the online list
 - caches player heads from mc-heads.net
-- writes JSON every 5 minutes into the `stats-data` volume, which nginx serves under `/data/`
+- writes JSON into the `stats-data` volume, which nginx serves under `/data/`
 
-Minecraft itself only writes stat files on autosave (about every 5 minutes), so values can lag up to ~10 minutes.
+Minecraft itself only writes stat files on autosave (about every 5 minutes), so values can lag a few minutes.
+
+### Settings (`app/.env`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `WORLDS_DIR` | `/home/server/worlds` | folder containing all Minecraft server folders |
+| `STATS_INTERVAL_MINUTES` | `5` | minutes between stat updates |
+| `STATS_HEAD_REFRESH_HOURS` | `24` | hours until player heads are downloaded again |
+
+Changes take effect with `docker compose up -d`.
 
 ### Register a Project
 
@@ -78,48 +88,57 @@ Minecraft itself only writes stat files on autosave (about every 5 minutes), so 
 
    ```json
    {
-   	"slug": "ca14",
-   	"name": "Craft Attack 14",
-   	"short": "CA14",
-   	"description": "Paper 26.3 · Staffel 14",
+   	"slug": "ca1",
+   	"name": "Craft Attack 1",
+   	"short": "CA1",
+   	"description": "Paper 26.3 · Staffel 1",
    	"tone": "grass",
-   	"world": "minecraft-craft-attack-14",
-   	"server": { "host": "craftattack14", "port": 25565, "hostPort": 25569 },
+   	"world": "minecraft-craft-attack-1",
+   	"server": { "host": "craftattack1", "port": 25565, "hostPort": 25569 },
    	"preset": "vanilla",
    	"highlights": ["playtime", "deaths"],
-   	"boards": ["playtime", "diamonds", "deaths", "blocks", "mobkills", "distance"],
    	"active": true
    }
    ```
 
-   - `world`: folder name below `/home/server/worlds`
+   - `world`: folder name below `WORLDS_DIR`
    - `server.host`/`port`: container name and internal port, reachable through the server's Docker network
    - `server.hostPort`: published port, only used by `npm run stats:dev`
-   - `tone`: one of `grass`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `dirt`, `ender`
-   - `boards`: metric ids shown as top-10 leaderboards, `highlights`: totals shown under "Auf einen Blick"
+   - `tone`: `grass`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `dirt` or `ender`
+   - `preset`: `vanilla` (default metrics below) or `none`
+   - `highlights`: totals shown under "Auf einen Blick"
+   - `boards` (optional): leaderboards to show; default `playtime`, `diamonds`, `deaths`, `blocks`, `mobkills`, `distance`
 
 2. Add the server's Docker network to `stats-exporter` in `app/docker-compose.yml` (under `services.stats-exporter.networks` and as `external: true` under `networks`). The network has to exist, so start the Minecraft server once before deploying.
 
 3. Deploy with `docker compose up -d --build`.
 
-### Metrics
+### Track Your Own Stats
 
-Metrics live in `app/stats-exporter/metrics.mjs`. The `vanilla` preset provides `playtime`, `diamonds`, `deaths`, `blocks`, `mobkills`, `distance`, `playerkills`, `jumps`, `damage` and `advancements`. A project can add or override metrics via a `metrics` array in `projects.json`. Example for a modded server (look up the real stat ids in the world's `stats/<uuid>.json` files):
+Add a `track` list to a project. Each entry sums **stat paths**, written like the stats file of a player (`world/players/stats/<uuid>.json`, or `world/stats/` on older versions):
 
 ```json
-"metrics": [
-	{
-		"id": "shiny",
-		"label": "Shinys gefangen",
-		"unit": "",
-		"tone": "gold",
-		"board": { "title": "Glitzerjäger", "subtitle": "Meiste Shinys" },
-		"sources": [{ "stat": "cobblemon:custom", "key": "cobblemon:shinies_captured" }]
-	}
+"track": [
+	{ "label": "Erze abgebaut", "paths": ["mined/*_ore"], "board": "Bergmann" },
+	{ "label": "Nether-Erfolge", "paths": ["advancements/nether/*"] },
+	{ "label": "Gelaufen", "paths": ["custom/walk_one_cm", "custom/sprint_one_cm"], "divide": 100000, "decimals": 1, "unit": "km" }
 ]
 ```
 
-Source types: `key`, `keys` (sum), `suffix` (+ `exclude`), whole category (only `stat`), or `{ "advancements": true }`.
+| Path | Meaning |
+|---|---|
+| `mined/diamond_ore` | one stat (`category/key`) |
+| `mined/*` | whole category |
+| `custom/*_one_cm` | wildcard, all matches are summed |
+| `!custom/fall_one_cm` | subtract matches |
+| `advancements` | completed advancements (recipes excluded) |
+| `advancements/nether/*` | completed advancements matching a pattern |
+
+Without a namespace, categories mean `minecraft:…` and keys match in any namespace. Write `mod:key` to be exact (useful on modded servers).
+
+Optional fields: `id` (default: from label), `divide`, `decimals`, `unit`, `tone` (default: rotates through the palette), `board` (a title string or `{ "title", "subtitle" }`; adds the metric as a leaderboard). An entry with the `id` of a preset metric replaces it.
+
+The `vanilla` preset provides `playtime`, `diamonds`, `deaths`, `blocks`, `mobkills`, `distance`, `playerkills`, `jumps`, `damage` and `advancements` (see `app/stats-exporter/metrics.mjs`).
 
 ### Exporter Logs
 
