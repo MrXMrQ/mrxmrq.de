@@ -79,6 +79,8 @@ Minecraft itself only writes stat files on autosave (about every 5 minutes), so 
 | `WORLDS_DIR` | `/home/server/worlds` | folder containing all Minecraft server folders |
 | `STATS_INTERVAL_MINUTES` | `5` | minutes between stat updates |
 | `STATS_HEAD_REFRESH_HOURS` | `24` | hours until player heads are downloaded again |
+| `STATS_WORLD_DOWNLOADS` | `1` | `0` = build no world zips (existing ones stay) |
+| `STATS_WORLD_DOWNLOAD_HOURS` | `24` | hours until the zip of a running project is rebuilt |
 
 Changes take effect with `docker compose up -d`.
 
@@ -88,8 +90,8 @@ Changes take effect with `docker compose up -d`.
 
 ```json
 "groups": [
-	{ "id": "craft-attack", "name": "Craft Attack", "description": "Die Craft-Attack-Staffeln" },
-	{ "id": "modded", "name": "Modded", "description": "Server mit Mods wie Fabric, Cobblemon oder Create" }
+	{ "id": "craft-attack", "name": "Craft Attack", "description": "Die Craft-Attack-Staffeln", "tone": "grass" },
+	{ "id": "modded", "name": "Modded", "description": "Server mit Mods wie Fabric, Cobblemon oder Create", "tone": "amethyst" }
 ]
 ```
 
@@ -112,7 +114,8 @@ Changes take effect with `docker compose up -d`.
    ```
 
    - `world`: folder name below `WORLDS_DIR`
-   - `group`: id from `groups`; projects without a known group appear under "Weitere"
+   - `group`: id from `groups`; projects without a known group appear under "Weitere" (a group's `tone` colours the grass of its separator)
+   - `download` (optional): `true` offers the world as zip, `downloadNote` adds a hint like required mods
    - `server.host`/`port`: container name and internal port, reachable through the server's Docker network
    - `server.hostPort`: published port, only used by `npm run stats:dev`
    - `tone`: `grass`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `dirt` or `ender`
@@ -162,6 +165,17 @@ The `vanilla` preset provides `playtime`, `diamonds`, `deaths`, `blocks`, `mobki
 A project can be registered as archived right away: if it has no data yet, the exporter reads its world once (without ping) and freezes the result. So keep the world until the exporter has run once after archiving.
 
 A stopped or paused Minecraft server is no problem: the page shows "Server offline" and the last saved stats.
+
+### World Downloads
+
+Projects with `"download": true` get `<slug>-welt.zip` (served as `/data/<slug>/<slug>-welt.zip`), linked on the project card and page. Player data (inventories, positions, stats, advancements), `session.lock` and the DistantHorizons cache are excluded.
+
+- running projects: rebuilt every `STATS_WORLD_DOWNLOAD_HOURS`
+- archived projects: packed once; the zip stays after the world is deleted
+- zips are built after the stats update; large worlds take a few minutes
+- `"download": false` (or removing the field) deletes the zip
+
+`npm run stats:dev` does not build zips (they would be copied into `build/`).
 
 ### Exporter Logs
 
