@@ -53,6 +53,10 @@ services:
     networks:
       - craftattack14-net
 
+    environment:
+      STATS_INTERVAL_MINUTES: ${STATS_INTERVAL_MINUTES:-5}
+      STATS_HEAD_REFRESH_HOURS: ${STATS_HEAD_REFRESH_HOURS:-24}
+
     volumes:
       - ${WORLDS_DIR:-/home/server/worlds}:/worlds:ro
       - stats-data:/out
@@ -71,7 +75,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "process.exit(Date.now() - require('fs').statSync('/out/projects.json').mtimeMs < 900000 ? 0 : 1)"
+          "const m = Number(process.env.STATS_INTERVAL_MINUTES) || 5; process.exit(Date.now() - require('fs').statSync('/out/projects.json').mtimeMs < (3 * m + 1) * 60000 ? 0 : 1)"
         ]
       interval: 60s
       timeout: 5s
