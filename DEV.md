@@ -84,7 +84,16 @@ Changes take effect with `docker compose up -d`.
 
 ### Register a Project
 
-1. Add an entry to `app/projects.json`:
+`app/projects.json` has two lists: `groups` (the sections on `/minecraft/`, in display order) and `projects`.
+
+```json
+"groups": [
+	{ "id": "craft-attack", "name": "Craft Attack", "description": "Die Craft-Attack-Staffeln" },
+	{ "id": "modded", "name": "Modded", "description": "Server mit Mods wie Fabric, Cobblemon oder Create" }
+]
+```
+
+1. Add an entry to `projects`:
 
    ```json
    {
@@ -92,6 +101,7 @@ Changes take effect with `docker compose up -d`.
    	"name": "Craft Attack 1",
    	"short": "CA1",
    	"description": "Paper 26.3 · Staffel 1",
+   	"group": "craft-attack",
    	"tone": "grass",
    	"world": "minecraft-craft-attack-1",
    	"server": { "host": "craftattack1", "port": 25565, "hostPort": 25569 },
@@ -102,6 +112,7 @@ Changes take effect with `docker compose up -d`.
    ```
 
    - `world`: folder name below `WORLDS_DIR`
+   - `group`: id from `groups`; projects without a known group appear under "Weitere"
    - `server.host`/`port`: container name and internal port, reachable through the server's Docker network
    - `server.hostPort`: published port, only used by `npm run stats:dev`
    - `tone`: `grass`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `dirt` or `ender`
@@ -148,7 +159,7 @@ The `vanilla` preset provides `playtime`, `diamonds`, `deaths`, `blocks`, `mobki
 | **Hide** temporarily | set `"active": false`. Pages disappear, data is kept. |
 | **Remove** completely | delete the entry from `projects.json` and its network from `app/docker-compose.yml`. The exporter deletes the project's data and unused heads on its next run. |
 
-Archive **before** deleting a world: an archived project that was never exported has no data.
+A project can be registered as archived right away: if it has no data yet, the exporter reads its world once (without ping) and freezes the result. So keep the world until the exporter has run once after archiving.
 
 A stopped or paused Minecraft server is no problem: the page shows "Server offline" and the last saved stats.
 
