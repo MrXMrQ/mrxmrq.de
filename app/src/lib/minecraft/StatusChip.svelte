@@ -1,16 +1,28 @@
 <script lang="ts">
-	import { timeAgo } from './format';
+	import { fmtDate, timeAgo } from './format';
 
 	let {
 		reachable,
 		count,
 		max,
-		updatedAt
-	}: { reachable?: boolean; count?: number; max?: number; updatedAt?: string } = $props();
+		updatedAt,
+		archived = false
+	}: {
+		reachable?: boolean;
+		count?: number;
+		max?: number;
+		updatedAt?: string;
+		archived?: boolean;
+	} = $props();
 </script>
 
 <span class="status">
-	{#if reachable}
+	{#if archived}
+		<span class="chip" style:--dot="var(--ink-soft)">
+			<span class="dot"></span>
+			Archiviert
+		</span>
+	{:else if reachable}
 		<span class="chip">
 			<span class="dot pulse"></span>
 			Live · {count ?? 0}/{max ?? 0} online
@@ -22,7 +34,9 @@
 		</span>
 	{/if}
 	{#if updatedAt}
-		<span class="updated muted">aktualisiert {timeAgo(updatedAt)}</span>
+		<span class="updated muted">
+			{archived ? `Stand ${fmtDate(updatedAt)}` : `aktualisiert ${timeAgo(updatedAt)}`}
+		</span>
 	{/if}
 </span>
 

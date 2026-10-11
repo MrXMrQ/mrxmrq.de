@@ -12,6 +12,8 @@ export interface ProjectConfig {
 	boards?: string[];
 	/** Extra metrics defined by stat paths, see stats-exporter/metrics.mjs */
 	track?: { id?: string; label: string; paths: string | string[]; board?: unknown }[];
+	/** Frozen: stats are kept, the world is no longer read and the server not pinged. */
+	archived?: boolean;
 	active?: boolean;
 }
 
@@ -22,8 +24,9 @@ export interface ProjectStatus {
 	short: string;
 	description: string;
 	tone: string;
+	archived?: boolean;
 	ok: boolean;
-	updatedAt: string;
+	updatedAt: string | null;
 	players?: number;
 	server?: { reachable: boolean; online: number; max: number };
 }

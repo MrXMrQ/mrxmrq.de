@@ -63,6 +63,7 @@
 		<a class="btn" href={resolve('/minecraft/')}>← Alle Projekte</a>
 		{#if summary}
 			<StatusChip
+				archived={project.archived}
 				reachable={summary.server.reachable}
 				count={summary.server.count}
 				max={summary.server.max}
@@ -89,11 +90,13 @@
 	<section class="wrap section">
 		<div class="section-title"><h2>Auf einen Blick</h2></div>
 		<div class="grid tiles">
-			<StatTile
-				label="Online"
-				value={summary.server.reachable ? `${summary.server.count}/${summary.server.max}` : 'offline'}
-				tone={summary.server.reachable ? 'grass' : 'redstone'}
-			/>
+			{#if !project.archived}
+				<StatTile
+					label="Online"
+					value={summary.server.reachable ? `${summary.server.count}/${summary.server.max}` : 'offline'}
+					tone={summary.server.reachable ? 'grass' : 'redstone'}
+				/>
+			{/if}
 			<StatTile label="Spieler" value={fmtNumber(summary.totals.players)} tone="sky" i={1} />
 			{#each highlights as metric, i (metric.id)}
 				<StatTile
@@ -106,6 +109,7 @@
 		</div>
 	</section>
 
+	{#if !project.archived}
 	<section class="wrap section">
 		<div class="section-title">
 			<h2>Gerade online</h2>
@@ -126,6 +130,7 @@
 			</p>
 		{/if}
 	</section>
+	{/if}
 
 	{#if boards.length}
 		<section class="wrap section">

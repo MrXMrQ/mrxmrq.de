@@ -1,14 +1,17 @@
 <script lang="ts">
 	import PageHero from '$lib/components/PageHero.svelte';
 	import { loadProjects, projectHref } from '$lib/minecraft/api';
-	import { fmtNumber, timeAgo } from '$lib/minecraft/format';
+	import { fmtDate, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import { Live } from '$lib/minecraft/live.svelte';
 	import { registry } from '$lib/minecraft/registry';
+	import type { ProjectConfig } from '$lib/minecraft/types';
 
 	const live = new Live(loadProjects);
 	$effect(() => live.start());
 
 	const status = $derived(new Map((live.data ?? []).map((p) => [p.slug, p])));
+	// Running projects first, archived ones after (marked with a badge)
+	const projects = [...registry.filter((p) => !p.archived), ...registry.filter((p) => p.archived)];
 </script>
 
 <svelte:head>
@@ -22,43 +25,57 @@
 	lead="Alle Minecraft-Server, die hier laufen – mit Bestenlisten und Statistiken zu jedem Spieler."
 />
 
+{#snippet card(project: ProjectConfig, i: number)}
+	{@const s = status.get(project.slug)}
+	<a
+		class="card project reveal"
+		class:archived={project.archived}
+		data-tone={project.tone}
+		href={projectHref(project.slug)}
+		style:--i={i}
+	>
+		<div class="banner">
+			<span class="short mono">{project.short}</span>
+			{#if project.archived}
+				<span class="chip" style:--dot="var(--ink-soft)"><span class="dot"></span>Archiviert</span>
+			{:else if s?.ok}
+				<span class="chip" style:--dot={s.server?.reachable ? 'var(--grass)' : 'var(--redstone)'}>
+					<span class="dot" class:pulse={s.server?.reachable}></span>
+					{s.server?.reachable ? `${s.server.online}/${s.server.max} online` : 'offline'}
+				</span>
+			{/if}
+		</div>
+
+		<div class="body">
+			<h2>{project.name}</h2>
+			<p class="muted">{project.description}</p>
+
+			<dl>
+				<div>
+					<dt>Spieler</dt>
+					<dd class="num">
+						{#if s?.ok}{fmtNumber(s.players ?? 0)}{:else if live.loading}<span class="skeleton bar"></span>{:else}–{/if}
+					</dd>
+				</div>
+				<div>
+					<dt>{project.archived ? 'Stand' : 'Aktualisiert'}</dt>
+					<dd>
+						{#if s?.ok && s.updatedAt}
+							{project.archived ? fmtDate(s.updatedAt) : timeAgo(s.updatedAt)}
+						{:else if live.loading}<span class="skeleton bar"></span>{:else}noch nie{/if}
+					</dd>
+				</div>
+			</dl>
+
+			<span class="go mono">Stats ansehen <span class="arrow">→</span></span>
+		</div>
+	</a>
+{/snippet}
+
 <section class="wrap section">
 	<div class="grid" style:--min="300px">
-		{#each registry as project, i (project.slug)}
-			{@const s = status.get(project.slug)}
-			<a class="card project reveal" data-tone={project.tone} href={projectHref(project.slug)} style:--i={i}>
-				<div class="banner">
-					<span class="short mono">{project.short}</span>
-					{#if s?.ok}
-						<span class="chip live" style:--dot={s.server?.reachable ? 'var(--grass)' : 'var(--redstone)'}>
-							<span class="dot" class:pulse={s.server?.reachable}></span>
-							{s.server?.reachable ? `${s.server.online}/${s.server.max} online` : 'offline'}
-						</span>
-					{/if}
-				</div>
-
-				<div class="body">
-					<h2>{project.name}</h2>
-					<p class="muted">{project.description}</p>
-
-					<dl>
-						<div>
-							<dt>Spieler</dt>
-							<dd class="num">
-								{#if s?.ok}{fmtNumber(s.players ?? 0)}{:else if live.loading}<span class="skeleton bar"></span>{:else}–{/if}
-							</dd>
-						</div>
-						<div>
-							<dt>Aktualisiert</dt>
-							<dd>
-								{#if s?.ok}{timeAgo(s.updatedAt)}{:else if live.loading}<span class="skeleton bar"></span>{:else}noch nie{/if}
-							</dd>
-						</div>
-					</dl>
-
-					<span class="go mono">Stats ansehen <span class="arrow">→</span></span>
-				</div>
-			</a>
+		{#each projects as project, i (project.slug)}
+			{@render card(project, i)}
 		{/each}
 	</div>
 </section>
@@ -131,6 +148,11 @@
 	.bar {
 		width: 60px;
 		height: 1em;
+	}
+
+	/* Archived: muted banner */
+	.archived .banner {
+		background-color: color-mix(in srgb, var(--tone) 35%, var(--paper-2));
 	}
 
 	.go {

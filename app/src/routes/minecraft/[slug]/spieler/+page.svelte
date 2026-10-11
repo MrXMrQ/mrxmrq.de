@@ -141,10 +141,14 @@
 				<p class="eyebrow mono">{project.short} · Spieler</p>
 				<h1>{player.name}</h1>
 				<div class="chips">
-					<span class="chip" style:--dot={isOnline ? 'var(--grass)' : 'var(--redstone)'}>
-						<span class="dot" class:pulse={isOnline}></span>
-						{isOnline ? 'Online' : 'Offline'}
-					</span>
+					{#if project.archived}
+						<span class="chip" style:--dot="var(--ink-soft)"><span class="dot"></span>Archiviert</span>
+					{:else}
+						<span class="chip" style:--dot={isOnline ? 'var(--grass)' : 'var(--redstone)'}>
+							<span class="dot" class:pulse={isOnline}></span>
+							{isOnline ? 'Online' : 'Offline'}
+						</span>
+					{/if}
 					<span class="chip">zuletzt aktiv {timeAgo(player.lastSeen)}</span>
 				</div>
 			</div>
