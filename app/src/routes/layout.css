@@ -1,4 +1,274 @@
+@import '@fontsource-variable/bricolage-grotesque';
+
+@font-face {
+	font-family: 'Monocraft';
+	src: url('/fonts/Monocraft.ttf') format('truetype');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	/* Palette */
+	--paper: #fff6e0;
+	--paper-2: #f6e8c6;
+	--ink: #16120f;
+	--ink-soft: #5b5047;
+	--white: #fff;
+	--grass: #6fdc5a;
+	--diamond: #4be3d6;
+	--gold: #ffd23f;
+	--redstone: #ff6452;
+	--lava: #ff9a2e;
+	--sky: #8ccdff;
+	--amethyst: #c88ae6;
+	--pink: #f0b6e4;
+	--dirt: #8a5a3b;
+	--ender: #2d1c36;
+
+	/* Pixel geometry */
+	--px: 4px;
+	--outline:
+		0 calc(var(--px) * -1) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink),
+		calc(var(--px) * -1) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
+	--drop: calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--ink);
+
+	/* Layout */
+	--wrap: 1180px;
+	--gutter: clamp(16px, 4vw, 40px);
+	--space-block: clamp(40px, 7vw, 88px);
+	--gap: 24px;
+
+	/* Type */
+	--font-body: 'Bricolage Grotesque Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-display: 'Monocraft', ui-monospace, 'Courier New', monospace;
+
+	--bg: var(--paper);
+	--fg: var(--ink);
+
+	color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
 body {
 	margin: 0;
-	font-family: system-ui, sans-serif;
+	min-height: 100vh;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--font-body);
+	font-size: 1rem;
+	line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+h4 {
+	font-family: var(--font-display);
+	font-weight: 400;
+	line-height: 1.15;
+	margin: 0 0 0.5em;
+	letter-spacing: -0.01em;
+}
+
+h1 {
+	font-size: clamp(2rem, 6vw, 3.5rem);
+}
+
+h2 {
+	font-size: clamp(1.4rem, 3.5vw, 2rem);
+}
+
+h3 {
+	font-size: 1.15rem;
+}
+
+p {
+	margin: 0 0 1em;
+}
+
+a {
+	color: inherit;
+}
+
+img {
+	max-width: 100%;
+}
+
+button,
+input,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 3px solid var(--ink);
+	outline-offset: 3px;
+}
+
+/* ---------- Utilities ---------- */
+
+.wrap {
+	width: 100%;
+	max-width: var(--wrap);
+	margin: 0 auto;
+	padding-inline: var(--gutter);
+}
+
+.section {
+	padding-block: var(--space-block) 0;
+}
+
+.section-title {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin-bottom: 20px;
+}
+
+.section-title h2 {
+	margin: 0;
+}
+
+.section-title small {
+	color: var(--ink-soft);
+}
+
+.mono {
+	font-family: var(--font-display);
+}
+
+.muted {
+	color: var(--ink-soft);
+}
+
+.num {
+	font-family: var(--font-display);
+	font-variant-numeric: tabular-nums;
+}
+
+[data-tone] {
+	--fg: var(--ink);
+}
+[data-tone='paper'] { --bg: var(--paper); }
+[data-tone='white'] { --bg: var(--white); }
+[data-tone='grass'] { --bg: var(--grass); }
+[data-tone='diamond'] { --bg: var(--diamond); }
+[data-tone='gold'] { --bg: var(--gold); }
+[data-tone='redstone'] { --bg: var(--redstone); }
+[data-tone='lava'] { --bg: var(--lava); }
+[data-tone='sky'] { --bg: var(--sky); }
+[data-tone='amethyst'] { --bg: var(--amethyst); }
+[data-tone='pink'] { --bg: var(--pink); }
+[data-tone='dirt'] { --bg: var(--dirt); --fg: var(--paper); }
+[data-tone='ender'] { --bg: var(--ender); --fg: var(--paper); }
+[data-tone='ink'] { --bg: var(--ink); --fg: var(--paper); }
+
+/* Pixel card: notched outline + hard drop shadow */
+.card {
+	position: relative;
+	background: var(--bg, var(--white));
+	color: var(--fg, var(--ink));
+	box-shadow: var(--outline), var(--drop);
+	padding: 20px;
+	margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
+}
+
+a.card {
+	display: block;
+	text-decoration: none;
+	transition: transform 0.12s steps(2);
+}
+
+a.card:hover {
+	transform: translate(-2px, -3px);
+}
+
+a.card:active {
+	transform: translate(var(--px), var(--px));
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 10px;
+	background: var(--bg, var(--white));
+	color: var(--fg, var(--ink));
+	box-shadow: var(--outline);
+	margin: var(--px);
+	font-size: 0.875rem;
+	line-height: 1.4;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.chip .dot {
+	width: 10px;
+	height: 10px;
+	background: var(--dot, var(--grass));
+	box-shadow: 0 0 0 2px var(--ink);
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 16px;
+	border: 0;
+	background: var(--bg, var(--white));
+	color: var(--fg, var(--ink));
+	box-shadow: var(--outline), var(--px) var(--px) 0 0 var(--ink);
+	margin: var(--px) calc(var(--px) * 2) calc(var(--px) * 2) var(--px);
+	font-family: var(--font-display);
+	font-size: 0.9rem;
+	text-decoration: none;
+	cursor: pointer;
+	transition: transform 0.12s steps(2);
+}
+
+.btn:hover {
+	transform: translate(-2px, -3px);
+}
+
+.btn:active,
+.btn[aria-pressed='true'],
+.btn[aria-selected='true'] {
+	transform: translate(var(--px), var(--px));
+	box-shadow: var(--outline);
+}
+
+.grid {
+	display: grid;
+	gap: var(--gap);
+	grid-template-columns: repeat(auto-fill, minmax(min(var(--min, 300px), 100%), 1fr));
+}
+
+.visually-hidden {
+	border: 0;
+	clip: rect(0 0 0 0);
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	padding: 0;
+	position: absolute;
+	width: 1px;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		transition: none !important;
+	}
 }
