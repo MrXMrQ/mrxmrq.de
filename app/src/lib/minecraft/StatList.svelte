@@ -22,67 +22,61 @@
 	{#if rows.length > 25}
 		<label>
 			<span class="visually-hidden">Filtern</span>
-			<input class="mc-input" type="search" placeholder="Filtern …" bind:value={query} />
+			<input class="input" type="search" placeholder="Filtern …" bind:value={query} />
 		</label>
 	{/if}
 
 	{#if filtered.length}
-		<ul class="mc-inset">
+		<ul>
 			{#each filtered.slice(0, limit) as row, i (row.key)}
 				<li style:--i={Math.min(i, 12)}>
-					<div class="line mc-text">
+					<div class="line">
 						<span class="label">{row.label}</span>
-						<span class="value">{row.display}</span>
+						<span class="value num">{row.display}</span>
 					</div>
 					<span class="xp"><span class="fill" style:width="{(row.value / max) * 100}%"></span></span>
 				</li>
 			{/each}
 		</ul>
 		{#if filtered.length > limit}
-			<button class="mc-button more" onclick={() => pages++}>
+			<button class="btn more" onclick={() => pages++}>
 				Mehr anzeigen ({filtered.length - limit})
 			</button>
 		{/if}
 	{:else}
-		<p class="empty">Keine Einträge.</p>
+		<p class="muted">Keine Einträge.</p>
 	{/if}
 </div>
 
 <style>
-	label .mc-input {
+	label .input {
 		margin-bottom: 12px;
 	}
 
 	ul {
 		list-style: none;
 		margin: 0;
-		padding: 6px;
+		padding: 0;
 		display: grid;
 		gap: 2px;
 	}
 
 	li {
-		padding: 7px 8px 8px;
+		padding: 7px 8px 9px;
 		animation: rise var(--slow) var(--ease) both;
 		animation-delay: calc(var(--i) * 25ms);
 		transition: background var(--fast) var(--ease);
 	}
 
-	li:nth-child(even) {
-		background: rgb(255 255 255 / 0.04);
-	}
-
 	li:hover {
-		background: rgb(255 255 255 / 0.14);
+		background: var(--paper);
 	}
 
 	.line {
 		display: flex;
 		justify-content: space-between;
 		gap: 14px;
-		font-family: var(--font-display);
-		font-size: 0.78rem;
-		line-height: 1.4;
+		font-size: 0.9rem;
 	}
 
 	.label {
@@ -92,17 +86,17 @@
 
 	.value {
 		white-space: nowrap;
-		color: color-mix(in srgb, var(--tone) 55%, #fff);
+		font-size: 0.82rem;
 	}
 
-	/* XP-bar: black frame, dark trough, notches every 10% */
+	/* XP-bar: pixel trough with notches every 10% */
 	.xp {
 		position: relative;
 		display: block;
-		height: 7px;
-		margin-top: 5px;
-		background: #1a1a1a;
-		box-shadow: 0 0 0 1px #000;
+		height: 8px;
+		margin: 6px 2px 0;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
 	}
 
 	.xp::after {
@@ -111,8 +105,8 @@
 		inset: 0;
 		background: repeating-linear-gradient(
 			90deg,
-			transparent 0 calc(10% - 1px),
-			rgb(0 0 0 / 0.55) calc(10% - 1px) 10%
+			transparent 0 calc(10% - 2px),
+			color-mix(in srgb, var(--ink) 18%, transparent) calc(10% - 2px) 10%
 		);
 		pointer-events: none;
 	}
@@ -124,8 +118,8 @@
 		background: linear-gradient(
 			to bottom,
 			color-mix(in srgb, var(--tone) 55%, #fff) 0 2px,
-			var(--tone) 2px 5px,
-			color-mix(in srgb, var(--tone) 70%, #000) 5px
+			var(--tone) 2px 6px,
+			color-mix(in srgb, var(--tone) 72%, #000) 6px
 		);
 		transform-origin: left;
 		animation: grow var(--slow) var(--ease) both;
@@ -133,12 +127,7 @@
 	}
 
 	.more {
-		margin-top: 12px;
-	}
-
-	.empty {
-		margin: 0;
-		color: var(--mc-text, var(--ink-soft));
+		margin-top: 14px;
 	}
 
 	@keyframes grow {

@@ -183,7 +183,6 @@
 			<div class="tabs" role="tablist" aria-label="Kategorien">
 				{#each tabs as tab (tab.id)}
 					<button
-						class="mc-button"
 						role="tab"
 						aria-selected={currentTab?.id === tab.id}
 						onclick={() => (activeTab = tab.id)}
@@ -193,7 +192,7 @@
 				{/each}
 			</div>
 
-			<div class="mc-panel panel" role="tabpanel">
+			<div class="card panel" role="tabpanel">
 				{#key currentTab?.id}
 					{#if currentTab?.id === 'minecraft:custom'}
 						<div class="grid" style:--min="280px">
@@ -223,15 +222,17 @@
 						<div class="grid adv-grid" style:--min="240px">
 							{#each doneAdvancements as adv, i (adv.id)}
 								<div class="toast reveal" style:--i={Math.min(i, 12)}>
+									<span class="frame" aria-hidden="true"></span>
 									<span class="group">{advGroup(adv.id)}</span>
-									<strong class="mc-text">{advName(adv.id)}</strong>
+									<strong>{advName(adv.id)}</strong>
 									{#if adv.date}<span class="date">{fmtDate(adv.date)}</span>{/if}
 								</div>
 							{/each}
 							{#each openAdvancements as adv (adv.id)}
 								<div class="toast open">
+									<span class="frame" aria-hidden="true"></span>
 									<span class="group">{advGroup(adv.id)} · in Arbeit</span>
-									<strong class="mc-text">{advName(adv.id)}</strong>
+									<strong>{advName(adv.id)}</strong>
 								</div>
 							{/each}
 						</div>
@@ -347,15 +348,42 @@
 		font-size: clamp(1.4rem, 3vw, 2rem);
 	}
 
+	/* Segmented tab control, same look as the main navigation */
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-		margin: 2px 2px 16px;
+		gap: 2px;
+		padding: 4px;
+		margin: 2px 2px 18px;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
+		width: fit-content;
+		max-width: calc(100% - 4px);
+	}
+
+	.tabs button {
+		border: 0;
+		background: none;
+		padding: 7px 12px;
+		font-family: var(--font-display);
+		font-size: 0.78rem;
+		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			color var(--fast) var(--ease);
+	}
+
+	.tabs button:hover {
+		background: var(--white);
+	}
+
+	.tabs button[aria-selected='true'] {
+		background: var(--ink);
+		color: var(--paper);
 	}
 
 	.panel {
-		padding: clamp(16px, 3vw, 26px);
+		padding: clamp(16px, 3vw, 28px);
 	}
 
 	.panel h3 {
@@ -363,8 +391,6 @@
 		align-items: center;
 		gap: 8px;
 		margin-bottom: 10px;
-		font-size: 0.95rem;
-		color: var(--mc-text);
 	}
 
 	.panel h3 .swatch {
@@ -373,55 +399,72 @@
 	}
 
 	.adv-summary {
-		margin-bottom: 14px;
+		margin-bottom: 16px;
+		color: var(--ink-soft);
+	}
+
+	.adv-summary strong {
 		font-family: var(--font-display);
-		font-size: 0.85rem;
+		font-weight: 400;
+		color: var(--ink);
 	}
 
 	.adv-grid {
-		--gap: 10px;
+		--gap: 12px;
 	}
 
-	/* Advancement toast */
+	/* Advancement toast: pixel frame + category + name */
 	.toast {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
+		display: grid;
+		grid-template-columns: auto 1fr;
+		column-gap: 12px;
+		align-items: center;
 		padding: 10px 12px;
-		background: #212121;
-		box-shadow:
-			0 0 0 2px #000,
-			inset 0 0 0 2px #5a5a5a;
+		background: var(--white);
+		box-shadow: var(--outline-thin);
 		margin: 2px;
-		font-family: var(--font-display);
+	}
+
+	.frame {
+		grid-row: span 3;
+		width: 26px;
+		height: 26px;
+		background:
+			linear-gradient(var(--gold) 0 0) center / 10px 10px no-repeat,
+			var(--paper-2);
+		box-shadow:
+			var(--outline-thin),
+			inset 0 0 0 3px color-mix(in srgb, var(--gold) 55%, var(--paper-2));
+		margin: 2px;
 	}
 
 	.toast .group {
+		font-family: var(--font-display);
 		font-size: 0.68rem;
-		color: #ffff55;
-		text-shadow: 1px 1px 0 #3f3f15;
+		color: color-mix(in srgb, var(--gold) 45%, var(--ink));
 	}
 
 	.toast strong {
-		font-weight: 400;
-		font-size: 0.85rem;
+		font-size: 0.92rem;
+		line-height: 1.3;
 	}
 
 	.toast .date {
-		font-size: 0.68rem;
-		color: #aaa;
+		font-size: 0.75rem;
+		color: var(--ink-soft);
 	}
 
 	.toast.open {
-		background: #3a3a3a;
+		background: var(--paper);
+		color: var(--ink-soft);
+	}
+
+	.toast.open .frame {
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
 	}
 
 	.toast.open .group {
-		color: #aaa;
-		text-shadow: none;
-	}
-
-	.toast.open strong {
-		color: #ccc;
+		color: var(--ink-soft);
 	}
 </style>
