@@ -39,6 +39,31 @@ services:
       retries: 3
       start_period: 5s
 
+  # One-shot: makes the stats volume writable for the exporter's non-root user,
+  # no matter which container created the volume first
+  stats-init:
+    build:
+      context: .
+      dockerfile: stats-exporter/Dockerfile
+
+    user: "0"
+    command: ["chown", "-R", "node:node", "/out"]
+
+    restart: "no"
+    network_mode: none
+    read_only: true
+
+    volumes:
+      - stats-data:/out
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+
   # Reads Minecraft world stats and writes JSON for /data/ (see projects.json)
   stats-exporter:
     build:
@@ -48,6 +73,10 @@ services:
     container_name: ${WEB_CONTAINER_NAME}-stats
 
     restart: unless-stopped
+
+    depends_on:
+      stats-init:
+        condition: service_completed_successfully
 
     # One network per Minecraft server so the exporter can ping it
     networks:
