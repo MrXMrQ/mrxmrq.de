@@ -5,6 +5,7 @@
 	import BoardCard from '$lib/minecraft/BoardCard.svelte';
 	import { fmtMetric, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import { Live } from '$lib/minecraft/live.svelte';
+	import { getGroup } from '$lib/minecraft/registry';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import Skeleton from '$lib/minecraft/Skeleton.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
@@ -58,7 +59,11 @@
 	<meta name="description" content="Bestenlisten und Spieler-Statistiken von {project.name}" />
 </svelte:head>
 
-<PageHero eyebrow="Minecraft · {project.short}" title={project.name} lead={project.description}>
+<PageHero
+	eyebrow="Minecraft · {getGroup(project.group)?.name ?? project.short}"
+	title={project.name}
+	lead={project.description}
+>
 	<div class="hero-meta">
 		<a class="btn" href={resolve('/minecraft/')}>← Alle Projekte</a>
 		{#if summary}

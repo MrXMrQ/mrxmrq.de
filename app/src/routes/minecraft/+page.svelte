@@ -3,15 +3,15 @@
 	import { loadProjects, projectHref } from '$lib/minecraft/api';
 	import { fmtDate, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import { Live } from '$lib/minecraft/live.svelte';
-	import { registry } from '$lib/minecraft/registry';
+	import { groupedProjects } from '$lib/minecraft/registry';
 	import type { ProjectConfig } from '$lib/minecraft/types';
 
 	const live = new Live(loadProjects);
 	$effect(() => live.start());
 
 	const status = $derived(new Map((live.data ?? []).map((p) => [p.slug, p])));
-	// Running projects first, archived ones after (marked with a badge)
-	const projects = [...registry.filter((p) => !p.archived), ...registry.filter((p) => p.archived)];
+	// Grouped by category; running projects first, archived ones after (with a badge)
+	const sections = groupedProjects();
 </script>
 
 <svelte:head>
@@ -72,13 +72,19 @@
 	</a>
 {/snippet}
 
-<section class="wrap section">
-	<div class="grid" style:--min="300px">
-		{#each projects as project, i (project.slug)}
-			{@render card(project, i)}
-		{/each}
-	</div>
-</section>
+{#each sections as { group, projects } (group.id)}
+	<section class="wrap section">
+		<div class="section-title group-title">
+			<h2>{group.name}</h2>
+			{#if group.description}<small>{group.description}</small>{/if}
+		</div>
+		<div class="grid" style:--min="300px">
+			{#each projects as project, i (project.slug)}
+				{@render card(project, i)}
+			{/each}
+		</div>
+	</section>
+{/each}
 
 <style>
 	.project {
@@ -148,6 +154,17 @@
 	.bar {
 		width: 60px;
 		height: 1em;
+	}
+
+	/* Separator line next to each group title */
+	.group-title::after {
+		content: '';
+		flex: 1;
+		min-width: 40px;
+		height: 2px;
+		align-self: center;
+		background: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 12px);
+		opacity: 0.35;
 	}
 
 	/* Archived: muted banner */

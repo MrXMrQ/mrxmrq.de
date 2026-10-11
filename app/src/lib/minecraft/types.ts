@@ -1,4 +1,11 @@
-/** Entry of projects.json (build-time registry). */
+/** Category on the project page, from `groups` in projects.json. */
+export interface ProjectGroup {
+	id: string;
+	name: string;
+	description?: string;
+}
+
+/** Entry of `projects` in projects.json (build-time registry). */
 export interface ProjectConfig {
 	slug: string;
 	name: string;
@@ -6,6 +13,8 @@ export interface ProjectConfig {
 	description: string;
 	tone: string;
 	world: string;
+	/** id of a ProjectGroup */
+	group?: string;
 	server?: { host: string; port?: number; hostPort?: number };
 	preset?: string;
 	highlights?: string[];

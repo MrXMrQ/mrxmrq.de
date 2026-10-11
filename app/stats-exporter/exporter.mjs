@@ -214,7 +214,8 @@ async function cleanup(listedSlugs, uuids) {
 
 async function run() {
 	const started = Date.now();
-	const all = await readJson(PROJECTS_FILE);
+	const registry = await readJson(PROJECTS_FILE);
+	const all = Array.isArray(registry) ? registry : (registry.projects ?? []);
 	const projects = all.filter((p) => p.active !== false);
 	const index = [];
 	const uuids = new Set();
@@ -226,6 +227,7 @@ async function run() {
 			short: project.short,
 			description: project.description,
 			tone: project.tone,
+			group: project.group ?? null,
 			archived: project.archived === true
 		};
 		let previous = await readJson(join(OUT_DIR, project.slug, 'summary.json'), null);
