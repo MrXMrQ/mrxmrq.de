@@ -3,7 +3,7 @@
 		"slug": "ca14",
 		"name": "Craft Attack 14",
 		"short": "CA14",
-		"description": "Vanilla 26.3 · Staffel 14",
+		"description": "Paper 26.3 · Staffel 14",
 		"tone": "grass",
 		"world": "minecraft-craft-attack-14",
 		"server": { "host": "craftattack14", "port": 25565, "hostPort": 25569 },
