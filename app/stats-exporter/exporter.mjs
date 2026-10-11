@@ -171,8 +171,9 @@ async function exportProject(project) {
 	}
 
 	players.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+	const round = (value, decimals = 0) => Math.round(value * 10 ** decimals) / 10 ** decimals;
 	const totals = Object.fromEntries(
-		metrics.map((m) => [m.id, players.reduce((sum, p) => sum + p.values[m.id], 0)])
+		metrics.map((m) => [m.id, round(players.reduce((sum, p) => sum + p.values[m.id], 0), m.decimals)])
 	);
 
 	const summary = {
