@@ -30,7 +30,7 @@
 			"world": "minecraft-fabric",
 			"preset": "vanilla",
 			"highlights": ["playtime", "deaths"],
-			"download": true,
+			"download": false,
 			"downloadNote": "Fabric 1.21.10 · benötigt die Mods des Servers",
 			"archived": true
 		},
