@@ -6,7 +6,7 @@
 		"description": "Vanilla 26.3 · Staffel 14",
 		"tone": "grass",
 		"world": "minecraft-craft-attack-14",
-		"server": { "host": "craftattack14", "port": 25565 },
+		"server": { "host": "craftattack14", "port": 25565, "hostPort": 25569 },
 		"preset": "vanilla",
 		"highlights": ["playtime", "deaths"],
 		"boards": ["playtime", "diamonds", "deaths", "blocks", "mobkills", "distance"],

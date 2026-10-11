@@ -7,11 +7,13 @@
 //   PROJECTS_FILE  project registry                             (default ../projects.json)
 //   INTERVAL_SEC   seconds between runs                         (default 300)
 //   ONCE=1         run once and exit
+//   PING_VIA_HOST=1  ping localhost:<server.hostPort> instead of the container (local dev)
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { computeMetric, publicMetric, resolveMetrics } from './metrics.mjs';
+import { ping } from './slp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORLDS_DIR = process.env.WORLDS_DIR ?? '/worlds';
@@ -19,6 +21,9 @@ const OUT_DIR = resolve(process.env.OUT_DIR ?? '/out');
 const PROJECTS_FILE = process.env.PROJECTS_FILE ?? join(here, '..', 'projects.json');
 const INTERVAL_SEC = Number(process.env.INTERVAL_SEC ?? 300);
 const ONCE = process.env.ONCE === '1';
+const PING_VIA_HOST = process.env.PING_VIA_HOST === '1';
+const HEAD_URL = (uuid) => `https://mc-heads.net/avatar/${uuid}/64`;
+const HEAD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const UUID_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
 
@@ -91,8 +96,34 @@ function parseAdvancements(raw) {
 	return list.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 }
 
-async function serverStatus(_project) {
-	return { reachable: false, online: [], max: 0 };
+function serverStatus({ server }) {
+	if (!server?.host) return { reachable: false, online: [], count: 0, max: 0 };
+	return PING_VIA_HOST && server.hostPort
+		? ping('127.0.0.1', server.hostPort)
+		: ping(server.host, server.port ?? 25565);
+}
+
+/** Caches player heads under heads/<uuid>.png so visitors never hit third parties. */
+async function cacheHeads(uuids) {
+	let fetched = 0;
+	for (const uuid of uuids) {
+		const path = join(OUT_DIR, 'heads', `${uuid}.png`);
+		const info = await stat(path).catch(() => null);
+		if (info && Date.now() - info.mtimeMs < HEAD_MAX_AGE_MS) continue;
+		try {
+			const res = await fetch(HEAD_URL(uuid), { signal: AbortSignal.timeout(5000) });
+			if (!res.ok || !res.headers.get('content-type')?.startsWith('image/png')) {
+				throw new Error(`HTTP ${res.status}`);
+			}
+			await mkdir(dirname(path), { recursive: true });
+			await writeFile(`${path}.tmp`, Buffer.from(await res.arrayBuffer()));
+			await rename(`${path}.tmp`, path);
+			fetched++;
+		} catch (err) {
+			log(`head ${uuid} not updated:`, err.message);
+		}
+	}
+	if (fetched) log(`cached ${fetched} heads`);
 }
 
 async function exportProject(project) {
@@ -158,6 +189,7 @@ async function run() {
 	const started = Date.now();
 	const projects = (await readJson(PROJECTS_FILE)).filter((p) => p.active !== false);
 	const index = [];
+	const uuids = new Set();
 
 	for (const project of projects) {
 		const entry = {
@@ -169,6 +201,7 @@ async function run() {
 		};
 		try {
 			const summary = await exportProject(project);
+			for (const p of summary.players) uuids.add(p.uuid);
 			index.push({
 				...entry,
 				ok: true,
@@ -176,11 +209,11 @@ async function run() {
 				players: summary.players.length,
 				server: {
 					reachable: summary.server.reachable,
-					online: summary.server.online.length,
+					online: summary.server.count,
 					max: summary.server.max
 				}
 			});
-			log(`[${project.slug}] ${summary.players.length} players, online: ${summary.server.online.length}`);
+			log(`[${project.slug}] ${summary.players.length} players, online: ${summary.server.count}`);
 		} catch (err) {
 			index.push({ ...entry, ok: false, updatedAt: new Date().toISOString() });
 			log(`[${project.slug}] export failed:`, err.message);
@@ -188,6 +221,7 @@ async function run() {
 	}
 
 	await writeJson(join(OUT_DIR, 'projects.json'), index);
+	await cacheHeads(uuids);
 	log(`run finished in ${Date.now() - started} ms`);
 }
 
