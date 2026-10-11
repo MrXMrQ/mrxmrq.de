@@ -10,7 +10,7 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 
 The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page has key figures, the players currently online, top-10 leaderboards and a sortable table of all players. Each player has a page with all of their stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.
 
-The site is public and read-only. There are no accounts, no logins and no cookies.
+The site has a light and a dark theme (follows the system, switchable in the header). It is public and read-only: no accounts, no logins, no cookies (the theme choice is kept in the browser's local storage).
 
 ## How It Works
 

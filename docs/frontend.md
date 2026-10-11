@@ -33,6 +33,10 @@ Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm 
 | `--paper`, `--paper-2`, `--shade` | background, secondary background, warm shadow |
 | `--ink`, `--ink-soft`, `--white` | text, secondary text, card background |
 | `--grass` `--diamond` `--gold` `--redstone` `--lava` `--sky` `--amethyst` `--pink` `--dirt` `--ender` | accent colours ("tones") |
+| `--line` | outlines, borders, separator lines |
+| `--hard` | hard offset shadows (buttons, hovered cards) |
+| `--on-tone` | text on tone-coloured backgrounds (always dark) |
+| `--dots` | hero dot grid |
 | `--px` | pixel unit of outlines (3px) |
 | `--outline`, `--outline-thin` | notched pixel border (box-shadow) |
 | `--shadow`, `--shadow-lift` | resting card shadow, hover shadow |
@@ -40,6 +44,14 @@ Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm 
 | `--wrap`, `--gutter`, `--space-block`, `--gap` | layout |
 | `--font-display` | Monocraft (headings, numbers, labels) |
 | `--font-body` | Bricolage Grotesque (text) |
+
+### Dark Mode
+
+- The dark theme redefines the colour tokens (`--paper`, `--paper-2`, `--shade`, `--ink`, `--ink-soft`, `--white`, `--line`, `--hard`, `--dots`); tones stay the same.
+- Without a choice it follows the system (`prefers-color-scheme`). The sun/moon button in `Header.svelte` sets `data-theme="light|dark"` on `<html>` and stores it in `localStorage` (`theme`).
+- An inline script in `src/app.html` applies the stored theme before the first paint, so there is no flash.
+- In `layout.css` the dark tokens exist twice: inside `@media (prefers-color-scheme: dark)` for `:root:not([data-theme='light'])` and for `:root[data-theme='dark']`. Change both when adjusting dark colours.
+- Rules for new styles: use `--line` (not `--ink`) for borders and outline shadows, `--hard` for offset shadows, `--on-tone` for text on `--tone` backgrounds, `--white` for card backgrounds. Then both themes work automatically.
 
 ### Tones
 
@@ -62,21 +74,9 @@ Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm 
 | `.reveal` | fade-in; stagger with `style:--i={index}` |
 | `.mono`, `.num`, `.muted`, `.visually-hidden` | typography helpers |
 
-### Minecraft GUI Classes
-
-Used for the stats on the player page:
-
-| Class | Look |
-|---|---|
-| `.mc-panel` | light grey inventory panel with bevelled edges |
-| `.mc-inset` | dark slot / statistics list area |
-| `.mc-text` | white text with the hard Minecraft drop shadow |
-| `.mc-button` | Minecraft button; `aria-selected="true"` / `aria-pressed="true"` for the active state |
-| `.mc-input` | black text field with grey border |
-
 ### Motion
 
-- Page changes cross-fade via the View Transitions API (`onNavigate` in `+layout.svelte`); the header keeps its place (`view-transition-name`).
+- Page changes and theme switches cross-fade via the View Transitions API (`onNavigate` in `+layout.svelte`, `toggleTheme` in `Header.svelte`); the header keeps its place (`view-transition-name`).
 - Hover lifts, `.reveal` and growing bars use `--ease`.
 - `prefers-reduced-motion: reduce` disables all animations and transitions.
 
@@ -104,7 +104,7 @@ Used for the stats on the player page:
 | `StatTile` | key figure with tone strip, label, value and hint; long values shrink |
 | `StatusChip` | Live / Server offline / Archiviert + update time |
 | `BoardCard` | top-10 leaderboard of one metric with medal ranks |
-| `StatList` | Minecraft-styled list with XP bars; filter from 25 rows, paginated |
+| `StatList` | stat list with XP-bar style bars; filter from 25 rows, paginated |
 | `DownloadButton` | world download with size; disabled "Welt wird vorbereitet …" state |
 | `Skeleton` | grid of loading placeholders |
 | `src/lib/components/PageHero` | page title block (eyebrow, title, lead, extra content) |
