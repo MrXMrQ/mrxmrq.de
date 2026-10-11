@@ -191,9 +191,28 @@ async function exportProject(project) {
 	return summary;
 }
 
+/**
+ * Removes data of projects that are no longer listed in projects.json (archived and
+ * inactive ones stay) and heads no remaining project uses.
+ */
+async function cleanup(listedSlugs, uuids) {
+	for (const dir of await readdir(OUT_DIR, { withFileTypes: true }).catch(() => [])) {
+		if (!dir.isDirectory() || dir.name === 'heads' || listedSlugs.has(dir.name)) continue;
+		// only touch directories this exporter created
+		if (!(await exists(join(OUT_DIR, dir.name, 'summary.json')))) continue;
+		await rm(join(OUT_DIR, dir.name), { recursive: true, force: true });
+		log(`removed data of unlisted project "${dir.name}"`);
+	}
+	for (const file of await readdir(join(OUT_DIR, 'heads')).catch(() => [])) {
+		const uuid = file.replace(/\.png(\.tmp)?$/, '');
+		if (!uuids.has(uuid)) await rm(join(OUT_DIR, 'heads', file), { force: true });
+	}
+}
+
 async function run() {
 	const started = Date.now();
-	const projects = (await readJson(PROJECTS_FILE)).filter((p) => p.active !== false);
+	const all = await readJson(PROJECTS_FILE);
+	const projects = all.filter((p) => p.active !== false);
 	const index = [];
 	const uuids = new Set();
 
@@ -203,8 +222,25 @@ async function run() {
 			name: project.name,
 			short: project.short,
 			description: project.description,
-			tone: project.tone
+			tone: project.tone,
+			archived: project.archived === true
 		};
+		const previous = await readJson(join(OUT_DIR, project.slug, 'summary.json'), null);
+
+		// Archived: keep the last export frozen, no world access and no ping.
+		if (entry.archived) {
+			for (const p of previous?.players ?? []) uuids.add(p.uuid);
+			index.push({
+				...entry,
+				ok: !!previous,
+				updatedAt: previous?.updatedAt ?? null,
+				players: previous?.players.length ?? 0,
+				server: { reachable: false, online: 0, max: 0 }
+			});
+			if (!previous) log(`[${project.slug}] archived, but no data was ever exported`);
+			continue;
+		}
+
 		try {
 			const summary = await exportProject(project);
 			for (const p of summary.players) uuids.add(p.uuid);
@@ -221,12 +257,14 @@ async function run() {
 			});
 			log(`[${project.slug}] ${summary.players.length} players, online: ${summary.server.count}`);
 		} catch (err) {
+			for (const p of previous?.players ?? []) uuids.add(p.uuid);
 			index.push({ ...entry, ok: false, updatedAt: new Date().toISOString() });
 			log(`[${project.slug}] export failed:`, err.message);
 		}
 	}
 
 	await writeJson(join(OUT_DIR, 'projects.json'), index);
+	await cleanup(new Set(all.map((p) => p.slug)), uuids);
 	await cacheHeads(uuids);
 	log(`run finished in ${Date.now() - started} ms`);
 }
