@@ -1,0 +1,86 @@
+/** Entry of projects.json (build-time registry). */
+export interface ProjectConfig {
+	slug: string;
+	name: string;
+	short: string;
+	description: string;
+	tone: string;
+	world: string;
+	server?: { host: string; port?: number; hostPort?: number };
+	preset?: string;
+	highlights?: string[];
+	boards?: string[];
+	active?: boolean;
+}
+
+/** Entry of /data/projects.json (runtime status written by the exporter). */
+export interface ProjectStatus {
+	slug: string;
+	name: string;
+	short: string;
+	description: string;
+	tone: string;
+	ok: boolean;
+	updatedAt: string;
+	players?: number;
+	server?: { reachable: boolean; online: number; max: number };
+}
+
+export interface MetricDef {
+	id: string;
+	label: string;
+	unit: string;
+	decimals?: number;
+	tone: string;
+	board?: { title: string; subtitle: string };
+}
+
+export interface OnlinePlayer {
+	name: string;
+	uuid: string;
+}
+
+export interface ServerStatus {
+	reachable: boolean;
+	online: OnlinePlayer[];
+	count: number;
+	max: number;
+}
+
+export interface PlayerSummary {
+	uuid: string;
+	name: string;
+	lastSeen: string;
+	values: Record<string, number>;
+}
+
+export interface Summary {
+	slug: string;
+	name: string;
+	updatedAt: string;
+	server: ServerStatus;
+	totals: Record<string, number>;
+	metrics: MetricDef[];
+	boards: string[];
+	highlights: string[];
+	players: PlayerSummary[];
+}
+
+export interface Advancement {
+	id: string;
+	done: boolean;
+	date: string | null;
+}
+
+export interface PlayerDetail extends PlayerSummary {
+	stats: Record<string, Record<string, number>>;
+	advancements: Advancement[];
+}
+
+/** One row of a StatList (e.g. a mined block and how often). */
+export interface StatRow {
+	key: string;
+	label: string;
+	value: number;
+	display: string;
+}
