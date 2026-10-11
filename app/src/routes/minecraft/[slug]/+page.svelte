@@ -292,7 +292,7 @@
 
 	thead th {
 		background: var(--paper-2);
-		box-shadow: inset 0 -2px 0 0 var(--ink);
+		box-shadow: inset 0 -2px 0 0 var(--line);
 	}
 
 	th button {
@@ -331,7 +331,7 @@
 	thead .sticky {
 		background: var(--paper-2);
 		box-shadow:
-			inset 0 -2px 0 0 var(--ink),
+			inset 0 -2px 0 0 var(--line),
 			inset -2px 0 0 0 var(--shade);
 	}
 

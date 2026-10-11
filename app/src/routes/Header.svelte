@@ -1,12 +1,39 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 
 	const links = [
 		{ href: resolve('/'), label: 'Portfolio', match: (p: string) => p === '/' },
 		{ href: resolve('/games/'), label: 'Game Download', match: (p: string) => p.startsWith('/games') },
 		{ href: resolve('/minecraft/'), label: 'Minecraft', match: (p: string) => p.startsWith('/minecraft') }
 	];
+
+	// Theme: the saved choice (set in app.html) or the system preference
+	let dark = $state(false);
+
+	onMount(() => {
+		const saved = document.documentElement.dataset.theme;
+		dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+	});
+
+	function toggleTheme() {
+		const apply = () => {
+			dark = !dark;
+			const theme = dark ? 'dark' : 'light';
+			document.documentElement.dataset.theme = theme;
+			try {
+				localStorage.setItem('theme', theme);
+			} catch {
+				// private mode: theme still applies for this page view
+			}
+		};
+		if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			document.startViewTransition(apply);
+		} else {
+			apply();
+		}
+	}
 </script>
 
 <header>
@@ -27,6 +54,23 @@
 				{/each}
 			</ul>
 		</nav>
+
+		<button
+			class="theme"
+			onclick={toggleTheme}
+			aria-label={dark ? 'Helles Design' : 'Dunkles Design'}
+			title={dark ? 'Helles Design' : 'Dunkles Design'}
+		>
+			<svg viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
+				{#if dark}
+					<!-- pixel sun -->
+					<path fill="currentColor" d="M3 0h2v1H3zM3 7h2v1H3zM0 3h1v2H0zM7 3h1v2H7zM1 1h1v1H1zM6 1h1v1H6zM1 6h1v1H1zM6 6h1v1H6zM2 2h4v4H2z" />
+				{:else}
+					<!-- pixel moon -->
+					<path fill="currentColor" d="M3 0h3v1H3zM2 1h1v1H2zM1 2h1v4H1zM2 6h1v1H2zM3 7h3v1H3zM6 6h1v1H6zM5 5h1v1H5zM4 4h1v1H4zM3 2h1v2H3zM4 1h1v1H4z" />
+				{/if}
+			</svg>
+		</button>
 	</div>
 </header>
 
@@ -38,7 +82,7 @@
 		background: color-mix(in srgb, var(--paper) 82%, transparent);
 		backdrop-filter: blur(10px) saturate(1.2);
 		-webkit-backdrop-filter: blur(10px) saturate(1.2);
-		box-shadow: 0 2px 0 0 var(--ink);
+		box-shadow: 0 2px 0 0 var(--line);
 		view-transition-name: site-header;
 	}
 
@@ -71,6 +115,7 @@
 	}
 
 	nav {
+		margin-left: auto;
 		max-width: 100%;
 		overflow-x: auto;
 		scrollbar-width: none;
@@ -108,8 +153,47 @@
 		color: var(--paper);
 	}
 
+	.theme {
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+		flex: none;
+		border: 0;
+		padding: 0;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+		cursor: pointer;
+		transition:
+			background var(--fast) var(--ease),
+			transform var(--fast) var(--ease);
+	}
+
+	.theme:hover {
+		background: var(--white);
+		transform: rotate(-12deg);
+	}
+
+	/* Phone: logo + theme toggle in the first row, navigation below */
 	@media (max-width: 560px) {
-		.bar {
+		.brand {
+			order: 1;
+		}
+
+		.theme {
+			order: 2;
+			margin-left: auto;
+		}
+
+		nav {
+			order: 3;
+			flex-basis: 100%;
+			margin-left: 0;
+		}
+
+		nav ul {
 			justify-content: center;
 		}
 	}

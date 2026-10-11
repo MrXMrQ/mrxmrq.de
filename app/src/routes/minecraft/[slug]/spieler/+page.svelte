@@ -282,7 +282,7 @@
 		background-color: var(--tone);
 		background-image: radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1.5px, transparent 1.6px);
 		background-size: 10px 10px;
-		box-shadow: 2px 0 0 0 var(--ink);
+		box-shadow: 2px 0 0 0 var(--line);
 	}
 
 	.who {
@@ -319,7 +319,7 @@
 		}
 
 		.avatar {
-			box-shadow: 0 2px 0 0 var(--ink);
+			box-shadow: 0 2px 0 0 var(--line);
 		}
 
 		.who {

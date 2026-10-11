@@ -45,7 +45,7 @@
 	}
 
 	footer {
-		box-shadow: 0 -2px 0 0 var(--ink);
+		box-shadow: 0 -2px 0 0 var(--line);
 		background: var(--paper-2);
 	}
 

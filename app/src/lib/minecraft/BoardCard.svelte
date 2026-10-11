@@ -61,7 +61,7 @@
 		gap: 14px;
 		padding: 16px 18px 14px;
 		background: var(--tone-soft);
-		box-shadow: 0 2px 0 0 var(--ink);
+		box-shadow: 0 2px 0 0 var(--line);
 		margin-bottom: 2px;
 	}
 
@@ -121,7 +121,7 @@
 	.rank[data-rank='1'],
 	.rank[data-rank='2'],
 	.rank[data-rank='3'] {
-		color: var(--ink);
+		color: var(--on-tone);
 		box-shadow: var(--outline-thin);
 		margin: 2px;
 	}

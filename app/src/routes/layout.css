@@ -27,15 +27,23 @@
 	--dirt: #8a5a3b;
 	--ender: #2d1c36;
 
+	/* Text on tone-coloured backgrounds stays dark in both themes */
+	--on-tone: #16120f;
+	/* Hard offset shadows (buttons, hovered cards) and the hero dot grid */
+	--hard: var(--ink);
+	--dots: var(--shade);
+	/* Outlines, borders and separator lines */
+	--line: var(--ink);
+
 	/* Pixel geometry: notched outlines instead of rounded corners */
 	--px: 3px;
 	--outline:
-		0 calc(var(--px) * -1) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink),
-		calc(var(--px) * -1) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
+		0 calc(var(--px) * -1) 0 0 var(--line), 0 var(--px) 0 0 var(--line),
+		calc(var(--px) * -1) 0 0 0 var(--line), var(--px) 0 0 0 var(--line);
 	--outline-thin:
-		0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink);
+		0 -2px 0 0 var(--line), 0 2px 0 0 var(--line), -2px 0 0 0 var(--line), 2px 0 0 0 var(--line);
 	--shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--shade);
-	--shadow-lift: calc(var(--px) * 2 + 2px) calc(var(--px) * 2 + 3px) 0 0 var(--ink);
+	--shadow-lift: calc(var(--px) * 2 + 2px) calc(var(--px) * 2 + 3px) 0 0 var(--hard);
 
 	/* Motion */
 	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -58,6 +66,36 @@
 	color-scheme: light;
 }
 
+/* ---------- Dark theme: follows the system unless the visitor picked a theme ---------- */
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--paper: #15120f;
+		--paper-2: #221d18;
+		--shade: #0b0907;
+		--ink: #f1e8d6;
+		--ink-soft: #a89c8c;
+		--white: #1d1915;
+		--hard: #4d4036;
+		--dots: #2d261f;
+		--line: #6f6255;
+		color-scheme: dark;
+	}
+}
+
+:root[data-theme='dark'] {
+	--paper: #15120f;
+	--paper-2: #221d18;
+	--shade: #0b0907;
+	--ink: #f1e8d6;
+	--ink-soft: #a89c8c;
+	--white: #1d1915;
+	--hard: #4d4036;
+	--dots: #2d261f;
+	--line: #6f6255;
+	color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -74,6 +112,9 @@ body {
 	min-height: 100vh;
 	background: var(--paper);
 	color: var(--ink);
+	transition:
+		background-color var(--fast) var(--ease),
+		color var(--fast) var(--ease);
 	font-family: var(--font-body);
 	font-size: 1rem;
 	line-height: 1.55;
@@ -124,6 +165,7 @@ select {
 
 ::selection {
 	background: var(--gold);
+	color: var(--on-tone);
 }
 
 :focus-visible {
@@ -212,7 +254,7 @@ a.card:hover {
 
 a.card:active {
 	transform: translate(1px, 1px);
-	box-shadow: var(--outline), 0 0 0 0 var(--ink);
+	box-shadow: var(--outline), 0 0 0 0 var(--line);
 }
 
 /* Small coloured pixel square used as an accent/icon */
@@ -256,7 +298,7 @@ a.chip:hover {
 	width: 8px;
 	height: 8px;
 	background: var(--dot, var(--grass));
-	box-shadow: 0 0 0 2px var(--ink);
+	box-shadow: 0 0 0 2px var(--line);
 }
 
 .chip .dot.pulse {
@@ -271,7 +313,7 @@ a.chip:hover {
 	border: 0;
 	background: var(--btn-bg, var(--white));
 	color: var(--ink);
-	box-shadow: var(--outline), 3px 3px 0 0 var(--ink);
+	box-shadow: var(--outline), 3px 3px 0 0 var(--hard);
 	margin: var(--px) calc(var(--px) + 3px) calc(var(--px) + 3px) var(--px);
 	font-family: var(--font-display);
 	font-size: 0.85rem;
@@ -285,16 +327,17 @@ a.chip:hover {
 
 .btn[data-tone] {
 	--btn-bg: var(--tone);
+	color: var(--on-tone);
 }
 
 .btn:hover {
 	transform: translate(-1px, -2px);
-	box-shadow: var(--outline), 4px 5px 0 0 var(--ink);
+	box-shadow: var(--outline), 4px 5px 0 0 var(--hard);
 }
 
 .btn:active {
 	transform: translate(3px, 3px);
-	box-shadow: var(--outline), 0 0 0 0 var(--ink);
+	box-shadow: var(--outline), 0 0 0 0 var(--line);
 }
 
 .input {
@@ -364,7 +407,7 @@ a.chip:hover {
 
 @keyframes pulse {
 	50% {
-		box-shadow: 0 0 0 2px var(--ink), 0 0 0 6px color-mix(in srgb, var(--dot, var(--grass)) 45%, transparent);
+		box-shadow: 0 0 0 2px var(--line), 0 0 0 6px color-mix(in srgb, var(--dot, var(--grass)) 45%, transparent);
 	}
 }
 

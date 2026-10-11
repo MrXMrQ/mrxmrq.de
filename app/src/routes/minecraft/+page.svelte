@@ -157,7 +157,7 @@
 			linear-gradient(-45deg, transparent 75%, color-mix(in srgb, var(--ink) 9%, transparent) 75%);
 		background-size: 16px 16px;
 		background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-		box-shadow: 0 2px 0 0 var(--ink);
+		box-shadow: 0 2px 0 0 var(--line);
 		margin-bottom: 2px;
 	}
 
@@ -223,7 +223,7 @@
 			repeating-linear-gradient(90deg, transparent 0 5px, var(--dirt-2) 5px 7px, transparent 7px 13px, var(--dirt-3) 13px 15px, transparent 15px 22px) 0 9px / 100% 2px no-repeat,
 			repeating-linear-gradient(90deg, var(--dirt-3) 0 2px, transparent 2px 9px, var(--dirt-2) 9px 11px, transparent 11px 17px) 0 13px / 100% 2px no-repeat,
 			linear-gradient(var(--dirt-1) 0 0) 0 4px / 100% 100% no-repeat;
-		box-shadow: 0 0 0 2px var(--ink);
+		box-shadow: 0 0 0 2px var(--line);
 	}
 
 	.block {

@@ -46,7 +46,7 @@
 		position: absolute;
 		inset: 0 0 -40px;
 		z-index: -1;
-		background-image: radial-gradient(var(--shade) 1.5px, transparent 1.6px);
+		background-image: radial-gradient(var(--dots) 1.5px, transparent 1.6px);
 		background-size: 14px 14px;
 		mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
 		-webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
