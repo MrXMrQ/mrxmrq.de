@@ -7,12 +7,15 @@
 //   PROJECTS_FILE  project registry                             (default ../projects.json)
 //   STATS_INTERVAL_MINUTES     minutes between runs                  (default 5)
 //   STATS_HEAD_REFRESH_HOURS   re-download player heads after        (default 24)
+//   STATS_WORLD_DOWNLOADS      0 = never build world zips            (default 1)
+//   STATS_WORLD_DOWNLOAD_HOURS rebuild zips of running projects after (default 24)
 //   ONCE=1                     run once and exit
 //   PING_VIA_HOST=1            ping localhost:<server.hostPort> instead of the container (local dev)
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDownload, downloadInfo, removeDownload } from './downloads.mjs';
 import { computeMetric, publicMetric, resolveBoards, resolveMetrics } from './metrics.mjs';
 import { ping } from './slp.mjs';
 
@@ -25,6 +28,8 @@ const ONCE = process.env.ONCE === '1';
 const PING_VIA_HOST = process.env.PING_VIA_HOST === '1';
 const HEAD_URL = (uuid) => `https://mc-heads.net/avatar/${uuid}/64`;
 const HEAD_MAX_AGE_MS = (Number(process.env.STATS_HEAD_REFRESH_HOURS) || 24) * 60 * 60 * 1000;
+const WORLD_DOWNLOADS = process.env.STATS_WORLD_DOWNLOADS !== '0';
+const DOWNLOAD_MAX_AGE_MS = (Number(process.env.STATS_WORLD_DOWNLOAD_HOURS) || 24) * 60 * 60 * 1000;
 
 const UUID_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
 
@@ -276,17 +281,76 @@ async function run() {
 		}
 	}
 
-	await writeJson(join(OUT_DIR, 'projects.json'), index);
+	await writeDownloadInfo(projects, index);
 	await cleanup(new Set(all.map((p) => p.slug)), uuids);
 	await cacheHeads(uuids);
-	log(`run finished in ${Date.now() - started} ms`);
+	log(`stats finished in ${Date.now() - started} ms`);
+
+	// World zips last: they can take minutes and must not delay the stats.
+	if (await updateDownloads(projects)) await writeDownloadInfo(projects, index);
+}
+
+/** Adds download info to the project index and writes it. */
+async function writeDownloadInfo(projects, index) {
+	for (const entry of index) {
+		const project = projects.find((p) => p.slug === entry.slug);
+		const info = project?.download ? await downloadInfo(OUT_DIR, entry.slug) : null;
+		entry.download = info && { ...info, note: project.downloadNote ?? null };
+	}
+	await writeJson(join(OUT_DIR, 'projects.json'), index);
+}
+
+/** Builds missing/outdated world zips; removes zips of projects without "download". */
+async function updateDownloads(projects) {
+	let changed = false;
+	for (const project of projects) {
+		if (!project.download) {
+			await removeDownload(OUT_DIR, project.slug);
+			continue;
+		}
+		if (!WORLD_DOWNLOADS) continue;
+		const serverDir = join(WORLDS_DIR, project.world);
+		const started = Date.now();
+		try {
+			const built = await buildDownload({
+				slug: project.slug,
+				serverDir,
+				level: await levelName(serverDir),
+				outDir: OUT_DIR,
+				maxAgeMs: DOWNLOAD_MAX_AGE_MS,
+				frozen: project.archived === true
+			});
+			if (built) {
+				const { size } = await downloadInfo(OUT_DIR, project.slug);
+				log(`[${project.slug}] world zip built: ${(size / 1024 ** 2).toFixed(0)} MB in ${((Date.now() - started) / 1000).toFixed(0)} s`);
+				changed = true;
+			}
+		} catch (err) {
+			log(`[${project.slug}] world zip failed:`, err.message);
+		}
+	}
+	return changed;
+}
+
+// Skip a tick while the previous run (e.g. a large world zip) is still busy.
+let busy = false;
+async function tick() {
+	if (busy) return log('previous run still busy, skipping');
+	busy = true;
+	try {
+		await run();
+	} catch (err) {
+		log('run failed:', err);
+	} finally {
+		busy = false;
+	}
 }
 
 process.on('SIGTERM', () => process.exit(0));
 process.on('SIGINT', () => process.exit(0));
 
-await run().catch((err) => log('run failed:', err));
+await tick();
 if (!ONCE) {
 	log(`next runs every ${INTERVAL_MIN} min`);
-	setInterval(() => run().catch((err) => log('run failed:', err)), INTERVAL_MIN * 60 * 1000);
+	setInterval(tick, INTERVAL_MIN * 60 * 1000);
 }

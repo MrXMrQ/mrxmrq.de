@@ -5,7 +5,7 @@ WORKDIR /app
 COPY projects.json ./
 COPY stats-exporter/ ./stats-exporter/
 
-RUN mkdir -p /out && chown node:node /out
+RUN apk add --no-cache zip && mkdir -p /out && chown node:node /out
 
 USER node
 
