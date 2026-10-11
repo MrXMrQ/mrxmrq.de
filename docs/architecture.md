@@ -27,6 +27,7 @@ Two containers, both defined in [`app/docker-compose.yml`](../app/docker-compose
 |---|---|---|
 | `web` | [`app/Dockerfile`](../app/Dockerfile): Node build stage → `nginxinc/nginx-unprivileged` | serves the prerendered site and the `stats-data` volume under `/data/` |
 | `stats-exporter` | [`app/stats-exporter/Dockerfile`](../app/stats-exporter/Dockerfile): `node:24-alpine` + `zip` | reads worlds, pings servers, writes data into `stats-data` |
+| `stats-init` | same image as the exporter | one-shot at start: `chown` of `stats-data` to the exporter user, then exits |
 
 The website never touches the worlds; the exporter never serves anything. They only share the `stats-data` volume (exporter writes, nginx reads).
 
@@ -170,4 +171,6 @@ cd app
 docker compose up -d --build
 ```
 
-Builds both images, recreates changed containers. `web` starts after `stats-exporter` so that the named volume is first created with the exporter's ownership. Every network listed for `stats-exporter` must exist (see [docs/minecraft.md](minecraft.md#troubleshooting)).
+Builds the images and recreates changed containers. Start order: `stats-init` (makes the `stats-data` volume writable for the exporter's non-root user, regardless of which container created it; runs as root with only the `CHOWN` capability, no network, read-only) → `stats-exporter` → `web`. Every network listed for `stats-exporter` must exist (see [docs/minecraft.md](minecraft.md#troubleshooting)).
+
+`app/.dockerignore` keeps `static/data` (local development data) out of the web image; if it ended up there, Docker would copy it into a newly created volume.
