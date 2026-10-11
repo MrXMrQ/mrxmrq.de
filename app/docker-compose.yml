@@ -51,7 +51,7 @@ services:
 
     # One network per Minecraft server so the exporter can ping it
     networks:
-      - craftattack14-net
+      - craftattack1-net
 
     environment:
       STATS_INTERVAL_MINUTES: ${STATS_INTERVAL_MINUTES:-5}
@@ -89,5 +89,5 @@ networks:
   cf-web:
     external: true
 
-  craftattack14-net:
+  craftattack1-net:
     external: true
