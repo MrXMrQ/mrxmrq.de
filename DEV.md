@@ -140,6 +140,18 @@ Optional fields: `id` (default: from label), `divide`, `decimals`, `unit`, `tone
 
 The `vanilla` preset provides `playtime`, `diamonds`, `deaths`, `blocks`, `mobkills`, `distance`, `playerkills`, `jumps`, `damage` and `advancements` (see `app/stats-exporter/metrics.mjs`).
 
+### Archive or Remove a Project
+
+| Goal | Steps |
+|---|---|
+| **Archive** (keep stats, e.g. finished season) | set `"archived": true` in `projects.json`. The last export is frozen: the world is no longer read and the server not pinged. The project stays on `/minecraft/` with an "Archiviert" badge. Afterwards you may delete the world, the server service and its network from `stats-exporter` in `app/docker-compose.yml`. |
+| **Hide** temporarily | set `"active": false`. Pages disappear, data is kept. |
+| **Remove** completely | delete the entry from `projects.json` and its network from `app/docker-compose.yml`. The exporter deletes the project's data and unused heads on its next run. |
+
+Archive **before** deleting a world: an archived project that was never exported has no data.
+
+A stopped or paused Minecraft server is no problem: the page shows "Server offline" and the last saved stats.
+
 ### Exporter Logs
 
 ```bash
