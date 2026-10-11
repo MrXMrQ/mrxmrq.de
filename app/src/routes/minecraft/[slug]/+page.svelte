@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PageHero from '$lib/components/PageHero.svelte';
-	import { loadSummary, playerHref } from '$lib/minecraft/api';
+	import { loadProjects, loadSummary, playerHref } from '$lib/minecraft/api';
 	import BoardCard from '$lib/minecraft/BoardCard.svelte';
-	import { fmtMetric, fmtNumber, timeAgo } from '$lib/minecraft/format';
+	import DownloadButton from '$lib/minecraft/DownloadButton.svelte';
+	import { fmtDate, fmtMetric, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import { Live } from '$lib/minecraft/live.svelte';
 	import { getGroup } from '$lib/minecraft/registry';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
@@ -19,6 +20,11 @@
 	$effect(() => live.start());
 
 	const summary = $derived(live.data);
+
+	// Download info lives in the project index
+	const index = new Live(loadProjects);
+	$effect(() => index.start());
+	const download = $derived(index.data?.find((p) => p.slug === project.slug)?.download);
 	const metricById = $derived(new Map((summary?.metrics ?? []).map((m) => [m.id, m])));
 	const pick = (ids: string[] = []) =>
 		ids.map((id) => metricById.get(id)).filter((m): m is MetricDef => !!m);
@@ -76,6 +82,14 @@
 			/>
 		{/if}
 	</div>
+	{#if download}
+		<div class="download reveal">
+			<DownloadButton {download} />
+			<span class="muted">
+				Stand {fmtDate(download.updatedAt)}{download.note ? ` · ${download.note}` : ''}
+			</span>
+		</div>
+	{/if}
 </PageHero>
 
 {#if !summary}
@@ -222,6 +236,15 @@
 			--gap: 12px;
 			--min: 130px;
 		}
+	}
+
+	.download {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 14px;
+		margin-top: 10px;
+		font-size: 0.82rem;
 	}
 
 	.spacer {

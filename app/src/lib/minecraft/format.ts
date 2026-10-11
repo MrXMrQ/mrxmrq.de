@@ -53,6 +53,16 @@ export function prettyId(id: string): string {
 		.join(' ');
 }
 
+export function fmtBytes(bytes: number): string {
+	const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+	let i = 0;
+	while (bytes >= 1024 && i < units.length - 1) {
+		bytes /= 1024;
+		i++;
+	}
+	return `${fmtNumber(bytes, i >= 3 ? 1 : 0)} ${units[i]}`;
+}
+
 /** Duration from game ticks (20 per second). */
 export function fmtTicks(ticks: number): string {
 	const min = Math.floor(ticks / 20 / 60);

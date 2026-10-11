@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PageHero from '$lib/components/PageHero.svelte';
 	import { loadProjects, projectHref } from '$lib/minecraft/api';
+	import DownloadButton from '$lib/minecraft/DownloadButton.svelte';
 	import { fmtDate, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import { Live } from '$lib/minecraft/live.svelte';
 	import { groupedProjects } from '$lib/minecraft/registry';
@@ -27,11 +28,10 @@
 
 {#snippet card(project: ProjectConfig, i: number)}
 	{@const s = status.get(project.slug)}
-	<a
+	<article
 		class="card project reveal"
 		class:archived={project.archived}
 		data-tone={project.tone}
-		href={projectHref(project.slug)}
 		style:--i={i}
 	>
 		<div class="banner">
@@ -47,7 +47,8 @@
 		</div>
 
 		<div class="body">
-			<h2>{project.name}</h2>
+			<!-- the link covers the whole card; the download button sits above it -->
+			<h2><a class="stretched" href={projectHref(project.slug)}>{project.name}</a></h2>
 			<p class="muted">{project.description}</p>
 
 			<dl>
@@ -67,9 +68,14 @@
 				</div>
 			</dl>
 
-			<span class="go mono">Stats ansehen <span class="arrow">→</span></span>
+			<div class="actions">
+				<span class="go mono" aria-hidden="true">Stats ansehen <span class="arrow">→</span></span>
+				{#if s?.download}
+					<DownloadButton download={s.download} compact label="{project.name}-Welt herunterladen" />
+				{/if}
+			</div>
 		</div>
-	</a>
+	</article>
 {/snippet}
 
 {#each sections as { group, projects } (group.id)}
@@ -92,6 +98,48 @@
 		display: flex;
 		flex-direction: column;
 		padding: 0;
+		transition:
+			transform var(--fast) var(--ease),
+			box-shadow var(--fast) var(--ease);
+	}
+
+	.project:hover {
+		transform: translate(-2px, -3px);
+		box-shadow: var(--outline), var(--shadow-lift);
+	}
+
+	.project:has(.stretched:focus-visible) {
+		outline: 3px solid var(--ink);
+		outline-offset: 6px;
+	}
+
+	.stretched {
+		text-decoration: none;
+	}
+
+	.stretched:focus-visible {
+		outline: none;
+	}
+
+	.stretched::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+	}
+
+	.actions {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-top: auto;
+	}
+
+	.actions :global(.dl) {
+		position: relative;
+		z-index: 2;
+		margin-block: 0;
 	}
 
 	.banner {
@@ -199,7 +247,6 @@
 	}
 
 	.go {
-		margin-top: auto;
 		font-size: 0.82rem;
 	}
 

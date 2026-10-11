@@ -17,6 +17,8 @@ export const loadPlayer = (slug: string, uuid: string) =>
 
 export const headUrl = (uuid: string) => `${DATA}/heads/${uuid}.png`;
 
+export const downloadUrl = (file: string) => `${DATA}/${file}`;
+
 export const HEAD_FALLBACK = '/minecraft/head-fallback.svg';
 
 export const projectHref = (slug: string) => `/minecraft/${slug}/`;

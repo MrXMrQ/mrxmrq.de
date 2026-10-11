@@ -23,6 +23,10 @@ export interface ProjectConfig {
 	boards?: string[];
 	/** Extra metrics defined by stat paths, see stats-exporter/metrics.mjs */
 	track?: { id?: string; label: string; paths: string | string[]; board?: unknown }[];
+	/** Offer the world as zip download (built by the exporter) */
+	download?: boolean;
+	/** Hint shown next to the download, e.g. required mods */
+	downloadNote?: string;
 	/** Frozen: stats are kept, the world is no longer read and the server not pinged. */
 	archived?: boolean;
 	active?: boolean;
@@ -40,6 +44,15 @@ export interface ProjectStatus {
 	updatedAt: string | null;
 	players?: number;
 	server?: { reachable: boolean; online: number; max: number };
+	download?: WorldDownload | null;
+}
+
+export interface WorldDownload {
+	/** path below /data/ */
+	file: string;
+	size: number;
+	updatedAt: string;
+	note: string | null;
 }
 
 export interface MetricDef {

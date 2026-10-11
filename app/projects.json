@@ -16,6 +16,8 @@
 			"server": { "host": "craftattack1", "port": 25565, "hostPort": 25569 },
 			"preset": "vanilla",
 			"highlights": ["playtime", "deaths"],
+			"download": true,
+			"downloadNote": "Paper 26.3 · wird täglich neu gepackt",
 			"active": true
 		},
 		{
@@ -28,6 +30,8 @@
 			"world": "minecraft-fabric",
 			"preset": "vanilla",
 			"highlights": ["playtime", "deaths"],
+			"download": true,
+			"downloadNote": "Fabric 1.21.10 · benötigt die Mods des Servers",
 			"archived": true
 		},
 		{
@@ -46,6 +50,8 @@
 				{ "id": "battles", "label": "Kämpfe gewonnen", "paths": ["custom/cobblemon:battles_won"], "tone": "gold", "board": { "title": "Champion", "subtitle": "Meiste Kämpfe gewonnen" } },
 				{ "id": "dex", "label": "Pokédex-Einträge", "paths": ["custom/cobblemon:dex_entries"], "tone": "sky", "board": { "title": "Forscher", "subtitle": "Meiste Pokédex-Einträge" } }
 			],
+			"download": true,
+			"downloadNote": "Fabric 1.21.1 · benötigt Cobblemon und die Mods des Servers",
 			"archived": true
 		},
 		{
@@ -62,6 +68,8 @@
 			"track": [
 				{ "id": "create", "label": "Create-Teile gebaut", "paths": ["crafted/create:*"], "tone": "lava", "board": { "title": "Ingenieur", "subtitle": "Meiste Create-Teile hergestellt" } }
 			],
+			"download": true,
+			"downloadNote": "NeoForge 1.21.1 · benötigt Create und die Mods des Servers",
 			"archived": true
 		},
 		{
@@ -74,6 +82,8 @@
 			"world": "minecraft-skyblock",
 			"preset": "vanilla",
 			"highlights": ["playtime", "blocks"],
+			"download": true,
+			"downloadNote": "Fabric 1.21",
 			"archived": true
 		}
 	]
