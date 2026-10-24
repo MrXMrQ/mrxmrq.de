@@ -118,7 +118,7 @@
 	</section>
 {:else}
 	<section class="band teeth" data-band="night" aria-labelledby="blick">
-		<BandDeco seed={1} count={7} />
+		<BandDeco theme="night" stars seed={1} count={4} />
 		<div class="wrap">
 			<h2 id="blick" class="visually-hidden">Auf einen Blick</h2>
 			<div class="figs">
@@ -155,8 +155,8 @@
 	</section>
 
 	{#if !project.archived}
-		<section id="online" class="band teeth tight" data-tone="grass" aria-labelledby="online-h">
-		<BandDeco seed={2} count={4} />
+		<section id="online" class="band teeth tight" data-tone="emerald" aria-labelledby="online-h">
+		<BandDeco theme="emerald" seed={2} count={3} />
 			<div class="wrap">
 				<h2 id="online-h" class="h-band online-h">
 					<span class="dot" class:off={!summary.server.reachable}></span>
@@ -189,7 +189,7 @@
 	{/if}
 
 	<section id="events" class="band teeth tight" data-tone="ender" aria-labelledby="events-h">
-		<BandDeco seed={3} count={8} />
+		<BandDeco theme="ender" stars seed={3} count={5} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -211,7 +211,7 @@
 
 	{#if boards.length}
 		<section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
-		<BandDeco seed={4} count={9} />
+		<BandDeco seed={4} count={6} />
 			<div class="wrap">
 				<div class="band-head">
 					<div>

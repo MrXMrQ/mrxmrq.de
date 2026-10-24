@@ -2,6 +2,7 @@
 	import { playerHref } from './api';
 	import { fmtEventTime } from './format';
 	import PlayerHead from './PlayerHead.svelte';
+	import { reveal } from './reveal';
 	import type { FeedEvent, PlayerRef } from './types';
 
 	let {
@@ -63,8 +64,10 @@
 
 {#if shown.length}
 	<ol class="feed">
-		{#each shown as e (key(e))}
+		{#each shown as e, i (key(e))}
 			<li
+				use:reveal
+				style:--i={i % 2}
 				class="row"
 				class:fresh={fresh.has(key(e))}
 				class:first={e.type === 'advancement' && e.first}

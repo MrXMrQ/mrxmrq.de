@@ -19,6 +19,7 @@
 		prettyId,
 		timeAgo
 	} from '$lib/minecraft/format';
+	import HeroBlocks from '$lib/minecraft/HeroBlocks.svelte';
 	import HourChart from '$lib/minecraft/HourChart.svelte';
 	import { CATEGORY_LABELS, categoryLabel, customLabel } from '$lib/minecraft/labels';
 	import { Live } from '$lib/minecraft/live.svelte';
@@ -50,6 +51,9 @@
 	const detailLive = $derived(uuid ? new Live(() => loadPlayer(project.slug, uuid)) : null);
 	$effect(() => detailLive?.start());
 	const detail = $derived(detailLive?.data);
+
+	// every player gets their own block arrangement in the header
+	const nameSeed = $derived([...(player?.name ?? '')].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 97);
 
 	const isOnline = $derived(!project.archived && !!summary?.server.online.some((p) => p.uuid === uuid));
 	const players = $derived(summary?.players ?? []);
@@ -306,6 +310,7 @@
 {:else}
 	<!-- ===== Header ===== -->
 	<section class="band hero" data-tone={project.tone}>
+		<HeroBlocks tone={project.tone} seed={nameSeed} start={0.7} />
 		<div class="wrap">
 			<a class="btn small" href={projectHref(project.slug)}>← {project.name}</a>
 			<div class="who">
@@ -345,7 +350,7 @@
 
 	<!-- ===== Stats ===== -->
 	<section id="stats" class="band teeth" data-band="night" aria-labelledby="stats-h">
-		<BandDeco seed={5} count={8} />
+		<BandDeco theme="night" stars seed={5} count={4} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -372,7 +377,7 @@
 	<!-- ===== Noch mehr Zahlen ===== -->
 	{#if summary.extras?.length && player.extra}
 		<section id="mehr" class="band teeth" data-tone="sky" aria-labelledby="mehr-h">
-		<BandDeco seed={6} count={7} />
+		<BandDeco theme="sky" seed={6} count={5} />
 			<div class="wrap">
 				<div class="band-head">
 					<div>
@@ -399,7 +404,7 @@
 	<!-- ===== Spielverhalten ===== -->
 	{#if behaviour.length}
 		<section id="spielverhalten" class="band teeth" data-tone="diamond" aria-labelledby="verhalten-h">
-		<BandDeco seed={7} count={6} />
+		<BandDeco theme="diamond" seed={7} count={4} />
 			<div class="wrap">
 				<div class="band-head">
 					<div>
@@ -427,7 +432,7 @@
 
 	<!-- ===== Lieblinge ===== -->
 	<section id="lieblinge" class="band teeth" data-tone="gold" aria-labelledby="lieblinge-h">
-		<BandDeco seed={8} count={7} />
+		<BandDeco theme="gold" seed={8} count={4} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -453,7 +458,7 @@
 
 	<!-- ===== Zuletzt passiert ===== -->
 	<section id="passiert" class="band teeth" data-tone="ender" aria-labelledby="passiert-h">
-		<BandDeco seed={9} count={8} />
+		<BandDeco theme="ender" stars seed={9} count={4} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -473,7 +478,7 @@
 
 	<!-- ===== Alle Statistiken ===== -->
 	<section id="details" class="band teeth" aria-labelledby="details-h">
-		<BandDeco seed={10} count={6} />
+		<BandDeco seed={10} count={4} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -569,6 +574,7 @@
 	/* ----- header ----- */
 	.hero {
 		overflow: hidden;
+		isolation: isolate;
 		padding-block: clamp(24px, 4vw, 40px) clamp(48px, 7vw, 80px);
 	}
 
@@ -581,11 +587,18 @@
 		mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
 		-webkit-mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
 		pointer-events: none;
+		z-index: -1;
 	}
 
+	/* clicks pass through to the blocks, only the content catches them */
 	.hero .wrap {
 		position: relative;
 		z-index: 1;
+		pointer-events: none;
+	}
+
+	.hero .wrap > :global(*) {
+		pointer-events: auto;
 	}
 
 	.who {
@@ -639,12 +652,20 @@
 	.name {
 		font-size: var(--pix-3);
 		line-height: 28px;
+		text-shadow: 2px 2px 0 color-mix(in oklab, var(--band-bg) 62%, #000);
 	}
 
 	@media (min-width: 480px) {
 		.name {
 			font-size: var(--pix-4);
 			line-height: 1;
+			text-shadow: 3px 3px 0 color-mix(in oklab, var(--band-bg) 62%, #000);
+		}
+	}
+
+	@media (min-width: 760px) {
+		.name {
+			text-shadow: 4px 4px 0 color-mix(in oklab, var(--band-bg) 62%, #000);
 		}
 	}
 

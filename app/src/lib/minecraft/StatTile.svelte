@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CountUp from './CountUp.svelte';
 	import PixelIcon from './PixelIcon.svelte';
+	import { reveal } from './reveal';
 
 	/** Key figure: big number in a tone-coloured box. `value` counts up, `text` is shown as is. */
 	let {
@@ -11,7 +12,8 @@
 		hint,
 		icon,
 		tone = 'grass',
-		size = 'big'
+		size = 'big',
+		i = 0
 	}: {
 		label: string;
 		value?: number;
@@ -21,6 +23,8 @@
 		icon?: string;
 		tone?: string;
 		size?: 'big' | 'medium';
+		/** position in its row, staggers the scroll reveal */
+		i?: number;
 	} = $props();
 
 	const shownText = $derived(text ?? (value !== undefined ? format(value) : '–'));
@@ -28,7 +32,7 @@
 	const long = $derived(shownText.length > (size === 'medium' ? 6 : 9));
 </script>
 
-<div class="box tile lift {size}" data-tone={tone}>
+<div class="box tile lift {size}" data-tone={tone} style:--i={i % 4} use:reveal>
 	<span class="label">
 		{#if icon}<PixelIcon name={icon} size={16} />{/if}
 		{label}
