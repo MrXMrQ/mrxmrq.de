@@ -23,10 +23,10 @@
 <section class="band hero" data-tone={tone}>
 	<div class="deco" aria-hidden="true">
 		<!-- each block on its own depth: big ones rush by, small ones lag behind -->
-		<span class="layer" style:--x="8%" style:--y="18%" use:parallax={-0.5}><span class="blk grass" style:--d="0s"></span></span>
-		<span class="layer" style:--x="26%" style:--y="62%" use:parallax={-0.2}><span class="blk diamond" style:--d="-1.2s" style:--s="0.7"></span></span>
-		<span class="layer" style:--x="2%" style:--y="74%" use:parallax={0.32}><span class="blk gold" style:--d="-2.1s" style:--s="0.55"></span></span>
-		<span class="layer" style:--x="34%" style:--y="10%" use:parallax={0.5}><span class="blk redstone" style:--d="-0.6s" style:--s="0.45"></span></span>
+		<span class="layer" style:--x="8%" style:--y="18%" use:parallax={-0.9}><span class="blk grass" style:--d="0s"></span></span>
+		<span class="layer" style:--x="26%" style:--y="62%" use:parallax={-0.45}><span class="blk diamond" style:--d="-1.2s" style:--s="0.7"></span></span>
+		<span class="layer" style:--x="2%" style:--y="74%" use:parallax={0.55}><span class="blk gold" style:--d="-2.1s" style:--s="0.55"></span></span>
+		<span class="layer" style:--x="34%" style:--y="10%" use:parallax={0.8}><span class="blk redstone" style:--d="-0.6s" style:--s="0.45"></span></span>
 	</div>
 
 	<div class="wrap inner">

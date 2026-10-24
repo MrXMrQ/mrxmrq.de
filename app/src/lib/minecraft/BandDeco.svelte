@@ -29,7 +29,7 @@
 			size: SIZES[Math.floor(rnd() * SIZES.length)],
 			tone: TONES[Math.floor(rnd() * TONES.length)],
 			filled: rnd() > 0.45,
-			depth: Math.round((-0.3 + rnd() * 0.75) * 100) / 100
+			depth: Math.round((-0.5 + rnd() * 1.2) * 100) / 100
 		}));
 	});
 
@@ -48,7 +48,7 @@
 
 <div class="deco" aria-hidden="true">
 	{#if stars}
-		<div class="sky" use:parallax={0.35}>
+		<div class="sky" use:parallax={0.5}>
 			{#each sky as star, i (i)}
 				<span
 					class="star"
