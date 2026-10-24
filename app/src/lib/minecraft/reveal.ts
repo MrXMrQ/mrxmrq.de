@@ -2,33 +2,32 @@ import type { Action } from 'svelte/action';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Browsers with scroll timelines animate .rv purely in CSS (layout.css); the observer below
+// is the fallback and toggles .in both ways, so elements fade in and out again.
+const scrollTimelines = () => typeof CSS !== 'undefined' && CSS.supports('animation-timeline: view()');
+
 let observer: IntersectionObserver | undefined;
 
 function getObserver() {
 	observer ??= new IntersectionObserver(
 		(entries) => {
-			for (const entry of entries) {
-				if (!entry.isIntersecting) continue;
-				entry.target.classList.add('in');
-				observer?.unobserve(entry.target);
-			}
+			for (const entry of entries) entry.target.classList.toggle('in', entry.isIntersecting);
 		},
-		{ rootMargin: '0px 0px -8% 0px' }
+		{ rootMargin: '-8% 0px -8% 0px' }
 	);
 	return observer;
 }
 
 /**
- * Fades an element in when it scrolls into view (`.rv` / `.rv.in` in layout.css).
- * The class is only added in the browser, so prerendered content stays visible without JS.
+ * Fades an element in when it scrolls into view and out when it leaves (`.rv` / `.rv.in`
+ * in layout.css). The class is only added in the browser, so prerendered content stays
+ * visible without JS.
  */
 export const reveal: Action = (node) => {
-	if (reduced() || typeof IntersectionObserver === 'undefined') return;
+	if (reduced()) return;
 	node.classList.add('rv');
-	// already on screen: show on the next frame (still animated), no observer needed
-	const rect = node.getBoundingClientRect();
-	if (rect.top < innerHeight && rect.bottom > 0) {
-		requestAnimationFrame(() => node.classList.add('in'));
+	if (scrollTimelines() || typeof IntersectionObserver === 'undefined') {
+		node.classList.add('in');
 		return;
 	}
 	getObserver().observe(node);

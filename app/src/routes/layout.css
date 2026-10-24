@@ -75,6 +75,8 @@
 	--gutter: clamp(16px, 4vw, 40px);
 	--space-block: clamp(36px, 6vw, 72px);
 	--space-band: clamp(44px, 7vw, 88px);
+	/* height of the sticky site header (scroll-out starts below it) */
+	--header-h: 66px;
 	--gap: 20px;
 
 	/* Type */
@@ -100,6 +102,13 @@
 	--tone-soft: color-mix(in srgb, var(--tone) 22%, var(--white));
 
 	color-scheme: light;
+}
+
+/* the header wraps into two rows on phones */
+@media (max-width: 560px) {
+	:root {
+		--header-h: 114px;
+	}
 }
 
 /* ---------- Dark theme: follows the system unless the visitor picked a theme ---------- */
@@ -674,46 +683,47 @@ a.box:active {
 }
 
 /*
- * Band headings glide in while they scroll into view and then rest exactly in place (no
- * permanent offset, so the pixel font stays sharp). Scroll-driven where supported.
+ * Scroll-driven where supported: band headings and use:reveal elements fade in while they
+ * scroll into view (staggered by column via --i) and fade out while they leave at the top
+ * (below the sticky header). Fully visible in between, exactly in place, so the pixel font
+ * stays sharp. `translate`, not `transform`, so hover lifts keep working. Browsers without
+ * scroll timelines get the same in/out through IntersectionObserver (reveal.ts).
  */
 @supports (animation-timeline: view()) {
-	.band-head {
-		animation: head-in linear both;
-		animation-timeline: view();
-		animation-range: entry 0% entry 90%;
-	}
-
-	@keyframes head-in {
-		from {
-			opacity: 0;
-			transform: translateY(56px);
-		}
-	}
-
-	/*
-	 * Scroll reveal (use:reveal) scrubs with the scroll position instead of playing once:
-	 * staggered by column via --i, finished (back in place) before the element is fully in.
-	 */
+	.band-head,
 	.rv,
 	.rv.in {
 		opacity: 1;
 		transform: none;
 		transition: none;
-		animation: scroll-in linear both;
-		animation-timeline: view();
-		animation-range: entry calc(var(--i, 0) * 10%) entry calc(75% + var(--i, 0) * 10%);
+		animation:
+			scroll-in linear both,
+			scroll-out linear forwards;
+		animation-timeline: view(), view(block var(--header-h) 0px);
+		animation-range:
+			entry calc(var(--i, 0) * 8%) entry calc(70% + var(--i, 0) * 8%),
+			exit 0% exit 100%;
 	}
 
-	/* `translate`, not `transform`: hover lifts (transform) keep working afterwards */
 	@keyframes scroll-in {
 		from {
 			opacity: 0;
-			translate: 0 64px;
+			translate: 0 56px;
 		}
 		to {
 			opacity: 1;
 			translate: 0 0;
+		}
+	}
+
+	@keyframes scroll-out {
+		from {
+			opacity: 1;
+			translate: 0 0;
+		}
+		to {
+			opacity: 0;
+			translate: 0 -40px;
 		}
 	}
 }
