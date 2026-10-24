@@ -164,7 +164,12 @@ async function cacheHeads(uuids) {
 	if (fetched) log(`cached ${fetched} heads`);
 }
 
-async function exportProject(project, { ping = true } = {}) {
+/**
+ * @param {object} project
+ * @param {{ ping?: boolean, updatedAt?: string }} options `updatedAt` keeps the date of an
+ *   archive that is only exported again to gain new fields
+ */
+async function exportProject(project, { ping = true, updatedAt = new Date().toISOString() } = {}) {
 	const serverDir = join(WORLDS_DIR, project.world);
 	const dirs = await playerDirs(join(serverDir, await levelName(serverDir)));
 	if (!dirs) throw new Error(`world not found in ${serverDir}`);
@@ -235,7 +240,7 @@ async function exportProject(project, { ping = true } = {}) {
 			events: allEvents.filter((e) => involves(e, player.uuid)).slice(0, PLAYER_EVENTS)
 		});
 	}
-	await writeJson(join(outDir, 'events.json'), { updatedAt: new Date().toISOString(), events: feed });
+	await writeJson(join(outDir, 'events.json'), { updatedAt, events: feed });
 
 	// Drop detail files of players that no longer exist in the world.
 	const keep = new Set(players.map((p) => `${p.uuid}.json`));
@@ -253,7 +258,7 @@ async function exportProject(project, { ping = true } = {}) {
 		version: DATA_VERSION,
 		slug: project.slug,
 		name: project.name,
-		updatedAt: new Date().toISOString(),
+		updatedAt,
 		server,
 		totals: { players: players.length, ...totals },
 		metrics: metrics.map(publicMetric),
@@ -310,7 +315,7 @@ async function run() {
 		if (entry.archived) {
 			if (!previous || previous.version !== DATA_VERSION) {
 				try {
-					previous = await exportProject(project, { ping: false });
+					previous = await exportProject(project, { ping: false, updatedAt: previous?.updatedAt });
 					log(`[${project.slug}] archived, exported once: ${previous.players.length} players`);
 				} catch (err) {
 					log(`[${project.slug}] archived, world not readable, keeping the last export:`, err.message);
