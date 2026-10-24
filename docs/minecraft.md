@@ -124,7 +124,7 @@ Projects without a known group appear in a section "Weitere" at the end.
 
 ### Tones
 
-`grass`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `dirt`, `ender`
+`grass`, `emerald`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `lapis`, `dirt`, `ender`
 
 ## Register a New Server
 

@@ -46,11 +46,12 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 |---|---|
 | `--paper`, `--paper-2`, `--shade` | background, secondary background, warm shadow |
 | `--ink`, `--ink-soft`, `--white` | text, secondary text, card background |
-| `--grass` `--diamond` `--gold` `--redstone` `--lava` `--sky` `--amethyst` `--pink` `--dirt` `--ender` | accent colours ("tones") |
+| `--grass` `--emerald` `--diamond` `--gold` `--redstone` `--lava` `--sky` `--amethyst` `--pink` `--lapis` `--dirt` `--ender` | accent colours ("tones"); the light ones share a similar OKLCH lightness and keep ≥ 6.4:1 contrast with `--on-tone`; `lapis`, `dirt`, `ender` are dark and carry light text |
 | `--line` | outlines, borders, separator lines |
 | `--hard` | hard offset shadows (buttons, hovered cards) |
 | `--night`, `--night-fg` | the dark band (`data-band="night"`) and its text |
 | `--drop` | stepped pixel drop shadow of boxes and buttons |
+| `--bevel` | Minecraft-style bevel (light top edge, dark bottom edge) of tone boxes, tone buttons and stickers |
 | `--teeth` | height of the pixel teeth between bands |
 | `--on-tone` | text on tone-coloured backgrounds (always dark) |
 | `--dots` | hero dot grid |
@@ -75,7 +76,7 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 
 `data-tone="<name>"` sets `--tone` (the colour), `--tone-soft` (a light tint) and `--tone-fg` (text on the tone: dark, light for `ender` and `dirt`) for an element and its children. Components use these instead of fixed colours, e.g. boards, tiles, bars and swatches.
 
-In the dark theme, bands become deep tints of their tone (light text); tone-filled boxes keep their bright colour.
+In the dark theme, bands become deep, still saturated tints of their tone (`oklch(from var(--tone) 0.3 …)`, `color-mix` as fallback; gold and lava are shifted to amber, dark yellow looks olive); text turns light; tone-filled boxes keep their bright colour. Bands shade slightly towards the bottom, the night band is a night sky; big headings in bands get a hard pixel shadow in a darker shade of the band.
 
 ### Utility Classes
 
@@ -105,8 +106,9 @@ In the dark theme, bands become deep tints of their tone (light text); tone-fill
 - Page changes and theme switches cross-fade via the View Transitions API (`onNavigate` in `+layout.svelte`, `toggleTheme` in `Header.svelte`); the header keeps its place (`view-transition-name`).
 - Hover lifts, `.reveal` and growing bars use `--ease`.
 - Minecraft pages: floating pixel blocks in the hero (`McHero`), numbers count up (`CountUp`), boxes fade in on scroll (`use:reveal`), new events flash in, online heads pop in, the fun fact slides in.
-- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, positive: slower). Used for the hero blocks and `BandDeco` (faint pixel squares behind each band). Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
-- Band headings (`.band-head`) glide in with a scroll-driven animation (`animation-timeline: view()`, where supported) and end exactly in place.
+- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Header blocks range from −0.6 to 0.6 and also follow the pointer (`--mx`/`--my` set by `HeroBlocks`, rounded to whole pixels). Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
+- Scroll-driven where supported (`animation-timeline`): band headings glide in, `use:reveal` elements scrub in with the scroll position (staggered by `--i`, animated with the `translate` property so hover transforms keep working), the header text fades while scrolling away, the progress bar under the site header fills. Everything ends exactly in place; browsers without scroll timelines get the IntersectionObserver fade-in.
+- Blocks break into crumbs when clicked (decorative, not focusable) and respawn after 2.6 s.
 - No hover rotates or tilts anything; hovers lift (`translateY`).
 - `prefers-reduced-motion: reduce` disables all animations and transitions.
 
@@ -134,13 +136,18 @@ In the dark theme, bands become deep tints of their tone (light text); tone-fill
 | `labels.ts` | German labels for stat categories and `minecraft:custom` stats |
 | `facts.ts` | fun fact recipes and `FactDeck` (draws and computes one fact at a time), see [minecraft.md](minecraft.md#fun-facts) |
 | `reveal.ts` | scroll reveal action |
+| `blocks.ts` | procedural block textures (no Mojang assets) and `BLOCK_THEMES` per band colour |
+| `parallax.ts` | scroll parallax action for decoration |
 
 ### Components
 
 | Component | Use |
 |---|---|
 | `McHero` | coloured page header with floating pixel blocks (eyebrow, title, lead, extra content) |
-| `BandDeco` | faint parallax pixel squares behind a band (`seed`, `count`) |
+| `PixelBlock` | a 16×16 pixel block (`type`, `size` as a multiple of 16, `seed`); textures in `blocks.ts` |
+| `FloatingBlock` | decorative block with depth (`depth`, `far`), floating, scroll and pointer parallax; breaks into crumbs when clicked and comes back |
+| `HeroBlocks` | the eight blocks of a header, staggered in depth; blocks match the tone (`BLOCK_THEMES`) mixed with eye-catchers; `start` = where the block area begins |
+| `BandDeco` | blocks peeking in from a band's edges at different depths (`theme`, `count`, `seed`), `stars` adds a twinkling pixel sky |
 | `PlayerHead` | cached player head, falls back to a Steve placeholder |
 | `StatTile` | key figure in a tone box with icon, label, counting number (or text) and hint |
 | `CountUp` | number that counts up to its value |
