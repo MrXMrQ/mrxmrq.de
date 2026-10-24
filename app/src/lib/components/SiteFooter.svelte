@@ -6,10 +6,10 @@
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { registry } from '$lib/minecraft/registry';
 
-	/** Footer of every page; pages can add jump links and players (see $lib/footer.svelte). */
+	/** Compact footer of every page; pages can add jump links and players (see $lib/footer.svelte). */
 
 	const PROJECT_LIMIT = 5;
-	const HEAD_LIMIT = 12;
+	const HEAD_LIMIT = 10;
 	const MATCH_LIMIT = 6;
 
 	// running projects first, then archived ones, in registry order
@@ -30,28 +30,26 @@
 </script>
 
 <footer class="band teeth site-foot" data-tone="ender">
-	{#if ctx && (ctx.links?.length || (ctx.slug && players.length))}
-		<div class="wrap">
+	<div class="wrap">
+		{#if ctx && (ctx.links?.length || (ctx.slug && players.length))}
+			<!-- page context: one slim strip -->
 			<div class="context">
 				{#if ctx.links?.length}
 					<nav class="jump" aria-label="Auf dieser Seite">
-						<h2>Auf dieser Seite</h2>
-						<ul>
-							{#each ctx.links as link (link.href)}
-								<li><a class="jump-link" href={link.href}>{link.label}</a></li>
-							{/each}
-						</ul>
+						<span class="label">Auf dieser Seite</span>
+						{#each ctx.links as link (link.href)}
+							<a href={link.href}>{link.label}</a>
+						{/each}
 					</nav>
 				{/if}
 
 				{#if ctx.slug && players.length}
 					<div class="players">
-						<h2>Spieler <span class="soft">({players.length})</span></h2>
-						<ul class="heads">
+						<ul class="heads" aria-label="Spieler">
 							{#each players.slice(0, HEAD_LIMIT) as p (p.uuid)}
 								<li>
 									<a href={playerHref(ctx.slug, p.name)} title={p.name} aria-label="Spielerseite von {p.name}">
-										<PlayerHead uuid={p.uuid} name="" size={36} />
+										<PlayerHead uuid={p.uuid} name="" size={28} />
 									</a>
 								</li>
 							{/each}
@@ -60,95 +58,98 @@
 							{/if}
 						</ul>
 						{#if players.length > 6}
-							<label class="search">
-								<span class="visually-hidden">Spieler suchen</span>
-								<input class="input" type="search" placeholder="Spieler suchen …" bind:value={query} />
-							</label>
-							{#if query.trim()}
-								<ul class="matches">
-									{#each matches as p (p.uuid)}
-										<li>
-											<a href={playerHref(ctx.slug, p.name)}>
-												<PlayerHead uuid={p.uuid} name="" size={20} />
-												<span>{p.name}</span>
-											</a>
-										</li>
-									{:else}
-										<li class="soft">Niemand gefunden.</li>
-									{/each}
-								</ul>
-							{/if}
+							<div class="search">
+								<label>
+									<span class="visually-hidden">Spieler suchen</span>
+									<input class="input" type="search" placeholder="Spieler suchen …" bind:value={query} />
+								</label>
+								{#if query.trim()}
+									<ul class="matches">
+										{#each matches as p (p.uuid)}
+											<li>
+												<a href={playerHref(ctx.slug, p.name)}>
+													<PlayerHead uuid={p.uuid} name="" size={20} />
+													<span>{p.name}</span>
+												</a>
+											</li>
+										{:else}
+											<li class="soft">Niemand gefunden.</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 						{/if}
 					</div>
 				{/if}
 			</div>
-		</div>
-	{/if}
+		{/if}
 
-	<div class="wrap cols">
-		<div class="brand">
-			<a class="logo" href={resolve('/')}>
-				<img src={logo} alt="" width="40" height="40" />
-				<span>mrxmrq</span>
-			</a>
-			<p>Portfolio, Spiele und die Minecraft-Server von MrXMrQ.</p>
-			{#if ctx?.updatedAt}
-				<p class="soft small">
-					Stats-Stand: {new Date(ctx.updatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}
-				</p>
-			{/if}
-		</div>
+		<div class="cols">
+			<div class="brand">
+				<a class="logo" href={resolve('/')}>
+					<img src={logo} alt="" width="28" height="28" />
+					<span>mrxmrq</span>
+				</a>
+				<p class="soft">Portfolio, Spiele und Minecraft-Server von MrXMrQ.</p>
+				{#if ctx?.updatedAt}
+					<p class="soft small">
+						Stats-Stand {new Date(ctx.updatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}
+					</p>
+				{/if}
+			</div>
 
-		<nav aria-label="Seiten">
-			<h2>Seiten</h2>
-			<ul>
-				<li><a href={resolve('/')}>Portfolio</a></li>
-				<li><a href={resolve('/games/')}>Game Download</a></li>
-				<li><a href={resolve('/minecraft/')}>Minecraft</a></li>
-			</ul>
-		</nav>
+			<nav aria-label="Seiten">
+				<h2>Seiten</h2>
+				<ul>
+					<li><a href={resolve('/')}>Portfolio</a></li>
+					<li><a href={resolve('/games/')}>Game Download</a></li>
+					<li><a href={resolve('/minecraft/')}>Minecraft</a></li>
+				</ul>
+			</nav>
 
-		<nav aria-label="Minecraft-Projekte">
-			<h2>Minecraft</h2>
-			<ul>
-				{#each projects.slice(0, PROJECT_LIMIT) as project (project.slug)}
+			<nav class="projects" aria-label="Minecraft-Projekte">
+				<h2>Minecraft</h2>
+				<ul>
+					{#each projects.slice(0, PROJECT_LIMIT) as project (project.slug)}
+						<li>
+							<a href={projectHref(project.slug)} aria-current={ctx?.slug === project.slug ? 'page' : undefined}>
+								<span class="swatch" data-tone={project.tone}></span>
+								<span>{project.name}</span>
+								{#if !project.archived}<span class="live">live</span>{/if}
+							</a>
+						</li>
+					{/each}
 					<li>
-						<a href={projectHref(project.slug)} aria-current={ctx?.slug === project.slug ? 'page' : undefined}>
-							<span class="swatch" data-tone={project.tone}></span>
-							<span>{project.name}</span>
-							{#if !project.archived}<span class="live">live</span>{/if}
+						<a class="all" href={resolve('/minecraft/')}>
+							{projects.length > PROJECT_LIMIT ? `Alle ${projects.length} Projekte` : 'Alle Projekte'} →
 						</a>
 					</li>
-				{/each}
-				<li>
-					<a class="all" href={resolve('/minecraft/')}>
-						{projects.length > PROJECT_LIMIT ? `Alle ${projects.length} Projekte` : 'Alle Projekte'} →
-					</a>
-				</li>
-			</ul>
-		</nav>
+				</ul>
+			</nav>
 
-		<nav aria-label="Rechtliches">
-			<h2>Rechtliches</h2>
-			<ul>
-				<li><a href={resolve('/impressum/')}>Impressum</a></li>
-				<li><a href={resolve('/datenschutz/')}>Datenschutz</a></li>
-			</ul>
-		</nav>
-	</div>
+			<nav aria-label="Rechtliches">
+				<h2>Rechtliches</h2>
+				<ul>
+					<li><a href={resolve('/impressum/')}>Impressum</a></li>
+					<li><a href={resolve('/datenschutz/')}>Datenschutz</a></li>
+				</ul>
+			</nav>
+		</div>
 
-	<div class="wrap legal">
-		<p>© {year} MrXMrQ · Gebaut mit <span class="heart" aria-label="Liebe">♥</span> und viel zu vielen Pixeln</p>
-		<p class="soft">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit Mojang oder Microsoft verbunden.</p>
-		<a class="top" href="#top">Nach oben ↑</a>
+		<div class="legal">
+			<p>© {year} MrXMrQ · Gebaut mit <span class="heart" aria-label="Liebe">♥</span> und viel zu vielen Pixeln</p>
+			<p class="soft">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit Mojang oder Microsoft verbunden.</p>
+			<a class="top" href="#top">Nach oben ↑</a>
+		</div>
 	</div>
 </footer>
 
 <style>
 	.site-foot {
-		--teeth: 14px;
+		--teeth: 12px;
 		margin-top: auto;
-		padding-block: 56px 32px;
+		padding-block: 36px 18px;
+		font-size: 0.92rem;
 	}
 
 	/* grass on top of the teeth */
@@ -161,67 +162,66 @@
 		pointer-events: none;
 	}
 
-	h2 {
-		margin: 0 0 14px;
-		font-size: var(--pix-2);
-		line-height: 1;
-		text-transform: uppercase;
-		color: var(--grass);
-	}
-
-	h2 .soft {
-		color: var(--band-fg);
-	}
-
 	ul {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	/* ----- page context ----- */
-	.context {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-		gap: 28px 48px;
-		margin-bottom: 44px;
-		padding: 24px;
-		background: color-mix(in srgb, var(--band-fg) 7%, transparent);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--band-fg) 18%, transparent);
+	a {
+		text-decoration: none;
 	}
 
-	.jump ul {
+	/* ----- page context strip ----- */
+	.context {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 28px;
+		margin-bottom: 28px;
+		padding: 10px 14px;
+		background: color-mix(in srgb, var(--band-fg) 7%, transparent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--band-fg) 16%, transparent);
 	}
 
-	.jump-link {
-		display: inline-block;
-		padding: 6px 12px;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
+	.jump {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 16px;
+	}
+
+	.label {
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 24px;
+		text-transform: uppercase;
+		color: var(--grass);
+	}
+
+	.jump a {
 		font-weight: 700;
-		text-decoration: none;
-		transition:
-			background var(--fast) var(--ease),
-			transform var(--fast) var(--ease);
 	}
 
-	@media (hover: hover) {
-		.jump-link:hover {
-			background: var(--gold);
-			color: var(--on-tone);
-			transform: translateY(-2px);
-		}
+	.jump a:hover,
+	.matches a:hover span {
+		text-decoration: underline 2px;
+		text-underline-offset: 4px;
+	}
+
+	.players {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 14px;
 	}
 
 	.heads {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, 44px);
-		gap: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
 	}
 
 	.heads a {
@@ -244,22 +244,23 @@
 		.heads a:hover :global(.head) {
 			box-shadow:
 				0 0 0 2px var(--night-fg),
-				0 0 0 5px var(--gold);
+				0 0 0 4px var(--gold);
 		}
 	}
 
 	.more {
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
-		margin: 2px;
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--band-fg) 40%, transparent);
+		min-width: 32px;
+		height: 32px;
+		padding-inline: 4px;
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--band-fg) 40%, transparent);
 	}
 
 	.search .input {
-		width: min(100%, 320px);
-		margin: 16px 2px 0;
+		width: 180px;
+		margin: 0;
+		padding: 6px 10px;
 		background: color-mix(in srgb, var(--band-fg) 10%, transparent);
 		color: inherit;
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--band-fg) 40%, transparent);
@@ -270,10 +271,18 @@
 		opacity: 0.6;
 	}
 
+	/* results drop down over the footer instead of pushing it apart */
 	.matches {
+		position: absolute;
+		z-index: 2;
+		right: 0;
+		top: calc(100% + 8px);
 		display: grid;
-		gap: 4px;
-		margin-top: 10px;
+		gap: 2px;
+		min-width: 200px;
+		padding: 8px 12px;
+		background: var(--night);
+		box-shadow: var(--outline-thin);
 	}
 
 	.matches a {
@@ -282,12 +291,6 @@
 		gap: 10px;
 		padding: 3px 0;
 		font-weight: 700;
-		text-decoration: none;
-	}
-
-	.matches a:hover span {
-		text-decoration: underline 2px;
-		text-underline-offset: 4px;
 	}
 
 	.matches :global(.head) {
@@ -297,23 +300,34 @@
 	/* ----- columns ----- */
 	.cols {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-		gap: 32px 40px;
+		grid-template-columns: minmax(220px, 1.3fr) minmax(130px, 0.8fr) minmax(280px, 1.6fr) minmax(130px, 0.8fr);
+		gap: 20px 32px;
+	}
+
+	@media (max-width: 960px) {
+		.cols {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			/* 'Rechtliches' moves up next to 'Seiten' */
+			grid-auto-flow: row dense;
+		}
+
+		.brand,
+		.projects {
+			grid-column: 1 / -1;
+		}
 	}
 
 	.brand p {
-		max-width: 34ch;
-		margin: 14px 0 0;
+		margin: 8px 0 0;
 	}
 
 	.logo {
 		display: inline-flex;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 		font-family: var(--font-display);
-		font-size: var(--pix-4);
-		line-height: 1;
-		text-decoration: none;
+		font-size: var(--pix-3);
+		line-height: 28px;
 		text-transform: uppercase;
 	}
 
@@ -323,21 +337,34 @@
 	}
 
 	.logo:hover img {
-		transform: translateY(-3px);
+		transform: translateY(-2px);
+	}
+
+	h2 {
+		margin: 0 0 8px;
+		font-size: var(--pix-2);
+		line-height: 24px;
+		text-transform: uppercase;
+		color: var(--grass);
 	}
 
 	.cols ul {
 		display: grid;
-		gap: 4px;
+		gap: 1px;
+	}
+
+	/* projects in two columns keep the footer low */
+	.projects ul {
+		grid-template-columns: repeat(2, max-content);
+		column-gap: 28px;
 	}
 
 	.cols nav a {
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-		padding-block: 3px;
+		padding-block: 2px;
 		font-weight: 600;
-		text-decoration: none;
 	}
 
 	.cols nav a:hover span,
@@ -348,26 +375,25 @@
 	}
 
 	.swatch {
-		width: 10px;
-		height: 10px;
+		width: 8px;
+		height: 8px;
 	}
 
 	.live {
-		padding: 0 6px;
+		padding: 0 5px;
 		background: var(--grass);
 		color: var(--on-tone);
-		font-size: 0.75rem;
+		font-size: 0.7rem;
 		font-weight: 800;
 		text-transform: uppercase;
 	}
 
 	.all {
-		margin-top: 4px;
 		color: var(--grass);
 	}
 
 	.small {
-		font-size: 0.85rem;
+		font-size: 0.82rem;
 	}
 
 	/* ----- bottom line ----- */
@@ -375,18 +401,19 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		justify-content: space-between;
-		gap: 8px 24px;
-		margin-top: 40px;
-		padding-top: 22px;
-		/* line only as wide as the content, not the gutters */
-		background: linear-gradient(color-mix(in srgb, var(--band-fg) 22%, transparent) 0 0) 50% 0 /
-			calc(100% - var(--gutter) * 2) 2px no-repeat;
-		font-size: 0.9rem;
+		gap: 4px 20px;
+		margin-top: 24px;
+		padding-top: 14px;
+		border-top: 2px solid color-mix(in srgb, var(--band-fg) 18%, transparent);
+		font-size: 0.82rem;
 	}
 
 	.legal p {
 		margin: 0;
+	}
+
+	.legal .soft {
+		flex: 1;
 	}
 
 	.heart {
@@ -396,8 +423,8 @@
 	.top {
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
-		line-height: 1;
-		text-decoration: none;
+		line-height: 24px;
+		white-space: nowrap;
 	}
 
 	.top:hover {
