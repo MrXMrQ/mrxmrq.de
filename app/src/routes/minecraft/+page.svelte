@@ -68,7 +68,7 @@
 
 {#if summaries.length}
 	<section class="band teeth" data-band="night" aria-labelledby="live-h">
-		<BandDeco theme="night" stars seed={11} count={4} />
+		<BandDeco stars seed={11} count={7} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -186,7 +186,7 @@
 
 {#each sections as { group, projects } (group.id)}
 	<section class="band teeth group" data-tone={group.tone ?? 'grass'} aria-labelledby="group-{group.id}">
-		<BandDeco theme={group.tone ?? 'grass'} seed={12 + group.id.length} count={4} />
+		<BandDeco seed={12 + group.id.length} count={6} />
 		<div class="wrap">
 			<div class="band-head">
 				<div class="group-title">

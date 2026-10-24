@@ -1,19 +1,14 @@
 <script lang="ts">
-	import { BLOCK_THEMES, type BlockType } from './blocks';
-	import FloatingBlock from './FloatingBlock.svelte';
 	import { parallax } from './parallax';
 
 	/**
-	 * Decoration behind a band's content: blocks that fit the band colour float along the
-	 * edges at different depths (some close and big, peeking in from outside, some far and
-	 * faded); `stars` adds a twinkling pixel sky (night bands). Deterministic per `seed`.
+	 * Faint pixel squares behind a band's content that drift at different depths while
+	 * scrolling; `stars` adds a few twinkling pixels (night bands). Deterministic per `seed`.
 	 */
-	let {
-		theme = 'paper',
-		seed = 1,
-		count = 4,
-		stars = false
-	}: { theme?: string; seed?: number; count?: number; stars?: boolean } = $props();
+	let { seed = 1, count = 7, stars = false }: { seed?: number; count?: number; stars?: boolean } = $props();
+
+	const TONES = ['grass', 'diamond', 'gold', 'redstone', 'lava', 'sky', 'amethyst', 'pink'];
+	const SIZES = [16, 24, 32, 48];
 
 	// small deterministic PRNG (mulberry32)
 	function random(s: number) {
@@ -25,38 +20,26 @@
 		};
 	}
 
-	const types = $derived<BlockType[]>(BLOCK_THEMES[theme] ?? BLOCK_THEMES.paper);
-
-	const blocks = $derived.by(() => {
+	const squares = $derived.by(() => {
 		const rnd = random(seed * 7919);
-		return Array.from({ length: count }, (_, i) => {
-			const near = i % 3 === 0;
-			const far = i % 3 === 2;
-			const size = near ? 96 : far ? 32 : 48 + (rnd() > 0.5 ? 16 : 0);
-			const left = i % 2 === 0;
-			// near blocks peek in from outside the edge, the others sit in the gutter
-			const x = left ? (near ? -4 : 1 + rnd() * 4) : near ? 97 : 93 + rnd() * 4;
-			return {
-				type: types[Math.floor(rnd() * types.length)],
-				size,
-				x: `calc(${x.toFixed(1)}% - ${size / 2}px)`,
-				y: `${(10 + ((i + 0.5) / count) * 70 + rnd() * 10).toFixed(1)}%`,
-				depth: near ? -0.5 - rnd() * 0.2 : far ? 0.45 + rnd() * 0.2 : 0.1 + rnd() * 0.25,
-				far,
-				small: !near,
-				seed: seed * 31 + i
-			};
-		});
+		return Array.from({ length: count }, (_, i) => ({
+			// keep the middle free for the content: squares sit near the left or right edge
+			x: i % 2 ? 78 + rnd() * 20 : rnd() * 18,
+			y: 8 + rnd() * 80,
+			size: SIZES[Math.floor(rnd() * SIZES.length)],
+			tone: TONES[Math.floor(rnd() * TONES.length)],
+			filled: rnd() > 0.45,
+			depth: Math.round((-0.3 + rnd() * 0.75) * 100) / 100
+		}));
 	});
 
 	const sky = $derived.by(() => {
 		if (!stars) return [];
 		const rnd = random(seed * 104729);
-		return Array.from({ length: 46 }, () => ({
+		return Array.from({ length: 24 }, () => ({
 			x: (rnd() * 100).toFixed(2),
 			y: (rnd() * 100).toFixed(2),
 			size: rnd() > 0.8 ? 4 : 2,
-			color: rnd() > 0.85 ? 'var(--gold)' : rnd() > 0.8 ? 'var(--sky)' : 'var(--night-fg)',
 			dur: (2 + rnd() * 4).toFixed(1),
 			delay: (-rnd() * 6).toFixed(1)
 		}));
@@ -65,7 +48,6 @@
 
 <div class="deco" aria-hidden="true">
 	{#if stars}
-		<!-- the whole sky moves as one far layer -->
 		<div class="sky" use:parallax={0.35}>
 			{#each sky as star, i (i)}
 				<span
@@ -73,15 +55,16 @@
 					style:left="{star.x}%"
 					style:top="{star.y}%"
 					style:--s="{star.size}px"
-					style:background={star.color}
 					style:--dur="{star.dur}s"
 					style:--delay="{star.delay}s"
 				></span>
 			{/each}
 		</div>
 	{/if}
-	{#each blocks as b, i (i)}
-		<FloatingBlock type={b.type} size={b.size} x={b.x} y={b.y} depth={b.depth} far={b.far} small={b.small} seed={b.seed} delay={-i * 1.1} />
+	{#each squares as sq, i (i)}
+		<span class="layer" style:left="{sq.x}%" style:top="{sq.y}%" use:parallax={sq.depth}>
+			<span class="sq" class:filled={sq.filled} data-tone={sq.tone} style:--size="{sq.size}px" style:--d="{-i * 0.7}s"></span>
+		</span>
 	{/each}
 </div>
 
@@ -94,6 +77,27 @@
 		pointer-events: none;
 	}
 
+	.layer {
+		position: absolute;
+		display: block;
+	}
+
+	.sq {
+		display: block;
+		width: var(--size);
+		height: var(--size);
+		box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--band-fg) 16%, transparent);
+		animation: bob 6s ease-in-out var(--d) infinite;
+	}
+
+	.sq.filled {
+		background: color-mix(in srgb, var(--tone) 55%, transparent);
+		box-shadow:
+			inset 0 0 0 3px color-mix(in srgb, var(--band-fg) 22%, transparent),
+			6px 6px 0 0 color-mix(in srgb, var(--band-fg) 10%, transparent);
+		opacity: 0.55;
+	}
+
 	.sky {
 		position: absolute;
 		inset: -20% 0;
@@ -103,13 +107,20 @@
 		position: absolute;
 		width: var(--s);
 		height: var(--s);
-		opacity: 0.8;
+		background: var(--night-fg);
+		opacity: 0.7;
 		animation: twinkle var(--dur) steps(2, jump-none) var(--delay) infinite;
 	}
 
 	@keyframes twinkle {
 		50% {
 			opacity: 0.15;
+		}
+	}
+
+	@media (max-width: 560px) {
+		.deco {
+			opacity: 0.6;
 		}
 	}
 </style>
