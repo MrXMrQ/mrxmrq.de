@@ -135,7 +135,7 @@
 
 {#snippet card(project: ProjectConfig, i: number)}
 	{@const s = status.get(project.slug)}
-	<article class="box card" class:archived={project.archived} data-tone={project.tone} style:--i={i % 3} use:reveal>
+	<article class="box project" class:archived={project.archived} data-tone={project.tone} style:--i={i % 3} use:reveal>
 		<div class="banner">
 			<span class="sticker short" data-tone="gold" style:--tilt="{i % 2 ? 3 : -4}deg">{project.short}</span>
 			{#if project.archived}
@@ -447,7 +447,7 @@
 		gap: 24px 20px;
 	}
 
-	.card {
+	.project {
 		display: flex;
 		flex-direction: column;
 		padding: 0;
@@ -457,7 +457,7 @@
 	}
 
 	@media (hover: hover) {
-		.card:hover {
+		.project:hover {
 			transform: translate(-2px, -3px);
 		}
 	}
@@ -482,7 +482,7 @@
 		transition: background-position var(--slow) var(--ease);
 	}
 
-	.card:hover .banner {
+	.project:hover .banner {
 		background-position: 8px 8px, 8px 16px, 16px 0, 0 8px;
 	}
 
@@ -539,7 +539,7 @@
 		height: 1em;
 	}
 
-	.card .actions {
+	.project .actions {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
