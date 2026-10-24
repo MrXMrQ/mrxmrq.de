@@ -382,6 +382,7 @@ export class FactDeck {
 	#bag: Recipe[] = [];
 	#ctx: Context;
 	#current: Recipe | null = null;
+	#player: string | null = null;
 
 	constructor(summary: Summary) {
 		this.#ctx = FactDeck.context(summary);
@@ -398,10 +399,18 @@ export class FactDeck {
 		};
 	}
 
-	/** Swaps in fresh data (after a refresh) and recomputes the current fact. */
+	/**
+	 * Swaps in fresh data (after a refresh) and recomputes the current fact for the same
+	 * player, so the sentence only changes its numbers. Null if it no longer applies.
+	 */
 	update(summary: Summary): Fact | null {
 		this.#ctx = FactDeck.context(summary);
-		return this.#current ? compute(this.#current, this.#ctx) : null;
+		const recipe = this.#current;
+		const player = summary.players.find((p) => p.uuid === this.#player);
+		if (!recipe || !player) return null;
+		const value = recipe.value(player, this.#ctx);
+		if (value === null || !Number.isFinite(value)) return null;
+		return { key: recipe.key, player, text: recipe.text(value, player, this.#ctx) };
 	}
 
 	next(): Fact | null {
@@ -416,6 +425,7 @@ export class FactDeck {
 			const fact = compute(recipe, this.#ctx);
 			if (fact) {
 				this.#current = recipe;
+				this.#player = fact.player.uuid;
 				return fact;
 			}
 		}
