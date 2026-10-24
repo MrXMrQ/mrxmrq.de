@@ -122,13 +122,25 @@
 	});
 
 	// ----- Lieblinge -----
-	const FAVS: { id: FavouriteList; title: string; icon: string; tone: string; verb: string }[] = [
-		{ id: 'mined', title: 'Meist abgebaut', icon: 'pickaxe', tone: 'gold', verb: 'abgebaut' },
-		{ id: 'placed', title: 'Meist gesetzt', icon: 'star', tone: 'grass', verb: 'gesetzt' },
-		{ id: 'killed', title: 'Meist erledigt', icon: 'sword', tone: 'redstone', verb: 'erledigt' },
-		{ id: 'animals', title: 'Tiere', icon: 'heart', tone: 'pink', verb: 'erledigt' },
-		{ id: 'crafted', title: 'Meist hergestellt', icon: 'arrow', tone: 'sky', verb: 'hergestellt' },
-		{ id: 'killedBy', title: 'Erzfeinde', icon: 'skull', tone: 'ender', verb: 'passiert' }
+	type Fav = { id: FavouriteList; title: string; icon: string; tone: string; verb: string };
+	// two clearly separated rows: what the player builds with, and what they fight
+	const FAV_GROUPS: { title: string; lists: Fav[] }[] = [
+		{
+			title: 'Blöcke & Items',
+			lists: [
+				{ id: 'mined', title: 'Meist abgebaut', icon: 'pickaxe', tone: 'gold', verb: 'abgebaut' },
+				{ id: 'placed', title: 'Meist gesetzt', icon: 'star', tone: 'grass', verb: 'gesetzt' },
+				{ id: 'crafted', title: 'Meist hergestellt', icon: 'arrow', tone: 'sky', verb: 'hergestellt' }
+			]
+		},
+		{
+			title: 'Kreaturen',
+			lists: [
+				{ id: 'killed', title: 'Meist erledigt', icon: 'sword', tone: 'redstone', verb: 'erledigt' },
+				{ id: 'animals', title: 'Tiere', icon: 'heart', tone: 'pink', verb: 'erledigt' },
+				{ id: 'killedBy', title: 'Erzfeinde', icon: 'skull', tone: 'amethyst', verb: 'passiert' }
+			]
+		}
 	];
 
 	// ----- Alle Statistiken (tabs) -----
@@ -436,11 +448,17 @@
 				</div>
 			</div>
 			{#if detail?.favourites}
-				<div class="grid favs">
-					{#each FAVS as fav, i (fav.id)}
-						<FavList title={fav.title} icon={fav.icon} tone={fav.tone} verb={fav.verb} items={detail.favourites[fav.id] ?? []} {i} />
-					{/each}
-				</div>
+				{@const favourites = detail.favourites}
+				{#each FAV_GROUPS as group (group.title)}
+					<div class="fav-group">
+						<p class="eyebrow fav-group-title">{group.title}</p>
+						<div class="grid favs">
+							{#each group.lists as fav, i (fav.id)}
+								<FavList title={fav.title} icon={fav.icon} tone={fav.tone} verb={fav.verb} items={favourites[fav.id] ?? []} {i} />
+							{/each}
+						</div>
+					</div>
+				{/each}
 			{:else if detailLive?.error}
 				<p class="soft">Die Lieblinge konnten nicht geladen werden.</p>
 			{:else}
@@ -862,9 +880,29 @@
 	}
 
 	/* ----- favourites ----- */
+	.fav-group + .fav-group {
+		margin-top: clamp(28px, 4vw, 44px);
+	}
+
+	/* group label with a line that runs to the edge */
+	.fav-group-title {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		margin-bottom: 16px;
+	}
+
+	.fav-group-title::after {
+		content: '';
+		flex: 1;
+		height: 4px;
+		background: color-mix(in srgb, var(--band-fg) 22%, transparent);
+	}
+
 	.favs {
-		--min: 300px;
-		gap: 20px;
+		--min: 280px;
+		gap: 20px 16px;
+		align-items: start;
 	}
 
 	.fav-sk {
