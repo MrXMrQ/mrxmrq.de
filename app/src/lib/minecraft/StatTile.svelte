@@ -1,16 +1,43 @@
 <script lang="ts">
+	import CountUp from './CountUp.svelte';
+	import PixelIcon from './PixelIcon.svelte';
+
+	/** Key figure: big number in a tone-coloured box. `value` counts up, `text` is shown as is. */
 	let {
 		label,
 		value,
+		format = (n: number) => String(Math.round(n)),
+		text,
 		hint,
+		icon,
 		tone = 'grass',
-		i = 0
-	}: { label: string; value: string; hint?: string; tone?: string; i?: number } = $props();
+		size = 'big'
+	}: {
+		label: string;
+		value?: number;
+		format?: (n: number) => string;
+		text?: string;
+		hint?: string;
+		icon?: string;
+		tone?: string;
+		size?: 'big' | 'medium';
+	} = $props();
+
+	const shownText = $derived(text ?? (value !== undefined ? format(value) : '–'));
 </script>
 
-<div class="card tile reveal" data-tone={tone} style:--i={i}>
-	<span class="label"><span class="swatch"></span>{label}</span>
-	<strong class="num value" class:long={value.length > 8}>{value}</strong>
+<div class="box tile lift {size}" data-tone={tone}>
+	<span class="label">
+		{#if icon}<PixelIcon name={icon} size={16} />{/if}
+		{label}
+	</span>
+	<strong class="num value" class:long={shownText.length > 9}>
+		{#if text === undefined && value !== undefined}
+			<CountUp {value} {format} />
+		{:else}
+			{shownText}
+		{/if}
+	</strong>
 	{#if hint}<span class="hint">{hint}</span>{/if}
 </div>
 
@@ -18,42 +45,47 @@
 	.tile {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-		padding: 18px 18px 16px;
-		box-shadow:
-			inset 0 6px 0 0 var(--tone),
-			var(--outline),
-			var(--shadow);
+		gap: 10px;
+		min-width: 0;
+		margin-block: 4px 12px;
 	}
 
 	.label {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin-top: 4px;
+		font-family: var(--font-display);
 		font-size: 0.85rem;
-		color: var(--ink-soft);
-	}
-
-	.label .swatch {
-		width: 8px;
-		height: 8px;
+		line-height: 1.2;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
 	}
 
 	.value {
-		font-size: clamp(1.15rem, 2.2vw, 1.5rem);
 		font-weight: 400;
-		line-height: 1.15;
+		line-height: 1;
 		white-space: nowrap;
 	}
 
-	.value.long {
-		font-size: clamp(1rem, 1.7vw, 1.2rem);
-		padding-block: 0.15em;
+	.big .value {
+		font-size: clamp(2rem, 6vw, 3.4rem);
+	}
+
+	.big .value.long {
+		font-size: clamp(1.4rem, 3.6vw, 2.2rem);
+	}
+
+	.medium .value {
+		font-size: clamp(1.4rem, 3.4vw, 2rem);
+	}
+
+	.medium .value.long {
+		font-size: clamp(1.1rem, 2.4vw, 1.4rem);
 	}
 
 	.hint {
-		font-size: 0.78rem;
-		color: var(--ink-soft);
+		font-size: 0.88rem;
+		font-weight: 650;
+		opacity: 0.8;
 	}
 </style>

@@ -35,8 +35,12 @@
 	/* Outlines, borders and separator lines */
 	--line: var(--ink);
 
+	/* Bands (full-width coloured sections): fixed dark band and its text */
+	--night: #16120f;
+	--night-fg: #fff6e0;
+
 	/* Pixel geometry: notched outlines instead of rounded corners */
-	--px: 3px;
+	--px: 4px;
 	--outline:
 		0 calc(var(--px) * -1) 0 0 var(--line), 0 var(--px) 0 0 var(--line),
 		calc(var(--px) * -1) 0 0 0 var(--line), var(--px) 0 0 0 var(--line);
@@ -44,6 +48,12 @@
 		0 -2px 0 0 var(--line), 0 2px 0 0 var(--line), -2px 0 0 0 var(--line), 2px 0 0 0 var(--line);
 	--shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--shade);
 	--shadow-lift: calc(var(--px) * 2 + 2px) calc(var(--px) * 2 + 3px) 0 0 var(--hard);
+	/* Stepped pixel drop shadow of boxes */
+	--drop:
+		var(--px) calc(var(--px) * 2) 0 0 var(--hard), calc(var(--px) * 2) var(--px) 0 0 var(--hard),
+		calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--hard);
+	/* Height of the pixel teeth between bands */
+	--teeth: 12px;
 
 	/* Motion */
 	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -51,9 +61,10 @@
 	--slow: 520ms;
 
 	/* Layout */
-	--wrap: 1160px;
+	--wrap: 1180px;
 	--gutter: clamp(16px, 4vw, 40px);
 	--space-block: clamp(36px, 6vw, 72px);
+	--space-band: clamp(44px, 7vw, 88px);
 	--gap: 20px;
 
 	/* Type */
@@ -79,6 +90,8 @@
 		--hard: #4d4036;
 		--dots: #2d261f;
 		--line: #6f6255;
+		--night: #0b0907;
+		--night-fg: #f1e8d6;
 		color-scheme: dark;
 	}
 }
@@ -93,6 +106,8 @@
 	--hard: #4d4036;
 	--dots: #2d261f;
 	--line: #6f6255;
+	--night: #0b0907;
+	--night-fg: #f1e8d6;
 	color-scheme: dark;
 }
 
@@ -227,7 +242,13 @@ select {
 [data-tone='pink'] { --tone: var(--pink); }
 [data-tone='dirt'] { --tone: var(--dirt); }
 [data-tone='ender'] { --tone: var(--ender); }
-[data-tone] { --tone-soft: color-mix(in srgb, var(--tone) 22%, var(--white)); }
+[data-tone] {
+	--tone-soft: color-mix(in srgb, var(--tone) 22%, var(--white));
+	/* text on --tone */
+	--tone-fg: var(--on-tone);
+}
+[data-tone='ender'],
+[data-tone='dirt'] { --tone-fg: #fff6e0; }
 
 /* Pixel card */
 .card {
@@ -308,17 +329,23 @@ a.chip:hover {
 .btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
-	padding: 9px 16px;
+	justify-content: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 8px 18px;
 	border: 0;
 	background: var(--btn-bg, var(--white));
-	color: var(--ink);
-	box-shadow: var(--outline), 3px 3px 0 0 var(--hard);
-	margin: var(--px) calc(var(--px) + 3px) calc(var(--px) + 3px) var(--px);
+	color: var(--btn-fg, var(--ink));
+	box-shadow: var(--outline), var(--drop);
+	margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
 	font-family: var(--font-display);
-	font-size: 0.85rem;
+	font-size: 0.9rem;
+	line-height: 1.1;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
 	text-decoration: none;
 	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
 	transition:
 		transform var(--fast) var(--ease),
 		box-shadow var(--fast) var(--ease),
@@ -327,17 +354,24 @@ a.chip:hover {
 
 .btn[data-tone] {
 	--btn-bg: var(--tone);
-	color: var(--on-tone);
+	--btn-fg: var(--tone-fg);
 }
 
-.btn:hover {
-	transform: translate(-1px, -2px);
-	box-shadow: var(--outline), 4px 5px 0 0 var(--hard);
+.btn.small {
+	min-height: 36px;
+	padding: 6px 12px;
+	font-size: 0.78rem;
+}
+
+@media (hover: hover) {
+	.btn:hover {
+		transform: translate(-2px, -2px);
+	}
 }
 
 .btn:active {
-	transform: translate(3px, 3px);
-	box-shadow: var(--outline), 0 0 0 0 var(--line);
+	transform: translate(var(--px), var(--px));
+	box-shadow: var(--outline);
 }
 
 .input {
@@ -359,6 +393,179 @@ a.chip:hover {
 	display: grid;
 	gap: var(--gap);
 	grid-template-columns: repeat(auto-fill, minmax(min(var(--min, 300px), 100%), 1fr));
+}
+
+/* ---------- Bands: full-width coloured sections ---------- */
+
+.band {
+	--band-bg: var(--paper);
+	--band-fg: var(--ink);
+	position: relative;
+	padding-block: var(--space-band);
+	background: var(--band-bg);
+	color: var(--band-fg);
+}
+
+.band[data-tone] {
+	--band-bg: var(--tone);
+	--band-fg: var(--tone-fg);
+}
+
+.band[data-band='night'] {
+	--band-bg: var(--night);
+	--band-fg: var(--night-fg);
+}
+
+.band.tight {
+	padding-block: calc(var(--space-band) * 0.6);
+}
+
+/* Pixel teeth that bite into the band above */
+.band.teeth::before {
+	content: '';
+	position: absolute;
+	inset: calc(var(--teeth) * -1) 0 auto;
+	height: var(--teeth);
+	background: linear-gradient(90deg, var(--band-bg) 50%, transparent 0) 0 0 / calc(var(--teeth) * 2) 100%;
+	pointer-events: none;
+}
+
+/* Secondary text inside bands follows the band colour */
+.band .soft {
+	opacity: 0.78;
+}
+
+.band-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 10px 24px;
+	margin-bottom: clamp(20px, 3.5vw, 36px);
+}
+
+.band-head p {
+	margin: 6px 0 0;
+	font-weight: 600;
+}
+
+.h-hero,
+.h-band {
+	margin: 0;
+	text-transform: uppercase;
+	letter-spacing: -0.01em;
+}
+
+.h-hero {
+	font-size: clamp(2.6rem, 10vw, 6.5rem);
+	line-height: 0.9;
+	overflow-wrap: anywhere;
+}
+
+.h-band {
+	font-size: clamp(1.8rem, 5vw, 3rem);
+	line-height: 1;
+}
+
+.eyebrow {
+	margin: 0 0 12px;
+	font-family: var(--font-display);
+	font-size: 0.85rem;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+
+/* Dark theme: bands become deep tints of their colour, text stays light */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .band[data-tone] {
+		--band-bg: color-mix(in oklab, var(--tone) 24%, #100d0a);
+		--band-fg: var(--ink);
+	}
+
+	:root:not([data-theme='light']) .band[data-tone='ender'] {
+		--band-bg: color-mix(in oklab, var(--tone) 85%, #000);
+	}
+}
+
+:root[data-theme='dark'] .band[data-tone] {
+	--band-bg: color-mix(in oklab, var(--tone) 24%, #100d0a);
+	--band-fg: var(--ink);
+}
+
+:root[data-theme='dark'] .band[data-tone='ender'] {
+	--band-bg: color-mix(in oklab, var(--tone) 85%, #000);
+}
+
+/* Box: pixel card with stepped drop shadow; [data-tone] fills it with the tone */
+.box {
+	position: relative;
+	background: var(--white);
+	color: var(--ink);
+	box-shadow: var(--outline), var(--drop);
+	margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
+	padding: clamp(16px, 3vw, 24px);
+}
+
+.box[data-tone] {
+	background: var(--tone);
+	color: var(--tone-fg);
+}
+
+.box.flat {
+	box-shadow: var(--outline);
+	margin: var(--px);
+}
+
+a.box,
+.box.lift {
+	transition:
+		transform var(--fast) var(--ease),
+		box-shadow var(--fast) var(--ease);
+}
+
+a.box {
+	display: block;
+	text-decoration: none;
+}
+
+@media (hover: hover) {
+	a.box:hover,
+	.box.lift:hover {
+		transform: translate(-2px, -3px);
+	}
+}
+
+a.box:active {
+	transform: translate(var(--px), var(--px));
+	box-shadow: var(--outline);
+}
+
+/* Tilted label */
+.sticker {
+	display: inline-block;
+	padding: 6px 12px;
+	background: var(--tone, var(--gold));
+	color: var(--tone-fg, var(--on-tone));
+	box-shadow: var(--outline), var(--drop);
+	font-family: var(--font-display);
+	text-transform: uppercase;
+	line-height: 1;
+	rotate: var(--tilt, -4deg);
+}
+
+/* Scroll reveal (see $lib/minecraft/reveal.ts) */
+.rv {
+	opacity: 0;
+	transform: translateY(18px);
+	transition:
+		opacity var(--slow) var(--ease),
+		transform var(--slow) var(--ease);
+	transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+.rv.in {
+	opacity: 1;
+	transform: none;
 }
 
 /* Loading placeholder */
@@ -402,6 +609,28 @@ a.chip:hover {
 	}
 	to {
 		background-position: 0 0;
+	}
+}
+
+@keyframes bob {
+	50% {
+		transform: translateY(-10px);
+	}
+}
+
+@keyframes pop {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	60% {
+		transform: scale(1.08);
+	}
+}
+
+@keyframes blink {
+	50% {
+		opacity: 0.25;
 	}
 }
 
