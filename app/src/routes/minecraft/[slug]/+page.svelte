@@ -226,7 +226,8 @@
 		gap: 10px;
 		margin: 26px 0 0;
 		font-family: var(--font-display);
-		font-size: 1rem;
+		font-size: var(--pix-2);
+		line-height: 24px;
 	}
 
 	.dot {

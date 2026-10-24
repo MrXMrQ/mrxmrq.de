@@ -224,14 +224,14 @@
 
 	.totals dt {
 		font-family: var(--font-display);
-		font-size: 0.78rem;
+		font-size: var(--pix-2);
+		line-height: 1;
 		text-transform: uppercase;
-		letter-spacing: 0.04em;
 	}
 
 	.totals dd {
-		margin: 4px 0 0;
-		font-size: clamp(1.6rem, 4vw, 2.4rem);
+		margin: 8px 0 0;
+		font-size: var(--pix-4);
 		line-height: 1;
 	}
 
@@ -288,9 +288,6 @@
 		transform: translateX(5px);
 	}
 
-	.short {
-		font-size: 0.85rem;
-	}
 
 	/* ----- featured (running) ----- */
 	.featured {
@@ -334,7 +331,8 @@
 		gap: 4px 10px;
 		margin: 18px 0 0;
 		font-family: var(--font-display);
-		font-size: 0.95rem;
+		font-size: var(--pix-2);
+		line-height: 24px;
 	}
 
 	.feature .actions {
@@ -363,15 +361,16 @@
 	.mini dt,
 	.side-h {
 		font-family: var(--font-display);
-		font-size: 0.72rem;
+		font-size: var(--pix-2);
+		line-height: 1;
 		text-transform: uppercase;
-		letter-spacing: 0.04em;
 		opacity: 0.75;
 	}
 
 	.mini dd {
-		margin: 2px 0 0;
-		font-size: clamp(1.3rem, 3vw, 1.8rem);
+		margin: 6px 0 0;
+		font-size: var(--pix-4);
+		line-height: 1;
 	}
 
 	.side-h {
@@ -398,7 +397,7 @@
 	}
 
 	.heads a:hover {
-		transform: translateY(-3px) rotate(-6deg);
+		transform: translateY(-3px);
 	}
 
 	.nobody {
@@ -419,7 +418,6 @@
 	}
 
 	.count {
-		font-size: 0.9rem;
 		opacity: 0.8;
 	}
 
@@ -500,7 +498,8 @@
 		box-shadow: var(--outline-thin);
 		margin: 2px;
 		font-family: var(--font-display);
-		font-size: 0.75rem;
+		font-size: var(--pix-2);
+		line-height: 1;
 		text-transform: uppercase;
 	}
 
@@ -514,7 +513,8 @@
 
 	.body h3 {
 		margin: 0;
-		font-size: 1.4rem;
+		font-size: var(--pix-3);
+		line-height: 28px;
 		text-transform: uppercase;
 	}
 
@@ -548,7 +548,6 @@
 	}
 
 	.go {
-		font-size: 0.85rem;
 		text-transform: uppercase;
 	}
 </style>

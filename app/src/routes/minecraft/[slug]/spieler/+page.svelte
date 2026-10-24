@@ -21,7 +21,7 @@
 	import { CATEGORY_LABELS, categoryLabel, customLabel } from '$lib/minecraft/labels';
 	import { Live } from '$lib/minecraft/live.svelte';
 	import McFooter from '$lib/minecraft/McFooter.svelte';
-	import { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
+	import PixelIcon, { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 	import StatList from '$lib/minecraft/StatList.svelte';
@@ -134,21 +134,39 @@
 	interface Tab {
 		id: string;
 		label: string;
+		tone: string;
+		count: number;
 	}
+
+	const TAB_TONES: Record<string, string> = {
+		'minecraft:custom': 'grass',
+		'minecraft:mined': 'gold',
+		combat: 'redstone',
+		'minecraft:crafted': 'lava',
+		'minecraft:used': 'sky',
+		'minecraft:broken': 'dirt',
+		'minecraft:picked_up': 'diamond',
+		'minecraft:dropped': 'pink',
+		advancements: 'amethyst'
+	};
+
+	let open = $state(false);
 
 	const tabs = $derived.by<Tab[]>(() => {
 		if (!detail) return [];
-		const has = (cat: string) => Object.keys(detail.stats[cat] ?? {}).length > 0;
+		const size = (cat: string) => Object.keys(detail.stats[cat] ?? {}).length;
+		const tab = (id: string, label: string, count: number): Tab => ({ id, label, count, tone: TAB_TONES[id] ?? 'grass' });
 		const list: Tab[] = [];
-		if (has('minecraft:custom')) list.push({ id: 'minecraft:custom', label: 'Allgemein' });
-		if (has('minecraft:mined')) list.push({ id: 'minecraft:mined', label: 'Abgebaut' });
-		if (has('minecraft:killed') || has('minecraft:killed_by')) list.push({ id: 'combat', label: 'Kämpfe' });
+		if (size('minecraft:custom')) list.push(tab('minecraft:custom', 'Allgemein', size('minecraft:custom')));
+		if (size('minecraft:mined')) list.push(tab('minecraft:mined', 'Abgebaut', size('minecraft:mined')));
+		const fights = size('minecraft:killed') + size('minecraft:killed_by');
+		if (fights) list.push(tab('combat', 'Kämpfe', fights));
 		const shown = new Set(['minecraft:custom', 'minecraft:mined', 'minecraft:killed', 'minecraft:killed_by']);
-		const rest = Object.keys(detail.stats).filter((c) => !shown.has(c) && has(c));
+		const rest = Object.keys(detail.stats).filter((c) => !shown.has(c) && size(c));
 		const order = Object.keys(CATEGORY_LABELS);
 		rest.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
-		for (const cat of rest) list.push({ id: cat, label: categoryLabel(cat) });
-		list.push({ id: 'advancements', label: 'Erfolge' });
+		for (const cat of rest) list.push(tab(cat, categoryLabel(cat), size(cat)));
+		list.push(tab('advancements', 'Erfolge', detail.advancements.filter((a) => a.done).length));
 		return list;
 	});
 
@@ -181,9 +199,36 @@
 		})).filter((g) => g.rows.length)
 	);
 
+	// ----- Erfolge -----
+	const ADV_GROUPS: Record<string, string> = {
+		story: 'Minecraft',
+		nether: 'Nether',
+		end: 'Das Ende',
+		adventure: 'Abenteuer',
+		husbandry: 'Landwirtschaft'
+	};
+	const FRAME = {
+		task: { label: 'Fortschritt', plural: 'Fortschritte', tone: 'grass', icon: 'star' },
+		goal: { label: 'Ziel', plural: 'Ziele', tone: 'sky', icon: 'diamond' },
+		challenge: { label: 'Aufgabe', plural: 'Aufgaben', tone: 'amethyst', icon: 'totem' }
+	} as const;
+
+	let advFilter = $state<'all' | 'done' | 'open'>('all');
 	const doneAdvancements = $derived(detail?.advancements.filter((a) => a.done) ?? []);
 	const openAdvancements = $derived(detail?.advancements.filter((a) => !a.done) ?? []);
-	const advGroup = (id: string) => prettyId(id.split(':')[1]?.split('/')[0] ?? '');
+	const shownAdvancements = $derived(
+		advFilter === 'done' ? doneAdvancements : advFilter === 'open' ? openAdvancements : [...doneAdvancements, ...openAdvancements]
+	);
+	const frameCounts = $derived(
+		(['task', 'goal', 'challenge'] as const).map((f) => ({
+			frame: f,
+			count: doneAdvancements.filter((a) => (a.frame ?? 'task') === f).length
+		}))
+	);
+	const advGroup = (id: string) => {
+		const group = id.split(':')[1]?.split('/')[0] ?? '';
+		return ADV_GROUPS[group] ?? prettyId(group);
+	};
 	const advName = (a: { id: string; title?: string }) => a.title ?? prettyId(a.id.split('/').at(-1) ?? a.id);
 
 	const footerLinks = [
@@ -199,6 +244,16 @@
 	<title>{player?.name ?? 'Spieler'} · {project.name} · mrxmrq</title>
 	<meta name="description" content="Stats, Lieblinge und Events von {player?.name ?? 'einem Spieler'} auf {project.name}" />
 </svelte:head>
+
+{#snippet statBox(title: string, tone: string, rows: StatRow[], wide = false)}
+	<section class="box stat-box" class:wide aria-label={title}>
+		<header data-tone={tone}>
+			<h3>{title}</h3>
+			<span class="num">{fmtNumber(rows.length)}</span>
+		</header>
+		<div class="stat-body"><StatList {rows} {tone} {wide} pageSize={wide ? 60 : 30} /></div>
+	</section>
+{/snippet}
 
 {#if !summary || !player}
 	<section class="band hero" data-tone={project.tone}>
@@ -264,7 +319,7 @@
 			{#if crowns.length}
 				<ul class="crowns" aria-label="Bestenlisten auf Platz 1">
 					{#each crowns as m, i (m.id)}
-						<li class="sticker" data-tone={m.tone} style:--tilt="{i % 2 ? 3 : -4}deg" style:--i={i}>
+						<li class="sticker" data-tone={m.tone} style:--i={i}>
 							#1 {m.board.title}
 						</li>
 					{/each}
@@ -399,78 +454,91 @@
 	<!-- ===== Alle Statistiken ===== -->
 	<section id="details" class="band teeth" aria-labelledby="details-h">
 		<div class="wrap">
-			<details class="all">
-				<summary>
+			<div class="band-head">
+				<div>
 					<h2 id="details-h" class="h-band">Alle Statistiken</h2>
-					<span class="soft">Jede einzelne Zahl und alle Erfolge · aufklappen</span>
-				</summary>
+					<p class="soft">Jede einzelne Zahl und alle Erfolge von {player.name}</p>
+				</div>
+				<button class="btn" data-tone="grass" aria-expanded={open} aria-controls="details-body" onclick={() => (open = !open)}>
+					{open ? 'Zuklappen' : 'Aufklappen'}
+					<span class="toggle" class:open aria-hidden="true"></span>
+				</button>
+			</div>
 
-				{#if !detail}
-					<p class="soft">{detailLive?.error ? 'Details konnten nicht geladen werden.' : 'Wird geladen …'}</p>
-				{:else}
-					<div class="tabs" role="tablist" aria-label="Kategorien">
-						{#each tabs as tab (tab.id)}
-							<button role="tab" aria-selected={currentTab?.id === tab.id} onclick={() => (activeTab = tab.id)}>
-								{tab.label}
-							</button>
-						{/each}
-					</div>
+			{#if open}
+				<div id="details-body" class="details-body">
+					{#if !detail}
+						<p class="soft">{detailLive?.error ? 'Details konnten nicht geladen werden.' : 'Wird geladen …'}</p>
+					{:else}
+						<div class="tabs" role="tablist" aria-label="Kategorien">
+							{#each tabs as tab (tab.id)}
+								<button
+									role="tab"
+									class="tab"
+									data-tone={tab.tone}
+									aria-selected={currentTab?.id === tab.id}
+									onclick={() => (activeTab = tab.id)}
+								>
+									{tab.label}
+									<span class="tab-count num">{fmtNumber(tab.count)}</span>
+								</button>
+							{/each}
+						</div>
 
-					<div class="box panel" role="tabpanel">
-						{#key currentTab?.id}
-							{#if currentTab?.id === 'minecraft:custom'}
-								<div class="grid" style:--min="280px">
-									{#each customGroups as group (group.kind)}
-										<div>
-											<h3><span class="swatch" data-tone={group.tone}></span>{group.title}</h3>
-											<StatList rows={group.rows} tone={group.tone} />
-										</div>
-									{/each}
-								</div>
-							{:else if currentTab?.id === 'combat'}
-								<div class="grid" style:--min="280px">
-									<div>
-										<h3><span class="swatch" data-tone="amethyst"></span>Getötet</h3>
-										<StatList rows={rowsFor('minecraft:killed')} tone="amethyst" />
+						<div class="panel" role="tabpanel" aria-label={currentTab?.label}>
+							{#key currentTab?.id}
+								{#if currentTab?.id === 'minecraft:custom'}
+									<div class="grid stat-boxes">
+										{#each customGroups as group (group.kind)}
+											{@render statBox(group.title, group.tone, group.rows)}
+										{/each}
 									</div>
-									<div>
-										<h3><span class="swatch" data-tone="redstone"></span>Getötet von</h3>
-										<StatList rows={rowsFor('minecraft:killed_by')} tone="redstone" />
+								{:else if currentTab?.id === 'combat'}
+									<div class="grid stat-boxes">
+										{@render statBox('Erledigt', 'amethyst', rowsFor('minecraft:killed'))}
+										{@render statBox('Erledigt von', 'redstone', rowsFor('minecraft:killed_by'))}
 									</div>
-								</div>
-							{:else if currentTab?.id === 'advancements'}
-								<p class="adv-summary">
-									<strong>{doneAdvancements.length}</strong> erledigt ·
-									<strong>{openAdvancements.length}</strong> begonnen
-								</p>
-								<div class="grid adv-grid" style:--min="240px">
-									{#each doneAdvancements as adv (adv.id)}
-										<div class="toast" data-frame={adv.frame ?? 'task'} title={adv.description}>
-											<span class="frame" aria-hidden="true"></span>
-											<span class="group">{advGroup(adv.id)}</span>
-											<strong>{advName(adv)}</strong>
-											{#if adv.date}<span class="date">{fmtDate(adv.date)}</span>{/if}
+								{:else if currentTab?.id === 'advancements'}
+									<div class="adv-head">
+										<div class="adv-counts">
+											{#each frameCounts as { frame, count } (frame)}
+												<span class="adv-count" data-tone={FRAME[frame].tone}>
+													<PixelIcon name={FRAME[frame].icon} size={16} />
+													<strong class="num">{count}</strong>
+													{FRAME[frame].plural}
+												</span>
+											{/each}
 										</div>
-									{/each}
-									{#each openAdvancements as adv (adv.id)}
-										<div class="toast open" title={adv.description}>
-											<span class="frame" aria-hidden="true"></span>
-											<span class="group">{advGroup(adv.id)} · in Arbeit</span>
-											<strong>{advName(adv)}</strong>
+										<div class="filters" role="group" aria-label="Erfolge filtern">
+											{#each [['all', 'Alle'], ['done', `Erledigt (${doneAdvancements.length})`], ['open', `In Arbeit (${openAdvancements.length})`]] as [id, label] (id)}
+												<button class="filter" aria-pressed={advFilter === id} onclick={() => (advFilter = id as typeof advFilter)}>{label}</button>
+											{/each}
 										</div>
-									{/each}
-								</div>
-							{:else if currentTab}
-								<h3>
-									<span class="swatch" data-tone={currentTab.id === 'minecraft:mined' ? 'lava' : 'grass'}></span>
-									{currentTab.label}
-								</h3>
-								<StatList rows={rowsFor(currentTab.id)} tone={currentTab.id === 'minecraft:mined' ? 'lava' : 'grass'} />
-							{/if}
-						{/key}
-					</div>
-				{/if}
-			</details>
+									</div>
+									<ul class="adv-grid">
+										{#each shownAdvancements as adv, i (adv.id)}
+											{@const frame = FRAME[adv.frame ?? 'task']}
+											<li class="adv" class:open={!adv.done} data-tone={frame.tone} style:--i={Math.min(i, 16)}>
+												<span class="adv-icon"><PixelIcon name={frame.icon} size={20} /></span>
+												<div class="adv-text">
+													<span class="adv-meta">{advGroup(adv.id)} · {adv.done ? frame.label : 'in Arbeit'}</span>
+													<strong>{advName(adv)}</strong>
+													{#if adv.description}<span class="adv-desc">{adv.description}</span>{/if}
+													{#if adv.done && adv.date}<span class="adv-date">{fmtDate(adv.date)}</span>{/if}
+												</div>
+											</li>
+										{:else}
+											<li class="adv-none">Hier ist noch nichts.</li>
+										{/each}
+									</ul>
+								{:else if currentTab}
+									{@render statBox(currentTab.label, currentTab.tone, rowsFor(currentTab.id), true)}
+								{/if}
+							{/key}
+						</div>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</section>
 {/if}
@@ -522,12 +590,6 @@
 		background: var(--white);
 		box-shadow: var(--outline), var(--drop);
 		margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
-		rotate: -3deg;
-		transition: rotate var(--slow) var(--ease);
-	}
-
-	.head-box:hover {
-		rotate: 3deg;
 	}
 
 	.head-box :global(.head),
@@ -553,8 +615,17 @@
 		animation: blink 1.4s steps(2, jump-none) infinite;
 	}
 
+	/* long names (up to 16 characters) need smaller steps than project titles */
 	.name {
-		font-size: clamp(2.2rem, 8vw, 5.5rem);
+		font-size: var(--pix-5);
+		line-height: 46px;
+	}
+
+	@media (min-width: 760px) {
+		.name {
+			font-size: var(--pix-8);
+			line-height: 1;
+		}
 	}
 
 	.facts {
@@ -601,7 +672,6 @@
 	}
 
 	.crowns li {
-		font-size: 0.9rem;
 		animation: pop 480ms var(--ease) both;
 		animation-delay: calc(300ms + var(--i) * 80ms);
 	}
@@ -679,7 +749,7 @@
 		}
 
 		.extra strong {
-			font-size: 1rem;
+			font-size: var(--pix-2);
 		}
 	}
 
@@ -691,14 +761,13 @@
 	}
 
 	.extra strong {
-		font-size: 1.25rem;
-		font-weight: 400;
+		font-size: var(--pix-3);
+		line-height: 28px;
 		white-space: nowrap;
 	}
 
 	.extra-rank {
-		font-size: 0.85rem;
-		padding: 1px 6px;
+		padding: 3px 6px;
 		background: var(--night);
 		color: var(--night-fg);
 	}
@@ -716,7 +785,8 @@
 
 	.chart-box h3 {
 		margin: 0;
-		font-size: clamp(1.1rem, 2.4vw, 1.4rem);
+		font-size: var(--pix-3);
+		line-height: 28px;
 		text-transform: uppercase;
 	}
 
@@ -760,158 +830,249 @@
 	}
 
 	/* ----- all stats ----- */
-	.all summary {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 8px 20px;
-		cursor: pointer;
-		list-style: none;
+	.toggle {
+		position: relative;
+		width: 14px;
+		height: 14px;
 	}
 
-	.all summary::-webkit-details-marker {
-		display: none;
+	/* pixel plus that turns into a minus */
+	.toggle::before,
+	.toggle::after {
+		content: '';
+		position: absolute;
+		background: currentColor;
+		transition: transform var(--fast) var(--ease);
 	}
 
-	.all summary .h-band::after {
-		content: ' +';
-		color: var(--grass);
+	.toggle::before {
+		inset: 5px 0;
 	}
 
-	.all[open] summary .h-band::after {
-		content: ' −';
+	.toggle::after {
+		inset: 0 5px;
 	}
 
-	.all[open] summary {
-		margin-bottom: 24px;
+	.toggle.open::after {
+		transform: scaleY(0);
 	}
 
-	.all summary span {
-		font-weight: 600;
+	.details-body {
+		animation: rise var(--slow) var(--ease) both;
 	}
 
-	/* Segmented tab control, same look as the main navigation */
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 2px;
-		padding: 4px;
-		margin: 2px 2px 18px;
-		background: var(--paper-2);
-		box-shadow: var(--outline-thin);
-		width: fit-content;
-		max-width: calc(100% - 4px);
+		gap: 8px 6px;
+		margin: 0 0 24px;
+		padding: 0;
 	}
 
-	.tabs button {
+	/* chunky pixel tabs; the selected one is pressed in and filled with its tone */
+	.tab {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		padding: 8px 14px;
 		border: 0;
-		background: none;
-		padding: 7px 12px;
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline), var(--drop);
+		margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
 		font-family: var(--font-display);
-		font-size: 0.78rem;
+		font-size: var(--pix-2);
+		line-height: 1;
+		text-transform: uppercase;
 		cursor: pointer;
 		transition:
-			background var(--fast) var(--ease),
-			color var(--fast) var(--ease);
+			transform var(--fast) var(--ease),
+			box-shadow var(--fast) var(--ease),
+			background var(--fast) var(--ease);
 	}
 
-	.tabs button:hover {
-		background: var(--white);
+	@media (hover: hover) {
+		.tab:hover {
+			background: color-mix(in srgb, var(--tone) 30%, var(--white));
+		}
 	}
 
-	.tabs button[aria-selected='true'] {
-		background: var(--ink);
-		color: var(--paper);
+	.tab[aria-selected='true'] {
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--outline);
+		transform: translate(var(--px), var(--px));
 	}
 
-	.panel h3 {
+	.tab-count {
+		padding: 3px 6px;
+		background: var(--night);
+		color: var(--night-fg);
+	}
+
+	.stat-boxes {
+		--min: 300px;
+		gap: 24px 20px;
+		align-items: start;
+	}
+
+	.stat-box {
+		padding: 0;
+	}
+
+	.stat-box header {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 14px 18px;
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: 0 var(--px) 0 0 var(--line);
+		margin-bottom: var(--px);
+	}
+
+	.stat-box h3 {
+		margin: 0;
+		text-transform: uppercase;
+	}
+
+	.stat-body {
+		padding: 8px 18px 18px;
+	}
+
+	/* ----- advancements ----- */
+	.adv-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 14px 24px;
+		margin-bottom: 20px;
+	}
+
+	.adv-counts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.adv-count {
+		display: inline-flex;
+		align-items: center;
 		gap: 8px;
-		margin-bottom: 10px;
+		padding: 8px 12px;
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--outline);
+		margin: var(--px);
+		font-weight: 700;
 	}
 
-	.panel h3 .swatch {
-		width: 10px;
-		height: 10px;
+	.filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
 	}
 
-	.adv-summary {
-		margin-bottom: 16px;
-		color: var(--ink-soft);
-	}
-
-	.adv-summary strong {
-		font-family: var(--font-display);
-		font-weight: 400;
+	.filter {
+		padding: 6px 12px;
+		border: 0;
+		background: var(--white);
 		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+		font-weight: 700;
+		cursor: pointer;
+		transition: background var(--fast) var(--ease);
+	}
+
+	.filter[aria-pressed='true'] {
+		background: var(--night);
+		color: var(--night-fg);
 	}
 
 	.adv-grid {
-		--gap: 12px;
-	}
-
-	/* Advancement toast: pixel frame + category + name; frame colour by type */
-	.toast {
-		--frame: var(--gold);
 		display: grid;
-		grid-template-columns: auto 1fr;
-		column-gap: 12px;
-		align-items: center;
-		padding: 10px 12px;
+		grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+		gap: 14px 16px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.adv {
+		display: grid;
+		grid-template-columns: 44px minmax(0, 1fr);
+		gap: 14px;
+		align-items: start;
+		padding: 14px;
 		background: var(--white);
+		color: var(--ink);
+		box-shadow: inset 0 6px 0 0 var(--tone), var(--outline);
+		margin: var(--px);
+		padding-top: 18px;
+		animation: rise var(--slow) var(--ease) both;
+		animation-delay: calc(var(--i) * 30ms);
+	}
+
+	.adv-icon {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		background: var(--tone);
+		color: var(--tone-fg);
 		box-shadow: var(--outline-thin);
 		margin: 2px;
 	}
 
-	.toast[data-frame='goal'] {
-		--frame: var(--sky);
+	.adv-text {
+		display: grid;
+		gap: 3px;
+		min-width: 0;
 	}
 
-	.toast[data-frame='challenge'] {
-		--frame: var(--amethyst);
+	.adv-meta {
+		font-size: 0.8rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		opacity: 0.7;
 	}
 
-	.frame {
-		grid-row: span 3;
-		width: 26px;
-		height: 26px;
-		background:
-			linear-gradient(var(--frame) 0 0) center / 10px 10px no-repeat,
-			var(--paper-2);
-		box-shadow:
-			var(--outline-thin),
-			inset 0 0 0 3px color-mix(in srgb, var(--frame) 55%, var(--paper-2));
-		margin: 2px;
+	.adv strong {
+		font-size: 1.05rem;
+		line-height: 1.25;
 	}
 
-	.toast .group {
-		font-family: var(--font-display);
-		font-size: 0.68rem;
-		color: color-mix(in srgb, var(--frame) 45%, var(--ink));
+	.adv-desc {
+		font-size: 0.88rem;
+		line-height: 1.4;
+		opacity: 0.8;
 	}
 
-	.toast strong {
-		font-size: 0.92rem;
-		line-height: 1.3;
+	.adv-date {
+		margin-top: 4px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		opacity: 0.65;
 	}
 
-	.toast .date {
-		font-size: 0.75rem;
-		color: var(--ink-soft);
+	/* not finished yet: dashed and pale */
+	.adv.open {
+		background: color-mix(in srgb, var(--white) 55%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 30%, transparent);
+		opacity: 0.85;
 	}
 
-	.toast.open {
-		background: var(--paper);
-		color: var(--ink-soft);
-	}
-
-	.toast.open .frame {
+	.adv.open .adv-icon {
 		background: var(--paper-2);
-		box-shadow: var(--outline-thin);
+		color: var(--ink-soft);
 	}
 
-	.toast.open .group {
-		color: var(--ink-soft);
+	.adv-none {
+		font-weight: 600;
 	}
 </style>

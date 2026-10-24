@@ -69,7 +69,8 @@
 		display: inline-block;
 		margin: 0 0 14px;
 		padding: 2px 8px;
-		font-size: 0.75rem;
+		font-size: var(--pix-2);
+		line-height: 1;
 		background: var(--ink);
 		color: var(--paper);
 	}

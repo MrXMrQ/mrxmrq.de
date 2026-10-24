@@ -54,12 +54,11 @@
 	.size {
 		padding-left: 8px;
 		box-shadow: inset 2px 0 0 0 color-mix(in srgb, var(--on-tone) 35%, transparent);
-		font-size: 0.75rem;
 	}
 
 	.compact {
+		min-height: 36px;
 		padding: 6px 10px;
-		font-size: 0.72rem;
 	}
 
 	.pending {

@@ -11,7 +11,6 @@
 	let fact = $state<Fact | null>(null);
 	// increases on every new fact so the box plays its swap animation
 	let round = $state(0);
-	let spins = $state(0);
 
 	// First fact once data is there; after a refresh, recompute the same fact with new numbers.
 	$effect(() => {
@@ -30,7 +29,6 @@
 		if (!deck) return;
 		fact = deck.next();
 		round++;
-		spins++;
 	}
 
 	const parts = $derived(fact ? fact.text.split('{name}') : []);
@@ -46,9 +44,9 @@
 			</p>
 		{/key}
 		<button class="btn" data-tone="gold" onclick={another}>
-			<svg viewBox="0 0 8 8" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true" style:--spins={spins}>
+			<svg viewBox="0 0 8 8" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
 				<!-- pixel die -->
-				<path fill="currentColor" d="M1 0h6v1h1v6H7v1H1V7H0V1h1zM1 1v6h6V1zM2 2h1v1H2zM5 2h1v1H5zM2 5h1v1H2zM5 5h1v1H5zM3.5 3.5h1v1h-1z" fill-rule="evenodd" />
+				<path fill="currentColor" d="M1 0h6v1h1v6H7v1H1V7H0V1h1zM1 1v6h6V1zM2 2h1v1H2zM5 2h1v1H5zM2 5h1v1H2zM5 5h1v1H5z" fill-rule="evenodd" />
 			</svg>
 			Noch einer
 		</button>
@@ -99,15 +97,15 @@
 		flex: none;
 	}
 
-	svg {
-		transform: rotate(calc(var(--spins) * 360deg));
-		transition: transform 500ms var(--ease);
+	/* the die hops once per new fact */
+	.btn:active svg {
+		transform: translateY(-3px);
 	}
 
 	@keyframes swap {
 		from {
 			opacity: 0;
-			transform: translateY(8px) rotateX(35deg);
+			transform: translateY(10px);
 		}
 	}
 </style>

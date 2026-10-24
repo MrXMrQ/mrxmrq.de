@@ -59,9 +59,13 @@
 		background: var(--gold);
 	}
 
+	/* small labels in the body font: Monocraft is not sharp at this size */
 	.hour {
 		height: 16px;
-		font-size: 0.7rem;
+		font-family: var(--font-body);
+		font-size: 0.75rem;
+		font-weight: 700;
+		line-height: 16px;
 		opacity: 0.75;
 	}
 

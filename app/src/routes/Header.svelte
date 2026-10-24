@@ -102,7 +102,8 @@
 		align-items: center;
 		gap: 10px;
 		font-family: var(--font-display);
-		font-size: 1.2rem;
+		font-size: var(--pix-3);
+		line-height: 28px;
 		text-decoration: none;
 	}
 
@@ -112,7 +113,7 @@
 	}
 
 	.brand:hover img {
-		transform: rotate(-8deg) scale(1.08);
+		transform: translateY(-2px);
 	}
 
 	nav {
@@ -137,7 +138,8 @@
 		display: block;
 		padding: 6px 12px;
 		font-family: var(--font-display);
-		font-size: 0.8rem;
+		font-size: var(--pix-2);
+		line-height: 1;
 		text-decoration: none;
 		white-space: nowrap;
 		transition:
@@ -174,7 +176,7 @@
 
 	.theme:hover {
 		background: var(--white);
-		transform: rotate(-12deg);
+		transform: translateY(-2px);
 	}
 
 	/* Phone: logo + theme toggle in the first row, navigation below */

@@ -74,12 +74,13 @@
 	}
 
 	.board:hover .icon {
-		transform: rotate(-8deg) scale(1.06);
+		transform: translateY(-3px);
 	}
 
 	h3 {
 		margin: 0;
-		font-size: clamp(1.2rem, 2.6vw, 1.5rem);
+		font-size: var(--pix-3);
+		line-height: 28px;
 		text-transform: uppercase;
 	}
 
@@ -145,7 +146,6 @@
 
 	.rank {
 		text-align: center;
-		font-size: 1rem;
 		line-height: 28px;
 	}
 
@@ -179,7 +179,6 @@
 	}
 
 	.value {
-		font-size: 1rem;
 		text-align: right;
 		white-space: nowrap;
 	}

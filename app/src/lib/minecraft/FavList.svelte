@@ -69,7 +69,6 @@
 
 	h3 {
 		margin: 0;
-		font-size: 1.15rem;
 		text-transform: uppercase;
 	}
 
@@ -93,7 +92,7 @@
 	}
 
 	.hero-item .num {
-		font-size: 1.1rem;
+		font-size: var(--pix-2);
 	}
 
 	ol {

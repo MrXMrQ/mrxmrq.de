@@ -217,9 +217,9 @@
 		color: var(--tone-fg);
 		box-shadow: var(--outline-thin);
 		font-family: var(--font-display);
-		font-size: 0.8rem;
-		line-height: 1.5;
-		vertical-align: 1px;
+		font-size: var(--pix-2);
+		line-height: 24px;
+		vertical-align: -1px;
 	}
 
 	time {
@@ -231,15 +231,15 @@
 
 	.first-badge {
 		position: absolute;
-		top: -9px;
-		right: -9px;
-		padding: 1px 7px;
+		top: -10px;
+		right: -10px;
+		padding: 0 6px;
 		background: var(--gold);
 		color: var(--on-tone);
 		box-shadow: var(--outline-thin);
 		font-family: var(--font-display);
-		font-size: 0.8rem;
-		rotate: 6deg;
+		font-size: var(--pix-2);
+		line-height: 24px;
 	}
 
 	.more {

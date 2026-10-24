@@ -55,10 +55,9 @@
 		align-items: center;
 		gap: 8px;
 		font-family: var(--font-display);
-		font-size: 0.85rem;
-		line-height: 1.2;
+		font-size: var(--pix-2);
+		line-height: 24px;
 		text-transform: uppercase;
-		letter-spacing: 0.04em;
 	}
 
 	.value {
@@ -67,20 +66,36 @@
 		white-space: nowrap;
 	}
 
+	/* sharp Monocraft steps (see --pix-N in layout.css) */
 	.big .value {
-		font-size: clamp(2rem, 6vw, 3.4rem);
+		font-size: var(--pix-4);
 	}
 
-	.big .value.long {
-		font-size: clamp(1.4rem, 3.6vw, 2.2rem);
-	}
-
+	.big .value.long,
 	.medium .value {
-		font-size: clamp(1.4rem, 3.4vw, 2rem);
+		font-size: var(--pix-3);
+		line-height: 28px;
 	}
 
 	.medium .value.long {
-		font-size: clamp(1.1rem, 2.4vw, 1.4rem);
+		font-size: var(--pix-2);
+	}
+
+	@media (min-width: 760px) {
+		.big .value {
+			font-size: var(--pix-6);
+		}
+
+		.big .value.long,
+		.medium .value {
+			font-size: var(--pix-4);
+			line-height: 1;
+		}
+
+		.medium .value.long {
+			font-size: var(--pix-3);
+			line-height: 28px;
+		}
 	}
 
 	.hint {
