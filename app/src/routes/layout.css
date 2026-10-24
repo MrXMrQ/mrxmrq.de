@@ -75,8 +75,9 @@
 	--gutter: clamp(16px, 4vw, 40px);
 	--space-block: clamp(36px, 6vw, 72px);
 	--space-band: clamp(44px, 7vw, 88px);
-	/* height of the sticky site header (scroll-out starts below it) */
+	/* height of the sticky site header and how far below it components start to fade out */
 	--header-h: 66px;
+	--fade-out: 12vh;
 	--gap: 20px;
 
 	/* Type */
@@ -691,18 +692,17 @@ a.box:active {
  */
 @supports (animation-timeline: view()) {
 	.band-head,
-	.rv,
-	.rv.in {
+	.rv {
 		opacity: 1;
-		transform: none;
 		transition: none;
 		animation:
 			scroll-in linear both,
 			scroll-out linear forwards;
-		animation-timeline: view(), view(block var(--header-h) 0px);
+		/* the fade out starts a little below the header and is done before it gets there */
+		animation-timeline: view(), view(block calc(var(--header-h) + var(--fade-out)) 0px);
 		animation-range:
 			entry calc(var(--i, 0) * 8%) entry calc(70% + var(--i, 0) * 8%),
-			exit 0% exit 100%;
+			exit 0% exit 80%;
 	}
 
 	@keyframes scroll-in {
@@ -723,24 +723,20 @@ a.box:active {
 		}
 		to {
 			opacity: 0;
-			translate: 0 -40px;
+			translate: 0 -56px;
 		}
 	}
 }
 
-/* Scroll reveal (see $lib/minecraft/reveal.ts) */
+/*
+ * Scroll reveal without scroll timelines: reveal.ts writes opacity and translate from the
+ * scroll position; the short transition only smooths out mouse wheel steps.
+ */
 .rv {
 	opacity: 0;
-	transform: translateY(18px);
 	transition:
-		opacity var(--slow) var(--ease),
-		transform var(--slow) var(--ease);
-	transition-delay: calc(var(--i, 0) * 60ms);
-}
-
-.rv.in {
-	opacity: 1;
-	transform: none;
+		opacity 120ms linear,
+		translate 120ms linear;
 }
 
 /* Loading placeholder */

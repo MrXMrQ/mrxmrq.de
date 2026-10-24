@@ -359,7 +359,7 @@
 	<section id="stats" class="band teeth" data-band="night" aria-labelledby="stats-h">
 		<BandDeco stars seed={5} count={8} />
 		<div class="wrap">
-			<div class="band-head">
+			<div class="band-head" use:reveal>
 				<div>
 					<h2 id="stats-h" class="h-band">Stats</h2>
 					<p class="soft">Mit Platz unter allen {players.length} Spielern</p>
@@ -386,7 +386,7 @@
 		<section id="mehr" class="band teeth" data-tone="sky" aria-labelledby="mehr-h">
 		<BandDeco seed={6} count={7} />
 			<div class="wrap">
-				<div class="band-head">
+				<div class="band-head" use:reveal>
 					<div>
 						<h2 id="mehr-h" class="h-band">Noch mehr Zahlen</h2>
 						<p class="soft">Alles, was sonst so zusammenkommt</p>
@@ -413,7 +413,7 @@
 		<section id="spielverhalten" class="band teeth" data-tone="diamond" aria-labelledby="verhalten-h">
 		<BandDeco seed={7} count={6} />
 			<div class="wrap">
-				<div class="band-head">
+				<div class="band-head" use:reveal>
 					<div>
 						<h2 id="verhalten-h" class="h-band">Spielverhalten</h2>
 						<p class="soft">Wann und wie {player.name} spielt</p>
@@ -441,7 +441,7 @@
 	<section id="lieblinge" class="band teeth" data-tone="gold" aria-labelledby="lieblinge-h">
 		<BandDeco seed={8} count={7} />
 		<div class="wrap">
-			<div class="band-head">
+			<div class="band-head" use:reveal>
 				<div>
 					<h2 id="lieblinge-h" class="h-band">Lieblinge</h2>
 					<p class="soft">Was {player.name} am meisten abbaut, hinstellt und erledigt</p>
@@ -473,7 +473,7 @@
 	<section id="passiert" class="band teeth" data-tone="ender" aria-labelledby="passiert-h">
 		<BandDeco stars seed={9} count={8} />
 		<div class="wrap">
-			<div class="band-head">
+			<div class="band-head" use:reveal>
 				<div>
 					<h2 id="passiert-h" class="h-band">Zuletzt passiert</h2>
 					<p class="soft">Tode, Kills und Erfolge von {player.name}</p>
@@ -493,7 +493,7 @@
 	<section id="details" class="band teeth" aria-labelledby="details-h">
 		<BandDeco seed={10} count={6} />
 		<div class="wrap">
-			<div class="band-head">
+			<div class="band-head" use:reveal>
 				<div>
 					<h2 id="details-h" class="h-band">Alle Statistiken</h2>
 					<p class="soft">Jede einzelne Zahl und alle Erfolge von {player.name}</p>

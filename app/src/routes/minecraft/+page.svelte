@@ -70,7 +70,7 @@
 	<section class="band teeth" data-band="night" aria-labelledby="live-h">
 		<BandDeco stars seed={11} count={7} />
 		<div class="wrap">
-			<div class="band-head">
+			<div class="band-head" use:reveal>
 				<div>
 					<h2 id="live-h" class="h-band">Läuft gerade</h2>
 					<p class="soft">Server, auf denen gerade gespielt wird</p>
@@ -188,7 +188,7 @@
 	<section class="band teeth group" data-tone={group.tone ?? 'grass'} aria-labelledby="group-{group.id}">
 		<BandDeco seed={12 + group.id.length} count={6} />
 		<div class="wrap">
-			<div class="band-head">
+			<div class="band-head" use:reveal>
 				<div class="group-title">
 					<span class="block" aria-hidden="true"></span>
 					<div>

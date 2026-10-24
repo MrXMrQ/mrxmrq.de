@@ -191,7 +191,7 @@
 	<section id="events" class="band teeth tight" data-tone="ender" aria-labelledby="events-h">
 		<BandDeco stars seed={3} count={8} />
 		<div class="wrap">
-			<div class="band-head">
+			<div class="band-head" use:reveal>
 				<div>
 					<h2 id="events-h" class="h-band">Letzte Events</h2>
 					<p class="soft">Tode, Erfolge und neue Gesichter auf dem Server</p>
@@ -213,7 +213,7 @@
 		<section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
 		<BandDeco seed={4} count={9} />
 			<div class="wrap">
-				<div class="band-head">
+				<div class="band-head" use:reveal>
 					<div>
 						<h2 id="boards-h" class="h-band">Bestenlisten</h2>
 						<p class="soft">Top 10 · Name anklicken für die ganze Spielerseite</p>
