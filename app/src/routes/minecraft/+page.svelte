@@ -141,7 +141,7 @@
 	{@const s = status.get(project.slug)}
 	<article class="box project" class:archived={project.archived} data-tone={project.tone} style:--i={i % 3} use:reveal>
 		<div class="banner">
-			<span class="sticker short" data-tone="gold" style:--tilt="{i % 2 ? 3 : -4}deg">{project.short}</span>
+			<span class="sticker short" data-tone="gold">{project.short}</span>
 			{#if project.archived}
 				<span class="tag">Archiviert</span>
 			{:else if s?.ok}
