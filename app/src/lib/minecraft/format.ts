@@ -1,4 +1,4 @@
-import type { MetricDef } from './types';
+import type { ExtraDef, MetricDef } from './types';
 
 const numberFormats = new Map<number, Intl.NumberFormat>();
 
@@ -31,7 +31,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
 }
 
 /** Parses ISO dates and Minecraft's "2026-10-11 16:07:17 +0200" format. */
-function parseDate(value: string): Date {
+export function parseDate(value: string): Date {
 	const mc = value.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/);
 	return new Date(mc ? `${mc[1]}T${mc[2]}${mc[3]}:${mc[4]}` : value);
 }
@@ -110,4 +110,52 @@ export function fmtCustom(key: string, value: number): string {
 		default:
 			return fmtNumber(value);
 	}
+}
+
+/** Duration from seconds: "3 T 4 Std", "2 Std 5 Min", "45 Min", "30 Sek". */
+export function fmtDuration(seconds: number): string {
+	const s = Math.max(0, Math.round(seconds));
+	const d = Math.floor(s / 86400);
+	const h = Math.floor((s % 86400) / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	if (d > 0) return h ? `${d} T ${h} Std` : `${d} T`;
+	if (h > 0) return m ? `${h} Std ${m} Min` : `${h} Std`;
+	if (m > 0) return `${m} Min`;
+	return `${s} Sek`;
+}
+
+/** Formats a raw extra value according to its kind. */
+export function fmtExtra(value: number, def: Pick<ExtraDef, 'kind'>): string {
+	switch (def.kind) {
+		case 'distance':
+			return fmtDistance(value);
+		case 'time':
+			return fmtDuration(value / 20);
+		case 'damage':
+			return `${fmtNumber(value / 20)} ♥`;
+		default:
+			return fmtNumber(value);
+	}
+}
+
+const dayFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+const eventFormat = new Intl.DateTimeFormat('de-DE', {
+	weekday: 'short',
+	day: '2-digit',
+	month: '2-digit',
+	hour: '2-digit',
+	minute: '2-digit'
+});
+const clockFormat = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+/** "11. Oktober 2026" */
+export const fmtDay = (value: string) => dayFormat.format(parseDate(value));
+
+/** "14:03" */
+export const fmtClock = (value: string) => clockFormat.format(parseDate(value));
+
+/** Relative for the last 12 hours, otherwise "Mo., 20.10., 14:03". */
+export function fmtEventTime(value: string, now = Date.now()): string {
+	const date = parseDate(value);
+	return now - date.getTime() < 12 * 3600_000 ? timeAgo(value, now) : eventFormat.format(date);
 }

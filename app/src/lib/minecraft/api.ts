@@ -1,4 +1,4 @@
-import type { PlayerDetail, ProjectStatus, Summary } from './types';
+import type { EventFeed, PlayerDetail, ProjectStatus, Summary } from './types';
 
 const DATA = '/data';
 
@@ -11,6 +11,8 @@ async function getJson<T>(path: string): Promise<T> {
 export const loadProjects = () => getJson<ProjectStatus[]>('projects.json');
 
 export const loadSummary = (slug: string) => getJson<Summary>(`${slug}/summary.json`);
+
+export const loadEvents = (slug: string) => getJson<EventFeed>(`${slug}/events.json`);
 
 export const loadPlayer = (slug: string, uuid: string) =>
 	getJson<PlayerDetail>(`${slug}/players/${uuid}.json`);

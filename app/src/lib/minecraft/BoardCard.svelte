@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { playerHref } from './api';
 	import { fmtMetric } from './format';
+	import PixelIcon from './PixelIcon.svelte';
 	import PlayerHead from './PlayerHead.svelte';
+	import { reveal } from './reveal';
 	import type { MetricDef, PlayerSummary } from './types';
 
 	let {
@@ -21,9 +23,9 @@
 	);
 </script>
 
-<article class="card board reveal" data-tone={metric.tone} style:--i={i}>
+<section class="box board" data-tone={metric.tone} style:--i={i % 3} use:reveal aria-label={metric.board?.title ?? metric.label}>
 	<header>
-		<span class="icon"></span>
+		<span class="icon"><PixelIcon name={metric.id} size={24} /></span>
 		<div>
 			<h3>{metric.board?.title ?? metric.label}</h3>
 			<p>{metric.board?.subtitle ?? metric.label}</p>
@@ -33,119 +35,158 @@
 	{#if top.length}
 		<ol>
 			{#each top as player, rank (player.uuid)}
-				<li>
-					<a href={playerHref(slug, player.name)} class:first={rank === 0}>
-						<span class="rank num" data-rank={rank + 1}>{rank + 1}</span>
-						<PlayerHead uuid={player.uuid} name={player.name} size={22} />
-						<span class="name">{player.name}</span>
-						<span class="value num">{fmtMetric(player.values[metric.id], metric)}</span>
-					</a>
+				<li style:--r={rank}>
+					<span class="rank num">{rank + 1}</span>
+					<PlayerHead uuid={player.uuid} name="" size={28} />
+					<a class="name" href={playerHref(slug, player.name)}>{player.name}</a>
+					<span class="value num">{fmtMetric(player.values[metric.id], metric)}</span>
 				</li>
 			{/each}
 		</ol>
 	{:else}
-		<p class="empty muted">Noch keine Einträge.</p>
+		<p class="empty">Noch keiner.</p>
 	{/if}
-</article>
+</section>
 
 <style>
 	.board {
-		padding: 0;
 		display: flex;
 		flex-direction: column;
+		padding: 16px;
 	}
 
 	header {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		padding: 16px 18px 14px;
-		background: var(--tone-soft);
-		box-shadow: 0 2px 0 0 var(--line);
-		margin-bottom: 2px;
+		gap: 12px;
+		margin-bottom: 12px;
 	}
 
 	.icon {
-		width: 22px;
-		height: 22px;
+		display: grid;
+		place-items: center;
 		flex: none;
-		background: var(--tone);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
+		width: 44px;
+		height: 44px;
+		background: var(--night);
+		color: var(--tone);
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.board:hover .icon {
+		transform: rotate(-8deg) scale(1.06);
 	}
 
 	h3 {
 		margin: 0;
+		font-size: clamp(1.2rem, 2.6vw, 1.5rem);
+		text-transform: uppercase;
 	}
 
 	header p {
-		margin: 0;
-		font-size: 0.82rem;
-		color: var(--ink-soft);
+		margin: 2px 0 0;
+		font-size: 0.92rem;
+		font-weight: 600;
+		opacity: 0.8;
 	}
 
 	ol {
-		list-style: none;
 		margin: 0;
-		padding: 6px;
+		padding: 0;
+		list-style: none;
 	}
 
-	a {
-		display: flex;
+	li {
+		position: relative;
+		display: grid;
+		grid-template-columns: 2rem 28px minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 10px;
-		padding: 7px 10px;
-		text-decoration: none;
-		transition:
-			background var(--fast) var(--ease),
-			transform var(--fast) var(--ease);
+		height: 44px;
+		border-top: 2px solid color-mix(in srgb, currentColor 18%, transparent);
+		transition: background var(--fast) var(--ease);
 	}
 
-	a:hover {
-		background: var(--paper);
-		transform: translateX(3px);
+	li:first-child {
+		border-top: 0;
 	}
 
-	a.first {
-		background: color-mix(in srgb, var(--tone) 12%, var(--white));
+	li :global(.head) {
+		margin: 0;
+		box-shadow: 0 0 0 2px var(--on-tone);
 	}
 
-	.rank {
-		width: 24px;
-		flex: none;
-		text-align: center;
-		font-size: 0.8rem;
-		color: var(--ink-soft);
-	}
-
-	.rank[data-rank='1'],
-	.rank[data-rank='2'],
-	.rank[data-rank='3'] {
-		color: var(--on-tone);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
-	}
-
-	.rank[data-rank='1'] { background: var(--gold); }
-	.rank[data-rank='2'] { background: #dcdcdc; }
-	.rank[data-rank='3'] { background: #e5a46a; }
-
+	/* the whole row is the link */
 	.name {
-		flex: 1;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-weight: 600;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.name::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	@media (hover: hover) {
+		li:has(.name:hover) {
+			background: color-mix(in srgb, currentColor 9%, transparent);
+		}
+
+		.name:hover {
+			text-decoration: underline 2px;
+			text-underline-offset: 3px;
+		}
+	}
+
+	.rank {
+		text-align: center;
+		font-size: 1rem;
+		line-height: 28px;
+	}
+
+	li:nth-child(-n + 3) .rank {
+		background: var(--night);
+		color: var(--tone);
+	}
+
+	li:first-child .rank {
+		background: var(--gold);
+		color: var(--on-tone);
+		box-shadow: inset 0 0 0 2px var(--night);
+	}
+
+	[data-tone='gold'] li:first-child .rank {
+		background: var(--white);
+		color: var(--ink);
+	}
+
+	/* dark tones: light icon tiles and ranks instead of black ones */
+	[data-tone='ender'] .icon,
+	[data-tone='dirt'] .icon,
+	[data-tone='ender'] li:nth-child(n + 2):nth-child(-n + 3) .rank,
+	[data-tone='dirt'] li:nth-child(n + 2):nth-child(-n + 3) .rank {
+		background: #fff6e0;
+	}
+
+	[data-tone='ender'] li :global(.head),
+	[data-tone='dirt'] li :global(.head) {
+		box-shadow: 0 0 0 2px #fff6e0;
 	}
 
 	.value {
-		font-size: 0.85rem;
+		font-size: 1rem;
+		text-align: right;
 		white-space: nowrap;
 	}
 
 	.empty {
-		padding: 18px;
 		margin: 0;
+		padding-block: 12px;
+		font-weight: 600;
 	}
 </style>

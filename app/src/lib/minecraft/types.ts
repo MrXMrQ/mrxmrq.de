@@ -73,11 +73,44 @@ export interface ServerStatus {
 	max: number;
 }
 
+/** Fixed extra stat ("Noch mehr Zahlen"); values are raw (ticks, cm, tenths of a point). */
+export interface ExtraDef {
+	id: string;
+	label: string;
+	kind: 'count' | 'distance' | 'time' | 'damage';
+	tone: string;
+}
+
+/** One entry of a favourite list, e.g. the most mined block. */
+export interface Favourite {
+	key: string;
+	name: string;
+	count: number;
+}
+
+export type FavouriteList = 'mined' | 'placed' | 'killed' | 'animals' | 'crafted' | 'killedBy';
+
+/** Play times from the server logs. */
+export interface PlayTimes {
+	/** minutes played per local hour of day (0–23) */
+	hours: number[];
+	sessions: number;
+	/** longest session in minutes */
+	longest: number;
+}
+
 export interface PlayerSummary {
 	uuid: string;
 	name: string;
+	/** first join (from logs or the first advancement criterion) */
+	firstSeen?: string | null;
 	lastSeen: string;
+	/** last "joined the game" in the logs */
+	lastJoin?: string | null;
 	values: Record<string, number>;
+	extra?: Record<string, number>;
+	fav?: Partial<Record<FavouriteList, Favourite | null>>;
+	play?: PlayTimes | null;
 }
 
 export interface Summary {
@@ -87,6 +120,7 @@ export interface Summary {
 	server: ServerStatus;
 	totals: Record<string, number>;
 	metrics: MetricDef[];
+	extras?: ExtraDef[];
 	boards: string[];
 	highlights: string[];
 	players: PlayerSummary[];
@@ -96,11 +130,36 @@ export interface Advancement {
 	id: string;
 	done: boolean;
 	date: string | null;
+	/** German title of vanilla advancements */
+	title?: string;
+	description?: string;
+	frame?: AdvancementFrame;
+}
+
+export type AdvancementFrame = 'task' | 'goal' | 'challenge';
+
+export interface PlayerRef {
+	uuid: string;
+	name: string;
+}
+
+export type FeedEvent =
+	| ({ type: 'advancement'; at: string; id: string; title: string; frame: AdvancementFrame; first?: boolean } & PlayerRef)
+	| ({ type: 'death'; at: string; killer: PlayerRef | null; message: string } & PlayerRef)
+	| ({ type: 'join'; at: string } & PlayerRef);
+
+export interface EventFeed {
+	updatedAt: string;
+	events: FeedEvent[];
 }
 
 export interface PlayerDetail extends PlayerSummary {
 	stats: Record<string, Record<string, number>>;
+	/** German names per stat category and key */
+	names?: Record<string, Record<string, string>>;
 	advancements: Advancement[];
+	favourites?: Record<FavouriteList, Favourite[]>;
+	events?: FeedEvent[];
 }
 
 /** One row of a StatList (e.g. a mined block and how often). */
