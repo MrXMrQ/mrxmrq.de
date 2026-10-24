@@ -77,6 +77,8 @@
 			</svg>
 		</button>
 	</div>
+	<!-- reading progress, driven by the scroll position (where supported) -->
+	<span class="progress" aria-hidden="true"></span>
 </header>
 
 <style>
@@ -89,6 +91,29 @@
 		-webkit-backdrop-filter: blur(10px) saturate(1.2);
 		box-shadow: 0 2px 0 0 var(--line);
 		view-transition-name: site-header;
+	}
+
+	.progress {
+		display: none;
+	}
+
+	@supports (animation-timeline: scroll()) {
+		.progress {
+			position: absolute;
+			inset: auto 0 -4px;
+			display: block;
+			height: 4px;
+			background: linear-gradient(90deg, var(--grass), var(--emerald), var(--diamond), var(--amethyst), var(--pink));
+			transform-origin: left;
+			animation: progress linear both;
+			animation-timeline: scroll(root);
+		}
+
+		@keyframes progress {
+			from {
+				transform: scaleX(0);
+			}
+		}
 	}
 
 	.bar {

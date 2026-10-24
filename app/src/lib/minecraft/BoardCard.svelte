@@ -149,32 +149,36 @@
 		line-height: 28px;
 	}
 
+	/* medals: gold, silver, bronze with a Minecraft bevel */
 	li:nth-child(-n + 3) .rank {
-		background: var(--night);
-		color: var(--tone);
+		--medal: #e8a064;
+		background: var(--medal);
+		color: var(--on-tone);
+		box-shadow:
+			inset 0 2px 0 rgb(255 255 255 / 0.55),
+			inset 0 -2px 0 rgb(0 0 0 / 0.22),
+			0 0 0 2px var(--night);
+		margin-inline: 2px;
 	}
 
 	li:first-child .rank {
-		background: var(--gold);
-		color: var(--on-tone);
-		box-shadow: inset 0 0 0 2px var(--night);
+		--medal: #ffd83f;
 	}
 
-	[data-tone='gold'] li:first-child .rank {
-		background: var(--white);
-		color: var(--ink);
+	li:nth-child(2) .rank {
+		--medal: #e4e8ef;
 	}
 
 	/* dark tones: light icon tiles and ranks instead of black ones */
 	[data-tone='ender'] .icon,
 	[data-tone='dirt'] .icon,
-	[data-tone='ender'] li:nth-child(n + 2):nth-child(-n + 3) .rank,
-	[data-tone='dirt'] li:nth-child(n + 2):nth-child(-n + 3) .rank {
+	[data-tone='lapis'] .icon {
 		background: #fff6e0;
 	}
 
 	[data-tone='ender'] li :global(.head),
-	[data-tone='dirt'] li :global(.head) {
+	[data-tone='dirt'] li :global(.head),
+	[data-tone='lapis'] li :global(.head) {
 		box-shadow: 0 0 0 2px #fff6e0;
 	}
 
