@@ -17,14 +17,14 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions), `
 
 ### Footer
 
-`src/lib/components/SiteFooter.svelte` is the footer of every page: brand, pages, Minecraft projects (running first, at most five, then "Alle Projekte"), legal links (Impressum, Datenschutz) and the disclaimer. A page can add a context row with jump links and players:
+`src/lib/components/SiteFooter.svelte` is the compact footer of every page: brand, pages, Minecraft projects (running first, at most five in two columns, then "Alle Projekte"), legal links (Impressum, Datenschutz) and the disclaimer in one line. A page can add a slim context strip with jump links and players:
 
 ```ts
 import { useFooter } from '$lib/footer.svelte';
 useFooter(() => ({ links: [{ href: '#events', label: 'Letzte Events' }], slug, players, updatedAt }));
 ```
 
-The context is set in an effect, so only in the browser (prerendered pages never share it), and cleared when the page is left. Players appear as a head grid (at most twelve, sorted by play time) with a search field.
+The context is set in an effect, so only in the browser (prerendered pages never share it), and cleared when the page is left. Players appear as a row of heads (at most ten, sorted by play time, then "+N") with a search field whose results drop down.
 
 `[slug]` routes are prerendered once per project through `entries()` in their `+page.ts`, which reads the registry. Unknown slugs return 404.
 
@@ -106,8 +106,8 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 - Page changes and theme switches cross-fade via the View Transitions API (`onNavigate` in `+layout.svelte`, `toggleTheme` in `Header.svelte`); the header keeps its place (`view-transition-name`).
 - Hover lifts, `.reveal` and growing bars use `--ease`.
 - Minecraft pages: floating pixel blocks in the hero (`McHero`), numbers count up (`CountUp`), boxes fade in on scroll (`use:reveal`), new events flash in, online heads pop in, the fun fact slides in.
-- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the four hero blocks (`McHero`, −0.5 … 0.5) and `BandDeco`. Keep it minimal: few, simple blocks. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
-- Components appear and disappear with the scroll: band headings and `use:reveal` elements fade in while they scroll into view (staggered by `--i`) and fade out while they leave at the top, below the sticky header (`--header-h`). Scroll-driven (`animation-timeline: view()`, the `translate` property so hover transforms keep working) where supported, otherwise IntersectionObserver toggles `.in` both ways. Fully visible in between and exactly in place.
+- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the four hero blocks (`McHero`, −0.9 … 0.8) and `BandDeco` (−0.5 … 0.7). Keep it minimal: few, simple blocks. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
+- Components appear and disappear with the scroll: band headings and `use:reveal` elements fade in while they scroll into view (staggered by `--i`) and fade out while they leave at the top; the fade out starts `--fade-out` (12vh) below the sticky header (`--header-h`) and is done before the element reaches it. Both directions travel 56px with the `translate` property, so hover transforms keep working. Scroll-driven (`animation-timeline: view()`) where supported; otherwise `reveal.ts` computes the same curve from the scroll position. Fully visible in between and exactly in place.
 - The header text fades while the header scrolls away; the progress bar under the site header fills with the scroll position.
 - No hover rotates or tilts anything; hovers lift (`translateY`).
 - `prefers-reduced-motion: reduce` disables all animations and transitions.
