@@ -24,6 +24,8 @@
 	} = $props();
 
 	const shownText = $derived(text ?? (value !== undefined ? format(value) : '–'));
+	// a step smaller for long values so they never overflow the tile
+	const long = $derived(shownText.length > (size === 'medium' ? 6 : 9));
 </script>
 
 <div class="box tile lift {size}" data-tone={tone}>
@@ -31,7 +33,7 @@
 		{#if icon}<PixelIcon name={icon} size={16} />{/if}
 		{label}
 	</span>
-	<strong class="num value" class:long={shownText.length > 9}>
+	<strong class="num value" class:long>
 		{#if text === undefined && value !== undefined}
 			<CountUp {value} {format} />
 		{:else}
@@ -43,6 +45,7 @@
 
 <style>
 	.tile {
+		overflow: hidden;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -95,6 +98,17 @@
 		.medium .value.long {
 			font-size: var(--pix-3);
 			line-height: 28px;
+		}
+	}
+
+	/* narrow phones: the label needs every pixel */
+	@media (max-width: 420px) {
+		.tile {
+			padding: 14px 12px;
+		}
+
+		.label :global(svg) {
+			display: none;
 		}
 	}
 

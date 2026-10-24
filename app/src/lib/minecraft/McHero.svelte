@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { parallax } from './parallax';
 
 	/** Coloured page header of the Minecraft pages with a few floating pixel blocks. */
 	let {
@@ -21,10 +22,11 @@
 
 <section class="band hero" data-tone={tone}>
 	<div class="deco" aria-hidden="true">
-		<span class="blk grass" style:--x="8%" style:--y="18%" style:--d="0s"></span>
-		<span class="blk diamond" style:--x="26%" style:--y="62%" style:--d="-1.2s" style:--s="0.7"></span>
-		<span class="blk gold" style:--x="2%" style:--y="74%" style:--d="-2.1s" style:--s="0.55"></span>
-		<span class="blk redstone" style:--x="34%" style:--y="10%" style:--d="-0.6s" style:--s="0.45"></span>
+		<!-- each block on its own depth: big ones rush by, small ones lag behind -->
+		<span class="layer" style:--x="8%" style:--y="18%" use:parallax={-0.35}><span class="blk grass" style:--d="0s"></span></span>
+		<span class="layer" style:--x="26%" style:--y="62%" use:parallax={-0.12}><span class="blk diamond" style:--d="-1.2s" style:--s="0.7"></span></span>
+		<span class="layer" style:--x="2%" style:--y="74%" use:parallax={0.25}><span class="blk gold" style:--d="-2.1s" style:--s="0.55"></span></span>
+		<span class="layer" style:--x="34%" style:--y="10%" use:parallax={0.4}><span class="blk redstone" style:--d="-0.6s" style:--s="0.45"></span></span>
 	</div>
 
 	<div class="wrap inner">
@@ -91,12 +93,17 @@
 		pointer-events: none;
 	}
 
-	.blk {
-		--size: calc(76px * var(--s, 1));
-		--stone: #8b8b8b;
+	.layer {
 		position: absolute;
 		left: var(--x);
 		top: var(--y);
+	}
+
+	.blk {
+		--size: calc(76px * var(--s, 1));
+		--stone: #8b8b8b;
+		position: relative;
+		display: block;
 		width: var(--size);
 		height: var(--size);
 		box-shadow: var(--outline), var(--drop);

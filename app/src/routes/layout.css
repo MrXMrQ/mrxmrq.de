@@ -447,6 +447,12 @@ a.chip:hover {
 	--band-fg: var(--night-fg);
 }
 
+/* content above decoration layers (BandDeco) */
+.band > .wrap {
+	position: relative;
+	z-index: 1;
+}
+
 .band.tight {
 	padding-block: calc(var(--space-band) * 0.6);
 }
@@ -612,6 +618,25 @@ a.box:active {
 	font-size: var(--pix-2);
 	text-transform: uppercase;
 	line-height: 1;
+}
+
+/*
+ * Band headings glide in while they scroll into view and then rest exactly in place (no
+ * permanent offset, so the pixel font stays sharp). Scroll-driven where supported.
+ */
+@supports (animation-timeline: view()) {
+	.band-head {
+		animation: head-in linear both;
+		animation-timeline: view();
+		animation-range: entry 0% entry 90%;
+	}
+
+	@keyframes head-in {
+		from {
+			opacity: 0;
+			transform: translateY(40px);
+		}
+	}
 }
 
 /* Scroll reveal (see $lib/minecraft/reveal.ts) */

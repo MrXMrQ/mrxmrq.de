@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { useFooter } from '$lib/footer.svelte';
+	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { loadPlayer, loadSummary, projectHref } from '$lib/minecraft/api';
@@ -20,7 +22,6 @@
 	import HourChart from '$lib/minecraft/HourChart.svelte';
 	import { CATEGORY_LABELS, categoryLabel, customLabel } from '$lib/minecraft/labels';
 	import { Live } from '$lib/minecraft/live.svelte';
-	import McFooter from '$lib/minecraft/McFooter.svelte';
 	import PixelIcon, { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
@@ -166,7 +167,7 @@
 		const order = Object.keys(CATEGORY_LABELS);
 		rest.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
 		for (const cat of rest) list.push(tab(cat, categoryLabel(cat), size(cat)));
-		list.push(tab('advancements', 'Erfolge', detail.advancements.filter((a) => a.done).length));
+		list.push(tab('advancements', 'Erfolge', detail.advancements.filter((a) => a.done && visible(a)).length));
 		return list;
 	});
 
@@ -214,8 +215,12 @@
 	} as const;
 
 	let advFilter = $state<'all' | 'done' | 'open'>('all');
-	const doneAdvancements = $derived(detail?.advancements.filter((a) => a.done) ?? []);
-	const openAdvancements = $derived(detail?.advancements.filter((a) => !a.done) ?? []);
+	// Vanilla advancements without a title are the invisible tab roots; mods' roots too.
+	const visible = (a: { id: string; title?: string }) =>
+		!/(^|[:/])root$/.test(a.id) && (!!a.title || !a.id.startsWith('minecraft:'));
+	const advancements = $derived(detail?.advancements.filter(visible) ?? []);
+	const doneAdvancements = $derived(advancements.filter((a) => a.done));
+	const openAdvancements = $derived(advancements.filter((a) => !a.done));
 	const shownAdvancements = $derived(
 		advFilter === 'done' ? doneAdvancements : advFilter === 'open' ? openAdvancements : [...doneAdvancements, ...openAdvancements]
 	);
@@ -225,8 +230,11 @@
 			count: doneAdvancements.filter((a) => (a.frame ?? 'task') === f).length
 		}))
 	);
+	/** Tab of a vanilla advancement ("Nether"), or the mod it comes from ("Cobblemon"). */
 	const advGroup = (id: string) => {
-		const group = id.split(':')[1]?.split('/')[0] ?? '';
+		const [namespace, path = ''] = id.split(':');
+		if (namespace !== 'minecraft') return prettyId(namespace);
+		const group = path.split('/')[0];
 		return ADV_GROUPS[group] ?? prettyId(group);
 	};
 	const advName = (a: { id: string; title?: string }) => a.title ?? prettyId(a.id.split('/').at(-1) ?? a.id);
@@ -238,6 +246,13 @@
 		{ href: '#passiert', label: 'Zuletzt passiert' },
 		{ href: '#details', label: 'Alle Statistiken' }
 	];
+
+	useFooter(() => ({
+		links: player ? footerLinks : [],
+		slug: project.slug,
+		players: summary?.players,
+		updatedAt: summary?.updatedAt
+	}));
 </script>
 
 <svelte:head>
@@ -330,6 +345,7 @@
 
 	<!-- ===== Stats ===== -->
 	<section id="stats" class="band teeth" data-band="night" aria-labelledby="stats-h">
+		<BandDeco seed={5} count={8} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -356,6 +372,7 @@
 	<!-- ===== Noch mehr Zahlen ===== -->
 	{#if summary.extras?.length && player.extra}
 		<section id="mehr" class="band teeth" data-tone="sky" aria-labelledby="mehr-h">
+		<BandDeco seed={6} count={7} />
 			<div class="wrap">
 				<div class="band-head">
 					<div>
@@ -382,6 +399,7 @@
 	<!-- ===== Spielverhalten ===== -->
 	{#if behaviour.length}
 		<section id="spielverhalten" class="band teeth" data-tone="diamond" aria-labelledby="verhalten-h">
+		<BandDeco seed={7} count={6} />
 			<div class="wrap">
 				<div class="band-head">
 					<div>
@@ -409,6 +427,7 @@
 
 	<!-- ===== Lieblinge ===== -->
 	<section id="lieblinge" class="band teeth" data-tone="gold" aria-labelledby="lieblinge-h">
+		<BandDeco seed={8} count={7} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -434,6 +453,7 @@
 
 	<!-- ===== Zuletzt passiert ===== -->
 	<section id="passiert" class="band teeth" data-tone="ender" aria-labelledby="passiert-h">
+		<BandDeco seed={9} count={8} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -453,6 +473,7 @@
 
 	<!-- ===== Alle Statistiken ===== -->
 	<section id="details" class="band teeth" aria-labelledby="details-h">
+		<BandDeco seed={10} count={6} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -543,7 +564,6 @@
 	</section>
 {/if}
 
-<McFooter slug={project.slug} links={player ? footerLinks : []} players={summary?.players} updatedAt={summary?.updatedAt} />
 
 <style>
 	/* ----- header ----- */
@@ -617,14 +637,26 @@
 
 	/* long names (up to 16 characters) need smaller steps than project titles */
 	.name {
-		font-size: var(--pix-5);
-		line-height: 46px;
+		font-size: var(--pix-3);
+		line-height: 28px;
+	}
+
+	@media (min-width: 480px) {
+		.name {
+			font-size: var(--pix-4);
+			line-height: 1;
+		}
 	}
 
 	@media (min-width: 760px) {
 		.name {
+			font-size: var(--pix-6);
+		}
+	}
+
+	@media (min-width: 1100px) {
+		.name {
 			font-size: var(--pix-8);
-			line-height: 1;
 		}
 	}
 
@@ -738,21 +770,6 @@
 		padding-left: 20px;
 	}
 
-	@media (max-width: 560px) {
-		.extras {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		.extra {
-			padding: 10px 10px 10px 16px;
-		}
-
-		.extra strong {
-			font-size: var(--pix-2);
-		}
-	}
-
 	.extra-label {
 		grid-column: 1 / -1;
 		font-size: 0.85rem;
@@ -770,6 +787,27 @@
 		padding: 3px 6px;
 		background: var(--night);
 		color: var(--night-fg);
+	}
+
+	@media (max-width: 560px) {
+		.extras {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+		}
+
+		.extra {
+			padding: 10px 10px 10px 16px;
+		}
+
+		.extra {
+			min-width: 0;
+		}
+
+		.extra strong {
+			font-size: var(--pix-2);
+			line-height: 24px;
+			white-space: normal;
+		}
 	}
 
 	/* ----- behaviour ----- */

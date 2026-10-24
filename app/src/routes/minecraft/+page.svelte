@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { useFooter } from '$lib/footer.svelte';
+	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { loadProjects, loadSummary, playerHref, projectHref } from '$lib/minecraft/api';
 	import CountUp from '$lib/minecraft/CountUp.svelte';
 	import DownloadButton from '$lib/minecraft/DownloadButton.svelte';
 	import { fmtDate, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import { Live } from '$lib/minecraft/live.svelte';
-	import McFooter from '$lib/minecraft/McFooter.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { groupedProjects, registry } from '$lib/minecraft/registry';
@@ -34,6 +35,8 @@
 			online: list.reduce((s, p) => s + (p.server?.reachable ? p.server.online : 0), 0)
 		};
 	});
+
+	useFooter(() => ({ updatedAt: live.data?.find((p) => !p.archived)?.updatedAt ?? undefined }));
 </script>
 
 <svelte:head>
@@ -53,11 +56,11 @@
 			<dd class="num"><CountUp value={totals.projects} format={fmtNumber} /></dd>
 		</div>
 		<div>
-			<dt>Spieler-Profile</dt>
+			<dt>Spieler</dt>
 			<dd class="num">{#if live.data}<CountUp value={totals.players} format={fmtNumber} />{:else}–{/if}</dd>
 		</div>
 		<div>
-			<dt>Gerade online</dt>
+			<dt>Online</dt>
 			<dd class="num">{#if live.data}<CountUp value={totals.online} format={fmtNumber} />{:else}–{/if}</dd>
 		</div>
 	</dl>
@@ -65,6 +68,7 @@
 
 {#if summaries.length}
 	<section class="band teeth" data-band="night" aria-labelledby="live-h">
+		<BandDeco seed={11} count={7} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -182,6 +186,7 @@
 
 {#each sections as { group, projects } (group.id)}
 	<section class="band teeth group" data-tone={group.tone ?? 'grass'} aria-labelledby="group-{group.id}">
+		<BandDeco seed={12 + group.id.length} count={6} />
 		<div class="wrap">
 			<div class="band-head">
 				<div class="group-title">
@@ -202,7 +207,6 @@
 	</section>
 {/each}
 
-<McFooter updatedAt={live.data?.find((p) => !p.archived)?.updatedAt ?? undefined} />
 
 <style>
 	/* ----- hero totals ----- */
@@ -233,6 +237,25 @@
 		margin: 8px 0 0;
 		font-size: var(--pix-4);
 		line-height: 1;
+	}
+
+	/* phones: one row of three */
+	@media (max-width: 560px) {
+		.totals {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 4px;
+		}
+
+		.totals div {
+			min-width: 0;
+			padding: 10px;
+		}
+
+		.totals dd {
+			font-size: var(--pix-3);
+			line-height: 28px;
+		}
 	}
 
 	/* ----- shared card bits ----- */

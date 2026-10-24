@@ -3,13 +3,14 @@
 	import { page } from '$app/state';
 	// imported (not in static/) so it is bundled with the build and never served stale from a cache
 	import logo from '$lib/assets/logo.svg';
+	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import Header from './Header.svelte';
 	import './layout.css';
 
 	let { children } = $props();
 
-	// The Minecraft pages bring their own, bigger footer (McFooter).
-	const ownFooter = $derived(page.url.pathname.startsWith('/minecraft'));
+	// Pages made of bands (Minecraft) run straight into the footer band.
+	const banded = $derived(page.url.pathname.startsWith('/minecraft'));
 
 	// Smooth cross-fade between pages where the View Transitions API is available.
 	onNavigate((navigation) => {
@@ -30,18 +31,11 @@
 <div class="app" id="top">
 	<Header />
 
-	<main class:flush={ownFooter}>
+	<main class:banded>
 		{@render children()}
 	</main>
 
-	{#if !ownFooter}
-		<footer>
-			<div class="wrap foot">
-				<span class="mono">mrxmrq.de</span>
-				<span class="note">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt.</span>
-			</div>
-		</footer>
-	{/if}
+	<SiteFooter />
 </div>
 
 <style>
@@ -53,31 +47,10 @@
 
 	main {
 		flex: 1;
-		padding-bottom: var(--space-block);
+		padding-bottom: calc(var(--space-block) + var(--teeth));
 	}
 
-	/* pages made of bands end with their own footer band */
-	main.flush {
-		display: flex;
-		flex-direction: column;
+	main.banded {
 		padding-bottom: 0;
-	}
-
-	footer {
-		box-shadow: 0 -2px 0 0 var(--line);
-		background: var(--paper-2);
-	}
-
-	.foot {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 8px 24px;
-		padding-block: 22px;
-		font-size: 0.85rem;
-	}
-
-	.note {
-		color: var(--ink-soft);
 	}
 </style>

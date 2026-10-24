@@ -6,7 +6,7 @@
 
 	const links = [
 		{ href: resolve('/'), label: 'Portfolio', match: (p: string) => p === '/' },
-		{ href: resolve('/games/'), label: 'Game Download', match: (p: string) => p.startsWith('/games') },
+		{ href: resolve('/games/'), label: 'Game Download', short: 'Games', match: (p: string) => p.startsWith('/games') },
 		{ href: resolve('/minecraft/'), label: 'Minecraft', match: (p: string) => p.startsWith('/minecraft') }
 	];
 
@@ -49,7 +49,11 @@
 				{#each links as link (link.href)}
 					<li>
 						<a href={link.href} aria-current={link.match(page.url.pathname) ? 'page' : undefined}>
-							{link.label}
+							{#if link.short}
+								<span class="full">{link.label}</span><span class="short" aria-hidden="true">{link.short}</span>
+							{:else}
+								{link.label}
+							{/if}
 						</a>
 					</li>
 				{/each}
@@ -156,6 +160,10 @@
 		color: var(--paper);
 	}
 
+	.short {
+		display: none;
+	}
+
 	.theme {
 		display: grid;
 		place-items: center;
@@ -198,6 +206,20 @@
 
 		nav ul {
 			justify-content: center;
+		}
+
+		/* the full labels do not fit next to each other on phones */
+		.full {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
+		}
+
+		.short {
+			display: inline;
 		}
 	}
 </style>

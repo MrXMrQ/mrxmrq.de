@@ -64,14 +64,7 @@ export function fmtBytes(bytes: number): string {
 }
 
 /** Duration from game ticks (20 per second). */
-export function fmtTicks(ticks: number): string {
-	const min = Math.floor(ticks / 20 / 60);
-	const h = Math.floor(min / 60);
-	const d = Math.floor(h / 24);
-	if (d > 0) return `${d} T. ${h % 24} Std.`;
-	if (h > 0) return `${h} Std. ${min % 60} Min.`;
-	return `${min} Min.`;
-}
+export const fmtTicks = (ticks: number): string => fmtDuration(ticks / 20);
 
 /** Distance from centimetres. */
 export function fmtDistance(cm: number): string {

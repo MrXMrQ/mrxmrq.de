@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { useFooter } from '$lib/footer.svelte';
+	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { resolve } from '$app/paths';
 	import { loadEvents, loadProjects, loadSummary, playerHref } from '$lib/minecraft/api';
 	import BoardCard from '$lib/minecraft/BoardCard.svelte';
@@ -7,7 +9,6 @@
 	import { fmtDate, fmtMetric, fmtNumber, timeAgo } from '$lib/minecraft/format';
 	import FunFact from '$lib/minecraft/FunFact.svelte';
 	import { Live } from '$lib/minecraft/live.svelte';
-	import McFooter from '$lib/minecraft/McFooter.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
 	import { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
@@ -66,6 +67,14 @@
 	const highlightLabel = (m: MetricDef) => (m.id === 'playtime' ? 'Stunden gespielt' : m.label);
 	const highlightFormat = (m: MetricDef) => (n: number) =>
 		m.id === 'playtime' ? fmtNumber(n) : fmtMetric(n, { ...m, decimals: n < 100 ? m.decimals : 0 });
+
+	// footer: page links only once the sections exist, and the project's players
+	useFooter(() => ({
+		links: summary ? footerLinks : [],
+		slug: project.slug,
+		players: summary?.players,
+		updatedAt: summary?.updatedAt
+	}));
 </script>
 
 <svelte:head>
@@ -109,6 +118,7 @@
 	</section>
 {:else}
 	<section class="band teeth" data-band="night" aria-labelledby="blick">
+		<BandDeco seed={1} count={7} />
 		<div class="wrap">
 			<h2 id="blick" class="visually-hidden">Auf einen Blick</h2>
 			<div class="figs">
@@ -146,6 +156,7 @@
 
 	{#if !project.archived}
 		<section id="online" class="band teeth tight" data-tone="grass" aria-labelledby="online-h">
+		<BandDeco seed={2} count={4} />
 			<div class="wrap">
 				<h2 id="online-h" class="h-band online-h">
 					<span class="dot" class:off={!summary.server.reachable}></span>
@@ -178,6 +189,7 @@
 	{/if}
 
 	<section id="events" class="band teeth tight" data-tone="ender" aria-labelledby="events-h">
+		<BandDeco seed={3} count={8} />
 		<div class="wrap">
 			<div class="band-head">
 				<div>
@@ -199,6 +211,7 @@
 
 	{#if boards.length}
 		<section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
+		<BandDeco seed={4} count={9} />
 			<div class="wrap">
 				<div class="band-head">
 					<div>
@@ -216,8 +229,6 @@
 	{/if}
 {/if}
 
-<!-- page links only once the sections exist (they are not in the prerendered HTML) -->
-<McFooter slug={project.slug} links={summary ? footerLinks : []} players={summary?.players} updatedAt={summary?.updatedAt} />
 
 <style>
 	.status {
