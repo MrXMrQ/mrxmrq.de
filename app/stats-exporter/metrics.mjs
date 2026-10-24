@@ -13,6 +13,17 @@
 
 const TONES = ['grass', 'diamond', 'gold', 'redstone', 'lava', 'sky', 'amethyst', 'pink'];
 
+/** Everything a player can eat (counted in "used" when eaten). */
+const FOODS = [
+	'apple', 'baked_potato', 'beef', 'beetroot', 'beetroot_soup', 'bread', 'carrot', 'chicken',
+	'chorus_fruit', 'cod', 'cooked_beef', 'cooked_chicken', 'cooked_cod', 'cooked_mutton',
+	'cooked_porkchop', 'cooked_rabbit', 'cooked_salmon', 'cookie', 'dried_kelp',
+	'enchanted_golden_apple', 'glow_berries', 'golden_apple', 'golden_carrot', 'honey_bottle',
+	'melon_slice', 'mushroom_stew', 'mutton', 'poisonous_potato', 'porkchop', 'potato',
+	'pufferfish', 'pumpkin_pie', 'rabbit', 'rabbit_stew', 'rotten_flesh', 'salmon', 'spider_eye',
+	'suspicious_stew', 'sweet_berries', 'tropical_fish'
+];
+
 /** @type {Record<string, object[]>} */
 export const PRESETS = {
 	vanilla: [
@@ -23,7 +34,7 @@ export const PRESETS = {
 			divide: 72000,
 			decimals: 1,
 			unit: 'h',
-			tone: 'gold',
+			tone: 'sky',
 			board: { title: 'Dauerzocker', subtitle: 'Meiste Spielzeit' }
 		},
 		{
@@ -37,21 +48,21 @@ export const PRESETS = {
 			id: 'deaths',
 			label: 'Tode',
 			paths: ['custom/deaths'],
-			tone: 'redstone',
+			tone: 'ender',
 			board: { title: 'Friedhof', subtitle: 'Meiste Tode' }
 		},
 		{
 			id: 'blocks',
 			label: 'Blöcke abgebaut',
 			paths: ['mined/*'],
-			tone: 'lava',
+			tone: 'gold',
 			board: { title: 'Abrissbirne', subtitle: 'Meiste Blöcke abgebaut' }
 		},
 		{
 			id: 'mobkills',
 			label: 'Mob-Kills',
 			paths: ['custom/mob_kills'],
-			tone: 'amethyst',
+			tone: 'grass',
 			board: { title: 'Monsterjäger', subtitle: 'Meiste Mobs erledigt' }
 		},
 		{
@@ -61,8 +72,31 @@ export const PRESETS = {
 			divide: 100000,
 			decimals: 1,
 			unit: 'km',
-			tone: 'sky',
+			tone: 'pink',
 			board: { title: 'Weltenbummler', subtitle: 'Weiteste Strecke' }
+		},
+		{
+			id: 'totems',
+			label: 'Totems verbraucht',
+			paths: ['used/totem_of_undying'],
+			tone: 'lava',
+			board: { title: 'Unsterblich', subtitle: 'Meiste Totems verbraucht' }
+		},
+		{
+			id: 'damage',
+			label: 'Schaden ausgeteilt',
+			paths: ['custom/damage_dealt'],
+			divide: 20,
+			unit: '♥',
+			tone: 'redstone',
+			board: { title: 'Kampfmaschine', subtitle: 'Meisten Schaden ausgeteilt' }
+		},
+		{
+			id: 'food',
+			label: 'Mahlzeiten',
+			paths: [...FOODS.map((f) => `used/${f}`), 'custom/eat_cake_slice'],
+			tone: 'amethyst',
+			board: { title: 'Vielfraß', subtitle: 'Meiste Mahlzeiten verdrückt' }
 		},
 		{
 			id: 'playerkills',
@@ -75,17 +109,8 @@ export const PRESETS = {
 			id: 'jumps',
 			label: 'Sprünge',
 			paths: ['custom/jump'],
-			tone: 'grass',
+			tone: 'diamond',
 			board: { title: 'Flummi', subtitle: 'Meiste Sprünge' }
-		},
-		{
-			id: 'damage',
-			label: 'Schaden verteilt',
-			paths: ['custom/damage_dealt'],
-			divide: 20,
-			unit: '♥',
-			tone: 'pink',
-			board: { title: 'Schläger', subtitle: 'Meisten Schaden verteilt' }
 		},
 		{
 			id: 'advancements',
@@ -163,7 +188,7 @@ export function resolveMetrics(project) {
 
 /** Leaderboards shown when a project does not list `boards` itself. */
 export const DEFAULT_BOARDS = {
-	vanilla: ['playtime', 'diamonds', 'deaths', 'blocks', 'mobkills', 'distance']
+	vanilla: ['playtime', 'diamonds', 'deaths', 'blocks', 'mobkills', 'distance', 'totems', 'damage', 'food']
 };
 
 /** Leaderboards: `boards` (or the preset defaults) plus every tracked metric with a board. */
