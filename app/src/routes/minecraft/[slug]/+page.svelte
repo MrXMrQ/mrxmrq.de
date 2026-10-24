@@ -216,7 +216,8 @@
 	{/if}
 {/if}
 
-<McFooter slug={project.slug} links={footerLinks} players={summary?.players} updatedAt={summary?.updatedAt} />
+<!-- page links only once the sections exist (they are not in the prerendered HTML) -->
+<McFooter slug={project.slug} links={summary ? footerLinks : []} players={summary?.players} updatedAt={summary?.updatedAt} />
 
 <style>
 	.status {
