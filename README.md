@@ -6,9 +6,9 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 |---|---|---|
 | Portfolio | `/` | placeholder |
 | Game Download | `/games/` | placeholder |
-| Minecraft | `/minecraft/` | live: project list, leaderboards, per-player stats, world downloads |
+| Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |
 
-The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page has key figures, the players currently online, top-10 leaderboards and a sortable table of all players. Each player has a page with all of their stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.
+The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page is built like a server page on craftattack.one: key figures, "Wusstest du?" fun facts, the players currently online, the latest events (deaths, advancements, first joins) and nine top-10 leaderboards. Each player has a page with their stats and ranks, many more numbers, when they play, their favourites (most mined, placed, killed, …), their latest events and all raw stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.
 
 The site has a light and a dark theme (follows the system, switchable in the header). It is public and read-only: no accounts, no logins, no cookies (the theme choice is kept in the browser's local storage).
 
@@ -18,12 +18,12 @@ The site has a light and a dark theme (follows the system, switchable in the hea
 app/projects.json ──build──▶ SvelteKit (static) ──▶ nginx container (web)
         │                                               ▲ serves /data/ read-only
         └──runtime──▶ stats-exporter container ──JSON/PNG/ZIP──▶ volume stats-data
-                        reads /home/server/worlds (read-only)
+                        reads /home/server/worlds (read-only: stats, advancements, logs)
                         pings the Minecraft servers
 ```
 
 - **web**: SvelteKit with `adapter-static`; every page is prerendered and served by a hardened nginx container.
-- **stats-exporter**: a small Node script without dependencies. Every few minutes it reads the stat files of each world, pings the servers and writes JSON (plus player heads and world zips) into a shared volume.
+- **stats-exporter**: a small Node script without dependencies. Every few minutes it reads the stat and advancement files of each world and the deaths/joins in its server logs (never chat or IPs), pings the servers and writes JSON (plus player heads and world zips) into a shared volume.
 - The browser loads that JSON from `/data/…` and refreshes it every minute.
 
 Details: [docs/architecture.md](docs/architecture.md).
@@ -69,7 +69,8 @@ Everything about the development workflow is in [DEV.md](DEV.md).
     ├── Dockerfile            web image (SvelteKit build → nginx)
     ├── nginx.conf
     ├── .env.example          settings (copy to .env)
-    ├── stats-exporter/       exporter script + its Dockerfile
+    ├── stats-exporter/       exporter script, German Minecraft names + its Dockerfile
+    ├── scripts/              build-mc-lang.mjs (regenerates the German names)
     ├── src/
     │   ├── routes/           pages, layout, global CSS
     │   └── lib/
@@ -83,6 +84,7 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 - [Monocraft](https://github.com/IdreesInc/Monocraft) font (SIL Open Font License, see `app/static/fonts/Monocraft-LICENSE.txt`)
 - [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) via Fontsource
 - Player heads from [mc-heads.net](https://mc-heads.net), cached by the exporter
+- German block, item, mob, advancement and death message names from Mojang's language files (`app/stats-exporter/minecraft-de.json`)
 - Design inspired by [craftattack.one](https://craftattack.one/stats/)
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
