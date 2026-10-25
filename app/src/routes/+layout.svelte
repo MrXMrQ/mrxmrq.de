@@ -12,8 +12,40 @@
 	// Pages made of bands (Minecraft) run straight into the footer band.
 	const banded = $derived(page.url.pathname.startsWith('/minecraft'));
 
-	// Smooth cross-fade between pages where the View Transitions API is available.
+	/**
+	 * Back/forward: the stats of a page are fetched after it rendered, so it is still short when
+	 * SvelteKit restores the scroll position and the browser would clamp it (a jump to the top).
+	 * The document keeps the height the position needs until the content has caught up.
+	 */
+	function holdHeight(y: number, rendered: Promise<void>) {
+		const root = document.documentElement;
+		const needed = y + innerHeight;
+		const observer = new ResizeObserver(() => {
+			if (document.body.offsetHeight >= needed) release();
+		});
+		const release = () => {
+			observer.disconnect();
+			clearTimeout(timer);
+			root.style.minHeight = '';
+		};
+		const timer = setTimeout(release, 4000);
+		root.style.minHeight = `${needed}px`;
+		// measure the new page, not the old one that is still on screen right now
+		rendered.then(() => observer.observe(document.body), release);
+	}
+
 	onNavigate((navigation) => {
+		// In-page links scroll smoothly (scroll-behavior in layout.css), but SvelteKit's reset to
+		// the top (or back to the old position) after a page change must be instant: smooth, it
+		// would start after the page faded in and visibly race up the whole page.
+		const root = document.documentElement;
+		root.style.scrollBehavior = 'auto';
+		navigation.complete.finally(() => (root.style.scrollBehavior = '')).catch(() => {});
+
+		const restore = navigation.type === 'popstate' ? navigation.to?.scroll?.y : 0;
+		if (restore) holdHeight(restore, navigation.complete);
+
+		// Smooth cross-fade between pages where the View Transitions API is available.
 		if (!document.startViewTransition) return;
 		return new Promise((resolve) => {
 			document.startViewTransition(async () => {

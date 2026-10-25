@@ -811,11 +811,33 @@ a.box:active {
 	}
 }
 
-/* Page transitions (View Transitions API, see +layout.svelte) */
-::view-transition-old(root),
+/*
+ * Page transitions (View Transitions API, see +layout.svelte): the old page fades out quickly,
+ * the new one fades in a moment later with a slight rise. The header keeps its place.
+ */
+::view-transition-old(root) {
+	animation: 140ms ease-out both vt-out;
+}
+
 ::view-transition-new(root) {
-	animation-duration: 220ms;
-	animation-timing-function: var(--ease);
+	animation: 260ms var(--ease) 40ms both vt-in;
+}
+
+::view-transition-group(site-header) {
+	z-index: 2;
+}
+
+@keyframes vt-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes vt-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
