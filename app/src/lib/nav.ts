@@ -18,6 +18,8 @@ export interface NavLink {
 	planned?: boolean;
 	/** running Minecraft server, marked "live" */
 	live?: boolean;
+	/** starts a new group in the header menu (a line above it) */
+	separate?: boolean;
 }
 
 export interface NavSection extends NavLink {
@@ -45,14 +47,26 @@ export const SECTIONS: NavSection[] = [
 		tone: 'amethyst',
 		icon: 'controller',
 		banded: true,
-		items: GAMES.map((g) => ({
-			href: gameHref(g.id),
-			label: g.name,
-			description: g.tagline,
-			icon: g.icon,
-			tone: g.tone,
-			planned: g.planned
-		})),
+		items: [
+			...GAMES.map((g) => ({
+				href: gameHref(g.id),
+				label: g.name,
+				description: g.tagline,
+				icon: g.icon,
+				tone: g.tone,
+				planned: g.planned
+			})),
+			// own games to download, below the browser games
+			{
+				href: '/games/downloads/',
+				label: 'Downloads',
+				description: 'Meine eigenen Spiele',
+				icon: 'fall',
+				tone: 'lava',
+				planned: true,
+				separate: true
+			}
+		],
 		all: { href: '/games/', label: 'Alle Games' }
 	},
 	{

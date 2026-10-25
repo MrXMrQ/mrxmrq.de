@@ -5,7 +5,7 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 | Section | Route | Status |
 |---|---|---|
 | Portfolio | `/` | placeholder |
-| Games | `/games/` | hub; Snake, Wordle, Sudoku and Tagesrätsel (`/games/<id>/`) are "kommt bald" pages |
+| Games | `/games/` | hub; Wordle, Sudoku, Snake and Logikrätsel (`/games/<id>/`) and the game downloads (`/games/downloads/`) are "kommt bald" pages |
 | Konto | `/account/` | placeholder, no accounts yet |
 | Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | placeholders |
 | Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |

@@ -115,7 +115,7 @@
 							<div class="menu" id="menu-{section.id}">
 								<ul>
 									{#each section.items as item (item.href)}
-										<li>
+										<li class:separate={item.separate}>
 											<a class="item" href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
 												<span class="ico" data-tone={item.tone}>
 													{#if item.icon}<PixelIcon name={item.icon} size={16} />{/if}
@@ -378,6 +378,12 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	.separate {
+		margin-top: 4px;
+		padding-top: 6px;
+		border-top: 2px solid var(--paper-2);
 	}
 
 	.item {

@@ -8,7 +8,8 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 |---|---|---|
 | `/` | `src/routes/+page.svelte` | Portfolio (placeholder) |
 | `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`) and downloads (coming) |
-| `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game (`snake`, `wordle`, `sudoku`, `puzzles`) |
+| `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game (`wordle`, `sudoku`, `snake`, `puzzles`) |
+| `/games/downloads/` | `src/routes/games/downloads/+page.svelte` | my own games to download (placeholder until the first one is finished) |
 | `/account/` | `src/routes/account/+page.svelte` | account placeholder (noindex); no login, sessions or storage yet |
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
 | `/minecraft/[slug]/` | `src/routes/minecraft/[slug]/` | project overview |
@@ -23,7 +24,7 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, sc
 
 - `SECTIONS`: the header tabs (Portfolio, Games, Minecraft), each with an accent `tone`; `items` become the header dropdown and the section's footer column (Games from `GAMES` in `src/lib/games.ts`, Minecraft from the project registry, running first, at most five), `all` is the closing "Alle …" link; `banded` pages run straight into the footer band
 - `ACCOUNT` (the Konto button in the header), `LEGAL`, and `FOOTER_GROUPS` (sections with items, then "Mehr")
-- `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server
+- `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server; `separate: true` draws a line above an item in the header menu (Downloads below the browser games)
 
 Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Up to 720px the header has two rows and no dropdowns: the hub pages `/games/` and `/minecraft/` list everything.
 

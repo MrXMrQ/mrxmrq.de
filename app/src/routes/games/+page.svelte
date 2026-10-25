@@ -8,7 +8,7 @@
 
 <svelte:head>
 	<title>Games · mrxmrq</title>
-	<meta name="description" content="Snake, Wordle, Sudoku und Tagesrätsel im Browser, dazu meine Spiele zum Download" />
+	<meta name="description" content="Wordle, Sudoku, Snake und Logikrätsel im Browser, dazu meine Spiele zum Download" />
 </svelte:head>
 
 <McHero
@@ -55,6 +55,7 @@
 		<div class="box flat empty" use:reveal>
 			<span class="sticker" data-tone="gold">Kommt bald</span>
 			<p>Hier gibt es meine Spiele zum Herunterladen, sobald das erste fertig ist.</p>
+			<a class="btn small" href="/games/downloads/">Zu den Downloads →</a>
 		</div>
 	</div>
 </section>
@@ -130,7 +131,12 @@
 	}
 
 	.empty p {
+		flex: 1 1 260px;
 		margin: 0;
 		font-weight: 600;
+	}
+
+	.empty .btn {
+		margin-block: 0;
 	}
 </style>

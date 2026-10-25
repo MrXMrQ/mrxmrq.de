@@ -20,16 +20,6 @@ export interface Game {
 
 export const GAMES: Game[] = [
 	{
-		id: 'snake',
-		name: 'Snake',
-		tagline: 'Der Klassiker in Pixeln',
-		description: 'Äpfel fressen, länger werden und bloß nicht in den eigenen Schwanz beißen.',
-		plans: ['Steuerung mit Pfeiltasten, WASD oder Wischen', 'wird mit jeder Länge schneller', 'Highscore bleibt im Browser'],
-		tone: 'grass',
-		icon: 'snake',
-		planned: true
-	},
-	{
 		id: 'wordle',
 		name: 'Wordle',
 		tagline: 'Ein Wort am Tag',
@@ -50,9 +40,19 @@ export const GAMES: Game[] = [
 		planned: true
 	},
 	{
+		id: 'snake',
+		name: 'Snake',
+		tagline: 'Der Klassiker in Pixeln',
+		description: 'Äpfel fressen, länger werden und bloß nicht in den eigenen Schwanz beißen.',
+		plans: ['Steuerung mit Pfeiltasten, WASD oder Wischen', 'wird mit jeder Länge schneller', 'Highscore bleibt im Browser'],
+		tone: 'grass',
+		icon: 'snake',
+		planned: true
+	},
+	{
 		id: 'puzzles',
-		name: 'Tagesrätsel',
-		tagline: 'Kurze Logikrätsel, jeden Tag neu',
+		name: 'Logikrätsel',
+		tagline: 'Jeden Tag ein neues Rätsel',
 		description: 'Kleine Denkaufgaben für zwischendurch: ein paar Minuten, ein Rätsel pro Tag.',
 		plans: ['mehrere Rätselarten', 'jeden Tag dasselbe Rätsel für alle', 'Zeit und Serie im Browser'],
 		tone: 'pink',
