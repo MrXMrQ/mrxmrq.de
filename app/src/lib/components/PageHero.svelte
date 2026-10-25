@@ -1,5 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import HeroBlocks from './HeroBlocks.svelte';
+	import Sky from './Sky.svelte';
+
+	/** Title block of the plain (non-band) pages: on a sky that fades into the page. */
 
 	let {
 		eyebrow,
@@ -17,6 +21,8 @@
 </script>
 
 <section class="hero">
+	<Sky />
+	<HeroBlocks />
 	<div class="wrap inner">
 		<div class="text reveal">
 			{#if eyebrow}
@@ -37,23 +43,29 @@
 <style>
 	.hero {
 		position: relative;
-		padding-top: clamp(28px, 5vw, 64px);
+		isolation: isolate;
+		overflow: hidden;
+		padding-block: clamp(40px, 7vw, 88px) clamp(32px, 5vw, 56px);
+		/* the sky at the top melts into the page */
+		background: linear-gradient(180deg, var(--sky-wash), var(--paper) 92%);
 	}
 
 	/* Subtle pixel dot grid that fades out downwards */
 	.hero::before {
 		content: '';
 		position: absolute;
-		inset: 0 0 -40px;
+		inset: 0;
 		z-index: -1;
 		background-image: radial-gradient(var(--dots) 1.5px, transparent 1.6px);
 		background-size: 14px 14px;
-		mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
-		-webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
+		mask-image: linear-gradient(to bottom, transparent, #000 40%, transparent 95%);
+		-webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, transparent 95%);
 		opacity: 0.8;
 	}
 
 	.inner {
+		position: relative;
+		z-index: 1;
 		display: flex;
 		align-items: flex-end;
 		justify-content: space-between;

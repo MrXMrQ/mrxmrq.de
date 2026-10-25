@@ -1,4 +1,6 @@
 <script lang="ts">
+	import HeroBlocks from '$lib/components/HeroBlocks.svelte';
+	import Sky from '$lib/components/Sky.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { browser } from '$app/environment';
@@ -284,6 +286,8 @@
 
 {#if !summary || !player}
 	<section class="band hero" data-tone={project.tone}>
+		<Sky />
+		<HeroBlocks />
 		<div class="wrap">
 			<a class="btn small" href={projectHref(project.slug)}>← {project.name}</a>
 			{#if !summary && summaryLive.loading}
@@ -318,6 +322,8 @@
 {:else}
 	<!-- ===== Header ===== -->
 	<section class="band hero" data-tone={project.tone}>
+		<Sky />
+		<HeroBlocks />
 		<div class="wrap">
 			<a class="btn small" href={projectHref(project.slug)}>← {project.name}</a>
 			<div class="who">
