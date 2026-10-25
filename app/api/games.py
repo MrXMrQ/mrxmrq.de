@@ -42,9 +42,10 @@ TOKEN_HEADER = "x-run-token"
 
 MINUTE = 60
 limits = {
-    # new runs per visitor, and guest attempts at the same daily puzzle
+    # new runs per visitor, and guest attempts at the same daily puzzle (IPs stay in memory at
+    # most an hour, as the Datenschutzerklärung says)
     "start_ip": Limiter(120, 60 * MINUTE),
-    "guest_daily": Limiter(4, 24 * 60 * MINUTE),
+    "guest_daily": Limiter(4, 60 * MINUTE),
 }
 
 ACTIVE_MS = 60_000  # someone counts as playing while seen this recently

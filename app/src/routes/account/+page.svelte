@@ -25,7 +25,7 @@
 		tone="sky"
 		eyebrow="Dein Konto"
 		title="Konto"
-		lead="Angemeldet als {account.user.name}. Spielstände, Streaks und Bestenlisten kommen mit den ersten Games."
+		lead="Angemeldet als {account.user.name}. Deine Ergebnisse, Serien und Bestwerte aus den Games zählen jetzt."
 	/>
 {:else}
 	<McHero
