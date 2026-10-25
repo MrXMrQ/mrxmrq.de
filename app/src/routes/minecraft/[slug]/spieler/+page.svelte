@@ -205,6 +205,24 @@
 	let activeTab = $state('minecraft:custom');
 	const currentTab = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0]);
 
+	/** Tab strip like a native tablist: arrow keys, Home and End move between the tabs. */
+	function onTabKey(event: KeyboardEvent) {
+		const keys: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity };
+		if (!(event.key in keys) || !tabs.length) return;
+		event.preventDefault();
+		const index = tabs.findIndex((t) => t.id === currentTab?.id);
+		const next = Math.max(0, Math.min(tabs.length - 1, index + keys[event.key]));
+		selectTab(tabs[next].id, true);
+	}
+
+	function selectTab(id: string, focus = false) {
+		activeTab = id;
+		const el = document.getElementById(`tab-${tabs.findIndex((t) => t.id === id)}`);
+		if (focus) el?.focus();
+		// keep the chosen tab visible in the scrolling strip on phones
+		el?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+	}
+
 	function rowsFor(category: string): StatRow[] {
 		const entries = Object.entries(detail?.stats[category] ?? {});
 		const custom = category === 'minecraft:custom';
@@ -223,6 +241,9 @@
 		{ kind: 'time', title: 'Zeiten', tone: 'gold' },
 		{ kind: 'damage', title: 'Schaden', tone: 'redstone' }
 	] as const;
+
+	/** lists longer than this span the full width */
+	const LONG_LIST = 15;
 
 	const customGroups = $derived(
 		CUSTOM_GROUPS.map((g) => ({
@@ -290,6 +311,18 @@
 	<title>{player?.name ?? 'Spieler'} · {project.name} · mrxmrq</title>
 	<meta name="description" content="Stats, Lieblinge und Events von {player?.name ?? 'einem Spieler'} auf {project.name}" />
 </svelte:head>
+
+<!-- long lists across the full width (in columns), the short ones side by side below -->
+{#snippet statBoxes(groups: { title: string; tone: string; rows: StatRow[] }[])}
+	{#each groups.filter((g) => g.rows.length > LONG_LIST) as group (group.title)}
+		{@render statBox(group.title, group.tone, group.rows, true)}
+	{/each}
+	<div class="stat-boxes">
+		{#each groups.filter((g) => g.rows.length <= LONG_LIST) as group (group.title)}
+			{@render statBox(group.title, group.tone, group.rows)}
+		{/each}
+	</div>
+{/snippet}
 
 {#snippet statBox(title: string, tone: string, rows: StatRow[], wide = false)}
 	<section class="box stat-box" class:wide aria-label={title}>
@@ -546,34 +579,35 @@
 					{#if !detail}
 						<p class="soft">{detailLive?.error ? 'Details konnten nicht geladen werden.' : 'Wird geladen …'}</p>
 					{:else}
-						<div class="tabs" role="tablist" aria-label="Kategorien">
-							{#each tabs as tab (tab.id)}
+						<!-- svelte-ignore a11y_interactive_supports_focus -->
+						<div class="tabs" role="tablist" aria-label="Kategorien" tabindex="-1" onkeydown={onTabKey}>
+							{#each tabs as tab, i (tab.id)}
+								{@const selected = currentTab?.id === tab.id}
 								<button
+									id="tab-{i}"
 									role="tab"
 									class="tab"
 									data-tone={tab.tone}
-									aria-selected={currentTab?.id === tab.id}
-									onclick={() => (activeTab = tab.id)}
+									aria-selected={selected}
+									aria-controls="stat-panel"
+									tabindex={selected ? 0 : -1}
+									onclick={() => selectTab(tab.id)}
 								>
 									{tab.label}
-									<span class="tab-count num">{fmtNumber(tab.count)}</span>
+									<span class="tab-count">{fmtNumber(tab.count)}</span>
 								</button>
 							{/each}
 						</div>
 
-						<div class="panel" role="tabpanel" aria-label={currentTab?.label}>
+						<div id="stat-panel" class="panel" role="tabpanel" aria-labelledby="tab-{tabs.findIndex((t) => t.id === currentTab?.id)}">
 							{#key currentTab?.id}
 								{#if currentTab?.id === 'minecraft:custom'}
-									<div class="grid stat-boxes">
-										{#each customGroups as group (group.kind)}
-											{@render statBox(group.title, group.tone, group.rows)}
-										{/each}
-									</div>
+									{@render statBoxes(customGroups)}
 								{:else if currentTab?.id === 'combat'}
-									<div class="grid stat-boxes">
-										{@render statBox('Erledigt', 'amethyst', rowsFor('minecraft:killed'))}
-										{@render statBox('Erledigt von', 'redstone', rowsFor('minecraft:killed_by'))}
-									</div>
+									{@render statBoxes([
+										{ title: 'Erledigt', tone: 'amethyst', rows: rowsFor('minecraft:killed') },
+										{ title: 'Erledigt von', tone: 'redstone', rows: rowsFor('minecraft:killed_by') }
+									])}
 								{:else if currentTab?.id === 'advancements'}
 									<div class="adv-head">
 										<div class="adv-counts">
@@ -1042,64 +1076,86 @@
 		animation: rise var(--slow) var(--ease) both;
 	}
 
+	/* one slim strip like the header tabs; scrolls sideways when it does not fit */
 	.tabs {
 		display: flex;
+		gap: 2px;
+		width: fit-content;
+		max-width: calc(100% - 4px);
+		margin: 2px 2px 28px;
+		padding: 4px;
 		flex-wrap: wrap;
-		gap: 8px 6px;
-		margin: 0 0 24px;
-		padding: 0;
+		scrollbar-width: none;
+		scroll-padding-inline: 8px;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
 	}
 
-	/* chunky pixel tabs; the selected one is pressed in and filled with its tone */
+	.tabs::-webkit-scrollbar {
+		display: none;
+	}
+
+	/* phones: one row that scrolls sideways instead of a stack of rows */
+	@media (max-width: 720px) {
+		.tabs {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+		}
+	}
+
 	.tab {
 		display: inline-flex;
+		flex: none;
 		align-items: center;
-		gap: 10px;
-		min-height: 44px;
-		padding: 8px 14px;
+		gap: 8px;
+		min-height: 40px;
+		padding: 6px 12px;
 		border: 0;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline), var(--drop);
-		margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
+		background: none;
+		color: inherit;
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 1;
-		text-transform: uppercase;
+		white-space: nowrap;
 		cursor: pointer;
-		transition:
-			transform var(--fast) var(--ease),
-			box-shadow var(--fast) var(--ease),
-			background var(--fast) var(--ease);
+		transition: background var(--fast) var(--ease);
 	}
 
 	@media (hover: hover) {
 		.tab:hover {
-			background: color-mix(in srgb, var(--tone) 30%, var(--white));
+			background: var(--white);
 		}
 	}
 
+	.tab:focus-visible {
+		outline-offset: -3px;
+	}
+
+	/* the open category in its tone, like the active header tab */
 	.tab[aria-selected='true'] {
 		background: var(--tone);
 		color: var(--tone-fg);
-		box-shadow: var(--outline);
-		transform: translate(var(--px), var(--px));
+		box-shadow: var(--bevel);
 	}
 
 	.tab-count {
-		padding: 3px 6px;
-		background: var(--night);
-		color: var(--night-fg);
+		font-family: var(--font-body);
+		font-size: 0.78rem;
+		font-weight: 700;
+		opacity: 0.6;
 	}
 
 	.stat-boxes {
-		--min: 300px;
-		gap: 24px 20px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+		gap: 0 20px;
 		align-items: start;
 	}
 
 	.stat-box {
 		padding: 0;
+		margin-bottom: 24px;
 	}
 
 	.stat-box header {
@@ -1107,20 +1163,28 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		padding: 14px 18px;
+		padding: 10px 16px;
 		background: var(--tone);
 		color: var(--tone-fg);
-		box-shadow: 0 var(--px) 0 0 var(--line);
+		box-shadow: var(--bevel), 0 var(--px) 0 0 var(--line);
 		margin-bottom: var(--px);
 	}
 
 	.stat-box h3 {
 		margin: 0;
+		line-height: 24px;
 		text-transform: uppercase;
 	}
 
+	.stat-box header .num {
+		font-family: var(--font-body);
+		font-size: 0.85rem;
+		font-weight: 700;
+		opacity: 0.75;
+	}
+
 	.stat-body {
-		padding: 8px 18px 18px;
+		padding: 10px 16px 16px;
 	}
 
 	/* ----- advancements ----- */
@@ -1191,9 +1255,9 @@
 		padding: 14px;
 		background: var(--white);
 		color: var(--ink);
-		box-shadow: inset 0 6px 0 0 var(--tone), var(--outline);
-		margin: var(--px);
-		padding-top: 18px;
+		box-shadow: inset 0 4px 0 0 var(--tone), var(--outline-thin);
+		margin: 2px;
+		padding-top: 16px;
 		animation: rise var(--slow) var(--ease) both;
 		animation-delay: calc(var(--i) * 30ms);
 	}

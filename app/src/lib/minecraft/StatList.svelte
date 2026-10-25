@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { StatRow } from './types';
 
-	/** Stat rows with XP-bar style bars; `wide` lays long lists out in columns. */
+	/** Stat rows with a thin bar (share of the biggest value); `wide` lays long lists out in columns. */
 	let {
 		rows,
 		tone = 'grass',
@@ -52,8 +52,10 @@
 
 <style>
 	label .input {
-		width: 100%;
-		margin: 0 0 12px;
+		width: min(100%, 280px);
+		margin: 2px 2px 10px;
+		padding: 7px 12px;
+		box-shadow: var(--outline-thin);
 	}
 
 	ul {
@@ -69,8 +71,8 @@
 	}
 
 	li {
-		padding: 9px 4px 10px;
-		border-top: 2px solid color-mix(in srgb, var(--ink) 10%, transparent);
+		padding: 8px 2px 9px;
+		border-top: 2px solid color-mix(in srgb, var(--ink) 7%, transparent);
 		animation: rise var(--slow) var(--ease) both;
 		animation-delay: calc(var(--i) * 25ms);
 		transition: background var(--fast) var(--ease);
@@ -81,7 +83,7 @@
 	}
 
 	li:hover {
-		background: color-mix(in srgb, var(--tone) 12%, transparent);
+		background: color-mix(in srgb, var(--tone) 10%, transparent);
 	}
 
 	.line {
@@ -93,7 +95,9 @@
 
 	.label {
 		min-width: 0;
+		font-size: 0.95rem;
 		font-weight: 600;
+		line-height: 1.3;
 		overflow-wrap: anywhere;
 	}
 
@@ -101,45 +105,26 @@
 		white-space: nowrap;
 	}
 
-	/* XP bar: pixel trough with notches every 10% */
+	/* thin bar: the share of the biggest value in this list */
 	.xp {
-		position: relative;
 		display: block;
-		height: 8px;
-		margin: 7px 2px 0;
-		background: var(--paper-2);
-		box-shadow: var(--outline-thin);
-	}
-
-	.xp::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: repeating-linear-gradient(
-			90deg,
-			transparent 0 calc(10% - 2px),
-			color-mix(in srgb, var(--ink) 18%, transparent) calc(10% - 2px) 10%
-		);
-		pointer-events: none;
+		height: 4px;
+		margin-top: 6px;
+		background: color-mix(in srgb, var(--ink) 8%, transparent);
 	}
 
 	.fill {
 		display: block;
 		height: 100%;
 		min-width: 2px;
-		background: linear-gradient(
-			to bottom,
-			color-mix(in srgb, var(--tone) 55%, #fff) 0 2px,
-			var(--tone) 2px 6px,
-			color-mix(in srgb, var(--tone) 72%, #000) 6px
-		);
+		background: var(--tone);
 		transform-origin: left;
 		animation: grow var(--slow) var(--ease) both;
 		animation-delay: calc(var(--i) * 25ms + 80ms);
 	}
 
 	.more {
-		margin-top: 16px;
+		margin: 14px 0 0;
 	}
 
 	.empty {
