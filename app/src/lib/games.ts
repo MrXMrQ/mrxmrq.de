@@ -37,7 +37,7 @@ export const GAMES: Game[] = [
 		plans: ['mehrere Schwierigkeitsstufen', 'Notizen für Kandidaten', 'Fehler auf Wunsch markieren'],
 		tone: 'sky',
 		icon: 'grid',
-		planned: true
+		planned: false
 	},
 	{
 		id: 'snake',

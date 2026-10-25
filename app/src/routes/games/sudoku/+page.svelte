@@ -1,0 +1,426 @@
+<script lang="ts">
+	import { account, ApiError, errorText } from '$lib/account.svelte';
+	import { useFooter } from '$lib/footer.svelte';
+	import { getGame } from '$lib/games';
+	import { DIFFICULTY_NAMES, fmtTime } from '$lib/games/format';
+	import GameShell from '$lib/games/GameShell.svelte';
+	import Leaderboard from '$lib/games/Leaderboard.svelte';
+	import PlayerStats from '$lib/games/PlayerStats.svelte';
+	import ResultCard from '$lib/games/ResultCard.svelte';
+	import { GameRun, Saver, Ticker } from '$lib/games/run.svelte';
+	import Stat from '$lib/games/Stat.svelte';
+	import Board from '$lib/games/sudoku/Board.svelte';
+	import { conflicts, countOf, History, isFull, move, place, toggleNote, type Grid } from '$lib/games/sudoku/logic';
+	import Pad from '$lib/games/sudoku/Pad.svelte';
+	import type { RunView, SudokuPuzzle } from '$lib/games/types';
+	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+
+	const game = getGame('sudoku')!;
+	const LEVELS = ['easy', 'medium', 'hard', 'expert'];
+	const ticker = new Ticker();
+
+	let mode = $state<'daily' | 'free'>('daily');
+	let level = $state('medium');
+	let run = $state(new GameRun<SudokuPuzzle>('sudoku', 'daily'));
+	let saver = $derived(new Saver(run as GameRun<unknown>));
+
+	let grid = $state<Grid>({ entries: '0'.repeat(81), notes: Array(81).fill(0) });
+	let history = new History();
+	// History is plain JS; this counter makes undo/redo buttons follow it
+	let steps = $state(0);
+	let selected = $state<number | null>(null);
+	let notesMode = $state(false);
+	let wrong = $state(new Set<number>());
+	let message = $state<string | null>(null);
+	let loadError = $state<string | null>(null);
+	let confirmGiveUp = $state(false);
+	let refresh = $state(0);
+
+	const view = $derived(run.view);
+	const puzzle = $derived(view?.puzzle);
+	const playing = $derived(view?.run.status === 'playing');
+	const clashes = $derived(conflicts(grid.entries));
+	const counts = $derived([1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => countOf(grid.entries, d)));
+	const canUndo = $derived(steps >= 0 && history.canUndo);
+	const canRedo = $derived(steps >= 0 && history.canRedo);
+
+	useFooter(() => ({
+		links: [
+			{ href: '#game-title', label: 'Spiel' },
+			{ href: '#bestenlisten', label: 'Bestenlisten' },
+			{ href: '#statistik', label: 'Statistik' }
+		]
+	}));
+
+	$effect(() => ticker.start());
+	$effect(() => saver.watch());
+
+	function take(next: RunView<SudokuPuzzle>) {
+		grid = { entries: next.puzzle.entries, notes: next.puzzle.notes };
+		history = new History();
+		steps = 0;
+		wrong = new Set();
+		message = null;
+		confirmGiveUp = false;
+		if (selected === null) selected = next.puzzle.givens.indexOf('0');
+	}
+
+	async function load(options: { new?: boolean } = {}) {
+		loadError = null;
+		try {
+			take(await run.start(options));
+		} catch (err) {
+			loadError = errorText(err);
+		}
+	}
+
+	function choose(nextMode: 'daily' | 'free', nextLevel = level) {
+		if (nextMode === mode && (nextMode === 'daily' || nextLevel === level) && run.view) return;
+		saver.flush();
+		mode = nextMode;
+		level = nextLevel;
+		run = new GameRun<SudokuPuzzle>('sudoku', nextMode, nextMode === 'free' ? nextLevel : null);
+		load();
+	}
+
+	// start (or continue) once it is known who is playing; again after logging in or out
+	$effect(() => {
+		if (!account.ready) return;
+		void account.user?.name;
+		load();
+	});
+
+	function change(next: Grid) {
+		history.push(grid);
+		steps++;
+		grid = next;
+		saver.queue(next);
+		if (isFull(next.entries) && conflicts(next.entries).size === 0) submit();
+	}
+
+	function enter(digit: number) {
+		if (!puzzle || !playing || selected === null || puzzle.givens[selected] !== '0') return;
+		const i = selected;
+		message = null;
+		if (wrong.has(i)) wrong = new Set([...wrong].filter((w) => w !== i));
+		if (notesMode && digit) {
+			if (grid.entries[i] === '0') change(toggleNote(grid, i, digit));
+			return;
+		}
+		// the same digit again clears the cell
+		change(place(grid, i, grid.entries[i] === String(digit) ? 0 : digit));
+	}
+
+	function undo() {
+		const before = history.undo(grid);
+		if (before) ((grid = before), steps++, saver.queue(before));
+	}
+
+	function redo() {
+		const after = history.redo(grid);
+		if (after) ((grid = after), steps++, saver.queue(after));
+	}
+
+	async function check() {
+		if (!playing) return;
+		try {
+			const res = await run.act<RunView<SudokuPuzzle> & { wrong: number[] }>('check', { entries: grid.entries });
+			wrong = new Set(res.wrong);
+			message = res.wrong.length
+				? `${res.wrong.length === 1 ? 'Ein Feld ist' : `${res.wrong.length} Felder sind`} falsch (rot markiert).`
+				: 'Bisher alles richtig.';
+		} catch (err) {
+			message = errorText(err);
+		}
+	}
+
+	async function submit() {
+		try {
+			await saver.flush();
+			const res = await run.act('solve', { entries: grid.entries });
+			if (res.run.status !== 'playing') refresh++;
+		} catch (err) {
+			message = err instanceof ApiError && err.status === 422 ? 'Noch nicht ganz richtig.' : errorText(err);
+		}
+	}
+
+	async function giveUp() {
+		if (!confirmGiveUp) {
+			confirmGiveUp = true;
+			return;
+		}
+		try {
+			await run.act('give-up');
+			refresh++;
+		} catch (err) {
+			message = errorText(err);
+		}
+		confirmGiveUp = false;
+	}
+
+	function onkeydown(event: KeyboardEvent) {
+		if (!puzzle || !playing) return;
+		const target = event.target as HTMLElement;
+		if (target.closest('input, textarea, select, [contenteditable]')) return;
+		const mod = event.ctrlKey || event.metaKey;
+		if (mod && event.key.toLowerCase() === 'z') {
+			event.preventDefault();
+			return event.shiftKey ? redo() : undo();
+		}
+		if (mod && event.key.toLowerCase() === 'y') {
+			event.preventDefault();
+			return redo();
+		}
+		if (mod || event.altKey) return;
+		if (event.key.startsWith('Arrow')) {
+			event.preventDefault();
+			selected = move(selected ?? 0, event.key);
+			(document.querySelector(`[data-cell="${selected}"]`) as HTMLElement | null)?.focus();
+		} else if (/^[1-9]$/.test(event.key)) {
+			event.preventDefault();
+			enter(Number(event.key));
+		} else if (event.key === 'Backspace' || event.key === 'Delete' || event.key === '0') {
+			event.preventDefault();
+			if (selected !== null && puzzle.givens[selected] === '0' && grid.entries[selected] !== '0') change(place(grid, selected, 0));
+		} else if (event.key.toLowerCase() === 'n') {
+			notesMode = !notesMode;
+		}
+	}
+</script>
+
+<svelte:window {onkeydown} />
+
+<svelte:head>
+	<title>Sudoku · Games · mrxmrq</title>
+	<meta name="description" content="Jeden Tag ein Sudoku für alle und freie Sudokus von leicht bis Experte. Mit Notizen, Serien und Bestenlisten." />
+</svelte:head>
+
+<GameShell {game} eyebrow={mode === 'daily' ? 'Tägliches Rätsel' : 'Freies Sudoku'}>
+	{#snippet status()}
+		{#if view && puzzle}
+			<Stat label="Stufe" value={DIFFICULTY_NAMES[puzzle.difficulty] ?? puzzle.difficulty} />
+			<Stat label="Zeit" value={fmtTime(run.elapsed(ticker.now), false)} />
+			<Stat label="Fehler" value={view.run.mistakes} />
+			{#if view.streak}<Stat label="Serie" value={view.streak.current} tone="gold" />{/if}
+		{/if}
+	{/snippet}
+
+	{#snippet aside()}
+		<div class="modes" role="group" aria-label="Spielart">
+			<button class="mode" aria-pressed={mode === 'daily'} onclick={() => choose('daily')}>Tagesrätsel</button>
+			{#each LEVELS as l (l)}
+				<button class="mode" aria-pressed={mode === 'free' && level === l} onclick={() => choose('free', l)}>{DIFFICULTY_NAMES[l]}</button>
+			{/each}
+		</div>
+
+		{#if view && puzzle && !playing}
+			<ResultCard
+				solved={view.run.status === 'won'}
+				title={view.run.status === 'won' ? `${DIFFICULTY_NAMES[puzzle.difficulty]} geschafft` : 'Aufgegeben'}
+				figures={[
+					{ label: 'Zeit', value: fmtTime(view.run.durationMs) },
+					{ label: 'Fehler', value: String(view.run.mistakes) },
+					{ label: 'Prüfungen', value: String(view.run.hints) }
+				]}
+				untilNext={mode === 'daily' ? run.untilNext(ticker.now) : undefined}
+			>
+				{#if view.run.status !== 'won'}<p class="note">Die Lösung steht jetzt grau im Brett.</p>{/if}
+				{#if mode === 'free'}
+					<button class="btn small" data-tone="sky" onclick={() => load({ new: true })}>Neues Sudoku</button>
+				{/if}
+			</ResultCard>
+		{:else if puzzle}
+			<Pad
+				{counts}
+				{notesMode}
+				{canUndo}
+				{canRedo}
+				disabled={!playing || run.busy}
+				ondigit={enter}
+				onerase={() => selected !== null && puzzle.givens[selected] === '0' && change(place(grid, selected, 0))}
+				onnotes={() => (notesMode = !notesMode)}
+				onundo={undo}
+				onredo={redo}
+			/>
+			<div class="actions">
+				<button class="btn small" data-tone="sky" disabled={run.busy} onclick={check}>Prüfen</button>
+				<button class="btn small" disabled={run.busy} onclick={giveUp}>{confirmGiveUp ? 'Wirklich?' : 'Aufgeben'}</button>
+				{#if mode === 'free'}
+					<button class="btn small" disabled={run.busy} onclick={() => load({ new: true })}>Neu</button>
+				{/if}
+			</div>
+			<p class="hint soft">
+				Prüfen markiert falsche Felder und zählt sie als Fehler. Die Zeit läuft ab dem Start, auch in Pausen.
+				Tastatur: 1–9, Pfeile, Entf, N für Notizen.
+			</p>
+		{/if}
+	{/snippet}
+
+	<div class="play">
+		{#if loadError}
+			<div class="box flat problem" role="alert">
+				<p>{loadError}</p>
+				<button class="btn small" onclick={() => load()}>Nochmal</button>
+			</div>
+		{:else if !puzzle}
+			<div class="loading" aria-busy="true" aria-label="Wird geladen"><span class="skeleton"></span></div>
+		{:else}
+			<Board
+				givens={puzzle.givens}
+				entries={grid.entries}
+				notes={grid.notes}
+				{selected}
+				conflicts={clashes}
+				{wrong}
+				solution={playing ? null : puzzle.solution}
+				disabled={!playing}
+				onselect={(i) => (selected = i)}
+			/>
+			<p class="message" role="status">
+				{#if run.offline}Keine Verbindung, es geht gleich weiter …{:else if saver.failed}Nicht gespeichert, wird wiederholt …{:else}{message ?? ''}{/if}
+			</p>
+		{/if}
+	</div>
+</GameShell>
+
+<section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
+	<div class="wrap">
+		<div class="band-head">
+			<div>
+				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
+				<p class="soft">Tagesrätsel und freie Sudokus getrennt, jede Stufe für sich. Nur gelöste zählen.</p>
+			</div>
+		</div>
+		<Leaderboard game="sudoku" {refresh} run={view?.run.guest ? view.run.id : null} />
+	</div>
+</section>
+
+<section id="statistik" class="band teeth" data-tone={game.tone} aria-labelledby="stats-h">
+	<BandDeco seed={72} count={5} />
+	<div class="wrap">
+		<div class="band-head">
+			<div>
+				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
+				<p class="soft">Tagesrätsel-Serie und deine Bestzeiten je Stufe</p>
+			</div>
+		</div>
+		<PlayerStats game="sudoku" tone="sky" {refresh}>
+			{#snippet extra(stats)}
+				{#if stats.free}
+					<div class="box flat levels">
+						<h3 class="eyebrow">Freie Sudokus</h3>
+						<table>
+							<thead><tr><th>Stufe</th><th>Gelöst</th><th>Bestzeit</th></tr></thead>
+							<tbody>
+								{#each LEVELS as l (l)}
+									{@const s = stats.free[l]}
+									<tr>
+										<th scope="row">{DIFFICULTY_NAMES[l]}</th>
+										<td class="num">{s.won}/{s.played}</td>
+										<td class="num">{fmtTime(s.bestMs)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
+			{/snippet}
+		</PlayerStats>
+	</div>
+</section>
+
+<style>
+	.play {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.message {
+		min-height: 24px;
+		margin: 0;
+		font-weight: 700;
+		text-align: center;
+	}
+
+	.loading .skeleton {
+		width: min(560px, 88vw);
+		aspect-ratio: 1;
+	}
+
+	.problem p {
+		margin: 0 0 8px;
+		font-weight: 600;
+	}
+
+	.modes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-bottom: 14px;
+	}
+
+	.mode {
+		min-height: 34px;
+		padding: 4px 10px;
+		border: 0;
+		background: color-mix(in srgb, var(--night-fg) 10%, transparent);
+		color: inherit;
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 25%, transparent);
+		font-weight: 800;
+		cursor: pointer;
+	}
+
+	.mode[aria-pressed='true'] {
+		background: var(--sky);
+		color: var(--on-tone);
+		box-shadow: var(--bevel);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 2px;
+		margin-top: 8px;
+	}
+
+	.hint {
+		margin: 4px 0 0;
+		font-size: 0.82rem;
+		font-weight: 600;
+	}
+
+	.note {
+		margin: 0 0 10px;
+		font-weight: 600;
+	}
+
+	.levels {
+		max-width: 520px;
+		margin-top: 20px;
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	th,
+	td {
+		padding: 8px 6px;
+		text-align: left;
+		border-top: 2px solid color-mix(in srgb, currentColor 14%, transparent);
+	}
+
+	thead th {
+		border-top: 0;
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		opacity: 0.7;
+	}
+
+	td.num {
+		text-align: right;
+	}
+</style>
