@@ -7,7 +7,7 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 | Portfolio | `/` | placeholder |
 | Games | `/games/` | hub; Wordle, Sudoku, Snake and Logikrätsel (`/games/<id>/`) and the game downloads (`/games/downloads/`) are "kommt bald" pages |
 | Konto | `/account/` | live: sign-up and login with username + password (no e-mail), settings, data export, deletion |
-| Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | texts written; operator details in `app/src/lib/legal.ts` (the production build stops until they are filled in) |
+| Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | texts written; operator details only in `app/.env` (the production build stops until they are filled in) |
 | Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |
 
 The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page is built like a server page on craftattack.one: key figures, "Wusstest du?" fun facts, the players currently online, the latest events (deaths, advancements, first joins) and nine top-10 leaderboards. Each player has a page with their stats and ranks, many more numbers, when they play, their favourites (most mined, placed, killed, …), their latest events and all raw stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.

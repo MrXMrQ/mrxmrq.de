@@ -1,11 +1,14 @@
 import { error } from '@sveltejs/kit';
 import { building, dev } from '$app/environment';
-import { placeholders } from '$lib/legal';
+import { missingDetails } from '$lib/legal';
 
-// No production build with an incomplete Impressum (fill in src/lib/legal.ts).
+// No production build with an incomplete Impressum (fill in the PUBLIC_IMPRESSUM_* entries in app/.env).
 export const load = () => {
-	const missing = placeholders();
+	const missing = missingDetails();
 	if (building && !dev && missing.length) {
-		error(500, `Impressum unvollständig, in src/lib/legal.ts fehlt noch: ${missing.join(', ')}`);
+		const message = `Impressum unvollständig, in app/.env fehlt noch: ${missing.join(', ')}`;
+		// the prerender error itself only shows the status code
+		console.error(`\n${message}\n`);
+		error(500, message);
 	}
 };

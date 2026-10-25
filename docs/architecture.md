@@ -204,6 +204,6 @@ cd app
 docker compose up -d --build
 ```
 
-Builds the images and recreates changed containers. `.env` needs `ACCOUNTS_PEPPER` (see [accounts.md](accounts.md#configuration)). Start order: `stats-init` (makes the `stats-data` volume writable for the exporter's non-root user, regardless of which container created it; runs as root with only the `CHOWN` capability, no network, read-only) → `stats-exporter` → `web`. Every network listed for `stats-exporter` must exist (see [docs/minecraft.md](minecraft.md#troubleshooting)).
+Builds the images and recreates changed containers. `.env` needs `ACCOUNTS_PEPPER` (see [accounts.md](accounts.md#configuration)) and the Impressum details `PUBLIC_IMPRESSUM_*` / `PUBLIC_DATENSCHUTZ_BEHOERDE*` (passed to the web build as build args). It holds a secret: keep it `chmod 600`. Start order: `stats-init` (makes the `stats-data` volume writable for the exporter's non-root user, regardless of which container created it; runs as root with only the `CHOWN` capability, no network, read-only) → `stats-exporter` → `web`. Every network listed for `stats-exporter` must exist (see [docs/minecraft.md](minecraft.md#troubleshooting)).
 
 `app/.dockerignore` keeps `static/data` (local development data) out of the web image; if it ended up there, Docker would copy it into a newly created volume.

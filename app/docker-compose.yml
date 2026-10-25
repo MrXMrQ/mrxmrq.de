@@ -3,6 +3,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # Impressum/Datenschutz details from .env, rendered into the static pages
+      args:
+        PUBLIC_IMPRESSUM_NAME: ${PUBLIC_IMPRESSUM_NAME:-}
+        PUBLIC_IMPRESSUM_STREET: ${PUBLIC_IMPRESSUM_STREET:-}
+        PUBLIC_IMPRESSUM_CITY: ${PUBLIC_IMPRESSUM_CITY:-}
+        PUBLIC_IMPRESSUM_EMAIL: ${PUBLIC_IMPRESSUM_EMAIL:-}
+        PUBLIC_DATENSCHUTZ_BEHOERDE: ${PUBLIC_DATENSCHUTZ_BEHOERDE:-}
+        PUBLIC_DATENSCHUTZ_BEHOERDE_URL: ${PUBLIC_DATENSCHUTZ_BEHOERDE_URL:-}
 
     container_name: ${WEB_CONTAINER_NAME}
 

@@ -85,7 +85,7 @@ Locally the cookie is called `session` and has no `Secure` flag (`COOKIE_SECURE=
 
 ## Legal
 
-- Impressum and Datenschutzerklärung: `src/routes/impressum/`, `src/routes/datenschutz/`. The operator's details live in [`src/lib/legal.ts`](../app/src/lib/legal.ts); the production build stops while a placeholder is left.
+- Impressum and Datenschutzerklärung: `src/routes/impressum/`, `src/routes/datenschutz/`. The operator's details (`PUBLIC_IMPRESSUM_*`, `PUBLIC_DATENSCHUTZ_BEHOERDE*`) live only in `app/.env`, never in Git; Compose passes them to the web build as build args and [`src/lib/legal.ts`](../app/src/lib/legal.ts) reads them. The production build stops and names the missing entries while one is empty.
 - The session cookie and the theme in local storage are strictly necessary (§ 25 Abs. 2 Nr. 2 TDDDG): no consent banner.
 - Accounts from 18 (checkbox at sign-up).
 - Whenever something new is stored (game results, new cookies), update the Datenschutzerklärung and its date.
