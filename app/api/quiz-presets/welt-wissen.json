@@ -1,0 +1,361 @@
+{
+	"board_name": "Welt & Wissen",
+	"rounds": [
+		{
+			"categories": [
+				{
+					"name": "Hauptstädte",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt die Hauptstadt von Frankreich?",
+							"answer": "Paris"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie heißt die Hauptstadt von Australien?",
+							"answer": "Canberra"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie heißt die Hauptstadt von Brasilien?",
+							"answer": "Brasília"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie heißt die Hauptstadt von Kasachstan?",
+							"answer": "Astana"
+						}
+					]
+				},
+				{
+					"name": "Erfindungen",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welches Fahrzeug baute Carl Benz 1885/86?",
+							"answer": "Das erste Automobil (Benz Patent-Motorwagen)"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wem wird die Erfindung des Telefons meist zugeschrieben?",
+							"answer": "Alexander Graham Bell (auch Philipp Reis)"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welches Gefährt erfand Karl Drais 1817?",
+							"answer": "Die Laufmaschine (Draisine), Vorläufer des Fahrrads"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wer baute 1941 mit der Z3 den ersten funktionsfähigen programmierbaren Computer?",
+							"answer": "Konrad Zuse"
+						}
+					]
+				},
+				{
+					"name": "Weltraum",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt der natürliche Begleiter der Erde?",
+							"answer": "Mond"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wer betrat 1969 als erster Mensch den Mond?",
+							"answer": "Neil Armstrong"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welcher Planet ist der Sonne am nächsten?",
+							"answer": "Merkur"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie lange braucht das Sonnenlicht ungefähr bis zur Erde?",
+							"answer": "Etwa 8 Minuten"
+						}
+					]
+				},
+				{
+					"name": "Menschlicher Körper",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie viele Zähne hat ein Erwachsener mit Weisheitszähnen?",
+							"answer": "32"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches ist das größte Organ des Menschen?",
+							"answer": "Die Haut"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welche Blutgruppe gilt als Universalspender für rote Blutkörperchen?",
+							"answer": "0 negativ"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie heißt der kleinste Knochen des Menschen?",
+							"answer": "Steigbügel"
+						}
+					]
+				},
+				{
+					"name": "Mythologie",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wer ist in der griechischen Mythologie der Göttervater?",
+							"answer": "Zeus"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie heißt der nordische Donnergott?",
+							"answer": "Thor"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welcher Held schlug der Medusa den Kopf ab?",
+							"answer": "Perseus"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie heißt Odins achtbeiniges Pferd?",
+							"answer": "Sleipnir"
+						}
+					]
+				},
+				{
+					"name": "Deutschland",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt der höchste Berg Deutschlands?",
+							"answer": "Zugspitze"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welche ist die größte Insel Deutschlands?",
+							"answer": "Rügen"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Seit welchem Jahr ist Berlin Hauptstadt des wiedervereinigten Deutschlands?",
+							"answer": "1990"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welcher Fluss bildet den größten Teil der deutsch-polnischen Grenze?",
+							"answer": "Oder (mit der Neiße)"
+						}
+					]
+				}
+			]
+		},
+		{
+			"categories": [
+				{
+					"name": "Ozeane & Flüsse",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welcher Ozean liegt zwischen Europa und Amerika?",
+							"answer": "Atlantik"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Durch welche Hauptstadt fließt die Themse?",
+							"answer": "London"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welcher ist der längste Fluss Europas?",
+							"answer": "Wolga"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "In welches Meer mündet die Donau?",
+							"answer": "Schwarzes Meer"
+						}
+					]
+				},
+				{
+					"name": "Chemie",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wofür steht H₂O?",
+							"answer": "Wasser"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches Element hat das Symbol Fe?",
+							"answer": "Eisen"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welches Edelgas leuchtet in klassischen Reklameröhren rot?",
+							"answer": "Neon"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie viele Elemente hat das Periodensystem heute?",
+							"answer": "118"
+						}
+					]
+				},
+				{
+					"name": "Mathematik",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Was ist 7 × 8?",
+							"answer": "56"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie nennt man ein Vieleck mit sechs Ecken?",
+							"answer": "Sechseck (Hexagon)"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie lauten die ersten fünf Nachkommastellen von Pi?",
+							"answer": "3,14159"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie groß ist die Summe aller Zahlen von 1 bis 100?",
+							"answer": "5050"
+						}
+					]
+				},
+				{
+					"name": "Bauwerke",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "In welcher Stadt steht der Eiffelturm?",
+							"answer": "Paris"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie heißt das höchste Gebäude der Welt (Stand 2024)?",
+							"answer": "Burj Khalifa (Dubai)"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "In welchem Land liegt die Inkastadt Machu Picchu?",
+							"answer": "Peru"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welcher Architekt entwarf die Sagrada Família in Barcelona?",
+							"answer": "Antoni Gaudí"
+						}
+					]
+				},
+				{
+					"name": "Sprachen der Welt",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche Sprache spricht man in Brasilien?",
+							"answer": "Portugiesisch"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welche Sprache hat weltweit die meisten Muttersprachler?",
+							"answer": "Mandarin-Chinesisch"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie viele Landessprachen hat die Schweiz?",
+							"answer": "4 (Deutsch, Französisch, Italienisch, Rätoromanisch)"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Aus welcher Sprache stammt das Wort „Tsunami“?",
+							"answer": "Japanisch"
+						}
+					]
+				},
+				{
+					"name": "Wirtschaft",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche Währung hat Japan?",
+							"answer": "Yen"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Seit welchem Jahr gibt es Euro-Bargeld?",
+							"answer": "2002"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wofür steht die Abkürzung „BIP“?",
+							"answer": "Bruttoinlandsprodukt"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie viele Unternehmen sind seit 2021 im DAX gelistet?",
+							"answer": "40"
+						}
+					]
+				}
+			]
+		}
+	]
+}
