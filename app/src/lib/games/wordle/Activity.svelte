@@ -10,6 +10,8 @@
 	let { runId, token }: { runId: string | null; token?: string | null } = $props();
 
 	const EVERY = 5000;
+	// while the server does not answer, ask less often (up to once a minute)
+	const SLOWEST = 60000;
 	let activity = $state<WordleActivity | null>(null);
 	let failed = $state(false);
 
@@ -17,6 +19,7 @@
 		const id = runId;
 		let timer: ReturnType<typeof setTimeout>;
 		let stopped = false;
+		let failures = 0;
 
 		async function poll() {
 			if (document.visibilityState === 'visible') {
@@ -24,11 +27,13 @@
 					const query = id ? `?run=${encodeURIComponent(id)}` : '';
 					activity = await api<WordleActivity>(`games/wordle/activity${query}`, undefined, token ? { 'x-run-token': token } : undefined);
 					failed = false;
+					failures = 0;
 				} catch {
 					failed = true;
+					failures++;
 				}
 			}
-			if (!stopped) timer = setTimeout(poll, EVERY);
+			if (!stopped) timer = setTimeout(poll, Math.min(SLOWEST, EVERY * 2 ** failures));
 		}
 
 		const wake = () => document.visibilityState === 'visible' && (clearTimeout(timer), poll());

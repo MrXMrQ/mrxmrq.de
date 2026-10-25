@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { account, api, ApiError, errorText } from '$lib/account.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 	import { fmtDay, fmtTime } from './format';
 	import type { GameStats, HistoryEntry } from './types';
 
@@ -54,7 +55,7 @@
 </script>
 
 {#if guest}
-	<div class="box flat guest">
+	<div class="box flat guest" use:reveal>
 		<p>
 			<strong>Mit einem Konto zählen deine Ergebnisse.</strong> Dann siehst du hier deine Serien, Bestzeiten und Bestwerte,
 			auf jedem Gerät. {guestNote}
@@ -62,14 +63,14 @@
 		<a class="btn small" data-tone="sky" href="/account/">Zum Konto →</a>
 	</div>
 {:else if error}
-	<p class="box flat guest">{error}</p>
+	<p class="box flat guest" use:reveal>{error}</p>
 {:else if !stats}
 	<div class="loading" aria-busy="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
 {:else}
 	{#if stats.streak && stats.daily}
 		<div class="grid tiles">
-			<StatTile label="Serie" value={stats.streak.current} hint={stats.streak.today ? 'heute gelöst' : 'heute noch offen'} icon="star" {tone} i={0} fade={false} />
-			<StatTile label="Beste Serie" value={stats.streak.best} hint="Tage am Stück" icon="totem" tone="gold" i={1} fade={false} />
+			<StatTile label="Serie" value={stats.streak.current} hint={stats.streak.today ? 'heute gelöst' : 'heute noch offen'} icon="star" {tone} i={0} />
+			<StatTile label="Beste Serie" value={stats.streak.best} hint="Tage am Stück" icon="totem" tone="gold" i={1} />
 			<StatTile
 				label="Gelöst"
 				value={stats.daily.won}
@@ -77,13 +78,12 @@
 				icon="heart"
 				tone="pink"
 				i={2}
-				fade={false}
 			/>
-			<StatTile label="Bestzeit" text={fmtTime(stats.daily.bestMs)} hint="Schnitt {fmtTime(stats.daily.averageMs)}" icon="clock" tone="sky" size="medium" i={3} fade={false} />
+			<StatTile label="Bestzeit" text={fmtTime(stats.daily.bestMs)} hint="Schnitt {fmtTime(stats.daily.averageMs)}" icon="clock" tone="sky" size="medium" i={3} />
 		</div>
 
 		{#if stats.daily.history.length}
-			<div class="history">
+			<div class="history" use:reveal>
 				<h3 class="eyebrow">Die letzten Tage</h3>
 				<ol aria-label="Ergebnisse der letzten Tage, neueste zuerst">
 					{#each stats.daily.history as entry (entry.day)}

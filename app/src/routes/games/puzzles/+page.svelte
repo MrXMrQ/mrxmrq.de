@@ -13,6 +13,7 @@
 	import Board from '$lib/games/zip/Board.svelte';
 	import { rules as makeRules, solved } from '$lib/games/zip/logic';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 
 	const game = getGame('puzzles')!;
 	const run = new GameRun<ZipPuzzle>('puzzles', 'daily');
@@ -174,7 +175,7 @@
 
 <section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
 				<p class="soft">Nur vom Server geprüfte Lösungen. Gleichstand: weniger Hinweise, dann wer zuerst fertig war.</p>
@@ -187,7 +188,7 @@
 <section id="statistik" class="band teeth" data-tone={game.tone} aria-labelledby="stats-h">
 	<BandDeco seed={73} count={5} />
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
 				<p class="soft">Serie, Bestzeit und deine letzten Rätsel</p>

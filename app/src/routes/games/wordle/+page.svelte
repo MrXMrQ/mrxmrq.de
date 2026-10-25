@@ -15,6 +15,7 @@
 	import Keyboard from '$lib/games/wordle/Keyboard.svelte';
 	import { letterStates, shareText } from '$lib/games/wordle/logic';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 
 	const game = getGame('wordle')!;
 	const run = new GameRun<WordlePuzzle>('wordle', 'daily');
@@ -173,7 +174,7 @@
 
 <section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
 				<p class="soft">Nur gelöste Rätsel zählen für die Zeit. Gleichstand: wer zuerst fertig war.</p>
@@ -186,7 +187,7 @@
 <section id="statistik" class="band teeth" data-tone={game.tone} aria-labelledby="stats-h">
 	<BandDeco seed={71} count={5} />
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
 				<p class="soft">Serie, Bestzeit und wie oft du es in wie vielen Versuchen geschafft hast</p>
@@ -196,7 +197,7 @@
 			{#snippet extra(stats)}
 				{#if stats.distribution}
 					{@const most = Math.max(1, ...stats.distribution)}
-					<div class="box flat dist">
+					<div class="box flat dist" use:reveal>
 						<h3 class="eyebrow">Versuche bis zur Lösung</h3>
 						<ol>
 							{#each stats.distribution as count, i (i)}

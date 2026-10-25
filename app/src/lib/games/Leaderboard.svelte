@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, errorText } from '$lib/account.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 	import { fmtDay, fmtTime, shiftDay } from './format';
 	import type { BoardColumn, BoardData, BoardMeta, BoardRow } from './types';
 
@@ -8,6 +9,9 @@
 	 * Every leaderboard of a game, grouped into tabs (from the API's board registry, so a new
 	 * board needs no change here). Daily tabs can go back day by day. `refresh` reloads, e.g.
 	 * after the player finished; `run` marks a guest's own entry.
+	 *
+	 * Tabs and boxes fade with the scroll like the rest of the site. A box shows the top 10
+	 * first; opened to its full length it stays still, so it does not fade while being read.
 	 */
 	let {
 		game,
@@ -28,6 +32,9 @@
 	let group = $state<string | null>(null);
 	let day = $state<string | null>(null);
 	let data = $state<Record<string, BoardData | { error: string } | undefined>>({});
+	// boxes opened beyond the top 10
+	let open = $state<Record<string, boolean>>({});
+	const FIRST = 10;
 
 	const groups = $derived([...new Set(boards.map((b) => b.group))]);
 	const visible = $derived(boards.filter((b) => b.group === group));
@@ -87,11 +94,11 @@
 </script>
 
 {#if metaError}
-	<p class="box flat note">{metaError}</p>
+	<p class="box flat note" use:reveal>{metaError}</p>
 {:else if !boards.length}
 	<div class="loading" aria-busy="true"><span class="skeleton"></span><span class="skeleton"></span></div>
 {:else}
-	<div class="bar" data-tone={tone}>
+	<div class="bar" data-tone={tone} use:reveal>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="tabs" role="tablist" aria-label="Bestenlisten" tabindex="-1" onkeydown={onTabKey}>
 			{#each groups as name, i (name)}
@@ -122,7 +129,7 @@
 	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={group ?? ''}>
 		{#each visible as board (board.id)}
 			{@const result = data[board.id]}
-			<section class="box board" aria-label={board.title}>
+			<section class="box board" aria-label={board.title} use:reveal={!open[board.id]}>
 				<header>
 					<span class="icon"><PixelIcon name={board.guests ? 'user' : board.columns[0]?.kind === 'days' ? 'star' : 'clock'} size={24} /></span>
 					<div>
@@ -138,22 +145,32 @@
 				{:else if !result.rows.length}
 					<p class="empty">{board.guests ? 'Noch kein Gast.' : 'Noch keiner.'}</p>
 				{:else}
+					{@const full = !!open[board.id]}
+					{@const rows = full ? result.rows : result.rows.slice(0, FIRST)}
+					{@const me = result.me ?? (full ? null : (result.rows.find((r) => r.me && r.rank > FIRST) ?? null))}
 					<div class="cols" aria-hidden="true" style:--n={board.columns.length}>
 						<span></span><span>Name</span>
 						{#each board.columns as column (column.key)}<span class="right">{column.label}</span>{/each}
 					</div>
 					<ol style:--n={board.columns.length}>
-						{#each result.rows as row (row.rank)}
+						{#each rows as row (row.rank)}
 							{@render line(board, row)}
 						{/each}
-						{#if result.me}
+						{#if me}
 							<li class="gap" aria-hidden="true">…</li>
-							{@render line(board, result.me)}
+							{@render line(board, me)}
 						{/if}
 					</ol>
-					{#if result.total > result.rows.length}
-						<p class="more">{result.total} insgesamt</p>
-					{/if}
+					<div class="foot">
+						{#if result.rows.length > FIRST}
+							<button class="more-btn" aria-expanded={full} onclick={() => (open[board.id] = !full)}>
+								{full ? 'Nur die Top 10' : `Alle ${result.rows.length} anzeigen`}
+							</button>
+						{/if}
+						{#if result.total > result.rows.length}
+							<span class="more">{result.total} insgesamt</span>
+						{/if}
+					</div>
 				{/if}
 			</section>
 		{/each}
@@ -243,8 +260,9 @@
 		line-height: 1;
 	}
 
+	/* wide enough for name and two figures side by side */
 	.boards {
-		--min: 300px;
+		--min: 420px;
 		align-items: start;
 	}
 
@@ -286,7 +304,8 @@
 	.cols,
 	li {
 		display: grid;
-		grid-template-columns: 2rem minmax(0, 1fr) repeat(var(--n, 1), minmax(4.5rem, auto));
+		/* fixed value columns, so every row and the header line up */
+		grid-template-columns: 2rem minmax(0, 1fr) repeat(var(--n, 1), 6.5rem);
 		align-items: center;
 		gap: 10px;
 	}
@@ -348,11 +367,11 @@
 		margin-inline: 2px;
 	}
 
-	li:first-child .rank {
+	li:nth-child(1):not(.gap) .rank {
 		--medal: #ffd83f;
 	}
 
-	li:nth-child(2) .rank {
+	li:nth-child(2):not(.gap) .rank {
 		--medal: #e4e8ef;
 	}
 
@@ -395,6 +414,43 @@
 	.result {
 		font-size: 0.85rem;
 		font-weight: 800;
+	}
+
+	/* phones: narrower figures, so the name keeps its room */
+	@media (max-width: 480px) {
+		.cols,
+		li {
+			grid-template-columns: 1.75rem minmax(0, 1fr) repeat(var(--n, 1), 5rem);
+			gap: 8px;
+		}
+
+		.result {
+			white-space: normal;
+			line-height: 1.2;
+		}
+	}
+
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 16px;
+	}
+
+	.foot:empty {
+		display: none;
+	}
+
+	.more-btn {
+		margin-top: 10px;
+		padding: 4px 10px;
+		border: 0;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		font-weight: 800;
+		cursor: pointer;
 	}
 
 	.empty,

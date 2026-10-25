@@ -96,21 +96,36 @@ function unlisten() {
 
 /**
  * Fades an element in and out with the scroll (see above). The class is only added in the
- * browser, so prerendered content stays visible without JS. `use:reveal={false}` leaves it still.
+ * browser, so prerendered content stays visible without JS. `use:reveal={false}` keeps an
+ * element still; the value may change (e.g. a list that is opened to its full length).
  */
 export const reveal: Action<HTMLElement, boolean | undefined> = (node, enabled = true) => {
-	if (!enabled || reduced()) return;
-	node.classList.add('rv');
-	if (scrollTimelines()) return;
+	if (reduced()) return;
+	let item: Item | null = null;
 
-	const item: Item = { node, top: 0, height: 1, i: 0 };
-	items.add(item);
-	listen();
-	requestAnimationFrame(measure);
-	return {
-		destroy() {
+	function on() {
+		node.classList.add('rv');
+		if (scrollTimelines() || item) return;
+		item = { node, top: 0, height: 1, i: 0 };
+		items.add(item);
+		listen();
+		requestAnimationFrame(measure);
+	}
+
+	function off() {
+		node.classList.remove('rv');
+		node.style.opacity = '';
+		node.style.translate = '';
+		if (item) {
 			items.delete(item);
+			item = null;
 			unlisten();
 		}
+	}
+
+	if (enabled) on();
+	return {
+		update: (next = true) => (next ? on() : off()),
+		destroy: off
 	};
 };

@@ -13,6 +13,7 @@
 	import Stat from '$lib/games/Stat.svelte';
 	import type { GameStats, RunView, SnakePuzzle } from '$lib/games/types';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 
 	const game = getGame('snake')!;
 	const run = new GameRun<SnakePuzzle>('snake', 'endless');
@@ -309,7 +310,7 @@
 
 <section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
 				<p class="soft">Bestwert je Spieler. Jede Runde spielt der Server aus deinen Eingaben nach.</p>
@@ -322,7 +323,7 @@
 <section id="statistik" class="band teeth" data-tone={game.tone} aria-labelledby="stats-h">
 	<BandDeco seed={74} count={5} />
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
 				<p class="soft">Runden, Bestwert und deine letzten Versuche</p>
@@ -331,14 +332,14 @@
 		<PlayerStats game="snake" tone="grass" {refresh} guestNote="Ohne Konto bleibt dein Bestwert in diesem Browser und kommt nicht auf die Bestenliste.">
 			{#snippet extra(stats)}
 				{#if stats.snake}
-					<div class="grid tiles">
+					<div class="grid tiles" use:reveal>
 						<div class="box flat"><p class="eyebrow">Runden</p><p class="num big">{stats.snake.games}</p></div>
 						<div class="box flat"><p class="eyebrow">Bestwert</p><p class="num big">{stats.snake.bestScore ?? '–'}</p></div>
 						<div class="box flat"><p class="eyebrow">Längste</p><p class="num big">{fmtTime(stats.snake.longestMs, false)}</p></div>
 						<div class="box flat"><p class="eyebrow">Schnitt</p><p class="num big">{stats.snake.averageScore ?? '–'}</p></div>
 					</div>
 					{#if stats.snake.recent.length}
-						<div class="box flat recent">
+						<div class="box flat recent" use:reveal>
 							<h3 class="eyebrow">Letzte Runden</h3>
 							<ol>
 								{#each stats.snake.recent as round (round.at)}

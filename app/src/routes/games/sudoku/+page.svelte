@@ -14,6 +14,7 @@
 	import Pad from '$lib/games/sudoku/Pad.svelte';
 	import type { RunView, SudokuPuzzle } from '$lib/games/types';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 
 	const game = getGame('sudoku')!;
 	const LEVELS = ['easy', 'medium', 'hard', 'expert'];
@@ -285,7 +286,7 @@
 
 <section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
 				<p class="soft">Tagesrätsel und freie Sudokus getrennt, jede Stufe für sich. Nur gelöste zählen.</p>
@@ -298,7 +299,7 @@
 <section id="statistik" class="band teeth" data-tone={game.tone} aria-labelledby="stats-h">
 	<BandDeco seed={72} count={5} />
 	<div class="wrap">
-		<div class="band-head">
+		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
 				<p class="soft">Tagesrätsel-Serie und deine Bestzeiten je Stufe</p>
@@ -307,7 +308,7 @@
 		<PlayerStats game="sudoku" tone="sky" {refresh}>
 			{#snippet extra(stats)}
 				{#if stats.free}
-					<div class="box flat levels">
+					<div class="box flat levels" use:reveal>
 						<h3 class="eyebrow">Freie Sudokus</h3>
 						<table>
 							<thead><tr><th>Stufe</th><th>Gelöst</th><th>Bestzeit</th></tr></thead>
