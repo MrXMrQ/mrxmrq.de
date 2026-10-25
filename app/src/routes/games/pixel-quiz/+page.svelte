@@ -300,6 +300,14 @@
 		margin-block: 0 8px;
 	}
 
+	/* running or full: clearly not clickable */
+	.top .btn:disabled {
+		cursor: default;
+		filter: grayscale(1);
+		opacity: 0.55;
+		transform: none;
+	}
+
 	.join {
 		display: flex;
 		flex-wrap: wrap;

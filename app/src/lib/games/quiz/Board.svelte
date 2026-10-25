@@ -39,7 +39,7 @@
 <style>
 	.board {
 		/* as big as the screen leaves under the header and above the contestants */
-		--field: clamp(44px, calc((var(--room, 520px) - 210px) / (var(--rows) + 0.8)), 88px);
+		--field: clamp(40px, calc((var(--room, 520px) - 290px) / (var(--rows) + 0.8)), 84px);
 		display: grid;
 		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 		gap: 6px;
@@ -53,11 +53,13 @@
 		min-width: 0;
 	}
 
+	/* the same height in every column, so the fields line up; long names get three lines */
 	.cat {
 		display: grid;
 		place-items: center;
-		min-height: 52px;
-		padding: 6px;
+		height: 52px;
+		overflow: hidden;
+		padding: 4px 6px;
 		background: var(--lapis);
 		color: #fff6e0;
 		box-shadow: var(--bevel), var(--outline-thin);
@@ -67,7 +69,7 @@
 		line-height: 1.2;
 		text-align: center;
 		text-transform: uppercase;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 		hyphens: auto;
 	}
 
@@ -112,9 +114,13 @@
 			line-height: 1;
 		}
 
+		/* syllable breaks where the browser knows German, any break rather than cutting a word off */
 		.cat {
-			min-height: 44px;
-			font-size: 0.68rem;
+			height: 48px;
+			padding: 2px 3px;
+			font-size: 0.6rem;
+			letter-spacing: -0.01em;
+			overflow-wrap: anywhere;
 		}
 	}
 
