@@ -1,9 +1,136 @@
 <script lang="ts">
-	import PageHero from '$lib/components/PageHero.svelte';
+	import GamePreview from '$lib/components/GamePreview.svelte';
+	import { GAMES, gameHref } from '$lib/games';
+	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+	import McHero from '$lib/minecraft/McHero.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 </script>
 
 <svelte:head>
-	<title>Game Download · mrxmrq</title>
+	<title>Games · mrxmrq</title>
+	<meta name="description" content="Snake, Wordle, Sudoku und Tagesrätsel im Browser, dazu meine Spiele zum Download" />
 </svelte:head>
 
-<PageHero eyebrow="Game Download" title="Kommt bald." lead="Hier gibt es demnächst meine Spiele zum Download." />
+<McHero
+	tone="amethyst"
+	eyebrow="Games"
+	title="Games"
+	lead="Kleine Spiele für zwischendurch, direkt im Browser, und meine eigenen Spiele zum Herunterladen. Noch ist alles im Bau."
+/>
+
+<section class="band teeth" data-band="night" aria-labelledby="browser-h">
+	<BandDeco stars seed={21} count={6} />
+	<div class="wrap">
+		<div class="band-head" use:reveal>
+			<div>
+				<h2 id="browser-h" class="h-band">Im Browser</h2>
+				<p class="soft">Ohne Download und ohne Anmeldung</p>
+			</div>
+		</div>
+		<div class="grid games">
+			{#each GAMES as game, i (game.id)}
+				<a class="box game" data-tone={game.tone} href={gameHref(game.id)} style:--i={i % 4} use:reveal>
+					<GamePreview id={game.id} />
+					{#if game.planned}<span class="sticker soon">Bald</span>{/if}
+					<span class="body">
+						<span class="h3">{game.name}</span>
+						<span class="tagline">{game.tagline}</span>
+						<span class="go mono">{game.planned ? 'Vorschau' : 'Spielen'} <span class="arrow">→</span></span>
+					</span>
+				</a>
+			{/each}
+		</div>
+	</div>
+</section>
+
+<section class="band teeth" data-tone="lava" aria-labelledby="download-h">
+	<BandDeco seed={22} count={5} />
+	<div class="wrap">
+		<div class="band-head" use:reveal>
+			<div>
+				<h2 id="download-h" class="h-band">Zum Download</h2>
+				<p class="soft">Meine eigenen Spiele für den Rechner</p>
+			</div>
+		</div>
+		<div class="box flat empty" use:reveal>
+			<span class="sticker" data-tone="gold">Kommt bald</span>
+			<p>Hier gibt es meine Spiele zum Herunterladen, sobald das erste fertig ist.</p>
+		</div>
+	</div>
+</section>
+
+<style>
+	.games {
+		--min: 250px;
+		gap: 24px 20px;
+	}
+
+	.game {
+		display: flex;
+		flex-direction: column;
+		padding: 0;
+	}
+
+	/* the screen sits in a frame of the game's tone */
+	.game :global(.preview) {
+		border: var(--px) solid var(--tone);
+		border-bottom-width: calc(var(--px) * 2);
+	}
+
+	.body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 6px;
+		padding: 16px 18px 18px;
+	}
+
+	.h3 {
+		font-family: var(--font-display);
+		font-size: var(--pix-3);
+		line-height: 28px;
+		text-transform: uppercase;
+	}
+
+	/* white, so it stands out on every tone */
+	.soon {
+		--tone: var(--white);
+		--tone-fg: var(--ink);
+		position: absolute;
+		top: -14px;
+		right: 14px;
+	}
+
+	.tagline {
+		font-weight: 600;
+		opacity: 0.8;
+	}
+
+	.go {
+		margin-top: auto;
+		padding-top: 10px;
+		text-transform: uppercase;
+	}
+
+	.arrow {
+		display: inline-block;
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.game:hover .arrow {
+		transform: translateX(5px);
+	}
+
+	.empty {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 20px;
+		max-width: 720px;
+	}
+
+	.empty p {
+		margin: 0;
+		font-weight: 600;
+	}
+</style>
