@@ -22,12 +22,12 @@
 		timeAgo
 	} from '$lib/minecraft/format';
 	import HourChart from '$lib/minecraft/HourChart.svelte';
-	import { CATEGORY_LABELS, categoryLabel, customLabel } from '$lib/minecraft/labels';
+	import { categoryLabel, customLabel } from '$lib/minecraft/labels';
 	import { Live } from '$lib/minecraft/live.svelte';
 	import PixelIcon, { EXTRA_ICONS, METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
-	import StatList from '$lib/minecraft/StatList.svelte';
+	import StatTable, { type Column, type TableRow } from '$lib/minecraft/StatTable.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
 	import type { ExtraDef, FavouriteList, MetricDef, PlayerSummary, StatRow } from '$lib/minecraft/types';
 
@@ -148,47 +148,70 @@
 		}
 	];
 
-	// ----- Alle Statistiken (tabs) -----
+	// ----- Alle Statistiken: built like Minecraft's own statistics screen -----
 	interface Tab {
-		id: string;
+		id: 'general' | 'items' | 'mobs' | 'advancements';
 		label: string;
+		/** label on phones, where four tabs share two rows */
+		short?: string;
+		icon: string;
 		tone: string;
 		count: number;
 	}
 
-	const TAB_TONES: Record<string, string> = {
-		'minecraft:custom': 'grass',
-		'minecraft:mined': 'gold',
-		combat: 'redstone',
-		'minecraft:crafted': 'lava',
-		'minecraft:used': 'sky',
-		'minecraft:broken': 'dirt',
-		'minecraft:picked_up': 'diamond',
-		'minecraft:dropped': 'pink',
-		advancements: 'amethyst'
-	};
+	/** categories about blocks and items: the columns of one table */
+	const ITEM_COLUMNS: Column[] = [
+		{ id: 'minecraft:mined', label: 'Abgebaut', tone: 'gold' },
+		{ id: 'minecraft:crafted', label: 'Hergestellt', tone: 'lava' },
+		{ id: 'minecraft:used', label: 'Benutzt', tone: 'sky' },
+		{ id: 'minecraft:broken', label: 'Verbraucht', tone: 'dirt' },
+		{ id: 'minecraft:picked_up', label: 'Aufgesammelt', tone: 'diamond' },
+		{ id: 'minecraft:dropped', label: 'Fallen gelassen', tone: 'pink' }
+	];
+	const MOB_COLUMNS: Column[] = [
+		{ id: 'minecraft:killed', label: 'Erledigt', tone: 'amethyst' },
+		{ id: 'minecraft:killed_by', label: 'Erledigt von', tone: 'redstone' }
+	];
+	const KNOWN = new Set(['minecraft:custom', ...ITEM_COLUMNS.map((c) => c.id), ...MOB_COLUMNS.map((c) => c.id)]);
 
 	let open = $state(false);
 
+	/** One row per block, item or mob over the categories the player has stats in. */
+	function table(cols: Column[]): { columns: Column[]; rows: TableRow[] } {
+		const stats = detail?.stats ?? {};
+		const columns = cols.filter((c) => Object.keys(stats[c.id] ?? {}).length);
+		const keys = new Set(columns.flatMap((c) => Object.keys(stats[c.id] ?? {})));
+		const rows = [...keys].map((key) => ({
+			key,
+			label: columns.map((c) => detail?.names?.[c.id]?.[key]).find(Boolean) ?? prettyId(key),
+			values: Object.fromEntries(columns.map((c) => [c.id, stats[c.id]?.[key] ?? 0]))
+		}));
+		return { columns, rows };
+	}
+
+	// categories of mods or newer versions become extra columns of the item table
+	const items = $derived(
+		table([
+			...ITEM_COLUMNS,
+			...Object.keys(detail?.stats ?? {})
+				.filter((c) => !KNOWN.has(c))
+				.map((c) => ({ id: c, label: categoryLabel(c), tone: 'grass' }))
+		])
+	);
+	const mobs = $derived(table(MOB_COLUMNS));
+
 	const tabs = $derived.by<Tab[]>(() => {
 		if (!detail) return [];
-		const size = (cat: string) => Object.keys(detail.stats[cat] ?? {}).length;
-		const tab = (id: string, label: string, count: number): Tab => ({ id, label, count, tone: TAB_TONES[id] ?? 'grass' });
-		const list: Tab[] = [];
-		if (size('minecraft:custom')) list.push(tab('minecraft:custom', 'Allgemein', size('minecraft:custom')));
-		if (size('minecraft:mined')) list.push(tab('minecraft:mined', 'Abgebaut', size('minecraft:mined')));
-		const fights = size('minecraft:killed') + size('minecraft:killed_by');
-		if (fights) list.push(tab('combat', 'Kämpfe', fights));
-		const shown = new Set(['minecraft:custom', 'minecraft:mined', 'minecraft:killed', 'minecraft:killed_by']);
-		const rest = Object.keys(detail.stats).filter((c) => !shown.has(c) && size(c));
-		const order = Object.keys(CATEGORY_LABELS);
-		rest.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
-		for (const cat of rest) list.push(tab(cat, categoryLabel(cat), size(cat)));
-		list.push(tab('advancements', 'Erfolge', detail.advancements.filter((a) => a.done && visible(a)).length));
-		return list;
+		const list: Tab[] = [
+			{ id: 'general', label: 'Allgemein', icon: 'star', tone: 'grass', count: Object.keys(detail.stats['minecraft:custom'] ?? {}).length },
+			{ id: 'items', label: 'Blöcke & Items', short: 'Items', icon: 'cube', tone: 'gold', count: items.rows.length },
+			{ id: 'mobs', label: 'Kreaturen', icon: 'sword', tone: 'redstone', count: mobs.rows.length },
+			{ id: 'advancements', label: 'Erfolge', icon: 'totem', tone: 'amethyst', count: doneAdvancements.length }
+		];
+		return list.filter((t) => t.count || t.id === 'general');
 	});
 
-	let activeTab = $state('minecraft:custom');
+	let activeTab = $state<Tab['id']>('general');
 	const currentTab = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0]);
 
 	/** Tab strip like a native tablist: arrow keys, Home and End move between the tabs. */
@@ -201,7 +224,7 @@
 		selectTab(tabs[next].id, true);
 	}
 
-	function selectTab(id: string, focus = false) {
+	function selectTab(id: Tab['id'], focus = false) {
 		activeTab = id;
 		const el = document.getElementById(`tab-${tabs.findIndex((t) => t.id === id)}`);
 		if (focus) el?.focus();
@@ -222,18 +245,27 @@
 	}
 
 	const CUSTOM_GROUPS = [
-		{ kind: 'count', title: 'Aktionen', tone: 'grass' },
-		{ kind: 'distance', title: 'Strecken', tone: 'sky' },
-		{ kind: 'time', title: 'Zeiten', tone: 'gold' },
-		{ kind: 'damage', title: 'Schaden', tone: 'redstone' }
+		{ kind: 'count', title: 'Aktionen', tone: 'grass', icon: 'star' },
+		{ kind: 'distance', title: 'Strecken', tone: 'sky', icon: 'boot' },
+		{ kind: 'time', title: 'Zeiten', tone: 'gold', icon: 'clock' },
+		{ kind: 'damage', title: 'Schaden', tone: 'redstone', icon: 'heart' }
 	] as const;
 
 	const customGroups = $derived(
 		CUSTOM_GROUPS.map((g) => ({
 			...g,
-			rows: rowsFor('minecraft:custom').filter((r) => customKind(r.key) === g.kind)
+			rows: rowsFor('minecraft:custom')
+				.filter((r) => customKind(r.key) === g.kind)
+				.sort((a, b) => b.value - a.value)
 		})).filter((g) => g.rows.length)
 	);
+
+	// Allgemein: the longest group on the left, the others stacked on the right
+	const generalColumns = $derived.by(() => {
+		if (customGroups.length < 2) return [customGroups];
+		const longest = customGroups.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
+		return [[longest], customGroups.filter((g) => g !== longest)];
+	});
 
 	// ----- Erfolge -----
 	const ADV_GROUPS: Record<string, string> = {
@@ -295,9 +327,19 @@
 	<meta name="description" content="Stats, Lieblinge und Events von {player?.name ?? 'einem Spieler'} auf {project.name}" />
 </svelte:head>
 
-<!-- one panel per tab; its sections flow through columns -->
-{#snippet statPanel(sections: { title: string; tone: string; rows: StatRow[] }[])}
-	<div class="box stat-panel"><StatList {sections} /></div>
+{#snippet statCard(group: { title: string; tone: string; icon: string; rows: StatRow[] })}
+	<section class="box stat-card" aria-label={group.title}>
+		<header>
+			<span class="card-icon" data-tone={group.tone}><PixelIcon name={group.icon} size={20} /></span>
+			<h3>{group.title}</h3>
+			<span class="card-count">{group.rows.length}</span>
+		</header>
+		<ul>
+			{#each group.rows as row (row.key)}
+				<li><span class="row-label">{row.label}</span><span class="num">{row.display}</span></li>
+			{/each}
+		</ul>
+	</section>
 {/snippet}
 
 {#if !summary || !player}
@@ -549,7 +591,12 @@
 									tabindex={selected ? 0 : -1}
 									onclick={() => selectTab(tab.id)}
 								>
-									{tab.label}
+									<PixelIcon name={tab.icon} size={16} />
+									{#if tab.short}
+										<span class="tab-full">{tab.label}</span><span class="tab-short" aria-hidden="true">{tab.short}</span>
+									{:else}
+										{tab.label}
+									{/if}
 									<span class="tab-count">{fmtNumber(tab.count)}</span>
 								</button>
 							{/each}
@@ -557,13 +604,18 @@
 
 						<div id="stat-panel" class="panel" role="tabpanel" aria-labelledby="tab-{tabs.findIndex((t) => t.id === currentTab?.id)}">
 							{#key currentTab?.id}
-								{#if currentTab?.id === 'minecraft:custom'}
-									{@render statPanel(customGroups)}
-								{:else if currentTab?.id === 'combat'}
-									{@render statPanel([
-										{ title: 'Erledigt', tone: 'amethyst', rows: rowsFor('minecraft:killed') },
-										{ title: 'Erledigt von', tone: 'redstone', rows: rowsFor('minecraft:killed_by') }
-									])}
+								{#if currentTab?.id === 'general'}
+									<div class="general">
+										{#each generalColumns as column, c (c)}
+											<div class="general-col">
+												{#each column as group (group.kind)}{@render statCard(group)}{/each}
+											</div>
+										{/each}
+									</div>
+								{:else if currentTab?.id === 'items'}
+									<StatTable columns={items.columns} rows={items.rows} name="Block / Item" noun="Blöcke & Items" />
+								{:else if currentTab?.id === 'mobs'}
+									<StatTable columns={mobs.columns} rows={mobs.rows} name="Kreatur" noun="Kreaturen" />
 								{:else if currentTab?.id === 'advancements'}
 									<div class="adv-head">
 										<div class="adv-counts">
@@ -597,8 +649,6 @@
 											<li class="adv-none">Hier ist noch nichts.</li>
 										{/each}
 									</ul>
-								{:else if currentTab}
-									{@render statPanel([{ title: currentTab.label, tone: currentTab.tone, rows: rowsFor(currentTab.id) }])}
 								{/if}
 							{/key}
 						</div>
@@ -920,12 +970,35 @@
 		display: none;
 	}
 
-	/* phones: one row that scrolls sideways instead of a stack of rows */
+	/* phones: the four tabs as a 2 × 2 grid */
 	@media (max-width: 720px) {
 		.tabs {
-			flex-wrap: nowrap;
-			overflow-x: auto;
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			width: auto;
 		}
+
+		.tab {
+			flex: auto;
+			padding-inline: 10px;
+		}
+
+		.tab-full {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
+		}
+
+		.tab .tab-short {
+			display: inline;
+		}
+	}
+
+	.tab-short {
+		display: none;
 	}
 
 	.tab {
@@ -970,8 +1043,94 @@
 		opacity: 0.6;
 	}
 
-	.stat-panel {
-		padding: clamp(14px, 2.5vw, 22px);
+	/* Allgemein: cards like the favourites, never split across columns */
+	.general {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0 24px;
+		align-items: start;
+	}
+
+	@media (max-width: 860px) {
+		.general {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	.general-col {
+		display: grid;
+		gap: 20px;
+		margin-bottom: 20px;
+	}
+
+	.stat-card {
+		padding: 16px;
+	}
+
+	.stat-card header {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 8px;
+	}
+
+	.card-icon {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 40px;
+		height: 40px;
+		background: var(--night);
+		color: var(--tone);
+	}
+
+	.stat-card h3 {
+		margin: 0;
+		text-transform: uppercase;
+	}
+
+	.card-count {
+		margin-left: auto;
+		padding: 2px 8px;
+		background: var(--paper-2);
+		color: var(--ink-soft);
+		font-size: 0.78rem;
+		font-weight: 800;
+	}
+
+	.stat-card ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.stat-card li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		min-height: 40px;
+		padding: 6px 4px;
+		border-top: 2px solid color-mix(in srgb, var(--ink) 10%, transparent);
+		transition: background var(--fast) var(--ease);
+	}
+
+	.stat-card li:first-child {
+		border-top: 0;
+	}
+
+	.stat-card li:hover {
+		background: color-mix(in srgb, var(--tone, var(--gold)) 12%, transparent);
+	}
+
+	.row-label {
+		min-width: 0;
+		font-weight: 650;
+		line-height: 1.25;
+	}
+
+	.stat-card .num {
+		white-space: nowrap;
 	}
 
 	/* ----- advancements ----- */

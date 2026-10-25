@@ -173,7 +173,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `EventFeed` | event list (deaths, advancements, first joins) with "Mehr anzeigen" |
 | `FavList` | one favourite list ("Meist abgebaut", …) |
 | `HourChart` | minutes played per hour of the day |
-| `StatList` | all stats of one category in one panel: sections flow through columns, one line per stat with a faint bar behind it (share of the section's biggest value); filter from 25 values, 60 per page |
+| `StatTable` | one row per block/item or mob, one sortable column per stat category (like Minecraft's statistics screen); search, 50 per page; on phones one column at a time with chips |
 | `DownloadButton` | world download with size; disabled "Welt wird vorbereitet …" state |
 | `src/lib/components/PageHero` | page title block of the plain pages on a sky wash (eyebrow, title, lead, extra content) |
 | `src/lib/components/Sky` | day/night sky behind a page header (sun, clouds, moon, stars); one per page |
@@ -182,7 +182,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 
 ### Labels and Formatting
 
-- Custom stats are grouped on the player page by unit (actions, distances, times, damage) because their values are not comparable.
+- "Alle Statistiken" on the player page has four tabs like Minecraft's statistics screen: Allgemein (custom stats as cards, grouped by unit because the values are not comparable: Aktionen, Strecken, Zeiten, Schaden; the longest group on the left), Blöcke & Items (one `StatTable` with Abgebaut, Hergestellt, Benutzt, Verbraucht, Aufgesammelt, Fallen gelassen and any unknown category as columns), Kreaturen (Erledigt, Erledigt von) and Erfolge.
 - "Noch mehr Zahlen" (extras): the same `StatTile`s as the stats, one per number in its tone with an icon (`EXTRA_ICONS`), counting up, with the rank as hint.
 - Blocks, items and mobs get their German name from the player file (`names`, written by the exporter from `minecraft-de.json`). Unknown ids (e.g. from mods) are shown with a readable name derived from the id (`create:andesite_alloy` → `Andesite Alloy`).
-- To translate another stat, add it to `CUSTOM_LABELS` in `labels.ts`.
+- To translate another stat, add it to `CUSTOM_LABELS` in `labels.ts` (mod stats with their full id to `MOD_LABELS`).

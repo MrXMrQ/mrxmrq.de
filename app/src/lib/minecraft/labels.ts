@@ -92,11 +92,25 @@ const CUSTOM_LABELS: Record<string, string> = {
 	walk_under_water_one_cm: 'Unter Wasser gelaufen'
 };
 
+/** Custom stats of mods, by full id. */
+const MOD_LABELS: Record<string, string> = {
+	'cobblemon:battles_fled': 'Aus Kämpfen geflohen',
+	'cobblemon:battles_total': 'Pokémon-Kämpfe',
+	'cobblemon:battles_won': 'Pokémon-Kämpfe gewonnen',
+	'cobblemon:captured': 'Pokémon gefangen',
+	'cobblemon:dex_entries': 'Pokédex-Einträge',
+	'cobblemon:evolved': 'Pokémon entwickelt',
+	'cobblemon:hatched': 'Pokémon geschlüpft',
+	'cobblemon:level_up': 'Level-ups',
+	'cobblemon:released': 'Pokémon freigelassen',
+	'cobblemon:traded': 'Pokémon getauscht'
+};
+
 export function categoryLabel(id: string): string {
 	return CATEGORY_LABELS[id] ?? prettyId(id);
 }
 
 export function customLabel(id: string): string {
 	const key = id.startsWith('minecraft:') ? id.slice('minecraft:'.length) : null;
-	return (key && CUSTOM_LABELS[key]) || prettyId(id);
+	return (key && CUSTOM_LABELS[key]) || MOD_LABELS[id] || prettyId(id);
 }
