@@ -1,0 +1,88 @@
+"""Realtime building blocks shared by the multiplayer games (Pixel-Quiz, Schach): room codes,
+the WebSocket's origin check, sending and closing, and the receive loop with its limits.
+
+A room's state is only ever touched from the event loop, so handlers never race; each game
+keeps its own rooms and rules and calls `serve()` for every connection.
+"""
+
+import asyncio
+import json
+import secrets
+import time
+from collections.abc import Awaitable, Callable, Container
+from urllib.parse import urlsplit
+
+from fastapi import WebSocket, WebSocketDisconnect
+
+from errors import ApiError
+
+MESSAGE_MAX = 32 * 1024
+MESSAGES_PER_SECOND = 30
+HELLO_TIMEOUT = 10
+# no look-alikes (0/O, 1/I), so a code can be read out over voice chat
+_CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def code(taken: Container[str], length: int = 6) -> str:
+    while True:
+        new = "".join(secrets.choice(_CODE) for _ in range(length))
+        if new not in taken:
+            return new
+
+
+def origin_ok(socket: WebSocket) -> bool:
+    """Browsers don't apply CORS to WebSockets: only the site itself may connect."""
+    origin = socket.headers.get("origin")
+    return not origin or urlsplit(origin).netloc == socket.headers.get("host")
+
+
+async def send(socket: WebSocket | None, message: dict) -> None:
+    if socket is None:
+        return
+    try:
+        await socket.send_text(json.dumps(message, separators=(",", ":")))
+    except Exception:  # closed in the meantime; the receive loop cleans up
+        pass
+
+
+async def close(socket: WebSocket | None, message: dict | None = None) -> None:
+    if socket is None:
+        return
+    if message:
+        await send(socket, message)
+    try:
+        await socket.close()
+    except Exception:
+        pass
+
+
+async def hello(socket: WebSocket) -> dict:
+    """The first message (who is connecting), within a few seconds; {} if it isn't an object."""
+    msg = json.loads(await asyncio.wait_for(socket.receive_text(), timeout=HELLO_TIMEOUT))
+    return msg if isinstance(msg, dict) else {}
+
+
+async def serve(socket: WebSocket, handle: Callable[[dict], Awaitable[None]]) -> None:
+    """Receives JSON objects until the socket closes and hands each one to `handle`. Messages over
+    the size or rate limit are dropped; an ApiError goes back to this socket as an error."""
+    window, count = 0.0, 0
+    try:
+        while True:
+            text = await socket.receive_text()
+            now = time.monotonic()
+            if now - window > 1:
+                window, count = now, 0
+            count += 1
+            if count > MESSAGES_PER_SECOND or len(text) > MESSAGE_MAX:
+                continue
+            try:
+                msg = json.loads(text)
+                if not isinstance(msg, dict):
+                    raise ApiError(400, "Ungültige Nachricht.")
+                await handle(msg)
+            except ApiError as err:
+                await send(socket, {"type": "error", "error": err.message})
+            except ValueError:
+                await send(socket, {"type": "error", "error": "Ungültige Nachricht."})
+    except WebSocketDisconnect:
+        pass

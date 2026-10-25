@@ -10,19 +10,18 @@ relays the WebRTC handshake ("signal") between two seats.
 """
 
 import asyncio
-import json
 import logging
 import re
 import secrets
 import time
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import quizboard
+import rooms
 import security
 from errors import ApiError
 from limits import Limiter
@@ -38,11 +37,8 @@ PLAYERS = (2, 6)
 HOST_GRACE = 120  # seconds the host may be gone before the lobby closes
 IDLE = 30 * 60
 AFTER_END = 10 * 60
-MESSAGE_MAX = 32 * 1024
-MESSAGES_PER_SECOND = 30
 TOKEN_HEADER = "x-quiz-token"
 NAME = re.compile(r"[A-Za-z0-9ÄÖÜäöüß_ .-]{2,16}")
-_CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 MINUTE = 60
 limits = {
@@ -60,9 +56,6 @@ class Seat:
     guest: bool
     camera: bool = False
     socket: WebSocket | None = None
-    # message budget for the rate limit
-    window: float = 0.0
-    count: int = 0
 
 
 @dataclass
@@ -85,13 +78,6 @@ lobbies: dict[str, Lobby] = {}
 
 
 # ---------- helpers ----------
-
-
-def _code() -> str:
-    while True:
-        code = "".join(secrets.choice(_CODE) for _ in range(6))
-        if code not in lobbies:
-            return code
 
 
 def _media(lobby: Lobby):
@@ -153,21 +139,12 @@ def _state(lobby: Lobby, seat: Seat) -> dict:
     }
 
 
-async def _send(socket: WebSocket | None, message: dict) -> None:
-    if socket is None:
-        return
-    try:
-        await socket.send_text(json.dumps(message, separators=(",", ":")))
-    except Exception:  # closed in the meantime; the receive loop cleans up
-        pass
-
-
 async def broadcast(lobby: Lobby, event: dict | None = None) -> None:
     """The new state to every seat (each sees its own view), then the event (for sounds)."""
     for seat in (lobby.host, *lobby.seats.values()):
-        await _send(seat.socket, _state(lobby, seat))
+        await rooms.send(seat.socket, _state(lobby, seat))
         if event:
-            await _send(seat.socket, {"type": "event", **event})
+            await rooms.send(seat.socket, {"type": "event", **event})
 
 
 async def close_lobby(lobby: Lobby, reason: str) -> None:
@@ -175,11 +152,7 @@ async def close_lobby(lobby: Lobby, reason: str) -> None:
     quizboard.remove(lobby.id)
     for seat in (lobby.host, *lobby.seats.values()):
         if seat.socket is not None:
-            await _send(seat.socket, {"type": "closed", "reason": reason})
-            try:
-                await seat.socket.close()
-            except Exception:
-                pass
+            await rooms.close(seat.socket, {"type": "closed", "reason": reason})
             seat.socket = None
 
 
@@ -254,7 +227,7 @@ async def create_lobby(body: Create, request: Request):
     token = security.new_token()
     password = (body.password or "").strip()
     lobby = Lobby(
-        id=_code(),
+        id=rooms.code(lobbies),
         name=name,
         user_id=session["id"],
         host=Seat("host", security.hash_secret(token), session["name"], guest=False),
@@ -380,12 +353,7 @@ async def _host_action(lobby: Lobby, msg: dict) -> dict | None:
         if not seat:
             raise ApiError(404, "Diesen Spieler gibt es nicht.")
         game.remove(seat.id)
-        await _send(seat.socket, {"type": "kicked"})
-        if seat.socket is not None:
-            try:
-                await seat.socket.close()
-            except Exception:
-                pass
+        await rooms.close(seat.socket, {"type": "kicked"})
         return {"event": "leave", "player": seat.id}
     raise ApiError(400, "Unbekannte Aktion.")
 
@@ -394,13 +362,13 @@ async def _handle(lobby: Lobby, seat: Seat, msg: dict) -> None:
     kind = msg.get("type")
     host = seat is lobby.host
     if kind == "ping":
-        await _send(seat.socket, {"type": "pong"})
+        await rooms.send(seat.socket, {"type": "pong"})
         return
     if kind == "signal":
         # WebRTC handshake for the cameras: passed on to exactly one other seat
         target = lobby.host if msg.get("to") == "host" else lobby.seats.get(str(msg.get("to")))
         if target is not None and target is not seat and isinstance(msg.get("data"), dict):
-            await _send(target.socket, {"type": "signal", "from": seat.id, "data": msg["data"]})
+            await rooms.send(target.socket, {"type": "signal", "from": seat.id, "data": msg["data"]})
         return
     if kind == "camera":
         seat.camera = bool(msg.get("on"))
@@ -426,58 +394,31 @@ async def _handle(lobby: Lobby, seat: Seat, msg: dict) -> None:
     raise ApiError(400, "Das darfst du hier nicht.")
 
 
-def _origin_ok(socket: WebSocket) -> bool:
-    origin = socket.headers.get("origin")
-    return not origin or urlsplit(origin).netloc == socket.headers.get("host")
-
-
 @router.websocket("/ws/{lobby_id}")
 async def play(socket: WebSocket, lobby_id: str):
-    # browsers don't apply CORS to WebSockets: refuse other sites (the token is needed anyway)
-    if not _origin_ok(socket):
+    if not rooms.origin_ok(socket):
         await socket.close(code=1008)
         return
     await socket.accept()
     lobby = lobbies.get(lobby_id)
     seat = None
     try:
-        hello = json.loads(await asyncio.wait_for(socket.receive_text(), timeout=10))
-        if lobby and isinstance(hello, dict):
+        hello = await rooms.hello(socket)
+        if lobby:
             seat = _seat_by_token(lobby, str(hello.get("token", "")))
         if seat is None:
-            await _send(socket, {"type": "closed", "reason": "Diese Lobby gibt es nicht (mehr) oder du bist nicht dabei."})
+            await rooms.send(socket, {"type": "closed", "reason": "Diese Lobby gibt es nicht (mehr) oder du bist nicht dabei."})
             await socket.close(code=1008)
             return
-        if seat.socket is not None:  # the same seat opened elsewhere: the newest wins
-            await _send(seat.socket, {"type": "closed", "reason": "Du bist in einem anderen Fenster dabei."})
-            try:
-                await seat.socket.close()
-            except Exception:
-                pass
+        # the same seat opened elsewhere: the newest wins
+        await rooms.close(seat.socket, {"type": "closed", "reason": "Du bist in einem anderen Fenster dabei."})
         seat.socket = socket
         if seat is lobby.host:
             lobby.host_gone = None
         elif player := lobby.game.player(seat.id):
             player.connected = True
         await broadcast(lobby)
-
-        while True:
-            text = await socket.receive_text()
-            now = time.monotonic()
-            if now - seat.window > 1:
-                seat.window, seat.count = now, 0
-            seat.count += 1
-            if seat.count > MESSAGES_PER_SECOND or len(text) > MESSAGE_MAX:
-                continue
-            try:
-                msg = json.loads(text)
-                if not isinstance(msg, dict):
-                    raise ApiError(400, "Ungültige Nachricht.")
-                await _handle(lobby, seat, msg)
-            except ApiError as err:
-                await _send(socket, {"type": "error", "error": err.message})
-            except ValueError:
-                await _send(socket, {"type": "error", "error": "Ungültige Nachricht."})
+        await rooms.serve(socket, lambda msg: _handle(lobby, seat, msg))
     except (WebSocketDisconnect, asyncio.TimeoutError, ValueError):
         pass
     finally:
