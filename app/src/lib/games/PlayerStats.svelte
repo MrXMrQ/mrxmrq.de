@@ -14,11 +14,14 @@
 		game,
 		tone,
 		refresh = 0,
+		guestNote = 'Als Gast kannst du trotzdem spielen und auf die Gäste-Bestenliste kommen.',
 		extra
 	}: {
 		game: string;
 		tone: string;
 		refresh?: number;
+		/** what guests can do without an account */
+		guestNote?: string;
 		extra?: Snippet<[GameStats]>;
 	} = $props();
 
@@ -54,8 +57,8 @@
 {#if guest}
 	<div class="box flat guest" use:reveal>
 		<p>
-			<strong>Mit einem Konto zählen deine Serien.</strong> Dann siehst du hier deine Ergebnisse, Bestzeiten und wie viele
-			Tage am Stück du gelöst hast, auf jedem Gerät. Als Gast kannst du trotzdem spielen und auf die Gäste-Bestenliste kommen.
+			<strong>Mit einem Konto zählen deine Ergebnisse.</strong> Dann siehst du hier deine Serien, Bestzeiten und Bestwerte,
+			auf jedem Gerät. {guestNote}
 		</p>
 		<a class="btn small" data-tone="sky" href="/account/">Zum Konto →</a>
 	</div>

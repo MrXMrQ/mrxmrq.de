@@ -47,7 +47,7 @@ export const GAMES: Game[] = [
 		plans: ['Steuerung mit Pfeiltasten, WASD oder Wischen', 'wird mit jeder Länge schneller', 'Highscore bleibt im Browser'],
 		tone: 'grass',
 		icon: 'snake',
-		planned: true
+		planned: false
 	},
 	{
 		id: 'puzzles',
