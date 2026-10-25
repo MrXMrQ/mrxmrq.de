@@ -162,7 +162,7 @@ export interface PlayerDetail extends PlayerSummary {
 	events?: FeedEvent[];
 }
 
-/** One row of a StatList (e.g. a mined block and how often). */
+/** One stat in a StatList section (e.g. a mined block and how often). */
 export interface StatRow {
 	key: string;
 	label: string;

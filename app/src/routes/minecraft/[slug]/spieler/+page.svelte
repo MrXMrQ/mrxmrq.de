@@ -1,4 +1,6 @@
 <script lang="ts">
+	import HeroBlocks from '$lib/components/HeroBlocks.svelte';
+	import Sky from '$lib/components/Sky.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { browser } from '$app/environment';
@@ -20,14 +22,14 @@
 		timeAgo
 	} from '$lib/minecraft/format';
 	import HourChart from '$lib/minecraft/HourChart.svelte';
-	import { CATEGORY_LABELS, categoryLabel, customLabel } from '$lib/minecraft/labels';
+	import { categoryLabel, customLabel } from '$lib/minecraft/labels';
 	import { Live } from '$lib/minecraft/live.svelte';
-	import PixelIcon, { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
+	import PixelIcon, { EXTRA_ICONS, METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
-	import StatList from '$lib/minecraft/StatList.svelte';
+	import StatTable, { type Column, type TableRow } from '$lib/minecraft/StatTable.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
-	import type { FavouriteList, MetricDef, PlayerSummary, StatRow } from '$lib/minecraft/types';
+	import type { ExtraDef, FavouriteList, MetricDef, PlayerSummary, StatRow } from '$lib/minecraft/types';
 
 	let { data } = $props();
 	const project = $derived(data.project);
@@ -81,6 +83,9 @@
 				rank(m.id) === 1
 		)
 	);
+
+	// ----- Noch mehr Zahlen -----
+	const extraIcon = (extra: ExtraDef) => EXTRA_ICONS[extra.id] ?? EXTRA_ICONS[extra.kind] ?? 'star';
 
 	// ----- Spielverhalten -----
 	const play = $derived(player?.play);
@@ -143,48 +148,89 @@
 		}
 	];
 
-	// ----- Alle Statistiken (tabs) -----
+	// ----- Alle Statistiken: built like Minecraft's own statistics screen -----
 	interface Tab {
-		id: string;
+		id: 'general' | 'items' | 'mobs' | 'advancements';
 		label: string;
+		/** label on phones, where four tabs share two rows */
+		short?: string;
+		icon: string;
 		tone: string;
 		count: number;
 	}
 
-	const TAB_TONES: Record<string, string> = {
-		'minecraft:custom': 'grass',
-		'minecraft:mined': 'gold',
-		combat: 'redstone',
-		'minecraft:crafted': 'lava',
-		'minecraft:used': 'sky',
-		'minecraft:broken': 'dirt',
-		'minecraft:picked_up': 'diamond',
-		'minecraft:dropped': 'pink',
-		advancements: 'amethyst'
-	};
+	/** categories about blocks and items: the columns of one table */
+	const ITEM_COLUMNS: Column[] = [
+		{ id: 'minecraft:mined', label: 'Abgebaut', tone: 'gold' },
+		{ id: 'minecraft:crafted', label: 'Hergestellt', tone: 'lava' },
+		{ id: 'minecraft:used', label: 'Benutzt', tone: 'sky' },
+		{ id: 'minecraft:broken', label: 'Verbraucht', tone: 'dirt' },
+		{ id: 'minecraft:picked_up', label: 'Aufgesammelt', tone: 'diamond' },
+		{ id: 'minecraft:dropped', label: 'Fallen gelassen', tone: 'pink' }
+	];
+	const MOB_COLUMNS: Column[] = [
+		{ id: 'minecraft:killed', label: 'Erledigt', tone: 'amethyst' },
+		{ id: 'minecraft:killed_by', label: 'Erledigt von', tone: 'redstone' }
+	];
+	const KNOWN = new Set(['minecraft:custom', ...ITEM_COLUMNS.map((c) => c.id), ...MOB_COLUMNS.map((c) => c.id)]);
 
 	let open = $state(false);
 
+	/** One row per block, item or mob over the categories the player has stats in. */
+	function table(cols: Column[]): { columns: Column[]; rows: TableRow[] } {
+		const stats = detail?.stats ?? {};
+		const columns = cols.filter((c) => Object.keys(stats[c.id] ?? {}).length);
+		const keys = new Set(columns.flatMap((c) => Object.keys(stats[c.id] ?? {})));
+		const rows = [...keys].map((key) => ({
+			key,
+			label: columns.map((c) => detail?.names?.[c.id]?.[key]).find(Boolean) ?? prettyId(key),
+			values: Object.fromEntries(columns.map((c) => [c.id, stats[c.id]?.[key] ?? 0]))
+		}));
+		return { columns, rows };
+	}
+
+	// categories of mods or newer versions become extra columns of the item table
+	const items = $derived(
+		table([
+			...ITEM_COLUMNS,
+			...Object.keys(detail?.stats ?? {})
+				.filter((c) => !KNOWN.has(c))
+				.map((c) => ({ id: c, label: categoryLabel(c), tone: 'grass' }))
+		])
+	);
+	const mobs = $derived(table(MOB_COLUMNS));
+
 	const tabs = $derived.by<Tab[]>(() => {
 		if (!detail) return [];
-		const size = (cat: string) => Object.keys(detail.stats[cat] ?? {}).length;
-		const tab = (id: string, label: string, count: number): Tab => ({ id, label, count, tone: TAB_TONES[id] ?? 'grass' });
-		const list: Tab[] = [];
-		if (size('minecraft:custom')) list.push(tab('minecraft:custom', 'Allgemein', size('minecraft:custom')));
-		if (size('minecraft:mined')) list.push(tab('minecraft:mined', 'Abgebaut', size('minecraft:mined')));
-		const fights = size('minecraft:killed') + size('minecraft:killed_by');
-		if (fights) list.push(tab('combat', 'Kämpfe', fights));
-		const shown = new Set(['minecraft:custom', 'minecraft:mined', 'minecraft:killed', 'minecraft:killed_by']);
-		const rest = Object.keys(detail.stats).filter((c) => !shown.has(c) && size(c));
-		const order = Object.keys(CATEGORY_LABELS);
-		rest.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
-		for (const cat of rest) list.push(tab(cat, categoryLabel(cat), size(cat)));
-		list.push(tab('advancements', 'Erfolge', detail.advancements.filter((a) => a.done && visible(a)).length));
-		return list;
+		const list: Tab[] = [
+			{ id: 'general', label: 'Allgemein', icon: 'star', tone: 'grass', count: Object.keys(detail.stats['minecraft:custom'] ?? {}).length },
+			{ id: 'items', label: 'Blöcke & Items', short: 'Items', icon: 'cube', tone: 'gold', count: items.rows.length },
+			{ id: 'mobs', label: 'Kreaturen', icon: 'sword', tone: 'redstone', count: mobs.rows.length },
+			{ id: 'advancements', label: 'Erfolge', icon: 'totem', tone: 'amethyst', count: doneAdvancements.length }
+		];
+		return list.filter((t) => t.count || t.id === 'general');
 	});
 
-	let activeTab = $state('minecraft:custom');
+	let activeTab = $state<Tab['id']>('general');
 	const currentTab = $derived(tabs.find((t) => t.id === activeTab) ?? tabs[0]);
+
+	/** Tab strip like a native tablist: arrow keys, Home and End move between the tabs. */
+	function onTabKey(event: KeyboardEvent) {
+		const keys: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity };
+		if (!(event.key in keys) || !tabs.length) return;
+		event.preventDefault();
+		const index = tabs.findIndex((t) => t.id === currentTab?.id);
+		const next = Math.max(0, Math.min(tabs.length - 1, index + keys[event.key]));
+		selectTab(tabs[next].id, true);
+	}
+
+	function selectTab(id: Tab['id'], focus = false) {
+		activeTab = id;
+		const el = document.getElementById(`tab-${tabs.findIndex((t) => t.id === id)}`);
+		if (focus) el?.focus();
+		// keep the chosen tab visible in the scrolling strip on phones
+		el?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+	}
 
 	function rowsFor(category: string): StatRow[] {
 		const entries = Object.entries(detail?.stats[category] ?? {});
@@ -199,18 +245,27 @@
 	}
 
 	const CUSTOM_GROUPS = [
-		{ kind: 'count', title: 'Aktionen', tone: 'grass' },
-		{ kind: 'distance', title: 'Strecken', tone: 'sky' },
-		{ kind: 'time', title: 'Zeiten', tone: 'gold' },
-		{ kind: 'damage', title: 'Schaden', tone: 'redstone' }
+		{ kind: 'count', title: 'Aktionen', tone: 'grass', icon: 'star' },
+		{ kind: 'distance', title: 'Strecken', tone: 'sky', icon: 'boot' },
+		{ kind: 'time', title: 'Zeiten', tone: 'gold', icon: 'clock' },
+		{ kind: 'damage', title: 'Schaden', tone: 'redstone', icon: 'heart' }
 	] as const;
 
 	const customGroups = $derived(
 		CUSTOM_GROUPS.map((g) => ({
 			...g,
-			rows: rowsFor('minecraft:custom').filter((r) => customKind(r.key) === g.kind)
+			rows: rowsFor('minecraft:custom')
+				.filter((r) => customKind(r.key) === g.kind)
+				.sort((a, b) => b.value - a.value)
 		})).filter((g) => g.rows.length)
 	);
+
+	// Allgemein: the longest group on the left, the others stacked on the right
+	const generalColumns = $derived.by(() => {
+		if (customGroups.length < 2) return [customGroups];
+		const longest = customGroups.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
+		return [[longest], customGroups.filter((g) => g !== longest)];
+	});
 
 	// ----- Erfolge -----
 	const ADV_GROUPS: Record<string, string> = {
@@ -272,18 +327,25 @@
 	<meta name="description" content="Stats, Lieblinge und Events von {player?.name ?? 'einem Spieler'} auf {project.name}" />
 </svelte:head>
 
-{#snippet statBox(title: string, tone: string, rows: StatRow[], wide = false)}
-	<section class="box stat-box" class:wide aria-label={title}>
-		<header data-tone={tone}>
-			<h3>{title}</h3>
-			<span class="num">{fmtNumber(rows.length)}</span>
+{#snippet statCard(group: { title: string; tone: string; icon: string; rows: StatRow[] })}
+	<section class="box stat-card" aria-label={group.title}>
+		<header>
+			<span class="card-icon" data-tone={group.tone}><PixelIcon name={group.icon} size={20} /></span>
+			<h3>{group.title}</h3>
+			<span class="card-count">{group.rows.length}</span>
 		</header>
-		<div class="stat-body"><StatList {rows} {tone} {wide} pageSize={wide ? 60 : 30} /></div>
+		<ul>
+			{#each group.rows as row (row.key)}
+				<li><span class="row-label">{row.label}</span><span class="num">{row.display}</span></li>
+			{/each}
+		</ul>
 	</section>
 {/snippet}
 
 {#if !summary || !player}
 	<section class="band hero" data-tone={project.tone}>
+		<Sky />
+		<HeroBlocks />
 		<div class="wrap">
 			<a class="btn small" href={projectHref(project.slug)}>← {project.name}</a>
 			{#if !summary && summaryLive.loading}
@@ -318,6 +380,8 @@
 {:else}
 	<!-- ===== Header ===== -->
 	<section class="band hero" data-tone={project.tone}>
+		<Sky />
+		<HeroBlocks />
 		<div class="wrap">
 			<a class="btn small" href={projectHref(project.slug)}>← {project.name}</a>
 			<div class="who">
@@ -392,18 +456,22 @@
 						<p class="soft">Alles, was sonst so zusammenkommt</p>
 					</div>
 				</div>
-				<ul class="extras">
+				<!-- same tiles as the stats and the play behaviour -->
+				<div class="grid tiles">
 					{#each summary.extras as extra, i (extra.id)}
 						{@const value = player.extra[extra.id] ?? 0}
-						<li class="box flat extra" data-tone={extra.tone} style:--i={i % 4} use:reveal>
-							<span class="extra-label">{extra.label}</span>
-							<strong class="num">{fmtExtra(value, extra)}</strong>
-							<span class="extra-rank num" title="Platz unter allen Spielern">
-								{value > 0 ? `#${extraRank(extra.id)}` : '–'}
-							</span>
-						</li>
+						<StatTile
+							size="medium"
+							label={extra.label}
+							icon={extraIcon(extra)}
+							tone={extra.tone}
+							{value}
+							format={(n) => fmtExtra(n, extra)}
+							hint={value > 0 ? `Platz ${extraRank(extra.id)} von ${players.length}` : 'noch nichts'}
+							{i}
+						/>
 					{/each}
-				</ul>
+				</div>
 			</div>
 		</section>
 	{/if}
@@ -509,34 +577,45 @@
 					{#if !detail}
 						<p class="soft">{detailLive?.error ? 'Details konnten nicht geladen werden.' : 'Wird geladen …'}</p>
 					{:else}
-						<div class="tabs" role="tablist" aria-label="Kategorien">
-							{#each tabs as tab (tab.id)}
+						<!-- svelte-ignore a11y_interactive_supports_focus -->
+						<div class="tabs" role="tablist" aria-label="Kategorien" tabindex="-1" onkeydown={onTabKey}>
+							{#each tabs as tab, i (tab.id)}
+								{@const selected = currentTab?.id === tab.id}
 								<button
+									id="tab-{i}"
 									role="tab"
 									class="tab"
 									data-tone={tab.tone}
-									aria-selected={currentTab?.id === tab.id}
-									onclick={() => (activeTab = tab.id)}
+									aria-selected={selected}
+									aria-controls="stat-panel"
+									tabindex={selected ? 0 : -1}
+									onclick={() => selectTab(tab.id)}
 								>
-									{tab.label}
-									<span class="tab-count num">{fmtNumber(tab.count)}</span>
+									<PixelIcon name={tab.icon} size={16} />
+									{#if tab.short}
+										<span class="tab-full">{tab.label}</span><span class="tab-short" aria-hidden="true">{tab.short}</span>
+									{:else}
+										{tab.label}
+									{/if}
+									<span class="tab-count">{fmtNumber(tab.count)}</span>
 								</button>
 							{/each}
 						</div>
 
-						<div class="panel" role="tabpanel" aria-label={currentTab?.label}>
+						<div id="stat-panel" class="panel" role="tabpanel" aria-labelledby="tab-{tabs.findIndex((t) => t.id === currentTab?.id)}">
 							{#key currentTab?.id}
-								{#if currentTab?.id === 'minecraft:custom'}
-									<div class="grid stat-boxes">
-										{#each customGroups as group (group.kind)}
-											{@render statBox(group.title, group.tone, group.rows)}
+								{#if currentTab?.id === 'general'}
+									<div class="general">
+										{#each generalColumns as column, c (c)}
+											<div class="general-col">
+												{#each column as group (group.kind)}{@render statCard(group)}{/each}
+											</div>
 										{/each}
 									</div>
-								{:else if currentTab?.id === 'combat'}
-									<div class="grid stat-boxes">
-										{@render statBox('Erledigt', 'amethyst', rowsFor('minecraft:killed'))}
-										{@render statBox('Erledigt von', 'redstone', rowsFor('minecraft:killed_by'))}
-									</div>
+								{:else if currentTab?.id === 'items'}
+									<StatTable columns={items.columns} rows={items.rows} name="Block / Item" noun="Blöcke & Items" />
+								{:else if currentTab?.id === 'mobs'}
+									<StatTable columns={mobs.columns} rows={mobs.rows} name="Kreatur" noun="Kreaturen" />
 								{:else if currentTab?.id === 'advancements'}
 									<div class="adv-head">
 										<div class="adv-counts">
@@ -570,8 +649,6 @@
 											<li class="adv-none">Hier ist noch nichts.</li>
 										{/each}
 									</ul>
-								{:else if currentTab}
-									{@render statBox(currentTab.label, currentTab.tone, rowsFor(currentTab.id), true)}
 								{/if}
 							{/key}
 						</div>
@@ -589,18 +666,6 @@
 		overflow: hidden;
 		isolation: isolate;
 		padding-block: clamp(24px, 4vw, 40px) clamp(48px, 7vw, 80px);
-	}
-
-	.hero::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background-image: radial-gradient(color-mix(in srgb, var(--band-fg) 16%, transparent) 1.5px, transparent 1.6px);
-		background-size: 16px 16px;
-		mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
-		-webkit-mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
-		pointer-events: none;
-		z-index: -1;
 	}
 
 	.hero .wrap {
@@ -776,68 +841,6 @@
 		}
 	}
 
-	/* ----- extras ----- */
-	.extras {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
-		gap: 10px 14px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.extra {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 2px 12px;
-		padding: 12px 14px;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: inset 6px 0 0 0 var(--tone), var(--outline);
-		padding-left: 20px;
-	}
-
-	.extra-label {
-		grid-column: 1 / -1;
-		font-size: 0.85rem;
-		font-weight: 650;
-		opacity: 0.8;
-	}
-
-	.extra strong {
-		font-size: var(--pix-3);
-		line-height: 28px;
-		white-space: nowrap;
-	}
-
-	.extra-rank {
-		padding: 3px 6px;
-		background: var(--night);
-		color: var(--night-fg);
-	}
-
-	@media (max-width: 560px) {
-		.extras {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		.extra {
-			padding: 10px 10px 10px 16px;
-		}
-
-		.extra {
-			min-width: 0;
-		}
-
-		.extra strong {
-			font-size: var(--pix-2);
-			line-height: 24px;
-			white-space: normal;
-		}
-	}
-
 	/* ----- behaviour ----- */
 	.behaviour {
 		display: grid;
@@ -880,10 +883,6 @@
 	}
 
 	/* ----- favourites ----- */
-	.fav-group + .fav-group {
-		margin-top: clamp(28px, 4vw, 44px);
-	}
-
 	/* group label with a line that runs to the edge */
 	.fav-group-title {
 		display: flex;
@@ -897,6 +896,10 @@
 		flex: 1;
 		height: 4px;
 		background: color-mix(in srgb, var(--band-fg) 22%, transparent);
+	}
+
+	.fav-group + .fav-group {
+		margin-top: clamp(28px, 4vw, 44px);
 	}
 
 	.favs {
@@ -947,85 +950,187 @@
 		animation: rise var(--slow) var(--ease) both;
 	}
 
+	/* one slim strip like the header tabs; scrolls sideways when it does not fit */
 	.tabs {
 		display: flex;
+		gap: 2px;
+		width: fit-content;
+		max-width: calc(100% - 4px);
+		margin: 2px 2px 28px;
+		padding: 4px;
 		flex-wrap: wrap;
-		gap: 8px 6px;
-		margin: 0 0 24px;
-		padding: 0;
+		scrollbar-width: none;
+		scroll-padding-inline: 8px;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
 	}
 
-	/* chunky pixel tabs; the selected one is pressed in and filled with its tone */
+	.tabs::-webkit-scrollbar {
+		display: none;
+	}
+
+	/* phones: the four tabs as a 2 × 2 grid */
+	@media (max-width: 720px) {
+		.tabs {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			width: auto;
+		}
+
+		.tab {
+			flex: auto;
+			padding-inline: 10px;
+		}
+
+		.tab-full {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
+		}
+
+		.tab .tab-short {
+			display: inline;
+		}
+	}
+
+	.tab-short {
+		display: none;
+	}
+
 	.tab {
 		display: inline-flex;
+		flex: none;
 		align-items: center;
-		gap: 10px;
-		min-height: 44px;
-		padding: 8px 14px;
+		gap: 8px;
+		min-height: 40px;
+		padding: 6px 12px;
 		border: 0;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline), var(--drop);
-		margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
+		background: none;
+		color: inherit;
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 1;
-		text-transform: uppercase;
+		white-space: nowrap;
 		cursor: pointer;
-		transition:
-			transform var(--fast) var(--ease),
-			box-shadow var(--fast) var(--ease),
-			background var(--fast) var(--ease);
+		transition: background var(--fast) var(--ease);
 	}
 
 	@media (hover: hover) {
 		.tab:hover {
-			background: color-mix(in srgb, var(--tone) 30%, var(--white));
+			background: var(--white);
 		}
 	}
 
+	.tab:focus-visible {
+		outline-offset: -3px;
+	}
+
+	/* the open category in its tone, like the active header tab */
 	.tab[aria-selected='true'] {
 		background: var(--tone);
 		color: var(--tone-fg);
-		box-shadow: var(--outline);
-		transform: translate(var(--px), var(--px));
+		box-shadow: var(--bevel);
 	}
 
 	.tab-count {
-		padding: 3px 6px;
-		background: var(--night);
-		color: var(--night-fg);
+		font-family: var(--font-body);
+		font-size: 0.78rem;
+		font-weight: 700;
+		opacity: 0.6;
 	}
 
-	.stat-boxes {
-		--min: 300px;
-		gap: 24px 20px;
+	/* Allgemein: cards like the favourites, never split across columns */
+	.general {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0 24px;
 		align-items: start;
 	}
 
-	.stat-box {
-		padding: 0;
+	@media (max-width: 860px) {
+		.general {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
-	.stat-box header {
+	.general-col {
+		display: grid;
+		gap: 20px;
+		margin-bottom: 20px;
+	}
+
+	.stat-card {
+		padding: 16px;
+	}
+
+	.stat-card header {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 12px;
-		padding: 14px 18px;
-		background: var(--tone);
-		color: var(--tone-fg);
-		box-shadow: 0 var(--px) 0 0 var(--line);
-		margin-bottom: var(--px);
+		margin-bottom: 8px;
 	}
 
-	.stat-box h3 {
+	.card-icon {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 40px;
+		height: 40px;
+		background: var(--night);
+		color: var(--tone);
+	}
+
+	.stat-card h3 {
 		margin: 0;
 		text-transform: uppercase;
 	}
 
-	.stat-body {
-		padding: 8px 18px 18px;
+	.card-count {
+		margin-left: auto;
+		padding: 2px 8px;
+		background: var(--paper-2);
+		color: var(--ink-soft);
+		font-size: 0.78rem;
+		font-weight: 800;
+	}
+
+	.stat-card ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.stat-card li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		min-height: 40px;
+		padding: 6px 4px;
+		border-top: 2px solid color-mix(in srgb, var(--ink) 10%, transparent);
+		transition: background var(--fast) var(--ease);
+	}
+
+	.stat-card li:first-child {
+		border-top: 0;
+	}
+
+	.stat-card li:hover {
+		background: color-mix(in srgb, var(--tone, var(--gold)) 12%, transparent);
+	}
+
+	.row-label {
+		min-width: 0;
+		font-weight: 650;
+		line-height: 1.25;
+	}
+
+	.stat-card .num {
+		white-space: nowrap;
 	}
 
 	/* ----- advancements ----- */
@@ -1096,9 +1201,9 @@
 		padding: 14px;
 		background: var(--white);
 		color: var(--ink);
-		box-shadow: inset 0 6px 0 0 var(--tone), var(--outline);
-		margin: var(--px);
-		padding-top: 18px;
+		box-shadow: inset 0 4px 0 0 var(--tone), var(--outline-thin);
+		margin: 2px;
+		padding-top: 16px;
 		animation: rise var(--slow) var(--ease) both;
 		animation-delay: calc(var(--i) * 30ms);
 	}

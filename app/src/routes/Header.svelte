@@ -1,28 +1,64 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import logo from '$lib/assets/logo.svg';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+	import { ACCOUNT, SECTIONS, sectionOf } from '$lib/nav';
 
-	const links = [
-		{ href: resolve('/'), label: 'Portfolio', match: (p: string) => p === '/' },
-		{ href: resolve('/games/'), label: 'Game Download', short: 'Games', match: (p: string) => p.startsWith('/games') },
-		{ href: resolve('/minecraft/'), label: 'Minecraft', match: (p: string) => p.startsWith('/minecraft') }
-	];
+	const current = $derived(sectionOf(page.url.pathname));
+	const isCurrent = (href: string) => page.url.pathname === href;
 
-	// Theme: the saved choice (set in app.html) or the system preference
+	// ----- submenus: open on hover (mouse) or with the caret button (keyboard, touch) -----
+	let open = $state<string | null>(null);
+	// after a click in a menu the pointer is still over it: keep that one shut until it leaves
+	let rest = $state<string | null>(null);
+
+	afterNavigate(() => {
+		open = null;
+		rest = document.querySelector<HTMLElement>('.has-menu:hover')?.dataset.menu ?? null;
+	});
+
+	function toggle(id: string) {
+		open = open === id ? null : id;
+	}
+
+	function onKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !open) return;
+		document.getElementById(`caret-${open}`)?.focus();
+		open = null;
+	}
+
+	function onPointerdown(event: PointerEvent) {
+		if (open && !(event.target as Element).closest(`[data-menu="${open}"]`)) open = null;
+	}
+
+	function onFocusout(event: FocusEvent, id: string) {
+		const li = event.currentTarget as HTMLElement;
+		if (open === id && !li.contains(event.relatedTarget as Node | null)) open = null;
+	}
+
+	// ----- theme: the saved choice (set in app.html) or the system preference -----
 	let dark = $state(false);
 
 	onMount(() => {
-		const saved = document.documentElement.dataset.theme;
-		dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+		const system = matchMedia('(prefers-color-scheme: dark)');
+		const read = () => {
+			const saved = document.documentElement.dataset.theme;
+			dark = saved ? saved === 'dark' : system.matches;
+		};
+		read();
+		// without a saved choice the theme follows the system, live
+		system.addEventListener('change', read);
+		return () => system.removeEventListener('change', read);
 	});
 
 	function toggleTheme() {
+		const root = document.documentElement;
 		const apply = () => {
 			dark = !dark;
 			const theme = dark ? 'dark' : 'light';
-			document.documentElement.dataset.theme = theme;
+			root.dataset.theme = theme;
 			try {
 				localStorage.setItem('theme', theme);
 			} catch {
@@ -30,52 +66,113 @@
 			}
 		};
 		if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			document.startViewTransition(apply);
+			// the page cross-fades, the sky and this switch animate live (layout.css, Sky.svelte)
+			root.classList.add('theme-switch');
+			document.startViewTransition(apply).finished.finally(() => root.classList.remove('theme-switch'));
 		} else {
 			apply();
 		}
 	}
 </script>
 
+<svelte:window onkeydown={onKeydown} onpointerdown={onPointerdown} />
+
 <header>
 	<div class="wrap bar">
-		<a class="brand" href={resolve('/')}>
+		<a class="brand" href="/">
 			<img src={logo} alt="" width="26" height="26" />
 			<span>mrxmrq</span>
 		</a>
 
 		<nav aria-label="Hauptnavigation">
-			<ul>
-				{#each links as link (link.href)}
-					<li>
-						<a href={link.href} aria-current={link.match(page.url.pathname) ? 'page' : undefined}>
-							{#if link.short}
-								<span class="full">{link.label}</span><span class="short" aria-hidden="true">{link.short}</span>
-							{:else}
-								{link.label}
-							{/if}
+			<ul class="tabs">
+				{#each SECTIONS as section (section.id)}
+					<li
+						class="tab"
+						class:active={current?.id === section.id}
+						class:has-menu={!!section.items}
+						class:open={open === section.id}
+						class:rest={rest === section.id}
+						data-tone={section.tone}
+						data-menu={section.id}
+						onpointerleave={() => (rest = null)}
+						onfocusout={(e) => onFocusout(e, section.id)}
+					>
+						<a class="tab-link" href={section.href} aria-current={current?.id === section.id ? 'page' : undefined}>
+							{section.label}
 						</a>
+						{#if section.items}
+							<button
+								id="caret-{section.id}"
+								class="caret"
+								aria-expanded={open === section.id}
+								aria-controls="menu-{section.id}"
+								aria-label="Menü {section.label}"
+								onclick={() => toggle(section.id)}
+							>
+								<PixelIcon name="chevron" size={16} />
+							</button>
+							<div class="menu" id="menu-{section.id}">
+								<ul>
+									{#each section.items as item (item.href)}
+										<li class:separate={item.separate}>
+											<a class="item" href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+												<span class="ico" data-tone={item.tone}>
+													{#if item.icon}<PixelIcon name={item.icon} size={16} />{/if}
+												</span>
+												<span class="txt">
+													<span class="name">{item.label}</span>
+													{#if item.description}<span class="desc">{item.description}</span>{/if}
+												</span>
+												{#if item.planned}
+													<span class="badge">bald</span>
+												{:else if item.live}
+													<span class="badge live">live</span>
+												{/if}
+											</a>
+										</li>
+									{/each}
+								</ul>
+								{#if section.all}
+									<a class="all" href={section.all.href}>{section.all.label} →</a>
+								{/if}
+							</div>
+						{/if}
 					</li>
 				{/each}
 			</ul>
 		</nav>
 
-		<button
-			class="theme"
-			onclick={toggleTheme}
-			aria-label={dark ? 'Helles Design' : 'Dunkles Design'}
-			title={dark ? 'Helles Design' : 'Dunkles Design'}
-		>
-			<svg viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
-				{#if dark}
-					<!-- pixel sun -->
-					<path fill="currentColor" d="M3 0h2v1H3zM3 7h2v1H3zM0 3h1v2H0zM7 3h1v2H7zM1 1h1v1H1zM6 1h1v1H6zM1 6h1v1H1zM6 6h1v1H6zM2 2h4v4H2z" />
-				{:else}
-					<!-- pixel moon -->
-					<path fill="currentColor" d="M3 0h3v1H3zM2 1h1v1H2zM1 2h1v4H1zM2 6h1v1H2zM3 7h3v1H3zM6 6h1v1H6zM5 5h1v1H5zM4 4h1v1H4zM3 2h1v2H3zM4 1h1v1H4z" />
-				{/if}
-			</svg>
-		</button>
+		<div class="actions">
+			<button
+				class="theme"
+				onclick={toggleTheme}
+				aria-label={dark ? 'Helles Design' : 'Dunkles Design'}
+				title={dark ? 'Helles Design' : 'Dunkles Design'}
+			>
+				<!-- a little window into the sky: the sun sets, the moon rises (follows --nightfall) -->
+				<span class="orb" aria-hidden="true">
+					<svg class="sun" viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges">
+						<path fill="currentColor" d="M3 0h2v1H3zM3 7h2v1H3zM0 3h1v2H0zM7 3h1v2H7zM1 1h1v1H1zM6 1h1v1H6zM1 6h1v1H1zM6 6h1v1H6zM2 2h4v4H2z" />
+					</svg>
+					<svg class="moon" viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges">
+						<path fill="currentColor" d="M3 0h3v1H3zM2 1h1v1H2zM1 2h1v4H1zM2 6h1v1H2zM3 7h3v1H3zM6 6h1v1H6zM5 5h1v1H5zM4 4h1v1H4zM3 2h1v2H3zM4 1h1v1H4z" />
+					</svg>
+				</span>
+			</button>
+
+			<a
+				class="account"
+				href={ACCOUNT.href}
+				data-tone={ACCOUNT.tone}
+				aria-current={current?.id === ACCOUNT.id ? 'page' : undefined}
+				aria-label="Konto (kommt bald)"
+				title="Konto · kommt bald"
+			>
+				<span class="avatar"><PixelIcon name={ACCOUNT.icon ?? 'user'} size={16} /></span>
+				<span class="account-label">{ACCOUNT.label}</span>
+			</a>
+		</div>
 	</div>
 	<!-- reading progress, driven by the scroll position (where supported) -->
 	<span class="progress" aria-hidden="true"></span>
@@ -86,7 +183,7 @@
 		position: sticky;
 		top: 0;
 		z-index: 10;
-		background: color-mix(in srgb, var(--paper) 82%, transparent);
+		background: color-mix(in srgb, var(--paper) 86%, transparent);
 		backdrop-filter: blur(10px) saturate(1.2);
 		-webkit-backdrop-filter: blur(10px) saturate(1.2);
 		box-shadow: 0 2px 0 0 var(--line);
@@ -117,10 +214,10 @@
 	}
 
 	.bar {
+		position: relative;
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 12px 16px;
+		gap: 10px 16px;
 		min-height: 64px;
 		flex-wrap: wrap;
 		padding-block: 8px;
@@ -130,6 +227,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
+		margin-right: auto;
 		font-family: var(--font-display);
 		font-size: var(--pix-3);
 		line-height: 28px;
@@ -145,55 +243,218 @@
 		transform: translateY(-2px);
 	}
 
-	nav {
-		margin-left: auto;
-		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-
-	ul {
+	/* ----- tabs ----- */
+	.tabs {
 		display: flex;
-		gap: 2px;
-		margin: 0;
+		gap: 4px;
+		margin: 2px;
 		padding: 4px;
 		list-style: none;
 		background: var(--paper-2);
 		box-shadow: var(--outline-thin);
-		margin: 2px;
 	}
 
-	nav a {
+	.tab {
+		position: relative;
+		display: flex;
+		transition: background var(--fast) var(--ease);
+	}
+
+	.tab-link {
 		display: block;
-		padding: 6px 12px;
+		padding: 7px 12px;
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 1;
 		text-decoration: none;
 		white-space: nowrap;
-		transition:
-			background var(--fast) var(--ease),
-			color var(--fast) var(--ease);
 	}
 
-	nav a:hover {
-		background: var(--white);
+	.has-menu .tab-link {
+		padding-right: 4px;
 	}
 
-	nav a[aria-current='page'] {
-		background: var(--ink);
-		color: var(--paper);
-	}
-
-	.short {
-		display: none;
-	}
-
-	.theme {
+	.caret {
 		display: grid;
 		place-items: center;
-		width: 38px;
-		height: 38px;
+		width: 26px;
+		padding: 0 4px 0 2px;
+		border: 0;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.caret :global(svg) {
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.open .caret :global(svg) {
+		transform: translateY(2px);
+	}
+
+	@media (hover: hover) {
+		.tab:hover {
+			background: var(--white);
+		}
+	}
+
+	/* the current section in its own tone, like a pressed Minecraft button */
+	.tab.active {
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--bevel);
+	}
+
+	/* ----- dropdown ----- */
+	/* hangs just below the header's bottom line */
+	.menu {
+		position: absolute;
+		top: calc(100% + 24px);
+		left: -4px;
+		z-index: 20;
+		display: none;
+		width: 300px;
+		padding: 8px;
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline), var(--drop);
+	}
+
+	/* the last tab opens towards the left so the menu stays on screen */
+	.tab:last-child .menu {
+		left: auto;
+		right: -4px;
+	}
+
+	/* bridge over the gap, so the pointer can travel from tab to menu */
+	.menu::before {
+		content: '';
+		position: absolute;
+		inset: -28px 0 100%;
+	}
+
+	.open .menu {
+		display: block;
+		animation: menu-in var(--fast) var(--ease) both;
+	}
+
+	@media (hover: hover) {
+		.has-menu:not(.rest):hover .menu {
+			display: block;
+			animation: menu-in var(--fast) var(--ease) both;
+		}
+	}
+
+	@keyframes menu-in {
+		from {
+			opacity: 0;
+			translate: 0 -6px;
+		}
+	}
+
+	.menu ul {
+		display: grid;
+		gap: 2px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.separate {
+		margin-top: 4px;
+		padding-top: 6px;
+		border-top: 2px solid var(--paper-2);
+	}
+
+	.item {
+		display: grid;
+		grid-template-columns: 32px minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 12px;
+		padding: 8px;
+		text-decoration: none;
+		transition: background var(--fast) var(--ease);
+	}
+
+	.item:hover,
+	.item[aria-current='page'] {
+		background: var(--tone-soft);
+	}
+
+	.ico {
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--bevel), var(--outline-thin);
+		margin: 2px;
+	}
+
+	.txt {
+		display: grid;
+		min-width: 0;
+		line-height: 1.25;
+	}
+
+	.name {
+		font-weight: 700;
+	}
+
+	.desc {
+		overflow: hidden;
+		font-size: 0.82rem;
+		color: var(--ink-soft);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.badge {
+		padding: 1px 6px;
+		background: var(--paper-2);
+		color: var(--ink-soft);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+		font-size: 0.7rem;
+		font-weight: 800;
+		text-transform: uppercase;
+	}
+
+	.badge.live {
+		background: var(--grass);
+		color: var(--on-tone);
+	}
+
+	.all {
+		display: block;
+		margin-top: 6px;
+		padding: 10px 8px 4px;
+		border-top: 2px solid var(--paper-2);
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+		text-decoration: none;
+	}
+
+	.all:hover {
+		color: var(--ink-soft);
+	}
+
+	/* ----- theme switch and account ----- */
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	/* same height as the tab strip next to them */
+	.theme,
+	.account {
+		display: flex;
+		align-items: center;
+		height: 40px;
 		flex: none;
 		border: 0;
 		padding: 0;
@@ -202,49 +463,149 @@
 		box-shadow: var(--outline-thin);
 		margin: 2px;
 		cursor: pointer;
+		text-decoration: none;
 		transition:
 			background var(--fast) var(--ease),
 			transform var(--fast) var(--ease);
 	}
 
-	.theme:hover {
-		background: var(--white);
-		transform: translateY(-2px);
+	@media (hover: hover) {
+		.theme:hover,
+		.account:hover {
+			background: var(--white);
+			transform: translateY(-2px);
+		}
 	}
 
-	/* Phone: logo + theme toggle in the first row, navigation below */
-	@media (max-width: 560px) {
-		.brand {
-			order: 1;
+	/* day sky; the night sky fades in on top, so both ends are exactly --sky and --night */
+	.orb {
+		position: relative;
+		display: block;
+		width: 40px;
+		height: 40px;
+		overflow: hidden;
+		background: var(--sky);
+		transition: --nightfall var(--dusk);
+	}
+
+	.orb::before,
+	.orb::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	.orb::before {
+		background: var(--night);
+		opacity: var(--nightfall);
+	}
+
+	/* the same Minecraft bevel as the avatar, above the sky */
+	.orb::after {
+		z-index: 2;
+		box-shadow: var(--bevel);
+		/* softer at night, a bright edge on the dark sky looks like a lid */
+		opacity: calc(1 - var(--nightfall) * 0.6);
+	}
+
+	:global(.theme-switch) .orb {
+		view-transition-name: theme-orb;
+	}
+
+	.orb svg {
+		position: absolute;
+		z-index: 1;
+		top: 12px;
+		left: 12px;
+	}
+
+	.orb .sun {
+		color: #ffe14f;
+		translate: 0 calc(var(--nightfall) * 26px);
+		opacity: calc(1 - var(--nightfall));
+	}
+
+	.orb .moon {
+		color: var(--moon);
+		translate: 0 calc((1 - var(--nightfall)) * 26px);
+		opacity: var(--nightfall);
+	}
+
+	.account {
+		gap: 10px;
+		padding-right: 12px;
+	}
+
+	.avatar {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--bevel);
+	}
+
+	.account-label {
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+	}
+
+	/* on the Konto page the whole button is one tone block with one bevel */
+	.account[aria-current='page'] {
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--bevel), var(--outline-thin);
+	}
+
+	.account[aria-current='page'] .avatar {
+		background: none;
+		box-shadow: none;
+	}
+
+	@media (max-width: 960px) {
+		.account {
+			padding: 0;
 		}
 
-		.theme {
+		.account-label {
+			display: none;
+		}
+	}
+
+	/* Phones and small tablets: logo and buttons in the first row, the tabs below without
+	   submenus (the hub pages /games/ and /minecraft/ list everything) */
+	@media (max-width: 720px) {
+		.bar {
+			gap: 8px 12px;
+		}
+
+		.actions {
 			order: 2;
-			margin-left: auto;
 		}
 
 		nav {
 			order: 3;
 			flex-basis: 100%;
-			margin-left: 0;
+			overflow-x: auto;
+			scrollbar-width: none;
 		}
 
-		nav ul {
+		.tabs {
 			justify-content: center;
+			width: max-content;
+			min-width: calc(100% - 4px);
 		}
 
-		/* the full labels do not fit next to each other on phones */
-		.full {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip: rect(0 0 0 0);
-			white-space: nowrap;
+		.tab-link,
+		.has-menu .tab-link {
+			padding-inline: 9px;
 		}
 
-		.short {
-			display: inline;
+		.caret,
+		.menu {
+			display: none !important;
 		}
 	}
 </style>

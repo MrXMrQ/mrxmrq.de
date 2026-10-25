@@ -32,8 +32,9 @@ function measure() {
 		const height = item.node.offsetHeight;
 		item.top = top;
 		item.bottom = top + height;
-		// elements near the top of the page start right away, all others when they are centred
-		item.start = Math.max(0, top + height / 2 - vh / 2);
+		// elements visible on load (page header) sit exactly in place at the top of the page and
+		// move from there; all others start when they are centred, wherever the page loads
+		item.start = top < vh ? 0 : top + height / 2 - vh / 2;
 	}
 	update();
 }
