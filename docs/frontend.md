@@ -7,17 +7,29 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | Route | File | Content |
 |---|---|---|
 | `/` | `src/routes/+page.svelte` | Portfolio (placeholder) |
-| `/games/` | `src/routes/games/+page.svelte` | Game Download (placeholder) |
+| `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`) and downloads (coming) |
+| `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game (`snake`, `wordle`, `sudoku`, `puzzles`) |
+| `/account/` | `src/routes/account/+page.svelte` | account placeholder (noindex); no login, sessions or storage yet |
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
 | `/minecraft/[slug]/` | `src/routes/minecraft/[slug]/` | project overview |
 | `/minecraft/[slug]/spieler/` | `src/routes/minecraft/[slug]/spieler/` | player page (`?name=` / `?uuid=`) |
 | `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | placeholders (noindex), content follows |
 
-Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions), `src/routes/Header.svelte` (navigation), `src/routes/layout.css` (design system).
+Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, scroll handling), `src/routes/Header.svelte` (navigation), `src/routes/layout.css` (design system).
+
+### Navigation
+
+`src/lib/nav.ts` is the one place for the site's links; header, footer and layout read from it:
+
+- `SECTIONS`: the header tabs (Portfolio, Games, Minecraft), each with an accent `tone`; `items` become the header dropdown and the section's footer column (Games from `GAMES` in `src/lib/games.ts`, Minecraft from the project registry, running first, at most five), `all` is the closing "Alle …" link; `banded` pages run straight into the footer band
+- `ACCOUNT` (the Konto button in the header), `LEGAL`, and `FOOTER_GROUPS` (sections with items, then "Mehr")
+- `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server
+
+Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Up to 720px the header has two rows and no dropdowns: the hub pages `/games/` and `/minecraft/` list everything.
 
 ### Footer
 
-`src/lib/components/SiteFooter.svelte` is the compact footer of every page: brand, pages, Minecraft projects (running first, at most five in two columns, then "Alle Projekte"), legal links (Impressum, Datenschutz) and the disclaimer in one line. A page can add a slim context strip with jump links and players:
+`src/lib/components/SiteFooter.svelte` is the compact footer of every page: brand, the `FOOTER_GROUPS` columns from `src/lib/nav.ts` (Games, Minecraft, Mehr; lists longer than four links run in two columns) and the disclaimer in one line. A page can add a slim context strip with jump links and players:
 
 ```ts
 import { useFooter } from '$lib/footer.svelte';
@@ -30,9 +42,11 @@ The context is set in an effect, so only in the browser (prerendered pages never
 
 ### Adding a Page
 
-1. Create `src/routes/<name>/+page.svelte`; use `PageHero` for the title block and `.wrap.section` for content sections.
-2. Add a link in `src/routes/Header.svelte` (`links` array, `match` decides when it is highlighted).
+1. Create `src/routes/<name>/+page.svelte`; use `PageHero` (plain pages) or `McHero` + bands (`.band`) for the title block and the content.
+2. Add it to `src/lib/nav.ts`: a new section, an item of an existing one, or a link under "Mehr". Header and footer pick it up.
 3. Links inside the site should end with `/` (`trailingSlash: 'always'`).
+
+**A new game:** add it to `GAMES` in `src/lib/games.ts` with `planned: true`; it appears in the header menu, the footer and on `/games/`, and `routes/games/[game]` serves its "kommt bald" page. Once it is built, create `src/routes/games/<id>/+page.svelte` and set `planned: false`.
 
 ## Design System
 
@@ -46,6 +60,7 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 |---|---|
 | `--paper`, `--paper-2`, `--shade` | background, secondary background, warm shadow |
 | `--ink`, `--ink-soft`, `--white` | text, secondary text, card background |
+| `--primary`, `--secondary`, `--accent`, `--danger`, `--focus` | roles: grass (brand, links that lead on), diamond, gold (selection, #1, stickers), redstone (problems), focus ring |
 | `--grass` `--emerald` `--diamond` `--gold` `--redstone` `--lava` `--sky` `--amethyst` `--pink` `--lapis` `--dirt` `--ender` | accent colours ("tones"); the light ones share a similar OKLCH lightness and keep ≥ 6.4:1 contrast with `--on-tone`; `lapis`, `dirt`, `ender` are dark and carry light text |
 | `--line` | outlines, borders, separator lines |
 | `--hard` | hard offset shadows (buttons, hovered cards) |
@@ -59,6 +74,9 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 | `--outline`, `--outline-thin` | notched pixel border (box-shadow) |
 | `--shadow`, `--shadow-lift` | resting card shadow, hover shadow |
 | `--ease`, `--fast`, `--slow` | motion |
+| `--nightfall` | 0 by day, 1 by night; a registered `<number>` (`@property`) that the sky transitions |
+| `--dusk` | duration and easing of the sunset/sunrise |
+| `--sky-wash`, `--sun`, `--sun-rim`, `--sun-glow`, `--moon`, `--moon-shade`, `--moon-glow`, `--star`, `--cloud` | the sky at the top of the pages |
 | `--wrap`, `--gutter`, `--space-block`, `--space-band`, `--gap` | layout |
 | `--font-display` | Monocraft (headings, numbers, labels) |
 | `--pix-2` … `--pix-12` | the only sizes for Monocraft text (N × 9px), see below |
@@ -66,8 +84,9 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 
 ### Dark Mode
 
-- The dark theme redefines the colour tokens (`--paper`, `--paper-2`, `--shade`, `--ink`, `--ink-soft`, `--white`, `--line`, `--hard`, `--dots`); tones stay the same.
-- Without a choice it follows the system (`prefers-color-scheme`). The sun/moon button in `Header.svelte` sets `data-theme="light|dark"` on `<html>` and stores it in `localStorage` (`theme`).
+- The dark theme redefines the colour tokens (`--paper`, `--paper-2`, `--shade`, `--ink`, `--ink-soft`, `--white`, `--line`, `--hard`, `--dots`, `--sky-wash`) and sets `--nightfall: 1`; tones stay the same.
+- Without a choice it follows the system (`prefers-color-scheme`, also live while the page is open). The sky button in `Header.svelte` sets `data-theme="light|dark"` on `<html>` and stores it in `localStorage` (`theme`).
+- The switch is the site's signature: `Sky.svelte` (in every page header) and the button follow `--nightfall`, which transitions, so the square sun sets on an arc while the moon rises and the stars come out (and back). The page itself cross-fades into the new colours with a view transition; during it (`html.theme-switch`) the sky and the button have their own `view-transition-name` and stay live instead of being faded as snapshots. Everything is CSS on the theme attribute, so the sky always matches the theme, also before hydration.
 - An inline script in `src/app.html` applies the stored theme before the first paint, so there is no flash.
 - In `layout.css` the dark tokens exist twice: inside `@media (prefers-color-scheme: dark)` for `:root:not([data-theme='light'])` and for `:root[data-theme='dark']`. Change both when adjusting dark colours.
 - Rules for new styles: use `--line` (not `--ink`) for borders and outline shadows, `--hard` for offset shadows, `--on-tone` for text on `--tone` backgrounds, `--white` for card backgrounds. Then both themes work automatically.
@@ -103,10 +122,11 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 
 ### Motion
 
-- Page changes and theme switches cross-fade via the View Transitions API (`onNavigate` in `+layout.svelte`, `toggleTheme` in `Header.svelte`); the header keeps its place (`view-transition-name`).
+- Page changes fade via the View Transitions API (`onNavigate` in `+layout.svelte`): the old page fades out in 140ms, the new one fades in with a 6px rise; the header keeps its place (`view-transition-name`). Browsers without the API switch instantly.
+- Scrolling on page changes: in-page links scroll smoothly (`scroll-behavior: smooth` on `html`), but during a navigation it is set to `auto`, otherwise SvelteKit's reset to the top would visibly race up the page after the fade. On back/forward the stats arrive only after the page rendered, so the layout keeps the document as tall as the restored position needs until the content has loaded (otherwise the browser clamps the position towards the top).
 - Hover lifts, `.reveal` and growing bars use `--ease`.
 - Minecraft pages: floating pixel blocks in the hero (`McHero`), numbers count up (`CountUp`), boxes fade in on scroll (`use:reveal`), new events flash in, online heads pop in, the fun fact slides in.
-- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the four hero blocks (`McHero`, −0.9 … 0.8) and `BandDeco` (−0.5 … 0.7). Keep it minimal: few, simple blocks. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
+- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the hero blocks (`HeroBlocks`: close −0.9/−0.45, middle 0.55/0.8, two faint far ones ~0.9), the sky (`Sky`: clouds 0.55, stars 0.7, sun and moon 0.75) and `BandDeco` (−0.5 … 0.7). Keep it minimal: few, simple blocks. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
 - Components appear and disappear with the scroll: band headings and `use:reveal` elements fade in while they scroll into view (staggered by `--i`) and fade out while they leave at the top; the fade out starts `--fade-out` (12vh) below the sticky header (`--header-h`) and is done before the element reaches it. Both directions travel 56px with the `translate` property, so hover transforms keep working. Scroll-driven (`animation-timeline: view()`) where supported; otherwise `reveal.ts` computes the same curve from the scroll position. Fully visible in between and exactly in place.
 - The header text fades while the header scrolls away; the progress bar under the site header fills with the scroll position.
 - No hover rotates or tilts anything; hovers lift (`translateY`).
@@ -142,12 +162,12 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 
 | Component | Use |
 |---|---|
-| `McHero` | coloured page header with floating pixel blocks (eyebrow, title, lead, extra content) |
+| `McHero` | coloured page header (band) with sky and floating blocks (eyebrow, title, lead, extra content); also used by the Games and Konto pages |
 | `BandDeco` | faint pixel squares behind a band that drift at different depths (`seed`, `count`); `stars` adds a few twinkling pixels (night bands) |
 | `PlayerHead` | cached player head, falls back to a Steve placeholder |
 | `StatTile` | key figure in a tone box with icon, label, counting number (or text) and hint |
 | `CountUp` | number that counts up to its value |
-| `PixelIcon` | 8×8 pixel icons; `METRIC_ICONS` maps metric ids to icons |
+| `PixelIcon` | 8×8 pixel icons; `METRIC_ICONS` maps metric ids, `EXTRA_ICONS` extra stats (or their kind) to icons |
 | `BoardCard` | top-10 leaderboard of one metric in its tone, with ranks |
 | `FunFact` | "Wusstest du?" box with "Noch einer" |
 | `EventFeed` | event list (deaths, advancements, first joins) with "Mehr anzeigen" |
@@ -155,10 +175,14 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `HourChart` | minutes played per hour of the day |
 | `StatList` | stat list with XP-bar style bars; filter from 25 rows, paginated |
 | `DownloadButton` | world download with size; disabled "Welt wird vorbereitet …" state |
-| `src/lib/components/PageHero` | page title block of the other pages (eyebrow, title, lead, extra content) |
+| `src/lib/components/PageHero` | page title block of the plain pages on a sky wash (eyebrow, title, lead, extra content) |
+| `src/lib/components/Sky` | day/night sky behind a page header (sun, clouds, moon, stars); one per page |
+| `src/lib/components/HeroBlocks` | floating pixel blocks on the right of a page header, three depths |
+| `src/lib/components/GamePreview` | static pixel picture of a game (cards, placeholder pages) |
 
 ### Labels and Formatting
 
 - Custom stats are grouped on the player page by unit (actions, distances, times, damage) because their values are not comparable.
+- "Noch mehr Zahlen" (extras) are grouped the same way; each tile shows its rank (medals for 1–3) and a bar with the share of the best value on the server.
 - Blocks, items and mobs get their German name from the player file (`names`, written by the exporter from `minecraft-de.json`). Unknown ids (e.g. from mods) are shown with a readable name derived from the id (`create:andesite_alloy` → `Andesite Alloy`).
 - To translate another stat, add it to `CUSTOM_LABELS` in `labels.ts`.

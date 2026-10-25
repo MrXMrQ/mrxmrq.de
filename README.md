@@ -5,13 +5,14 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 | Section | Route | Status |
 |---|---|---|
 | Portfolio | `/` | placeholder |
-| Game Download | `/games/` | placeholder |
+| Games | `/games/` | hub; Snake, Wordle, Sudoku and Tagesrätsel (`/games/<id>/`) are "kommt bald" pages |
+| Konto | `/account/` | placeholder, no accounts yet |
 | Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | placeholders |
 | Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |
 
 The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page is built like a server page on craftattack.one: key figures, "Wusstest du?" fun facts, the players currently online, the latest events (deaths, advancements, first joins) and nine top-10 leaderboards. Each player has a page with their stats and ranks, many more numbers, when they play, their favourites (most mined, placed, killed, …), their latest events and all raw stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.
 
-The site has a light and a dark theme (follows the system, switchable in the header). It is public and read-only: no accounts, no logins, no cookies (the theme choice is kept in the browser's local storage).
+The site has a light and a dark theme (follows the system, switchable in the header, where the sun sets and the moon rises in the page header). It is public and read-only: no accounts, no logins, no cookies (the theme choice is kept in the browser's local storage).
 
 ## How It Works
 
