@@ -1,6 +1,6 @@
 import { HEIGHT, WIDTH, type Game } from './engine';
 
-/** Paints the board in the site's pixel look; colours come from the page's CSS tokens. */
+/** Paints the board in the site's pixel look; colours come from the page's CSS tokens (light and dark field). */
 export function draw(canvas: HTMLCanvasElement, game: Game | null) {
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return;
@@ -14,10 +14,10 @@ export function draw(canvas: HTMLCanvasElement, game: Game | null) {
 	const css = getComputedStyle(canvas);
 	const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
 
-	ctx.fillStyle = color('--night', '#141425');
+	ctx.fillStyle = color('--snake-field', '#141425');
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 	// faint pixel grid like the game previews
-	ctx.fillStyle = 'rgb(255 255 255 / 0.04)';
+	ctx.fillStyle = color('--snake-grid', 'rgb(255 255 255 / 0.04)');
 	for (let x = 0; x < WIDTH; x++) for (let y = 0; y < HEIGHT; y++) if ((x + y) % 2 === 0) ctx.fillRect(x * cell, y * cell, cell, cell);
 	if (!game) return;
 

@@ -232,8 +232,11 @@
 		gap: 4px;
 	}
 
+	/* fill their column (the global .input is wider) and share one height, select included */
 	.fields .input {
-		width: auto;
+		width: calc(100% - 2 * var(--px));
+		height: 48px;
+		min-width: 0;
 	}
 
 	.boards {

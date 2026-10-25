@@ -68,11 +68,20 @@
 			.catch(() => (best = null));
 	});
 
+	// drawn again on resize and when the theme changes (the field has a light and a dark look)
 	$effect(() => {
 		if (canvas) draw(canvas, current);
-		const resize = () => canvas && draw(canvas, current);
-		addEventListener('resize', resize);
-		return () => removeEventListener('resize', resize);
+		const redraw = () => canvas && draw(canvas, current);
+		addEventListener('resize', redraw);
+		const scheme = matchMedia('(prefers-color-scheme: dark)');
+		scheme.addEventListener('change', redraw);
+		const theme = new MutationObserver(() => requestAnimationFrame(redraw));
+		theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+		return () => {
+			removeEventListener('resize', redraw);
+			scheme.removeEventListener('change', redraw);
+			theme.disconnect();
+		};
 	});
 
 	// a hidden tab pauses the game
@@ -363,10 +372,33 @@
 		width: 100%;
 	}
 
+	/* the playing field: light paper by day, the night screen in the dark theme */
 	.field {
+		--snake-field: color-mix(in srgb, var(--paper-2) 75%, var(--white));
+		--snake-grid: rgb(0 0 0 / 0.045);
+		--snake-overlay: rgb(253 246 230 / 0.8);
+		--snake-overlay-fg: var(--ink);
 		position: relative;
 		width: min(100%, calc(var(--room, 480px) * 4 / 3), 860px);
-		box-shadow: var(--drop);
+		/* the pixel outline of the boxes (an inset shadow is not drawn on a canvas) */
+		box-shadow: var(--outline), var(--drop);
+		margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 3) var(--px);
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .field {
+			--snake-field: var(--night);
+			--snake-grid: rgb(255 255 255 / 0.04);
+			--snake-overlay: rgb(9 10 23 / 0.62);
+			--snake-overlay-fg: #fff6e0;
+		}
+	}
+
+	:global(:root[data-theme='dark']) .field {
+		--snake-field: var(--night);
+		--snake-grid: rgb(255 255 255 / 0.04);
+		--snake-overlay: rgb(9 10 23 / 0.62);
+		--snake-overlay-fg: #fff6e0;
 	}
 
 	canvas {
@@ -375,7 +407,6 @@
 		aspect-ratio: 4 / 3;
 		image-rendering: pixelated;
 		touch-action: none;
-		box-shadow: inset 0 0 0 var(--px) var(--line);
 	}
 
 	.overlay {
@@ -385,8 +416,8 @@
 		place-content: center;
 		justify-items: center;
 		gap: 8px;
-		background: rgb(9 10 23 / 0.62);
-		color: #fff6e0;
+		background: var(--snake-overlay);
+		color: var(--snake-overlay-fg);
 		text-align: center;
 	}
 
