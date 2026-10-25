@@ -23,3 +23,12 @@ vite.config.ts.timestamp-*
 
 # Stats exporter dev output
 /static/data
+
+# Accounts API (Python)
+/api/.venv
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local development database of the accounts API
+/.dev-data

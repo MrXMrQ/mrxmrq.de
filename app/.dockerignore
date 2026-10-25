@@ -6,3 +6,6 @@ build
 .env
 .env.*
 static/data
+api/.venv
+**/__pycache__
+.dev-data

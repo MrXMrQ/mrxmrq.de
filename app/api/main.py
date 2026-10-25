@@ -1,0 +1,356 @@
+"""Accounts API of mrxmrq.de: username + password, no e-mail.
+
+Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
+shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
+pool (password hashing never blocks other requests). See docs/accounts.md.
+
+Environment:
+    ACCOUNTS_PEPPER   secret mixed into every hash, at least 64 hex characters (required)
+    ACCOUNTS_DB       path of the SQLite file (default /data/accounts.db)
+    COOKIE_SECURE=0   plain `session` cookie without Secure, for local development over http
+"""
+
+import logging
+import os
+import re
+import sqlite3
+from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, StrictBool
+
+import db
+import security
+from limits import Limiter
+
+# uvicorn's logger, so the messages show up in `docker compose logs api`
+log = logging.getLogger("uvicorn.error")
+
+SECURE = os.environ.get("COOKIE_SECURE", "1") != "0"
+COOKIE = "__Host-session" if SECURE else "session"
+SESSION_DAYS = 30
+
+# Like Minecraft names; compared without case
+NAME = re.compile(r"[A-Za-z0-9_]{3,16}")
+RESERVED = {
+    "admin", "administrator", "root", "system", "support", "moderator", "mod", "owner", "mrxmrq",
+    "konto", "account", "api", "null", "undefined", "anonymous", "anonym", "gast", "guest",
+}
+
+MINUTE = 60
+limits = {
+    "login_ip": Limiter(20, 15 * MINUTE),
+    "login_name": Limiter(8, 15 * MINUTE),
+    "register_ip": Limiter(5, 60 * MINUTE),
+    "recover_ip": Limiter(10, 60 * MINUTE),
+    "recover_name": Limiter(5, 60 * MINUTE),
+}
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db.purge_sessions()
+    log.info("accounts api ready, %d accounts", db.count_users())
+    yield
+    db.close()
+
+
+# no interactive docs in production: nothing here is meant to be explored
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+# ---------- errors ----------
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str, **extra):
+        self.status = status
+        self.message = message
+        self.extra = extra
+
+
+def too_many(seconds: int) -> ApiError:
+    minutes = max(1, -(-seconds // 60))
+    return ApiError(429, f"Zu viele Versuche. Bitte warte {minutes} Minuten.", retryAfter=seconds)
+
+
+@app.exception_handler(ApiError)
+async def api_error(_request: Request, err: ApiError):
+    headers = {"Retry-After": str(err.extra["retryAfter"])} if "retryAfter" in err.extra else None
+    return JSONResponse({"error": err.message, **err.extra}, status_code=err.status, headers=headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Request, _err: RequestValidationError):
+    return JSONResponse({"error": "Ungültige Anfrage."}, status_code=400)
+
+
+@app.exception_handler(Exception)
+async def unexpected(request: Request, err: Exception):
+    # never log request data (names, passwords)
+    log.error("%s %s failed: %s", request.method, request.url.path, type(err).__name__)
+    return JSONResponse({"error": "Da ist etwas schiefgelaufen. Bitte versuch es später nochmal."}, status_code=500)
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    # cross-site requests must not change anything (SameSite cookie + Origin check)
+    origin = request.headers.get("origin")
+    if request.method != "GET" and origin and urlsplit(origin).netloc != request.headers.get("host"):
+        return JSONResponse({"error": "Nicht erlaubt."}, status_code=403)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# ---------- request bodies ----------
+
+
+class Credentials(BaseModel):
+    name: str = Field(max_length=64)
+    password: str = Field(max_length=256)
+
+
+class Registration(Credentials):
+    adult: StrictBool = False
+
+
+class Recovery(BaseModel):
+    name: str = Field(max_length=64)
+    code: str = Field(max_length=64)
+    password: str = Field(max_length=256)
+
+
+class PasswordChange(BaseModel):
+    current: str = Field(max_length=256)
+    password: str = Field(max_length=256)
+
+
+class Confirmation(BaseModel):
+    password: str = Field(max_length=256)
+
+
+class Settings(BaseModel):
+    leaderboards: StrictBool
+
+
+# ---------- helpers ----------
+
+
+def client_ip(request: Request) -> str:
+    """Visitor IP as nginx passes it on (Cloudflare's CF-Connecting-IP); only used for limits."""
+    return request.headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
+
+
+def start_session(response: Response, user_id: int) -> None:
+    token = security.new_token()
+    db.create_session(security.hash_secret(token), user_id, db.in_days(SESSION_DAYS))
+    response.set_cookie(
+        COOKIE, token, max_age=SESSION_DAYS * 24 * 3600, path="/", secure=SECURE, httponly=True, samesite="lax"
+    )
+
+
+def end_session(response: Response) -> None:
+    response.delete_cookie(COOKIE, path="/", secure=SECURE, httponly=True, samesite="lax")
+
+
+def current_session(request: Request) -> sqlite3.Row | None:
+    """The session of the request with its user, or None. Used sessions stay valid (sliding)."""
+    token = request.cookies.get(COOKIE)
+    if not token:
+        return None
+    token_hash = security.hash_secret(token)
+    session = db.get_session(token_hash)
+    if not session:
+        return None
+    if session["expires_at"] <= db.now():
+        db.delete_session(token_hash)
+        return None
+    if session["expires_at"] < db.in_days(SESSION_DAYS / 2):
+        db.extend_session(token_hash, db.in_days(SESSION_DAYS))
+    return session
+
+
+def require_session(request: Request) -> sqlite3.Row:
+    session = current_session(request)
+    if not session:
+        raise ApiError(401, "Bitte melde dich an.")
+    return session
+
+
+def public_user(user: sqlite3.Row) -> dict:
+    return {"name": user["name"], "createdAt": user["created_at"], "leaderboards": bool(user["leaderboards"])}
+
+
+def check_name(name: str) -> None:
+    if not NAME.fullmatch(name):
+        raise ApiError(400, "Der Name braucht 3 bis 16 Zeichen: Buchstaben, Ziffern oder _.", field="name")
+    if name.lower() in RESERVED:
+        raise ApiError(400, "Dieser Name ist reserviert.", field="name")
+
+
+def check_password(password: str, name: str) -> None:
+    problem = security.password_problem(password, name)
+    if problem:
+        raise ApiError(400, problem, field="password")
+
+
+def require_password(user: sqlite3.Row, password: str) -> None:
+    if not security.verify_password(password, user["password_hash"]):
+        raise ApiError(403, "Das Passwort stimmt nicht.", field="current")
+
+
+def new_recovery(user_id: int) -> str:
+    code = security.new_recovery_code()
+    db.set_recovery(user_id, security.hash_secret(security.normalise_recovery_code(code)))
+    return code
+
+
+# ---------- routes ----------
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me(request: Request):
+    session = current_session(request)
+    return {"user": public_user(session) if session else None}
+
+
+@app.post("/api/register", status_code=201)
+def register(body: Registration, request: Request, response: Response):
+    ip = client_ip(request)
+    if wait := limits["register_ip"].blocked(ip):
+        raise too_many(wait)
+    check_name(body.name)
+    if not body.adult:
+        raise ApiError(400, "Ein Konto gibt es erst ab 18 Jahren.", field="adult")
+    check_password(body.password, body.name)
+    if db.user_by_name(body.name):
+        raise ApiError(409, "Der Name ist schon vergeben.", field="name")
+
+    limits["register_ip"].hit(ip)
+    code = security.new_recovery_code()
+    try:
+        user_id = db.create_user(
+            body.name,
+            security.hash_password(body.password),
+            security.hash_secret(security.normalise_recovery_code(code)),
+        )
+    except sqlite3.IntegrityError:  # two sign-ups with the same name at the same moment
+        raise ApiError(409, "Der Name ist schon vergeben.", field="name") from None
+    start_session(response, user_id)
+    return {"user": public_user(db.user_by_id(user_id)), "recoveryCode": code}
+
+
+@app.post("/api/login")
+def login(body: Credentials, request: Request, response: Response):
+    ip, key = client_ip(request), body.name.lower()
+    if wait := max(limits["login_ip"].blocked(ip), limits["login_name"].blocked(key)):
+        raise too_many(wait)
+
+    user = db.user_by_name(body.name)
+    ok = security.verify_password(body.password, user["password_hash"]) if user else security.verify_dummy(body.password)
+    if not ok:
+        limits["login_ip"].hit(ip)
+        limits["login_name"].hit(key)
+        raise ApiError(401, "Name oder Passwort stimmt nicht.")
+
+    limits["login_name"].reset(key)
+    if security.needs_rehash(user["password_hash"]):
+        db.set_password(user["id"], security.hash_password(body.password), changed=False)
+    start_session(response, user["id"])
+    return {"user": public_user(user)}
+
+
+@app.post("/api/logout")
+def logout(request: Request, response: Response):
+    token = request.cookies.get(COOKIE)
+    if token:
+        db.delete_session(security.hash_secret(token))
+    end_session(response)
+    return {"ok": True}
+
+
+@app.post("/api/recover")
+def recover(body: Recovery, request: Request, response: Response):
+    ip, key = client_ip(request), body.name.lower()
+    if wait := max(limits["recover_ip"].blocked(ip), limits["recover_name"].blocked(key)):
+        raise too_many(wait)
+
+    user = db.user_by_name(body.name)
+    code_hash = security.hash_secret(security.normalise_recovery_code(body.code))
+    if not user or not security.same_secret(code_hash, user["recovery_hash"]):
+        limits["recover_ip"].hit(ip)
+        limits["recover_name"].hit(key)
+        raise ApiError(401, "Name oder Wiederherstellungscode stimmt nicht.")
+    check_password(body.password, user["name"])
+
+    # the old code is used up; every other device is logged out
+    db.set_password(user["id"], security.hash_password(body.password))
+    code = new_recovery(user["id"])
+    db.delete_all_sessions(user["id"])
+    limits["recover_name"].reset(key)
+    start_session(response, user["id"])
+    return {"user": public_user(db.user_by_id(user["id"])), "recoveryCode": code}
+
+
+@app.post("/api/password")
+def change_password(body: PasswordChange, request: Request):
+    session = require_session(request)
+    require_password(session, body.current)
+    check_password(body.password, session["name"])
+    db.set_password(session["id"], security.hash_password(body.password))
+    # stay logged in here, log out everywhere else
+    db.delete_other_sessions(session["id"], session["token_hash"])
+    return {"ok": True}
+
+
+@app.post("/api/recovery-code")
+def recovery_code(body: Confirmation, request: Request):
+    session = require_session(request)
+    require_password(session, body.password)
+    return {"recoveryCode": new_recovery(session["id"])}
+
+
+@app.post("/api/settings")
+def settings(body: Settings, request: Request):
+    session = require_session(request)
+    db.set_leaderboards(session["id"], body.leaderboards)
+    return {"user": public_user(db.user_by_id(session["id"]))}
+
+
+@app.get("/api/export")
+def export(request: Request):
+    """Art. 15 / 20 DSGVO: everything stored about the account, as a file."""
+    session = require_session(request)
+    user = db.user_by_id(session["id"])
+    data = {
+        "exportiertAm": db.now(),
+        "konto": {
+            "name": user["name"],
+            "erstelltAm": user["created_at"],
+            "passwortGeaendertAm": user["password_changed_at"],
+            "aufBestenlisten": bool(user["leaderboards"]),
+        },
+        "sitzungen": [{"angemeldetAm": s["created_at"], "gueltigBis": s["expires_at"]} for s in db.user_sessions(user["id"])],
+        "hinweis": "Passwort und Wiederherstellungscode sind nur als nicht umkehrbarer Hash gespeichert.",
+    }
+    headers = {"Content-Disposition": f'attachment; filename="mrxmrq-konto-{user["name"]}.json"'}
+    return JSONResponse(data, headers=headers)
+
+
+@app.post("/api/delete")
+def delete_account(body: Confirmation, request: Request, response: Response):
+    """Art. 17 DSGVO: deleted at once, together with everything that belongs to the account."""
+    session = require_session(request)
+    require_password(session, body.password)
+    db.delete_user(session["id"])
+    end_session(response)
+    return {"ok": True}

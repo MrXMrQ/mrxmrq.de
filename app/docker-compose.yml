@@ -10,9 +10,11 @@ services:
 
     depends_on:
       - stats-exporter
+      - api
 
     networks:
       - cf-web
+      - api-net
 
     volumes:
       - stats-data:/usr/share/nginx/html/data:ro
@@ -114,12 +116,60 @@ services:
       retries: 3
       start_period: 30s
 
+  # Accounts (username + password) for the browser games; nginx proxies /api/ to it
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+
+    container_name: ${WEB_CONTAINER_NAME}-api
+
+    restart: unless-stopped
+
+    # only reachable from nginx, no internet access
+    networks:
+      - api-net
+
+    environment:
+      ACCOUNTS_PEPPER: ${ACCOUNTS_PEPPER:?ACCOUNTS_PEPPER fehlt in .env (openssl rand -hex 32)}
+
+    volumes:
+      - accounts-data:/data
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/api/health', timeout=3)"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
 volumes:
   stats-data:
+  accounts-data:
 
 networks:
   cf-web:
     external: true
+
+  api-net:
+    internal: true
 
   craftattack1-net:
     external: true
