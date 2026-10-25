@@ -11,8 +11,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY api/main.py api/web.py api/errors.py api/db.py api/gamedb.py api/security.py api/limits.py api/admin.py \
      api/daily.py api/streaks.py api/boards.py api/games.py \
-     api/wordle.py api/sudoku.py api/zipgame.py api/snake.py ./
+     api/wordle.py api/sudoku.py api/zipgame.py api/snake.py \
+     api/quizboard.py api/quizgame.py api/quizroutes.py ./
 COPY api/words ./words
+COPY api/quiz-presets ./quiz-presets
 
 # /data holds the SQLite file; a new volume takes over this owner
 RUN addgroup -S app && adduser -S -H -G app app && mkdir -p /data && chown app:app /data

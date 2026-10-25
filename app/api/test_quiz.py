@@ -9,12 +9,14 @@ import os
 import secrets
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 os.environ.setdefault("ACCOUNTS_PEPPER", secrets.token_hex(32))
 os.environ.setdefault("ACCOUNTS_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
 os.environ.setdefault("COOKIE_SECURE", "0")
 os.environ.setdefault("QUIZ_MEDIA_DIR", os.path.join(tempfile.mkdtemp(), "quiz-media"))
+os.environ.setdefault("GAMES_PREPARE", "0")
 
 import quizboard  # noqa: E402
 from errors import ApiError  # noqa: E402
@@ -265,6 +267,157 @@ class GameTest(unittest.TestCase):
         q = g.view(False, str)["question"]
         self.assertIsNone(q["answering"])
         self.assertTrue(q["armed"])
+
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import db  # noqa: E402
+import main  # noqa: E402
+import quizroutes  # noqa: E402
+
+PASSWORD = "gutesPasswort9"
+
+
+def receive(ws, kind: str, until=lambda msg: True, limit: int = 40) -> dict:
+    """The next message of a type (that fits `until`), skipping the others."""
+    for _ in range(limit):
+        msg = ws.receive_json()
+        if msg["type"] == kind and until(msg):
+            return msg
+    raise AssertionError(f"no {kind} message")
+
+
+class QuizApiTest(unittest.TestCase):
+    def setUp(self):
+        # `with TestClient(app)` (one event loop for several WebSockets) runs the app's shutdown,
+        # which would close the database for every later test
+        self.enterContext(mock.patch.object(db, "close"))
+        for limiter in [*main.limits.values(), *quizroutes.limits.values()]:
+            limiter._hits.clear()
+        quizroutes.lobbies.clear()
+        self.host = TestClient(main.app)
+        res = self.host.post("/api/register", json={"name": "Quizmaster", "password": PASSWORD, "adult": True})
+        self.assertEqual(res.status_code, 201)
+
+    def tearDown(self):
+        for user in db.list_users():
+            db.delete_user(user["id"])
+
+    def create(self, client=None, **body) -> dict:
+        res = (client or self.host).post("/api/quiz/lobbies", json={"name": "Quizabend", "preset": "allgemeinwissen", "maxPlayers": 3, **body})
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def join(self, lobby: str, name: str, password: str | None = None):
+        return TestClient(main.app).post(f"/api/quiz/lobbies/{lobby}/join", json={"name": name, "password": password})
+
+    def test_lobbies(self):
+        guest = TestClient(main.app)
+        self.assertEqual(guest.post("/api/quiz/lobbies", json={"name": "x", "preset": "allgemeinwissen"}).status_code, 401)
+        self.assertEqual(len(guest.get("/api/quiz/presets").json()["presets"]), 3)
+        lobby = self.create(password="geheim")
+        listed = guest.get("/api/quiz/lobbies").json()["lobbies"]
+        self.assertEqual([(l["id"], l["locked"], l["players"], l["status"]) for l in listed], [(lobby["id"], True, 0, "waiting")])
+        self.assertNotIn("geheim", json.dumps(listed))
+        self.assertEqual(self.join(lobby["id"], "Anna", "falsch").status_code, 403)
+        self.assertEqual(self.join(lobby["id"], "Anna", "geheim").status_code, 200)
+        self.assertEqual(self.join(lobby["id"], "anna", "geheim").status_code, 409)  # name taken
+        self.assertEqual(self.join(lobby["id"], "!", "geheim").status_code, 400)
+        self.assertEqual(self.join(lobby["id"], "Ben", "geheim").status_code, 200)
+        self.assertEqual(self.join(lobby["id"], "Cleo", "geheim").status_code, 200)
+        self.assertEqual(self.join(lobby["id"], "Dora", "geheim").status_code, 409)  # full (3)
+        self.assertEqual(self.host.post(f"/api/quiz/lobbies/{lobby['id']}/join", json={"password": "geheim"}).status_code, 409)
+        # a new lobby of the same host replaces the old one
+        second = self.create()
+        self.assertEqual([l["id"] for l in guest.get("/api/quiz/lobbies").json()["lobbies"]], [second["id"]])
+
+    def test_board_upload(self):
+        lobby = self.create()
+        url = f"/api/quiz/lobbies/{lobby['id']}/board"
+        data = board(rounds=1)
+        data["rounds"][0]["categories"][0]["questions"][0].update(type="image", image_main="bild.png")
+        body = zipped({"board.json": json.dumps(data).encode(), "bild.png": PNG})
+        self.assertEqual(TestClient(main.app).post(url, content=body).status_code, 403)  # not the host
+        res = self.host.post(url, content=body, headers={"x-quiz-token": lobby["token"], "content-type": "application/zip"})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["board"]["images"], 1)
+        name = quizroutes.lobbies[lobby["id"]].game.board["rounds"][0]["categories"][0]["questions"][0]["image"]
+        image = TestClient(main.app).get(f"/api/quiz/media/{lobby['id']}/{name}")
+        self.assertEqual((image.status_code, image.headers["content-type"]), (200, "image/png"))
+        res = self.host.post(url + "?preset=welt-wissen", headers={"x-quiz-token": lobby["token"]})
+        self.assertEqual(res.json()["board"]["name"], "Welt & Wissen")
+        self.assertEqual(TestClient(main.app).get(f"/api/quiz/media/{lobby['id']}/{name}").status_code, 404)
+
+    def test_a_game_over_websockets(self):
+        lobby = self.create()
+        anna = self.join(lobby["id"], "Anna").json()
+        ben = self.join(lobby["id"], "Ben").json()
+        with TestClient(main.app) as client:
+            ws_url = f"/api/quiz/ws/{lobby['id']}"
+            with client.websocket_connect(ws_url) as host, client.websocket_connect(ws_url) as a, client.websocket_connect(ws_url) as b:
+                host.send_json({"token": lobby["token"]})
+                self.assertEqual(receive(host, "state")["role"], "host")
+                a.send_json({"token": anna["token"]})
+                b.send_json({"token": ben["token"]})
+                state = receive(b, "state")
+                self.assertEqual(state["role"], "player")
+
+                a.send_json({"type": "action", "action": "start"})
+                self.assertEqual(receive(a, "error")["error"], "Das darfst du hier nicht.")  # players can't steer
+                host.send_json({"type": "action", "action": "start"})
+                receive(a, "state", lambda m: m["game"]["phase"] == "board")
+                host.send_json({"type": "action", "action": "pick", "cat": 0, "q": 3})
+                seen = receive(a, "state", lambda m: m["game"]["question"])["game"]["question"]
+                self.assertIsNone(seen["text"])  # blurred: not even sent
+                self.assertIsNone(seen["answer"])
+                self.assertIsNotNone(receive(host, "state", lambda m: m["game"]["question"])["game"]["question"]["answer"])
+                host.send_json({"type": "action", "action": "reveal"})
+                host.send_json({"type": "action", "action": "release"})
+                for ws in (a, b):
+                    receive(ws, "state", lambda m: m["game"]["question"] and m["game"]["question"]["armed"])
+                a.send_json({"type": "buzz"})
+                b.send_json({"type": "buzz"})
+                self.assertEqual(receive(host, "event", lambda m: m["event"] == "buzz")["player"], anna["id"])
+                host.send_json({"type": "action", "action": "judge", "correct": False})
+                event = receive(host, "event", lambda m: m["event"] == "judge")
+                self.assertEqual((event["result"], event["delta"]), ("wrong", -200))
+                b.send_json({"type": "buzz"})
+                receive(host, "event", lambda m: m["event"] == "buzz" and m["player"] == ben["id"])
+                host.send_json({"type": "action", "action": "judge", "correct": True})
+                final = receive(b, "state", lambda m: m["game"]["phase"] == "board" and m["game"]["players"][1]["score"])
+                scores = {p["name"]: p["score"] for p in final["game"]["players"]}
+                self.assertEqual(scores, {"Anna": -200, "Ben": 400})
+                self.assertEqual(final["game"]["turn"], ben["id"])  # Anna picked, Ben is next
+
+                # camera handshake: relayed to exactly the addressed seat
+                a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
+                relayed = receive(host, "signal")
+                self.assertEqual((relayed["from"], relayed["data"]), (anna["id"], {"sdp": "x"}))
+
+    def test_strangers_and_other_sites(self):
+        lobby = self.create()
+        with TestClient(main.app) as client:
+            with client.websocket_connect(f"/api/quiz/ws/{lobby['id']}") as ws:
+                ws.send_json({"token": "falsch"})
+                self.assertEqual(ws.receive_json()["type"], "closed")
+            with self.assertRaises(Exception):
+                with client.websocket_connect(f"/api/quiz/ws/{lobby['id']}", headers={"origin": "https://evil.example"}) as ws:
+                    ws.receive_json()
+
+    def test_lobby_closes_when_the_host_is_gone(self):
+        import asyncio
+        import time
+
+        lobby = self.create()
+        quizboard.store(lobby["id"], [{"name": "a" * 32 + ".png", "data": PNG}])
+        with TestClient(main.app) as client:
+            with client.websocket_connect(f"/api/quiz/ws/{lobby['id']}") as host:
+                host.send_json({"token": lobby["token"]})
+                receive(host, "state")
+        self.assertIsNotNone(quizroutes.lobbies[lobby["id"]].host_gone)
+        asyncio.run(quizroutes.sweep(time.monotonic() + quizroutes.HOST_GRACE + 1))
+        self.assertNotIn(lobby["id"], quizroutes.lobbies)
+        self.assertIsNone(quizboard.media_path(lobby["id"], "a" * 32 + ".png"))
 
 
 if __name__ == "__main__":

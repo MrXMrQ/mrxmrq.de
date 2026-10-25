@@ -24,7 +24,10 @@ import zipfile
 
 from errors import ApiError
 
-MEDIA_DIR = os.environ.get("QUIZ_MEDIA_DIR", "/data/quiz-media")
+# next to the database (/data/quiz-media in the container, .dev-data/quiz-media locally)
+MEDIA_DIR = os.environ.get("QUIZ_MEDIA_DIR") or os.path.join(
+    os.path.dirname(os.environ.get("ACCOUNTS_DB", "/data/accounts.db")) or ".", "quiz-media"
+)
 PRESET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "quiz-presets")
 
 ROUNDS = (1, 2)
