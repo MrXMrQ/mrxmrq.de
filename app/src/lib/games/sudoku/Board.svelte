@@ -94,6 +94,8 @@
 	/* digits the player entered: blue, lighter on the dark theme's dark cells */
 	.board {
 		--entry: var(--lapis);
+		--cell-line: color-mix(in srgb, var(--ink) 22%, var(--white));
+		--box-line: var(--ink);
 	}
 
 	@media (prefers-color-scheme: dark) {
@@ -128,8 +130,9 @@
 		height: var(--cell);
 		padding: 0;
 		border: 0;
-		border-right: 2px solid color-mix(in srgb, var(--night) 22%, var(--night-fg));
-		border-bottom: 2px solid color-mix(in srgb, var(--night) 22%, var(--night-fg));
+		/* cell lines and box lines follow the theme: dark on light cells, light on dark ones */
+		border-right: 2px solid var(--cell-line);
+		border-bottom: 2px solid var(--cell-line);
 		background: var(--white);
 		color: var(--ink);
 		cursor: pointer;
@@ -138,11 +141,11 @@
 
 	/* the 3 × 3 boxes */
 	.cell.right-edge {
-		border-right: 4px solid var(--night);
+		border-right: 4px solid var(--box-line);
 	}
 
 	.cell.bottom-edge {
-		border-bottom: 4px solid var(--night);
+		border-bottom: 4px solid var(--box-line);
 	}
 
 	.line:last-child .cell {
