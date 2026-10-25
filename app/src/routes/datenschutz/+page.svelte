@@ -1,5 +1,7 @@
 <script lang="ts">
+	import LegalText from '$lib/components/LegalText.svelte';
 	import PageHero from '$lib/components/PageHero.svelte';
+	import { AUTHORITY, OPERATOR, PRIVACY_UPDATED } from '$lib/legal';
 </script>
 
 <svelte:head>
@@ -7,5 +9,177 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<!-- Platzhalter: der Inhalt folgt -->
-<PageHero eyebrow="Rechtliches" title="Datenschutz" lead="Kommt bald. Hier steht demnächst die Datenschutzerklärung." />
+<PageHero
+	eyebrow="Rechtliches"
+	title="Datenschutz"
+	lead="Was diese Website über dich speichert, warum, wie lange und welche Rechte du hast. Kurz gesagt: so wenig wie möglich."
+/>
+
+<LegalText>
+	<h2>Verantwortlicher</h2>
+	<p>Verantwortlich für die Datenverarbeitung auf dieser Website (Art. 4 Nr. 7 DSGVO):</p>
+	<address>
+		{OPERATOR.name}<br />
+		{OPERATOR.street}<br />
+		{OPERATOR.city}<br />
+		E-Mail: <a href="mailto:{OPERATOR.email}">{OPERATOR.email}</a>
+	</address>
+
+	<h2>Das Wichtigste in Kürze</h2>
+	<ul>
+		<li>Kein Tracking, keine Werbung, keine Analyse-Tools, keine eingebundenen Inhalte von Dritten.</li>
+		<li>Ein Konto ist freiwillig und besteht nur aus Benutzername und Passwort, ohne E-Mail-Adresse.</li>
+		<li>Passwörter werden nur als nicht umkehrbarer Hash gespeichert.</li>
+		<li>Dein Konto kannst du jederzeit selbst sofort löschen und deine Daten herunterladen.</li>
+		<li>Der Webserver schreibt keine Zugriffsprotokolle.</li>
+	</ul>
+
+	<h2>Aufruf der Website</h2>
+	<h3>Hosting</h3>
+	<p>
+		Die Website läuft auf einem eigenen Server des Betreibers in Deutschland. Der Webserver schreibt keine
+		Zugriffsprotokolle; deine IP-Adresse wird dort nicht gespeichert.
+	</p>
+	<h3>Cloudflare</h3>
+	<p>
+		Die Website wird über das Netzwerk von Cloudflare ausgeliefert (Cloudflare, Inc., 101 Townsend St., San Francisco,
+		CA 94107, USA). Cloudflare verbindet deinen Browser verschlüsselt mit unserem Server, schützt ihn vor Angriffen und
+		verarbeitet dazu technisch notwendige Daten: deine IP-Adresse, die aufgerufene Adresse, Datum und Uhrzeit sowie
+		Angaben zu Browser und Betriebssystem.
+	</p>
+	<p>
+		Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren und zuverlässigen Bereitstellung der Website
+		(Art. 6 Abs. 1 lit. f DSGVO). Cloudflare verarbeitet die Daten als Auftragsverarbeiter auf Grundlage eines
+		Auftragsverarbeitungsvertrags (Art. 28 DSGVO). Dabei können Daten in die USA übermittelt werden; Cloudflare ist
+		unter dem EU-US Data Privacy Framework zertifiziert, für das ein Angemessenheitsbeschluss der EU-Kommission besteht
+		(Art. 45 DSGVO). Mehr dazu in der <a href="https://www.cloudflare.com/de-de/privacypolicy/" rel="noopener"
+			>Datenschutzerklärung von Cloudflare</a
+		>.
+	</p>
+
+	<h2>Benutzerkonto</h2>
+	<p>Für die Browser-Games kannst du ein Konto anlegen. Dabei speichern wir:</p>
+	<ul>
+		<li>deinen Benutzernamen,</li>
+		<li>dein Passwort ausschließlich als Hash (Argon2id, zusätzlich mit einem geheimen Schlüssel),</li>
+		<li>deinen Wiederherstellungscode ebenfalls nur als Hash,</li>
+		<li>wann das Konto angelegt und wann das Passwort zuletzt geändert wurde,</li>
+		<li>ob du auf Bestenlisten erscheinen möchtest,</li>
+		<li>deine Anmeldungen (Sitzungen): einen Hash des Sitzungsschlüssels, Anmeldezeitpunkt und Ablaufdatum,</li>
+		<li>künftig deine Ergebnisse, Bestwerte und Serien (Streaks) in den Browser-Games.</li>
+	</ul>
+	<p>
+		Wir fragen keine E-Mail-Adresse, keinen echten Namen und kein Geburtsdatum ab. Die Daten dienen nur dazu, dich
+		anzumelden, deine Spielstände zu speichern und Bestenlisten zu zeigen. Rechtsgrundlage ist die Bereitstellung des
+		Kontos, das du anlegst (Art. 6 Abs. 1 lit. b DSGVO). Ein Konto ist freiwillig; ohne Konto werden keine Ergebnisse
+		gespeichert.
+	</p>
+	<p>
+		Ein Konto gibt es ab 18 Jahren. Die Daten bleiben gespeichert, bis du das Konto löschst. Auf der
+		<a href="/account/">Kontoseite</a> kannst du es jederzeit sofort und vollständig löschen, samt allem, was dazugehört.
+		Sitzungen enden mit der Abmeldung oder 30 Tage nach der letzten Nutzung.
+	</p>
+
+	<h3>Bestenlisten</h3>
+	<p>
+		Auf Bestenlisten erscheinen dein Benutzername und deine Ergebnisse öffentlich. In den Kontoeinstellungen kannst du
+		das jederzeit abschalten; deine Ergebnisse zählen dann weiter nur für dich. Rechtsgrundlage ist Art. 6 Abs. 1 lit.
+		b DSGVO.
+	</p>
+
+	<h3>Schutz vor Missbrauch</h3>
+	<p>
+		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten. Dafür nutzt
+		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
+		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
+		DSGVO).
+	</p>
+
+	<h2>Cookies und lokaler Speicher</h2>
+	<p>
+		Diese Website setzt keine Tracking-, Analyse- oder Werbe-Cookies. Es gibt nur technisch notwendige Speicherungen,
+		für die keine Einwilligung nötig ist (§ 25 Abs. 2 Nr. 2 TDDDG):
+	</p>
+	<div class="table">
+		<table>
+			<thead>
+				<tr><th>Name</th><th>Art</th><th>Zweck</th><th>Dauer</th></tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td><code>__Host-session</code></td>
+					<td>Cookie</td>
+					<td>hält dich angemeldet, nur wenn du dich anmeldest</td>
+					<td>bis zur Abmeldung, höchstens 30 Tage nach der letzten Nutzung</td>
+				</tr>
+				<tr>
+					<td><code>theme</code></td>
+					<td>lokaler Speicher</td>
+					<td>merkt sich, ob du das helle oder dunkle Design gewählt hast</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>__cf_bm</code></td>
+					<td>Cookie von Cloudflare</td>
+					<td>kann von Cloudflare zur Abwehr automatisierter Angriffe gesetzt werden</td>
+					<td>30 Minuten</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+
+	<h2>Minecraft-Server und Statistiken</h2>
+	<p>
+		Auf den Minecraft-Seiten zeigen wir Statistiken der Spielerinnen und Spieler unserer Minecraft-Server: den
+		Minecraft-Namen, die UUID, den Spielerkopf aus dem Skin, Spielstatistiken und Erfolge, wann jemand auf dem Server
+		war (als Sitzungen und Spielzeit je Uhrzeit) sowie Todesnachrichten. Die Daten stammen aus den Spielständen und
+		Protokollen der Server. Chatnachrichten, Befehle, IP-Adressen, Positionen und Inventare werden nicht ausgewertet
+		und nicht veröffentlicht. Welt-Downloads enthalten keine Spielerdaten.
+	</p>
+	<p>
+		Die Spielerköpfe lädt unser Server bei mc-heads.net anhand der UUID und speichert sie zwischen; dein Browser nimmt
+		dabei keine Verbindung zu Dritten auf.
+	</p>
+	<p>
+		Rechtsgrundlage ist unser berechtigtes Interesse und das der Spielergemeinschaft an gemeinsamen Statistiken und
+		Bestenlisten (Art. 6 Abs. 1 lit. f DSGVO). Die Daten bleiben sichtbar, solange das Projekt auf der Website steht;
+		beendete Projekte bleiben als Rückblick erhalten. Wenn du nicht mehr erscheinen möchtest, schreib uns: wir entfernen
+		deine Daten.
+	</p>
+
+	<h2>Keine Weitergabe</h2>
+	<p>
+		Außer an Cloudflare als Dienstleister für die Auslieferung geben wir keine Daten weiter. Es gibt keine
+		automatisierten Entscheidungen und kein Profiling.
+	</p>
+
+	<h2>Deine Rechte</h2>
+	<p>Du hast das Recht auf</p>
+	<ul>
+		<li>Auskunft über deine Daten (Art. 15 DSGVO),</li>
+		<li>Berichtigung (Art. 16 DSGVO),</li>
+		<li>Löschung (Art. 17 DSGVO),</li>
+		<li>Einschränkung der Verarbeitung (Art. 18 DSGVO),</li>
+		<li>Datenübertragbarkeit (Art. 20 DSGVO),</li>
+		<li>
+			Widerspruch gegen Verarbeitungen, die auf unserem berechtigten Interesse beruhen (Art. 21 DSGVO).
+		</li>
+	</ul>
+	<p>
+		Für dein Konto geht vieles direkt auf der <a href="/account/">Kontoseite</a>: Daten herunterladen, Einstellungen
+		ändern, Konto löschen. Für alles andere schreib an
+		<a href="mailto:{OPERATOR.email}">{OPERATOR.email}</a>.
+	</p>
+	<p>
+		Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), zum Beispiel bei der für
+		uns zuständigen: <a href={AUTHORITY.url} rel="noopener">{AUTHORITY.name}</a>.
+	</p>
+
+	<h2>Sicherheit</h2>
+	<p>
+		Alle Verbindungen sind verschlüsselt (HTTPS). Die Kontodaten liegen in einem abgeschotteten Dienst ohne
+		Internetzugang; Passwörter und Wiederherstellungscodes sind nur als Hash gespeichert.
+	</p>
+
+	<p class="updated">Stand: {PRIVACY_UPDATED}</p>
+</LegalText>

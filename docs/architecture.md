@@ -21,19 +21,20 @@
      cloudflared ──▶ https://mrxmrq.de ──▶ browser fetches /data/… every 60 s
 ```
 
-Two containers, both defined in [`app/docker-compose.yml`](../app/docker-compose.yml):
+The containers, all defined in [`app/docker-compose.yml`](../app/docker-compose.yml):
 
 | Service | Image | Purpose |
 |---|---|---|
 | `web` | [`app/Dockerfile`](../app/Dockerfile): Node build stage → `nginxinc/nginx-unprivileged` | serves the prerendered site and the `stats-data` volume under `/data/` |
 | `stats-exporter` | [`app/stats-exporter/Dockerfile`](../app/stats-exporter/Dockerfile): `node:24-alpine` + `zip` | reads worlds, pings servers, writes data into `stats-data` |
 | `stats-init` | same image as the exporter | one-shot at start: `chown` of `stats-data` to the exporter user, then exits |
+| `api` | [`app/api/Dockerfile`](../app/api/Dockerfile): `python:3.12-alpine` | accounts (username + password) in SQLite on the volume `accounts-data`; nginx proxies `/api/` to it over the internal network `api-net`. See [accounts.md](accounts.md) |
 
 The website never touches the worlds; the exporter never serves anything. They only share the `stats-data` volume (exporter writes, nginx reads).
 
 ## Why Static
 
-The site was already a hardened static deployment (read-only nginx, no capabilities). Keeping it static means no server-side code is reachable from the internet. All dynamic parts are plain JSON files that the exporter regenerates; the pages fetch them client-side.
+The site was already a hardened static deployment (read-only nginx, no capabilities). The pages stay static: the Minecraft data are plain JSON files that the exporter regenerates, fetched client-side. The only server-side code reachable from the internet is the small accounts API behind nginx (`/api/`), isolated in its own container without internet access.
 
 Consequence: pages exist per project at build time (from `projects.json`), but their content updates without a rebuild. Adding or removing a project needs a rebuild; new players and new stats do not.
 
@@ -187,8 +188,9 @@ The player entry from `summary.json` plus:
 
 ## Security and Privacy
 
-- Public, read-only site: no accounts, cookies, forms or server-side code.
-- Both containers are read-only, run without Linux capabilities and with `no-new-privileges`.
+- Accounts only hold a username, hashes and timestamps (no e-mail); details in [accounts.md](accounts.md). The only cookie is the login session.
+- All containers are read-only, run without Linux capabilities and with `no-new-privileges`; the api runs as non-root on an internal network without internet access.
+- nginx writes no access log (no visitor IPs on disk).
 - Worlds are mounted read-only into the exporter only.
 - Published data: player names, UUIDs, stats, advancements, last activity, deaths and join/leave times (as sessions and play time per hour). Not published: positions, inventories, chat, commands, IPs.
 - World zips exclude player data.
@@ -202,6 +204,6 @@ cd app
 docker compose up -d --build
 ```
 
-Builds the images and recreates changed containers. Start order: `stats-init` (makes the `stats-data` volume writable for the exporter's non-root user, regardless of which container created it; runs as root with only the `CHOWN` capability, no network, read-only) → `stats-exporter` → `web`. Every network listed for `stats-exporter` must exist (see [docs/minecraft.md](minecraft.md#troubleshooting)).
+Builds the images and recreates changed containers. `.env` needs `ACCOUNTS_PEPPER` (see [accounts.md](accounts.md#configuration)). Start order: `stats-init` (makes the `stats-data` volume writable for the exporter's non-root user, regardless of which container created it; runs as root with only the `CHOWN` capability, no network, read-only) → `stats-exporter` → `web`. Every network listed for `stats-exporter` must exist (see [docs/minecraft.md](minecraft.md#troubleshooting)).
 
 `app/.dockerignore` keeps `static/data` (local development data) out of the web image; if it ended up there, Docker would copy it into a newly created volume.
