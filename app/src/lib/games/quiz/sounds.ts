@@ -1,45 +1,13 @@
-/**
- * Short pixel sounds made in the browser (Web Audio, square and saw waves): no files, nothing to
- * license. Muting is remembered in local storage.
- */
+/** The quiz show's sounds (Web Audio through Beeper); muting is remembered per game. */
 
-const KEY = 'quiz:muted';
-let context: AudioContext | null = null;
+import { Beeper } from '../beep';
 
-export function isMuted(): boolean {
-	try {
-		return localStorage.getItem(KEY) === '1';
-	} catch {
-		return false;
-	}
-}
+const beeper = new Beeper('quiz:muted');
+const tone = beeper.tone.bind(beeper);
 
-export function setMuted(muted: boolean) {
-	try {
-		localStorage.setItem(KEY, muted ? '1' : '0');
-	} catch {
-		// not remembered, still muted for this page
-	}
-	mutedNow = muted;
-}
+export const isMuted = () => beeper.muted;
 
-let mutedNow = typeof localStorage === 'undefined' ? false : isMuted();
-
-function tone(frequency: number, duration: number, at = 0, type: OscillatorType = 'square', volume = 0.06) {
-	if (mutedNow || typeof AudioContext === 'undefined') return;
-	context ??= new AudioContext();
-	if (context.state === 'suspended') context.resume().catch(() => {});
-	const start = context.currentTime + at;
-	const osc = context.createOscillator();
-	const gain = context.createGain();
-	osc.type = type;
-	osc.frequency.setValueAtTime(frequency, start);
-	gain.gain.setValueAtTime(volume, start);
-	gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-	osc.connect(gain).connect(context.destination);
-	osc.start(start);
-	osc.stop(start + duration + 0.02);
-}
+export const setMuted = (muted: boolean) => beeper.setMuted(muted);
 
 export const sounds = {
 	/** a question opens */

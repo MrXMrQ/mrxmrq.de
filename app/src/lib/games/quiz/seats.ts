@@ -1,33 +1,16 @@
-/** Seat tokens of this browser per lobby (local storage), so a refresh keeps the place. */
+/** Seat tokens of this browser per quiz lobby (local storage), so a refresh keeps the place. */
 
-const STORE = 'quiz:seats';
+import { SeatStore } from '../seats';
 
 export interface Seat {
 	id: string;
 	token: string;
 }
 
-function read(): Record<string, Seat> {
-	try {
-		return JSON.parse(localStorage.getItem(STORE) ?? '{}');
-	} catch {
-		return {};
-	}
-}
+const store = new SeatStore<Seat>('quiz:seats');
 
-export function seatFor(lobby: string): Seat | null {
-	return read()[lobby] ?? null;
-}
+export const seatFor = (lobby: string): Seat | null => store.get(lobby);
 
-export function keepSeat(lobby: string, seat: Seat | null) {
-	try {
-		const all = read();
-		if (seat) all[lobby] = seat;
-		else delete all[lobby];
-		localStorage.setItem(STORE, JSON.stringify(all));
-	} catch {
-		// no storage: the seat lasts as long as this page
-	}
-}
+export const keepSeat = (lobby: string, seat: Seat | null) => store.keep(lobby, seat);
 
 export const playHref = (lobby: string) => `/games/pixel-quiz/play/?lobby=${encodeURIComponent(lobby)}`;
