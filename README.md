@@ -5,7 +5,7 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 | Section | Route | Status |
 |---|---|---|
 | Portfolio | `/` | placeholder |
-| Games | `/games/` | hub; Wordle, Sudoku, Snake and Logikrätsel (`/games/<id>/`) and the game downloads (`/games/downloads/`) are "kommt bald" pages |
+| Games | `/games/` | live: Wordle, Sudoku, Snake and the logic puzzle Zip (`/games/<id>/`) with daily puzzles, streaks and leaderboards; the game downloads (`/games/downloads/`) are a "kommt bald" page |
 | Konto | `/account/` | live: sign-up and login with username + password (no e-mail), settings, data export, deletion |
 | Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | texts written; operator details only in `app/.env` (the production build stops until they are filled in) |
 | Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |
@@ -27,7 +27,7 @@ app/projects.json ──build──▶ SvelteKit (static) ──▶ nginx contai
 - **web**: SvelteKit with `adapter-static`; every page is prerendered and served by a hardened nginx container.
 - **stats-exporter**: a small Node script without dependencies. Every few minutes it reads the stat and advancement files of each world and the deaths/joins in its server logs (never chat or IPs), pings the servers and writes JSON (plus player heads and world zips) into a shared volume.
 - The browser loads that JSON from `/data/…` and refreshes it every minute.
-- **api**: a small Python service (FastAPI, SQLite) for the accounts, only reachable through nginx under `/api/`, see [docs/accounts.md](docs/accounts.md).
+- **api**: a small Python service (FastAPI, SQLite) for the accounts and the browser games (daily puzzles, results checked on the server, streaks, leaderboards), only reachable through nginx under `/api/`, see [docs/accounts.md](docs/accounts.md) and [docs/games.md](docs/games.md).
 
 Details: [docs/architecture.md](docs/architecture.md).
 
@@ -58,6 +58,7 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 | [docs/minecraft.md](docs/minecraft.md) | registering Minecraft projects, groups, stat paths and leaderboards, archiving, world downloads, settings, troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | containers, data flow, exporter run cycle, data format, security |
 | [docs/accounts.md](docs/accounts.md) | accounts: data, security, API endpoints, moderation, legal notes |
+| [docs/games.md](docs/games.md) | browser games: rules, daily puzzles, server checks, streaks, guests, leaderboards, live activity, API, tests |
 | [docs/frontend.md](docs/frontend.md) | routes, design system, components, Minecraft GUI styles |
 
 ## Repository Layout

@@ -7,8 +7,9 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | Route | File | Content |
 |---|---|---|
 | `/` | `src/routes/+page.svelte` | Portfolio (placeholder) |
-| `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`) and downloads (coming) |
-| `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game (`wordle`, `sudoku`, `snake`, `puzzles`) |
+| `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`, with today's status for accounts) and downloads (coming) |
+| `/games/wordle/`, `/games/sudoku/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
+| `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game in `GAMES` (none right now; `handleUnseenRoutes` in `vite.config.ts` allows it to be empty) |
 | `/games/downloads/` | `src/routes/games/downloads/+page.svelte` | my own games to download (placeholder until the first one is finished) |
 | `/account/` | `src/routes/account/+page.svelte` | login, sign-up, recovery; logged in: settings, export, deletion (`src/lib/account/`, see [accounts.md](accounts.md)) |
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
@@ -47,7 +48,7 @@ The context is set in an effect, so only in the browser (prerendered pages never
 2. Add it to `src/lib/nav.ts`: a new section, an item of an existing one, or a link under "Mehr". Header and footer pick it up.
 3. Links inside the site should end with `/` (`trailingSlash: 'always'`).
 
-**A new game:** add it to `GAMES` in `src/lib/games.ts` with `planned: true`; it appears in the header menu, the footer and on `/games/`, and `routes/games/[game]` serves its "kommt bald" page. Once it is built, create `src/routes/games/<id>/+page.svelte` and set `planned: false`.
+**A new game:** add it to `GAMES` in `src/lib/games.ts` with `planned: true`; it appears in the header menu, the footer and on `/games/`, and `routes/games/[game]` serves its "kommt bald" page. Once it is built, create `src/routes/games/<id>/+page.svelte` (with `GameShell`, `Leaderboard` and `PlayerStats` from `src/lib/games/`) and set `planned: false`. The server side is described in [games.md](games.md#frontend).
 
 ## Design System
 
@@ -181,6 +182,8 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `src/lib/components/Sky` | day/night sky behind a page header (sun, clouds, moon, stars); one per page |
 | `src/lib/components/HeroBlocks` | floating pixel blocks on the right of a page header, three depths |
 | `src/lib/components/GamePreview` | static pixel picture of a game (cards, placeholder pages) |
+| `src/lib/games/GameShell` | playing area of a game: one screen high, compact header, side panels; sets `--room` for the board size |
+| `src/lib/games/Leaderboard`, `PlayerStats`, `ResultCard`, `Stat` | leaderboards from the API registry, own statistics, end of a game, header figures (see [games.md](games.md#frontend)) |
 
 ### Labels and Formatting
 

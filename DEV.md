@@ -20,17 +20,18 @@ To see real Minecraft stats in development, export them once into `static/data` 
 npm run stats:dev
 ```
 
-## Accounts API
+## Accounts and Games API
 
-The Konto page needs the accounts API (Python) next to the dev server:
+The Konto page and the games need the API (Python) next to the dev server:
 
 ```bash
 npm run api:setup   # once
 npm run api:dev     # http://127.0.0.1:3000, proxied by Vite under /api
-npm run api:test    # its tests
+npm run api:test    # its tests (accounts and games)
+npm run test:games  # browser logic of the games (node --test)
 ```
 
-Details: [docs/accounts.md](docs/accounts.md).
+Details: [docs/accounts.md](docs/accounts.md); the games: [docs/games.md](docs/games.md).
 
 ## Test Production Build
 
