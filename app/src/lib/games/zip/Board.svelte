@@ -119,7 +119,7 @@
 
 <style>
 	.board {
-		--cell: clamp(38px, calc((100svh - var(--header-h) - 200px) / var(--size)), 74px);
+		--cell: clamp(32px, min(calc(var(--room, 520px) / var(--size)), calc((100vw - 2 * var(--gutter) - 24px) / var(--size))), 74px);
 		position: relative;
 		width: calc(var(--cell) * var(--size) + 8px);
 		padding: 4px;

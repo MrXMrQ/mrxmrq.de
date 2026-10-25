@@ -108,7 +108,7 @@
 
 	.board {
 		/* the board takes what the screen height leaves, but never gets tiny */
-		--cell: clamp(34px, calc((100svh - var(--header-h) - 190px) / 9.4), 62px);
+		--cell: clamp(30px, min(calc(var(--room, 600px) / 9.6), calc((100vw - 2 * var(--gutter) - 24px) / 9)), 62px);
 		display: grid;
 		width: fit-content;
 		padding: 4px;

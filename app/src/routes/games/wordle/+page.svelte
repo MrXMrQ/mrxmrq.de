@@ -179,7 +179,7 @@
 				<p class="soft">Nur gelöste Rätsel zählen für die Zeit. Gleichstand: wer zuerst fertig war.</p>
 			</div>
 		</div>
-		<Leaderboard game="wordle" {refresh} run={run.view?.run.guest ? run.view.run.id : null} />
+		<Leaderboard game="wordle" tone={game.tone} {refresh} run={run.view?.run.guest ? run.view.run.id : null} />
 	</div>
 </section>
 

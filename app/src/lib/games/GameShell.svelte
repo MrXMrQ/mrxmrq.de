@@ -72,6 +72,8 @@
 <style>
 	/* one screen: the header of the site above, the game fills the rest */
 	.stage {
+		/* height left for the game itself below this header (boards size themselves to it) */
+		--room: calc(100svh - var(--header-h) - 236px);
 		display: flex;
 		min-height: calc(100svh - var(--header-h));
 		padding-block: 16px 28px;

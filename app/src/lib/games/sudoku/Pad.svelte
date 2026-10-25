@@ -46,8 +46,8 @@
 			Notizen <span class="state">{notesMode ? 'an' : 'aus'}</span>
 		</button>
 		<button class="tool" {disabled} onclick={onerase}>Löschen</button>
-		<button class="tool" disabled={disabled || !canUndo} onclick={onundo}>↶ Zurück</button>
-		<button class="tool" disabled={disabled || !canRedo} onclick={onredo}>↷ Vor</button>
+		<button class="tool" disabled={disabled || !canUndo} onclick={onundo}>Zurück</button>
+		<button class="tool" disabled={disabled || !canRedo} onclick={onredo}>Vor</button>
 	</div>
 </div>
 
@@ -91,7 +91,7 @@
 
 	@media (min-width: 1100px) {
 		.digit {
-			min-height: 64px;
+			min-height: clamp(46px, calc(var(--room, 600px) / 8.5), 64px);
 		}
 
 		.digit .num {
@@ -128,7 +128,7 @@
 	}
 
 	.tool {
-		min-height: 42px;
+		min-height: 38px;
 		padding: 6px 8px;
 		border: 0;
 		background: color-mix(in srgb, var(--night-fg) 10%, transparent);

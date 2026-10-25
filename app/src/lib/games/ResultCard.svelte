@@ -5,6 +5,7 @@
 	/** The end of a game: solved or not, the figures, sharing, and when the next puzzle comes. */
 	let {
 		solved,
+		label,
 		title,
 		figures,
 		share,
@@ -12,6 +13,8 @@
 		children
 	}: {
 		solved: boolean;
+		/** the line above the title; "Gelöst" / "Nicht gelöst" by default */
+		label?: string;
 		title: string;
 		figures: { label: string; value: string }[];
 		share?: string;
@@ -35,7 +38,7 @@
 </script>
 
 <section class="box result" data-tone={solved ? 'grass' : 'redstone'} aria-live="polite">
-	<p class="eyebrow">{solved ? 'Gelöst' : 'Nicht gelöst'}</p>
+	<p class="eyebrow">{label ?? (solved ? 'Gelöst' : 'Nicht gelöst')}</p>
 	<h2 class="title">{title}</h2>
 	{#if figures.length}
 		<dl>

@@ -12,10 +12,13 @@
 	 */
 	let {
 		game,
+		tone,
 		refresh = 0,
 		run = null
 	}: {
 		game: string;
+		/** accent of the tabs and icons: the game's tone */
+		tone?: string;
 		refresh?: number;
 		run?: string | null;
 	} = $props();
@@ -56,8 +59,12 @@
 			if (board.daily && when) params.set('day', when);
 			if (run) params.set('run', run);
 			api<BoardData>(`games/boards/${board.id}?${params}`)
-				.then((res) => mine === request && (data[board.id] = res))
-				.catch((err) => mine === request && (data[board.id] = { error: errorText(err) }));
+				.then((res) => {
+					if (mine === request) data[board.id] = res;
+				})
+				.catch((err) => {
+					if (mine === request) data[board.id] = { error: errorText(err) };
+				});
 		}
 	});
 
@@ -85,7 +92,7 @@
 {:else if !boards.length}
 	<div class="loading" aria-busy="true"><span class="skeleton"></span><span class="skeleton"></span></div>
 {:else}
-	<div class="bar">
+	<div class="bar" data-tone={tone}>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="tabs" role="tablist" aria-label="Bestenlisten" tabindex="-1" onkeydown={onTabKey}>
 			{#each groups as name, i (name)}
@@ -113,7 +120,7 @@
 		{/if}
 	</div>
 
-	<div id="board-panel-{game}" class="grid boards" role="tabpanel" aria-label={group ?? ''}>
+	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={group ?? ''}>
 		{#each visible as board, i (board.id)}
 			{@const result = data[board.id]}
 			<section class="box board" style:--i={i % 3} use:reveal aria-label={board.title}>

@@ -244,6 +244,7 @@
 		{#if phase === 'over'}
 			<ResultCard
 				solved={saved !== 'failed'}
+				label="Game over"
 				title="{score} {score === 1 ? 'Apfel' : 'Äpfel'}"
 				figures={[
 					{ label: 'Zeit', value: fmtTime(duration) },
@@ -314,7 +315,7 @@
 				<p class="soft">Bestwert je Spieler. Jede Runde spielt der Server aus deinen Eingaben nach.</p>
 			</div>
 		</div>
-		<Leaderboard game="snake" {refresh} />
+		<Leaderboard game="snake" tone={game.tone} {refresh} />
 	</div>
 </section>
 
@@ -363,7 +364,7 @@
 
 	.field {
 		position: relative;
-		width: min(100%, calc((100svh - var(--header-h) - 190px) * 4 / 3), 860px);
+		width: min(100%, calc(var(--room, 480px) * 4 / 3), 860px);
 		box-shadow: var(--drop);
 	}
 

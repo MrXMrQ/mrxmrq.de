@@ -291,7 +291,7 @@
 				<p class="soft">Tagesrätsel und freie Sudokus getrennt, jede Stufe für sich. Nur gelöste zählen.</p>
 			</div>
 		</div>
-		<Leaderboard game="sudoku" {refresh} run={view?.run.guest ? view.run.id : null} />
+		<Leaderboard game="sudoku" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
 	</div>
 </section>
 
@@ -349,6 +349,10 @@
 		aspect-ratio: 1;
 	}
 
+	.problem {
+		max-width: min(480px, 100%);
+	}
+
 	.problem p {
 		margin: 0 0 8px;
 		font-weight: 600;
@@ -389,6 +393,17 @@
 		margin: 4px 0 0;
 		font-size: 0.82rem;
 		font-weight: 600;
+	}
+
+	/* short screens: the board and the pad come first */
+	@media (max-height: 800px) and (min-width: 1100px) {
+		.hint {
+			display: none;
+		}
+
+		.modes {
+			margin-bottom: 8px;
+		}
 	}
 
 	.note {

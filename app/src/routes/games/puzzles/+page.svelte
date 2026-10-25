@@ -145,7 +145,7 @@
 			</section>
 			{#if puzzle}
 				<div class="actions">
-					<button class="btn small" disabled={!playing || !path.length} onclick={() => change(path.slice(0, -1))}>↶ Zurück</button>
+					<button class="btn small" disabled={!playing || !path.length} onclick={() => change(path.slice(0, -1))}>Zurück</button>
 					<button class="btn small" disabled={!playing || !path.length} onclick={() => change([])}>Neu anfangen</button>
 					<button class="btn small" data-tone="pink" disabled={!playing || run.busy} onclick={hint}>Hinweis</button>
 					<button class="btn small" disabled={!playing || run.busy} onclick={giveUp}>{confirmGiveUp ? 'Wirklich?' : 'Aufgeben'}</button>
@@ -180,7 +180,7 @@
 				<p class="soft">Nur vom Server geprüfte Lösungen. Gleichstand: weniger Hinweise, dann wer zuerst fertig war.</p>
 			</div>
 		</div>
-		<Leaderboard game="puzzles" {refresh} run={view?.run.guest ? view.run.id : null} />
+		<Leaderboard game="puzzles" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
 	</div>
 </section>
 
