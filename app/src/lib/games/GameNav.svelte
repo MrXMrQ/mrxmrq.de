@@ -4,10 +4,10 @@
 
 	/**
 	 * Second navigation row of the game pages, right below the site header: every game (in the
-	 * order of GAMES) and jumps to the leaderboards and statistics. It keeps its place while the
+	 * order of GAMES) and, where a game has them, jumps to its leaderboards and statistics. It keeps its place while the
 	 * page changes between games (own view-transition-name). Not sticky: it never covers the game.
 	 */
-	let { game, height }: { game: Game; height: number } = $props();
+	let { game, height, jumps = true }: { game: Game; height: number; jumps?: boolean } = $props();
 
 	let list = $state<HTMLUListElement>();
 
@@ -33,10 +33,12 @@
 				</li>
 			{/each}
 		</ul>
-		<ul class="jumps">
-			<li><a href="#bestenlisten">Bestenlisten ↓</a></li>
-			<li><a href="#statistik">Statistik ↓</a></li>
-		</ul>
+		{#if jumps}
+			<ul class="jumps">
+				<li><a href="#bestenlisten">Bestenlisten ↓</a></li>
+				<li><a href="#statistik">Statistik ↓</a></li>
+			</ul>
+		{/if}
 	</div>
 </nav>
 
