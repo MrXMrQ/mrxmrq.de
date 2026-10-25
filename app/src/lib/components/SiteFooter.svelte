@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import logo from '$lib/assets/logo.svg';
 	import { footer } from '$lib/footer.svelte';
+	import { OPERATOR } from '$lib/legal';
 	import { playerHref } from '$lib/minecraft/api';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { FOOTER_GROUPS } from '$lib/nav';
@@ -90,6 +91,12 @@
 					<span>mrxmrq</span>
 				</a>
 				<p class="soft">Portfolio, Spiele und Minecraft-Server von MrXMrQ.</p>
+				{#if OPERATOR.email}
+					<!-- the address of the Impressum (app/.env), never in the repository -->
+					<p class="soft small bugs">
+						Ist dir ein Bug aufgefallen? Schreib mir an <a href="mailto:{OPERATOR.email}?subject=Bug%20auf%20mrxmrq.de">{OPERATOR.email}</a>.
+					</p>
+				{/if}
 				{#if ctx?.updatedAt}
 					<p class="soft small">
 						Stats-Stand {new Date(ctx.updatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}
@@ -401,6 +408,11 @@
 
 	.all {
 		color: var(--primary);
+	}
+
+	.bugs a {
+		font-weight: 700;
+		overflow-wrap: anywhere;
 	}
 
 	.small {
