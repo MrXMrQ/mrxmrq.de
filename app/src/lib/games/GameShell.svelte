@@ -1,13 +1,14 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { Game } from '$lib/games';
-	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+	import Sky from '$lib/components/Sky.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import GameNav from './GameNav.svelte';
 
 	/**
 	 * The playing screen of a game: the row of games below the site header, then a compact header
-	 * (title, figures) and the game itself, together one screen high on desktop. `side` sits left
+	 * (title, figures) and the game itself, together one screen high on desktop. Behind it the
+	 * day/night sky of the page headers, so the game follows the theme (and its sunset). `side` sits left
 	 * of the game, `aside` right of it; below 1100px both move under the game. Leaderboards and
 	 * statistics follow as bands below.
 	 */
@@ -33,8 +34,8 @@
 
 <GameNav {game} height={NAV_H} />
 
-<section class="band stage" data-band="night" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
-	<BandDeco stars seed={60 + game.id.length} count={4} />
+<section class="band stage" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
+	<Sky />
 	<div class="wrap frame">
 		<header class="head">
 			<div class="title">
@@ -65,6 +66,21 @@
 		display: flex;
 		min-height: calc(100svh - var(--header-h) - var(--nav-h));
 		padding-block: 16px 28px;
+		/* the sky of the page headers, melting into the page below */
+		background: linear-gradient(180deg, var(--sky-wash), var(--paper) 92%);
+	}
+
+	/* sun and moon centred above the game, in the free space between title and figures */
+	.stage :global(.orbit) {
+		top: 18px;
+		right: calc(50% - 28px);
+	}
+
+	@media (max-width: 760px) {
+		.stage :global(.orbit) {
+			top: 14px;
+			right: 16px;
+		}
 	}
 
 	.frame {

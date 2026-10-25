@@ -106,8 +106,8 @@
 <style>
 	.panel {
 		padding: 16px;
-		background: color-mix(in srgb, var(--night-fg) 6%, transparent);
-		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 18%, transparent);
+		background: color-mix(in srgb, var(--white) 70%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 18%, transparent);
 	}
 
 	.eyebrow {
@@ -153,7 +153,7 @@
 		width: 8px;
 		height: 8px;
 		background: var(--grass);
-		box-shadow: 0 0 0 2px var(--night);
+		box-shadow: 0 0 0 2px var(--paper);
 		animation: pulse 2s var(--ease) infinite;
 	}
 

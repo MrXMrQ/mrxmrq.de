@@ -13,7 +13,7 @@
 	import Activity from '$lib/games/wordle/Activity.svelte';
 	import Grid from '$lib/games/wordle/Grid.svelte';
 	import Keyboard from '$lib/games/wordle/Keyboard.svelte';
-	import { letterStates, shareText } from '$lib/games/wordle/logic';
+	import { letterStates } from '$lib/games/wordle/logic';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 
@@ -131,7 +131,6 @@
 					{ label: 'Zeit', value: fmtTime(run.view.run.durationMs) },
 					...(run.view.streak ? [{ label: 'Serie', value: String(run.view.streak.current) }] : [])
 				]}
-				share={shareText(puzzle.number, puzzle.marks, puzzle.tries, solved)}
 				untilNext={run.untilNext(ticker.now)}
 			>
 				{#if !solved}<p class="answer">Das Wort war <strong>{puzzle.answer?.toUpperCase()}</strong>.</p>{/if}

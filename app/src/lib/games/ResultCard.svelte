@@ -2,13 +2,12 @@
 	import type { Snippet } from 'svelte';
 	import { fmtCountdown } from './format';
 
-	/** The end of a game: solved or not, the figures, sharing, and when the next puzzle comes. */
+	/** The end of a game: solved or not, the figures, and when the next puzzle comes. */
 	let {
 		solved,
 		label,
 		title,
 		figures,
-		share,
 		untilNext,
 		children
 	}: {
@@ -17,24 +16,11 @@
 		label?: string;
 		title: string;
 		figures: { label: string; value: string }[];
-		share?: string;
 		/** milliseconds until the next daily puzzle */
 		untilNext?: number;
 		children?: Snippet;
 	} = $props();
 
-	let copied = $state(false);
-
-	async function copy() {
-		if (!share) return;
-		try {
-			await navigator.clipboard.writeText(share);
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
-		} catch {
-			copied = false;
-		}
-	}
 </script>
 
 <section class="box result" data-tone={solved ? 'grass' : 'redstone'} aria-live="polite">
@@ -51,9 +37,6 @@
 		</dl>
 	{/if}
 	{@render children?.()}
-	{#if share}
-		<button class="btn small" onclick={copy}>{copied ? 'Kopiert ✓' : 'Ergebnis kopieren'}</button>
-	{/if}
 	{#if untilNext !== undefined}
 		<p class="next">Neues Rätsel in <span class="num">{fmtCountdown(untilNext)}</span></p>
 	{/if}
@@ -94,9 +77,6 @@
 		line-height: 1;
 	}
 
-	.btn {
-		margin-block: 4px 12px;
-	}
 
 	.next {
 		margin: 4px 0 0;

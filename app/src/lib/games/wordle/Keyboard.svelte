@@ -57,9 +57,9 @@
 		height: var(--key);
 		padding: 0;
 		border: 0;
-		background: color-mix(in srgb, var(--night-fg) 82%, var(--night));
-		color: var(--ink-on-key, #16120f);
-		box-shadow: var(--bevel);
+		background: color-mix(in srgb, var(--ink) 10%, var(--white));
+		color: var(--ink);
+		box-shadow: var(--bevel), var(--outline-thin);
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 1;
@@ -88,14 +88,16 @@
 
 	.key.g {
 		background: var(--grass);
+		color: var(--on-tone);
 	}
 
 	.key.y {
 		background: var(--gold);
+		color: var(--on-tone);
 	}
 
 	.key.b {
 		background: #3b3a48;
-		color: color-mix(in srgb, var(--night-fg) 70%, transparent);
+		color: rgb(255 246 224 / 0.7);
 	}
 </style>

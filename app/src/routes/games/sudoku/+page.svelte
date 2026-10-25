@@ -370,9 +370,9 @@
 		min-height: 34px;
 		padding: 4px 10px;
 		border: 0;
-		background: color-mix(in srgb, var(--night-fg) 10%, transparent);
+		background: color-mix(in srgb, var(--white) 60%, transparent);
 		color: inherit;
-		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 25%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 25%, transparent);
 		font-weight: 800;
 		cursor: pointer;
 	}

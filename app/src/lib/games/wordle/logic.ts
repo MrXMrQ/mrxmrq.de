@@ -1,4 +1,4 @@
-/** Wordle helpers for the page: keyboard colours and the spoiler-free share text. */
+/** Wordle helpers for the page: keyboard colours. */
 
 export type Mark = 'g' | 'y' | 'b';
 
@@ -18,12 +18,4 @@ export function letterStates(guesses: string[], marks: string[]): Record<string,
 		});
 	});
 	return states;
-}
-
-const SQUARES: Record<string, string> = { g: '🟩', y: '🟨', b: '⬛' };
-
-/** "mrxmrq Wordle #12 3/6" and the colour rows, without letters. */
-export function shareText(number: number, marks: string[], tries: number, solved: boolean): string {
-	const rows = marks.map((row) => [...row].map((m) => SQUARES[m] ?? '⬛').join(''));
-	return [`mrxmrq Wordle #${number} ${solved ? marks.length : 'X'}/${tries}`, '', ...rows].join('\n');
 }

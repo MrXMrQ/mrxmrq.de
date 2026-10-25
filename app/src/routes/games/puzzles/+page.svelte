@@ -127,9 +127,6 @@
 					{ label: 'Hinweise', value: String(view.run.hints) },
 					...(view.streak ? [{ label: 'Serie', value: String(view.streak.current) }] : [])
 				]}
-				share={view.run.status === 'won'
-					? `mrxmrq Zip #${puzzle.number} ✓ ${fmtTime(view.run.durationMs, false)}${view.run.hints ? ` · ${view.run.hints} Hinweise` : ''}`
-					: undefined}
 				untilNext={run.untilNext(ticker.now)}
 			>
 				{#if view.run.status !== 'won'}<p class="note">Die Lösung ist jetzt eingezeichnet.</p>{/if}

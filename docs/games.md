@@ -164,7 +164,7 @@ Runs and streaks belong to the account (`ON DELETE CASCADE`), are part of the da
 | `src/routes/games/<id>/+page.svelte` | one page per game: `GameShell` (the game) → band "Bestenlisten" → band "Deine Statistik" |
 | `src/lib/games/run.svelte.ts` | `GameRun` (start/continue, moves, retries while offline, guest tokens), `Saver` (progress), `Ticker` (timer) |
 | `src/lib/games/GameNav.svelte` | the row of games (order of `GAMES`) and jumps to leaderboards and statistics, right below the site header; not sticky, keeps its place between games (`view-transition-name: game-nav`) |
-| `src/lib/games/GameShell.svelte` | one-screen playing area below `GameNav`: compact header with figures, `side` and `aside` panels (below the game under 1100px); sets `--room`, the height left for the board |
+| `src/lib/games/GameShell.svelte` | one-screen playing area below `GameNav`: compact header with figures, `side` and `aside` panels (below the game under 1100px); sets `--room`, the height left for the board. Behind it the day/night `Sky` of the page headers (sun and moon centred above the game), so the games follow the theme; the game parts use the theme colours (`--ink`, `--white`, `--paper`), only the Snake field stays dark |
 | `src/lib/games/Leaderboard.svelte` | every board of a game from the API, tabs, day navigation |
 | `src/lib/games/PlayerStats.svelte` | streak tiles, history of the last days, `extra` snippet per game |
 | `src/lib/games/ResultCard.svelte`, `Stat.svelte`, `format.ts`, `types.ts` | end of a game, header figures, times and days, API types |

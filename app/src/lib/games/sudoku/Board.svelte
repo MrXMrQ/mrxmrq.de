@@ -114,7 +114,7 @@
 		display: grid;
 		width: fit-content;
 		padding: 4px;
-		background: var(--night-fg);
+		background: var(--box-line);
 		box-shadow: var(--drop);
 	}
 

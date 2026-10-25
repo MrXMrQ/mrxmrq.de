@@ -427,9 +427,9 @@
 	.pad button {
 		height: 52px;
 		border: 0;
-		background: color-mix(in srgb, var(--night-fg) 82%, var(--night));
-		color: #16120f;
-		box-shadow: var(--bevel);
+		background: color-mix(in srgb, var(--ink) 10%, var(--white));
+		color: var(--ink);
+		box-shadow: var(--bevel), var(--outline-thin);
 		font-size: 1.3rem;
 		font-weight: 800;
 	}
@@ -467,8 +467,8 @@
 
 	kbd {
 		padding: 1px 6px;
-		background: color-mix(in srgb, var(--night-fg) 14%, transparent);
-		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 30%, transparent);
+		background: color-mix(in srgb, var(--white) 60%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 30%, transparent);
 		font-family: var(--font-body);
 		font-size: 0.85rem;
 		font-weight: 800;

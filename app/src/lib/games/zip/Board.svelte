@@ -123,7 +123,7 @@
 		position: relative;
 		width: calc(var(--cell) * var(--size) + 8px);
 		padding: 4px;
-		background: var(--night-fg);
+		background: var(--ink);
 		box-shadow: var(--drop);
 		touch-action: none;
 		user-select: none;
@@ -149,7 +149,7 @@
 		place-items: center;
 		height: var(--cell);
 		background: var(--white);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--night) 18%, transparent);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
 	}
 
 	.cell.on {
@@ -163,8 +163,8 @@
 		place-items: center;
 		width: 64%;
 		height: 64%;
-		background: var(--night);
-		color: var(--night-fg);
+		background: var(--ink);
+		color: var(--paper);
 		box-shadow: var(--bevel);
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
@@ -199,12 +199,12 @@
 
 	.head {
 		fill: var(--pink);
-		stroke: var(--night);
+		stroke: var(--ink);
 		stroke-width: 0.06;
 	}
 
 	.wall {
-		stroke: var(--night);
+		stroke: var(--ink);
 		stroke-width: 0.12;
 		stroke-linecap: square;
 	}

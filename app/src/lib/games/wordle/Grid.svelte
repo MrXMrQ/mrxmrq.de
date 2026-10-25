@@ -75,9 +75,9 @@
 		display: grid;
 		place-items: center;
 		height: var(--tile);
-		background: color-mix(in srgb, var(--night-fg) 6%, transparent);
-		color: var(--night-fg);
-		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 28%, transparent);
+		background: color-mix(in srgb, var(--white) 55%, transparent);
+		color: var(--ink);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 25%, transparent);
 		font-family: var(--font-display);
 		font-size: var(--pix-3);
 		line-height: 28px;
@@ -92,12 +92,14 @@
 	}
 
 	.tile.filled {
-		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 70%, transparent);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 65%, transparent);
 		animation: pop 140ms var(--ease);
 	}
 
+	/* played letters: dark grey (absent), green and gold, in both themes */
 	.tile.done {
 		background: #3b3a48;
+		color: #fff6e0;
 		box-shadow: var(--bevel);
 		animation: colour-in 320ms var(--ease) both;
 		animation-delay: calc(var(--i) * 90ms);
@@ -135,8 +137,8 @@
 
 	@keyframes colour-in {
 		from {
-			background: color-mix(in srgb, var(--night-fg) 6%, transparent);
-			color: var(--night-fg);
+			background: color-mix(in srgb, var(--white) 55%, transparent);
+			color: var(--ink);
 		}
 	}
 
