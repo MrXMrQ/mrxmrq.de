@@ -13,7 +13,8 @@
 		icon,
 		tone = 'grass',
 		size = 'big',
-		i = 0
+		i = 0,
+		fade = true
 	}: {
 		label: string;
 		value?: number;
@@ -25,6 +26,8 @@
 		size?: 'big' | 'medium';
 		/** position in its row, staggers the scroll reveal */
 		i?: number;
+		/** fade in and out with the scroll (off where the tiles sit under controls, e.g. the games) */
+		fade?: boolean;
 	} = $props();
 
 	const shownText = $derived(text ?? (value !== undefined ? format(value) : '–'));
@@ -32,7 +35,7 @@
 	const long = $derived(shownText.length > (size === 'medium' ? 6 : 9));
 </script>
 
-<div class="box tile lift {size}" data-tone={tone} style:--i={i % 4} use:reveal>
+<div class="box tile lift {size}" data-tone={tone} style:--i={i % 4} use:reveal={fade}>
 	<span class="label">
 		{#if icon}<PixelIcon name={icon} size={16} />{/if}
 		{label}

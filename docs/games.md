@@ -163,13 +163,14 @@ Runs and streaks belong to the account (`ON DELETE CASCADE`), are part of the da
 | `src/lib/games.ts` | the list of games (menus, footer, hub); `planned: true` serves a "kommt bald" page from `routes/games/[game]` |
 | `src/routes/games/<id>/+page.svelte` | one page per game: `GameShell` (the game) → band "Bestenlisten" → band "Deine Statistik" |
 | `src/lib/games/run.svelte.ts` | `GameRun` (start/continue, moves, retries while offline, guest tokens), `Saver` (progress), `Ticker` (timer) |
-| `src/lib/games/GameShell.svelte` | one-screen playing area: compact header with figures and the other games, `side` and `aside` panels (below the game under 1100px); sets `--room`, the height left for the board |
+| `src/lib/games/GameNav.svelte` | the row of games (order of `GAMES`) and jumps to leaderboards and statistics, right below the site header; not sticky, keeps its place between games (`view-transition-name: game-nav`) |
+| `src/lib/games/GameShell.svelte` | one-screen playing area below `GameNav`: compact header with figures, `side` and `aside` panels (below the game under 1100px); sets `--room`, the height left for the board |
 | `src/lib/games/Leaderboard.svelte` | every board of a game from the API, tabs, day navigation |
 | `src/lib/games/PlayerStats.svelte` | streak tiles, history of the last days, `extra` snippet per game |
 | `src/lib/games/ResultCard.svelte`, `Stat.svelte`, `format.ts`, `types.ts` | end of a game, header figures, times and days, API types |
 | `src/lib/games/{wordle,sudoku,zip,snake}/` | board components and the game's browser logic (`logic.ts` / `engine.ts` with `*.test.ts`) |
 
-Boards size themselves to the screen: on desktop the game fits one screen without scrolling (checked at 1440 × 900 and 1280 × 720), on phones the side panels move below the game. Marks never rely on colour alone (Wordle corner marks and labels, underlined Sudoku conflicts, ✓/✗ in lists), everything is playable with the keyboard, and `prefers-reduced-motion` switches animations off.
+Leaderboards and statistics don't fade with the scroll (`use:reveal={false}`, `StatTile fade={false}`): their boxes would slide against the tabs, and a long board would fade while it is being read. Boards size themselves to the screen: on desktop the game fits one screen without scrolling (checked at 1440 × 900 and 1280 × 720), on phones the side panels move below the game. Marks never rely on colour alone (Wordle corner marks and labels, underlined Sudoku conflicts, ✓/✗ in lists), everything is playable with the keyboard, and `prefers-reduced-motion` switches animations off.
 
 **A new game**: add it to `GAMES` with `planned: true` (the placeholder page appears), write `app/api/<game>.py` with `ID`, `MODES`, `daily_key`, `initial_state`, `view` (and `clean_state` for saved progress), register it in `games.GAMES` (and `DAILY_GAMES` for a daily puzzle), add its boards to `boards.BOARDS`, build `src/routes/games/<id>/+page.svelte` and set `planned: false`.
 

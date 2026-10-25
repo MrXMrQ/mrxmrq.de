@@ -191,6 +191,12 @@
 html {
 	-webkit-text-size-adjust: 100%;
 	scroll-behavior: smooth;
+	/*
+	 * In-page links (#wusstest-du, #bestenlisten, …) stop below the sticky header and below the
+	 * line where components start to fade out (see the scroll reveal further down), so the target
+	 * arrives fully visible instead of under the header or half faded.
+	 */
+	scroll-padding-top: calc(var(--header-h) + var(--fade-out));
 	scrollbar-color: var(--line) var(--paper-2);
 }
 

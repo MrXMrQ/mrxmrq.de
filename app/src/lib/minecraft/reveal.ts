@@ -96,10 +96,10 @@ function unlisten() {
 
 /**
  * Fades an element in and out with the scroll (see above). The class is only added in the
- * browser, so prerendered content stays visible without JS.
+ * browser, so prerendered content stays visible without JS. `use:reveal={false}` leaves it still.
  */
-export const reveal: Action = (node) => {
-	if (reduced()) return;
+export const reveal: Action<HTMLElement, boolean | undefined> = (node, enabled = true) => {
+	if (!enabled || reduced()) return;
 	node.classList.add('rv');
 	if (scrollTimelines()) return;
 

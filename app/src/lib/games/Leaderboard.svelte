@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { api, errorText } from '$lib/account.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
-	import { reveal } from '$lib/minecraft/reveal';
 	import { fmtDay, fmtTime, shiftDay } from './format';
 	import type { BoardColumn, BoardData, BoardMeta, BoardRow } from './types';
 
@@ -121,9 +120,9 @@
 	</div>
 
 	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={group ?? ''}>
-		{#each visible as board, i (board.id)}
+		{#each visible as board (board.id)}
 			{@const result = data[board.id]}
-			<section class="box board" style:--i={i % 3} use:reveal aria-label={board.title}>
+			<section class="box board" aria-label={board.title}>
 				<header>
 					<span class="icon"><PixelIcon name={board.guests ? 'user' : board.columns[0]?.kind === 'days' ? 'star' : 'clock'} size={24} /></span>
 					<div>

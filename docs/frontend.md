@@ -120,7 +120,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `.swatch` | small coloured pixel square in `--tone` |
 | `.skeleton` | loading placeholder with shimmer |
 | `.reveal` | fade-in; stagger with `style:--i={index}` |
-| `use:reveal` (`$lib/minecraft/reveal.ts`) | fade-in when scrolled into view (`.rv`/`.rv.in`); stagger with `--i` |
+| `use:reveal` (`$lib/minecraft/reveal.ts`) | fade-in when scrolled into view (`.rv`/`.rv.in`); stagger with `--i`; `use:reveal={false}` keeps an element still |
 | `.mono`, `.num`, `.muted`, `.visually-hidden` | typography helpers |
 
 ### Motion
@@ -130,6 +130,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 - Hover lifts, `.reveal` and growing bars use `--ease`.
 - Minecraft pages: floating pixel blocks in the hero (`McHero`), numbers count up (`CountUp`), boxes fade in on scroll (`use:reveal`), new events flash in, online heads pop in, the fun fact slides in.
 - Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the hero blocks (`HeroBlocks`: close −0.9/−0.45, middle 0.55/0.8, two faint far ones ~0.9), the sky (`Sky`: clouds 0.55, stars 0.7, sun and moon 0.75) and `BandDeco` (−0.5 … 0.7). Keep it minimal: few, simple blocks. Layers visible on load start exactly in place (so the header looks the same on every screen height), all others when they are centred. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
+- In-page links (`#wusstest-du`, `#bestenlisten`, …) stop below the sticky header and the fade line (`scroll-padding-top: calc(var(--header-h) + var(--fade-out))` on `html`), so the target arrives fully visible. Tab strips that scroll sideways move only themselves (no `scrollIntoView`, which would also move the page).
 - Components appear and disappear with the scroll: band headings and `use:reveal` elements fade in while they scroll into view (staggered by `--i`) and fade out while they leave at the top; the fade out starts `--fade-out` (12vh) below the sticky header (`--header-h`) and is done before the element reaches it. Both directions travel 56px with the `translate` property, so hover transforms keep working. Scroll-driven (`animation-timeline: view()`) where supported; otherwise `reveal.ts` computes the same curve from the scroll position. Fully visible in between and exactly in place.
 - The header text fades while the header scrolls away; the progress bar under the site header fills with the scroll position.
 - No hover rotates or tilts anything; hovers lift (`translateY`).
