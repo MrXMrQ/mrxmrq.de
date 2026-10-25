@@ -53,11 +53,11 @@ export const GAMES: Game[] = [
 		id: 'puzzles',
 		name: 'Logikrätsel',
 		tagline: 'Jeden Tag ein neues Rätsel',
-		description: 'Kleine Denkaufgaben für zwischendurch: ein paar Minuten, ein Rätsel pro Tag.',
+		description: 'Zip: ein Pfad durch jedes Feld, die Zahlen der Reihe nach. Jeden Tag ein neues Rätsel für alle.',
 		plans: ['mehrere Rätselarten', 'jeden Tag dasselbe Rätsel für alle', 'Zeit und Serie im Browser'],
 		tone: 'pink',
 		icon: 'puzzle',
-		planned: true
+		planned: false
 	}
 ];
 
