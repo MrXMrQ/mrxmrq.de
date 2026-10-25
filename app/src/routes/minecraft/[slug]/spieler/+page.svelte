@@ -414,20 +414,22 @@
 						<p class="soft">Alles, was sonst so zusammenkommt</p>
 					</div>
 				</div>
-				<ul class="extras">
+				<!-- same tiles as the stats and the play behaviour -->
+				<div class="grid tiles">
 					{#each summary.extras as extra, i (extra.id)}
 						{@const value = player.extra[extra.id] ?? 0}
-						{@const place = value > 0 ? extraRank(extra.id) : 0}
-						<li class="extra" class:zero={!value} data-tone={extra.tone} style:--i={i % 4} use:reveal>
-							<span class="extra-icon"><PixelIcon name={extraIcon(extra)} size={16} /></span>
-							<span class="extra-label">{extra.label}</span>
-							<span class="extra-rank num" data-place={place && place <= 3 ? place : undefined} title="Platz unter allen Spielern">
-								{place ? `#${place}` : '–'}
-							</span>
-							<strong class="num">{fmtExtra(value, extra)}</strong>
-						</li>
+						<StatTile
+							size="medium"
+							label={extra.label}
+							icon={extraIcon(extra)}
+							tone={extra.tone}
+							{value}
+							format={(n) => fmtExtra(n, extra)}
+							hint={value > 0 ? `Platz ${extraRank(extra.id)} von ${players.length}` : 'noch nichts'}
+							{i}
+						/>
 					{/each}
-				</ul>
+				</div>
 			</div>
 		</section>
 	{/if}
@@ -789,152 +791,6 @@
 		}
 	}
 
-	/* ----- extras: a tinted tile per number, each in its own tone ----- */
-	/* group label with a line that runs to the edge */
-	.fav-group-title {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		margin-bottom: 16px;
-	}
-
-	.fav-group-title::after {
-		content: '';
-		flex: 1;
-		height: 4px;
-		background: color-mix(in srgb, var(--band-fg) 22%, transparent);
-	}
-
-	.extras {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
-		gap: 12px 14px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.extra {
-		display: grid;
-		grid-template-columns: 36px minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 8px 12px;
-		min-width: 0;
-		padding: 12px 14px 14px;
-		background: var(--tone-soft);
-		color: var(--ink);
-		box-shadow: inset 0 var(--px) 0 0 var(--tone), var(--outline);
-		margin: var(--px);
-		transition: transform var(--fast) var(--ease);
-	}
-
-	@media (hover: hover) {
-		.extra:hover {
-			transform: translateY(-3px);
-		}
-	}
-
-	/* nothing yet: step back so the real numbers stand out */
-	.extra.zero {
-		background: color-mix(in srgb, var(--tone-soft) 45%, var(--white));
-	}
-
-	.extra.zero .extra-icon,
-	.extra.zero strong {
-		opacity: 0.55;
-	}
-
-	.extra-icon {
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		background: var(--tone);
-		color: var(--tone-fg);
-		box-shadow: var(--bevel), var(--outline-thin);
-		margin: 2px;
-	}
-
-	.extra-label {
-		font-size: 0.85rem;
-		font-weight: 700;
-		line-height: 1.25;
-	}
-
-	.extra strong {
-		grid-column: 1 / -1;
-		font-size: var(--pix-3);
-		line-height: 28px;
-		white-space: nowrap;
-	}
-
-	.extra-rank {
-		align-self: start;
-		padding: 3px 6px;
-		background: var(--night);
-		color: var(--night-fg);
-	}
-
-	/* medals like on the leaderboards */
-	.extra-rank[data-place] {
-		background: var(--medal);
-		color: var(--on-tone);
-		box-shadow:
-			inset 0 2px 0 rgb(255 255 255 / 0.55),
-			inset 0 -2px 0 rgb(0 0 0 / 0.22);
-	}
-
-	.extra-rank[data-place='1'] {
-		--medal: #ffd83f;
-	}
-
-	.extra-rank[data-place='2'] {
-		--medal: #e4e8ef;
-	}
-
-	.extra-rank[data-place='3'] {
-		--medal: #e8a064;
-	}
-
-	@media (max-width: 560px) {
-		.extras {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		/* narrow tiles: icon and rank on top, the label below */
-		.extra {
-			grid-template-columns: minmax(0, 1fr) auto;
-			grid-template-areas: 'icon rank' 'label label' 'value value';
-			gap: 6px;
-			padding: 10px;
-		}
-
-		.extra-icon {
-			grid-area: icon;
-			width: 28px;
-			height: 28px;
-		}
-
-		.extra-label {
-			grid-area: label;
-		}
-
-		.extra-rank {
-			grid-area: rank;
-		}
-
-		.extra strong {
-			grid-area: value;
-		}
-
-		.extra strong {
-			font-size: var(--pix-2);
-			line-height: 24px;
-			white-space: normal;
-		}
-	}
-
 	/* ----- behaviour ----- */
 	.behaviour {
 		display: grid;
@@ -977,6 +833,21 @@
 	}
 
 	/* ----- favourites ----- */
+	/* group label with a line that runs to the edge */
+	.fav-group-title {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		margin-bottom: 16px;
+	}
+
+	.fav-group-title::after {
+		content: '';
+		flex: 1;
+		height: 4px;
+		background: color-mix(in srgb, var(--band-fg) 22%, transparent);
+	}
+
 	.fav-group + .fav-group {
 		margin-top: clamp(28px, 4vw, 44px);
 	}

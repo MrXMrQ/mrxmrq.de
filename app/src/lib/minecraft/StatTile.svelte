@@ -65,6 +65,9 @@
 		font-size: var(--pix-2);
 		line-height: 24px;
 		text-transform: uppercase;
+		/* long German words ("Dorfbewohnern") must not run out of narrow tiles */
+		overflow-wrap: anywhere;
+		hyphens: auto;
 	}
 
 	.value {
