@@ -51,10 +51,17 @@
 <style>
 	.grid {
 		/* as big as the screen height allows, so grid and keyboard fit without scrolling */
-		--tile: clamp(40px, calc((100svh - var(--header-h) - 400px) / 6.4), 62px);
+		--tile: clamp(40px, calc((var(--room, 560px) - 164px) / 6.4), 62px);
 		display: grid;
 		gap: 6px;
 		justify-content: center;
+	}
+
+	/* phones: the games row and the keyboard need more of the height */
+	@media (max-width: 720px) {
+		.grid {
+			--tile: clamp(34px, calc((var(--room, 560px) - 250px) / 6.4), 56px);
+		}
 	}
 
 	.row {
