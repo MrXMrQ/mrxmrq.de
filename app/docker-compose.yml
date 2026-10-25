@@ -178,6 +178,10 @@ networks:
 
   api-net:
     internal: true
+    # own small range: Docker's default address pools are used up on this server
+    ipam:
+      config:
+        - subnet: 10.91.0.0/29
 
   craftattack1-net:
     external: true

@@ -11,6 +11,7 @@ browser ──▶ cloudflared ──▶ web (nginx) ──/api/──▶ api (Py
 
 - **Website**: static as before. The Konto page (`/account/`) and the header ask `/api/me` in the browser who is logged in (`src/lib/account.svelte.ts`).
 - **api** container: [`app/api/`](../app/api/), Python 3.12 with FastAPI, uvicorn and argon2-cffi (pinned in `requirements.txt`), `sqlite3` from the standard library. One process, read-only, non-root, no capabilities, only on the internal network `api-net` (no internet access).
+- **Network** `api-net` is internal (no internet) and has its own small range `10.91.0.0/29`, because Docker's default address pools are used up on this server.
 - **nginx** proxies `/api/` (GET/POST, bodies up to 8 KB) and passes the visitor IP from Cloudflare's `CF-Connecting-IP` as `X-Client-IP`. nginx writes no access log.
 
 ## Data
