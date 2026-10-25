@@ -23,11 +23,11 @@ export const GAMES: Game[] = [
 		id: 'wordle',
 		name: 'Wordle',
 		tagline: 'Ein Wort am Tag',
-		description: 'Errate das deutsche Wort mit fünf Buchstaben in sechs Versuchen.',
+		description: 'Errate das englische Wort mit fünf Buchstaben in sechs Versuchen.',
 		plans: ['jeden Tag ein neues Wort', 'Bildschirmtastatur für Handys', 'Ergebnis ohne Spoiler teilen'],
 		tone: 'gold',
 		icon: 'tiles',
-		planned: true
+		planned: false
 	},
 	{
 		id: 'sudoku',

@@ -1,0 +1,147 @@
+<script lang="ts">
+	import { MARK_NAMES, type Mark } from './logic';
+
+	/** The six rows: guesses with their marks, the word being typed, empty rows. */
+	let {
+		tries,
+		length,
+		guesses,
+		marks,
+		typed,
+		shake = false
+	}: {
+		tries: number;
+		length: number;
+		guesses: string[];
+		marks: string[];
+		typed: string;
+		shake?: boolean;
+	} = $props();
+
+	const rows = $derived(
+		Array.from({ length: tries }, (_, r) => {
+			if (r < guesses.length) return { word: guesses[r], marks: marks[r], kind: 'done' as const };
+			if (r === guesses.length) return { word: typed, marks: '', kind: 'current' as const };
+			return { word: '', marks: '', kind: 'empty' as const };
+		})
+	);
+
+	function label(row: { word: string; marks: string; kind: string }, r: number) {
+		if (row.kind !== 'done') return row.kind === 'current' ? `Zeile ${r + 1}, Eingabe: ${row.word || 'leer'}` : `Zeile ${r + 1}, leer`;
+		const letters = [...row.word].map((l, i) => `${l.toUpperCase()} ${MARK_NAMES[row.marks[i] as Mark]}`);
+		return `Zeile ${r + 1}: ${letters.join(', ')}`;
+	}
+</script>
+
+<div class="grid" style:--length={length} role="group" aria-label="Rateversuche">
+	{#each rows as row, r (r)}
+		<div class="row" class:shake={shake && row.kind === 'current'} role="img" aria-label={label(row, r)}>
+			{#each { length }, i (i)}
+				{@const letter = row.word[i] ?? ''}
+				{@const mark = row.marks[i] ?? ''}
+				<span class="tile {mark}" class:filled={!!letter} class:done={row.kind === 'done'} style:--i={i}>
+					{letter}
+					{#if mark === 'g' || mark === 'y'}<span class="corner" aria-hidden="true"></span>{/if}
+				</span>
+			{/each}
+		</div>
+	{/each}
+</div>
+
+<style>
+	.grid {
+		/* as big as the screen height allows, so grid and keyboard fit without scrolling */
+		--tile: clamp(40px, calc((100svh - var(--header-h) - 400px) / 6.4), 62px);
+		display: grid;
+		gap: 6px;
+		justify-content: center;
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: repeat(var(--length), var(--tile));
+		gap: 6px;
+	}
+
+	.tile {
+		position: relative;
+		display: grid;
+		place-items: center;
+		height: var(--tile);
+		background: color-mix(in srgb, var(--night-fg) 6%, transparent);
+		color: var(--night-fg);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 28%, transparent);
+		font-family: var(--font-display);
+		font-size: var(--pix-3);
+		line-height: 28px;
+		text-transform: uppercase;
+	}
+
+	@media (max-height: 760px), (max-width: 380px) {
+		.tile {
+			font-size: var(--pix-2);
+			line-height: 1;
+		}
+	}
+
+	.tile.filled {
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--night-fg) 70%, transparent);
+		animation: pop 140ms var(--ease);
+	}
+
+	.tile.done {
+		background: #3b3a48;
+		box-shadow: var(--bevel);
+		animation: colour-in 320ms var(--ease) both;
+		animation-delay: calc(var(--i) * 90ms);
+	}
+
+	.tile.g {
+		background: var(--grass);
+		color: var(--on-tone);
+	}
+
+	.tile.y {
+		background: var(--gold);
+		color: var(--on-tone);
+	}
+
+	/* a second sign besides the colour: a full corner for "right", a notch for "elsewhere" */
+	.corner {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 8px;
+		height: 8px;
+		background: var(--on-tone);
+		opacity: 0.55;
+	}
+
+	.y .corner {
+		width: 8px;
+		height: 3px;
+	}
+
+	.shake {
+		animation: shake 320ms steps(6, jump-none);
+	}
+
+	@keyframes colour-in {
+		from {
+			background: color-mix(in srgb, var(--night-fg) 6%, transparent);
+			color: var(--night-fg);
+		}
+	}
+
+	@keyframes shake {
+		25% {
+			translate: -6px 0;
+		}
+		50% {
+			translate: 6px 0;
+		}
+		75% {
+			translate: -3px 0;
+		}
+	}
+</style>

@@ -1,0 +1,101 @@
+<script lang="ts">
+	import { KEY_ROWS, MARK_NAMES, type Mark } from './logic';
+
+	/** On-screen keyboard in the colours the letters have had so far. */
+	let {
+		states,
+		disabled = false,
+		onkey
+	}: {
+		states: Record<string, Mark>;
+		disabled?: boolean;
+		onkey: (key: string) => void;
+	} = $props();
+</script>
+
+<div class="keyboard" role="group" aria-label="Tastatur">
+	{#each KEY_ROWS as row, r (row)}
+		<div class="row">
+			{#if r === 2}
+				<button class="key wide" {disabled} onclick={() => onkey('Enter')}>Raten</button>
+			{/if}
+			{#each row as letter (letter)}
+				{@const mark = states[letter]}
+				<button
+					class="key {mark ?? ''}"
+					{disabled}
+					aria-label={mark ? `${letter.toUpperCase()}, ${MARK_NAMES[mark]}` : letter.toUpperCase()}
+					onclick={() => onkey(letter)}>{letter}</button
+				>
+			{/each}
+			{#if r === 2}
+				<button class="key wide" {disabled} aria-label="Löschen" onclick={() => onkey('Backspace')}>←</button>
+			{/if}
+		</div>
+	{/each}
+</div>
+
+<style>
+	.keyboard {
+		--key: clamp(38px, 6.2svh, 54px);
+		display: grid;
+		gap: 6px;
+		width: min(100%, 520px);
+		user-select: none;
+	}
+
+	.row {
+		display: flex;
+		justify-content: center;
+		gap: 5px;
+	}
+
+	.key {
+		flex: 1 1 0;
+		min-width: 0;
+		max-width: 46px;
+		height: var(--key);
+		padding: 0;
+		border: 0;
+		background: color-mix(in srgb, var(--night-fg) 82%, var(--night));
+		color: var(--ink-on-key, #16120f);
+		box-shadow: var(--bevel);
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+		text-transform: uppercase;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.key.wide {
+		flex: 1.6 1 0;
+		max-width: 76px;
+		font-family: var(--font-body);
+		font-size: 0.82rem;
+		font-weight: 800;
+	}
+
+	.key:active {
+		transform: translateY(2px);
+	}
+
+	.key:disabled {
+		cursor: default;
+		opacity: 0.7;
+	}
+
+	.key.g {
+		background: var(--grass);
+	}
+
+	.key.y {
+		background: var(--gold);
+	}
+
+	.key.b {
+		background: #3b3a48;
+		color: color-mix(in srgb, var(--night-fg) 70%, transparent);
+	}
+</style>
