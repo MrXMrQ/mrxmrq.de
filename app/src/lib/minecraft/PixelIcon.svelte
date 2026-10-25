@@ -106,6 +106,6 @@
 	);
 </script>
 
-<svg viewBox="0 0 8 8" width={size} height={size} shape-rendering="crispEdges" aria-hidden="true">
+<svg viewBox="0 0 8 8" width={size} height={size} shape-rendering="crispEdges" aria-hidden="true" style:flex="none">
 	<path fill="currentColor" fill-rule="evenodd" {d} />
 </svg>

@@ -31,11 +31,13 @@
 			{#each GAMES as game, i (game.id)}
 				<a class="box game" data-tone={game.tone} href={gameHref(game.id)} style:--i={i % 4} use:reveal>
 					<GamePreview id={game.id} />
-					{#if game.planned}<span class="sticker soon">Bald</span>{/if}
 					<span class="body">
 						<span class="h3">{game.name}</span>
 						<span class="tagline">{game.tagline}</span>
-						<span class="go mono">{game.planned ? 'Vorschau' : 'Spielen'} <span class="arrow">→</span></span>
+						<span class="foot">
+							<span class="go mono">{game.planned ? 'Vorschau' : 'Spielen'} <span class="arrow">→</span></span>
+							{#if game.planned}<span class="sticker soon">Bald</span>{/if}
+						</span>
 					</span>
 				</a>
 			{/each}
@@ -97,9 +99,9 @@
 	.soon {
 		--tone: var(--white);
 		--tone-fg: var(--ink);
-		position: absolute;
-		top: -14px;
-		right: 14px;
+		padding: 4px 8px;
+		box-shadow: var(--bevel), var(--outline-thin);
+		margin: 2px;
 	}
 
 	.tagline {
@@ -107,9 +109,16 @@
 		opacity: 0.8;
 	}
 
-	.go {
+	.foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
 		margin-top: auto;
 		padding-top: 10px;
+	}
+
+	.go {
 		text-transform: uppercase;
 	}
 

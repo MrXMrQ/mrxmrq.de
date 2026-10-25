@@ -57,9 +57,10 @@
 		margin-block: 4px 12px;
 	}
 
+	/* the icon stays on the first line when the label wraps */
 	.label {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 8px;
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
@@ -68,6 +69,10 @@
 		/* long German words ("Dorfbewohnern") must not run out of narrow tiles */
 		overflow-wrap: anywhere;
 		hyphens: auto;
+	}
+
+	.label :global(svg) {
+		margin-top: 4px;
 	}
 
 	.value {

@@ -111,6 +111,8 @@
 	--header-h: 66px;
 	--fade-out: 12vh;
 	--gap: 20px;
+	/* page headers: the text ends where the floating blocks (HeroBlocks, min(44%, 520px)) begin */
+	--hero-text-max: calc(100vw - min(44vw, 520px) - max(var(--gutter), (100vw - var(--wrap)) / 2 + var(--gutter)) - 24px);
 
 	/* Type */
 	--font-body: 'Bricolage Grotesque Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -140,7 +142,7 @@
 /* the header wraps into two rows on phones and small tablets (Header.svelte) */
 @media (max-width: 720px) {
 	:root {
-		--header-h: 110px;
+		--header-h: 112px;
 	}
 }
 
@@ -154,7 +156,7 @@
 		--ink: #f1e8d6;
 		--ink-soft: #a89c8c;
 		--white: #1d1915;
-		--hard: #4d4036;
+		--hard: rgb(0 0 0 / 0.5);
 		--line: #6f6255;
 		--night: #090a17;
 		--night-fg: #f1e8d6;
@@ -171,7 +173,7 @@
 	--ink: #f1e8d6;
 	--ink-soft: #a89c8c;
 	--white: #1d1915;
-	--hard: #4d4036;
+	--hard: rgb(0 0 0 / 0.5);
 	--line: #6f6255;
 	--night: #090a17;
 	--night-fg: #f1e8d6;

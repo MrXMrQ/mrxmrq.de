@@ -22,7 +22,7 @@
 	const SOLVED = [1, 8, 15, 22];
 </script>
 
-<div class="preview {id}" class:large aria-hidden="true">
+<div class="preview" class:large aria-hidden="true">
 	{#if id === 'snake'}
 		<div class="board snake-board">
 			{#each SNAKE as [x, y], i (i)}

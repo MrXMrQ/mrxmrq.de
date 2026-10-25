@@ -58,6 +58,13 @@
 		animation: rise var(--slow) var(--ease) both;
 	}
 
+	/* the text never runs behind the blocks */
+	@media (min-width: 761px) {
+		.text {
+			max-width: min(820px, var(--hero-text-max));
+		}
+	}
+
 	.lead {
 		max-width: 56ch;
 		margin: 18px 0 0;

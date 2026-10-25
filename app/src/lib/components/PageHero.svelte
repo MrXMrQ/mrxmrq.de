@@ -64,6 +64,13 @@
 		max-width: 720px;
 	}
 
+	/* the text never runs behind the blocks */
+	@media (min-width: 761px) {
+		.text {
+			max-width: min(720px, var(--hero-text-max));
+		}
+	}
+
 	.eyebrow {
 		display: inline-block;
 		margin: 0 0 14px;

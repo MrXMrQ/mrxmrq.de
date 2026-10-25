@@ -190,26 +190,6 @@
 		view-transition-name: site-header;
 	}
 
-	/* a few faint stars come out in the bar at night */
-	header::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-		background:
-			linear-gradient(var(--star) 0 0) 6% 30% / 2px 2px,
-			linear-gradient(var(--star) 0 0) 19% 72% / 2px 2px,
-			linear-gradient(var(--star) 0 0) 33% 22% / 2px 2px,
-			linear-gradient(var(--star) 0 0) 47% 64% / 4px 4px,
-			linear-gradient(var(--star) 0 0) 58% 18% / 2px 2px,
-			linear-gradient(var(--star) 0 0) 71% 80% / 2px 2px,
-			linear-gradient(var(--star) 0 0) 84% 34% / 2px 2px,
-			linear-gradient(var(--star) 0 0) 95% 66% / 4px 4px;
-		background-repeat: no-repeat;
-		opacity: calc(var(--nightfall) * 0.45);
-		transition: --nightfall var(--dusk);
-	}
-
 	.progress {
 		display: none;
 	}
@@ -327,9 +307,10 @@
 	}
 
 	/* ----- dropdown ----- */
+	/* hangs just below the header's bottom line */
 	.menu {
 		position: absolute;
-		top: calc(100% + 10px);
+		top: calc(100% + 24px);
 		left: -4px;
 		z-index: 20;
 		display: none;
@@ -350,7 +331,7 @@
 	.menu::before {
 		content: '';
 		position: absolute;
-		inset: -14px 0 100%;
+		inset: -28px 0 100%;
 	}
 
 	.open .menu {
@@ -468,11 +449,12 @@
 		gap: 8px;
 	}
 
+	/* same height as the tab strip next to them */
 	.theme,
 	.account {
 		display: flex;
 		align-items: center;
-		height: 38px;
+		height: 40px;
 		flex: none;
 		border: 0;
 		padding: 0;
@@ -495,15 +477,35 @@
 		}
 	}
 
+	/* day sky; the night sky fades in on top, so both ends are exactly --sky and --night */
 	.orb {
 		position: relative;
 		display: block;
-		width: 38px;
-		height: 38px;
+		width: 40px;
+		height: 40px;
 		overflow: hidden;
-		/* day sky to night sky */
-		background: color-mix(in oklab, var(--night) calc(var(--nightfall) * 100%), var(--sky));
+		background: var(--sky);
 		transition: --nightfall var(--dusk);
+	}
+
+	.orb::before,
+	.orb::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	.orb::before {
+		background: var(--night);
+		opacity: var(--nightfall);
+	}
+
+	/* the same Minecraft bevel as the avatar, above the sky */
+	.orb::after {
+		z-index: 2;
+		box-shadow: var(--bevel);
+		/* softer at night, a bright edge on the dark sky looks like a lid */
+		opacity: calc(1 - var(--nightfall) * 0.6);
 	}
 
 	:global(.theme-switch) .orb {
@@ -512,8 +514,9 @@
 
 	.orb svg {
 		position: absolute;
-		top: 11px;
-		left: 11px;
+		z-index: 1;
+		top: 12px;
+		left: 12px;
 	}
 
 	.orb .sun {
@@ -536,8 +539,8 @@
 	.avatar {
 		display: grid;
 		place-items: center;
-		width: 38px;
-		height: 38px;
+		width: 40px;
+		height: 40px;
 		background: var(--tone);
 		color: var(--tone-fg);
 		box-shadow: var(--bevel);
@@ -549,9 +552,16 @@
 		line-height: 1;
 	}
 
+	/* on the Konto page the whole button is one tone block with one bevel */
 	.account[aria-current='page'] {
 		background: var(--tone);
 		color: var(--tone-fg);
+		box-shadow: var(--bevel), var(--outline-thin);
+	}
+
+	.account[aria-current='page'] .avatar {
+		background: none;
+		box-shadow: none;
 	}
 
 	@media (max-width: 960px) {

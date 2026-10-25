@@ -78,6 +78,7 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 | `--dusk` | duration and easing of the sunset/sunrise |
 | `--sky-wash`, `--sun`, `--sun-rim`, `--sun-glow`, `--moon`, `--moon-shade`, `--moon-glow`, `--star`, `--cloud` | the sky at the top of the pages |
 | `--wrap`, `--gutter`, `--space-block`, `--space-band`, `--gap` | layout |
+| `--hero-text-max` | widest the page header text may get without running behind the floating blocks |
 | `--font-display` | Monocraft (headings, numbers, labels) |
 | `--pix-2` … `--pix-12` | the only sizes for Monocraft text (N × 9px), see below |
 | `--font-body` | Bricolage Grotesque (text) |
@@ -89,6 +90,7 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 - The switch is the site's signature: `Sky.svelte` (in every page header) and the button follow `--nightfall`, which transitions, so the square sun sets on an arc while the moon rises and the stars come out (and back). The page itself cross-fades into the new colours with a view transition; during it (`html.theme-switch`) the sky and the button have their own `view-transition-name` and stay live instead of being faded as snapshots. Everything is CSS on the theme attribute, so the sky always matches the theme, also before hydration.
 - An inline script in `src/app.html` applies the stored theme before the first paint, so there is no flash.
 - In `layout.css` the dark tokens exist twice: inside `@media (prefers-color-scheme: dark)` for `:root:not([data-theme='light'])` and for `:root[data-theme='dark']`. Change both when adjusting dark colours.
+- In the dark theme `--hard` is a translucent black, so drop shadows darken whatever band they sit on instead of adding a brown block.
 - Rules for new styles: use `--line` (not `--ink`) for borders and outline shadows, `--hard` for offset shadows, `--on-tone` for text on `--tone` backgrounds, `--white` for card backgrounds. Then both themes work automatically.
 
 ### Tones
@@ -126,7 +128,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 - Scrolling on page changes: in-page links scroll smoothly (`scroll-behavior: smooth` on `html`), but during a navigation it is set to `auto`, otherwise SvelteKit's reset to the top would visibly race up the page after the fade. On back/forward the stats arrive only after the page rendered, so the layout keeps the document as tall as the restored position needs until the content has loaded (otherwise the browser clamps the position towards the top).
 - Hover lifts, `.reveal` and growing bars use `--ease`.
 - Minecraft pages: floating pixel blocks in the hero (`McHero`), numbers count up (`CountUp`), boxes fade in on scroll (`use:reveal`), new events flash in, online heads pop in, the fun fact slides in.
-- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the hero blocks (`HeroBlocks`: close −0.9/−0.45, middle 0.55/0.8, two faint far ones ~0.9), the sky (`Sky`: clouds 0.55, stars 0.7, sun and moon 0.75) and `BandDeco` (−0.5 … 0.7). Keep it minimal: few, simple blocks. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
+- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the hero blocks (`HeroBlocks`: close −0.9/−0.45, middle 0.55/0.8, two faint far ones ~0.9), the sky (`Sky`: clouds 0.55, stars 0.7, sun and moon 0.75) and `BandDeco` (−0.5 … 0.7). Keep it minimal: few, simple blocks. Layers visible on load start exactly in place (so the header looks the same on every screen height), all others when they are centred. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
 - Components appear and disappear with the scroll: band headings and `use:reveal` elements fade in while they scroll into view (staggered by `--i`) and fade out while they leave at the top; the fade out starts `--fade-out` (12vh) below the sticky header (`--header-h`) and is done before the element reaches it. Both directions travel 56px with the `translate` property, so hover transforms keep working. Scroll-driven (`animation-timeline: view()`) where supported; otherwise `reveal.ts` computes the same curve from the scroll position. Fully visible in between and exactly in place.
 - The header text fades while the header scrolls away; the progress bar under the site header fills with the scroll position.
 - No hover rotates or tilts anything; hovers lift (`translateY`).
