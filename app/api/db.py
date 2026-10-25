@@ -82,6 +82,81 @@ MIGRATIONS = [
     );
     CREATE INDEX streaks_board ON streaks(game, last_day, current);
     """,
+    # chess: games (casual, ranked, tournament), Elo ratings, tournaments; queries in chessdb.py.
+    # Games and tournaments outlive a deleted account (SET NULL): the opponent keeps the game,
+    # the deleted side shows as "Gelöschtes Konto".
+    """
+    CREATE TABLE chess_ratings (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        rating INTEGER NOT NULL,
+        peak INTEGER NOT NULL,
+        games INTEGER NOT NULL DEFAULT 0,
+        wins INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        draws INTEGER NOT NULL DEFAULT 0,
+        updated_ms INTEGER NOT NULL
+    );
+    CREATE INDEX chess_ratings_board ON chess_ratings(rating);
+    CREATE TABLE chess_tournaments (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        host_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        status TEXT NOT NULL DEFAULT 'lobby',
+        base_ms INTEGER NOT NULL,
+        inc_ms INTEGER NOT NULL,
+        rated INTEGER NOT NULL DEFAULT 0,
+        seeding TEXT NOT NULL,
+        bracket TEXT,
+        created_ms INTEGER NOT NULL,
+        started_ms INTEGER,
+        finished_ms INTEGER
+    );
+    CREATE INDEX chess_tournaments_open ON chess_tournaments(status);
+    CREATE TABLE chess_entrants (
+        id INTEGER PRIMARY KEY,
+        tournament_id TEXT NOT NULL REFERENCES chess_tournaments(id) ON DELETE CASCADE,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        rating INTEGER NOT NULL,
+        seed INTEGER,
+        place INTEGER,
+        joined_ms INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX chess_entrants_once ON chess_entrants(tournament_id, user_id);
+    CREATE INDEX chess_entrants_user ON chess_entrants(user_id);
+    CREATE TABLE chess_games (
+        id TEXT PRIMARY KEY,
+        mode TEXT NOT NULL,
+        rated INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        white_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        black_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        white_guest TEXT,
+        black_guest TEXT,
+        white_token TEXT,
+        black_token TEXT,
+        white_base_ms INTEGER,
+        black_base_ms INTEGER,
+        inc_ms INTEGER NOT NULL DEFAULT 0,
+        moves TEXT NOT NULL DEFAULT '',
+        white_ms INTEGER,
+        black_ms INTEGER,
+        result TEXT,
+        reason TEXT,
+        white_rating INTEGER,
+        black_rating INTEGER,
+        white_delta INTEGER,
+        black_delta INTEGER,
+        tournament_id TEXT REFERENCES chess_tournaments(id) ON DELETE CASCADE,
+        slot TEXT,
+        armageddon INTEGER NOT NULL DEFAULT 0,
+        created_ms INTEGER NOT NULL,
+        finished_ms INTEGER
+    );
+    CREATE INDEX chess_games_white ON chess_games(white_id, finished_ms);
+    CREATE INDEX chess_games_black ON chess_games(black_id, finished_ms);
+    CREATE INDEX chess_games_status ON chess_games(status, finished_ms);
+    CREATE INDEX chess_games_tournament ON chess_games(tournament_id);
+    """,
 ]
 
 

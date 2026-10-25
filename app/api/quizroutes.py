@@ -38,7 +38,6 @@ HOST_GRACE = 120  # seconds the host may be gone before the lobby closes
 IDLE = 30 * 60
 AFTER_END = 10 * 60
 TOKEN_HEADER = "x-quiz-token"
-NAME = re.compile(r"[A-Za-z0-9ÄÖÜäöüß_ .-]{2,16}")
 
 MINUTE = 60
 limits = {
@@ -284,9 +283,7 @@ async def join(lobby_id: str, body: Join, request: Request):
             raise ApiError(409, "Du bist hier der Host.")
         name, guest = session["name"], False
     else:
-        name, guest = re.sub(r"\s+", " ", body.name or "").strip(), True
-        if not NAME.fullmatch(name):
-            raise ApiError(400, "Der Name braucht 2 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -", field="name")
+        name, guest = rooms.guest_name(body.name), True
     taken = {lobby.host.name.casefold(), *(p.name.casefold() for p in lobby.game.players)}
     if name.casefold() in taken:
         raise ApiError(409, "Dieser Name ist in der Lobby schon vergeben.", field="name")

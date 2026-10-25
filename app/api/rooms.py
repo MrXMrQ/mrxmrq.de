@@ -1,5 +1,6 @@
 """Realtime building blocks shared by the multiplayer games (Pixel-Quiz, Schach): room codes,
-the WebSocket's origin check, sending and closing, and the receive loop with its limits.
+guest names, the WebSocket's origin check, sending and closing, and the receive loop with its
+limits.
 
 A room's state is only ever touched from the event loop, so handlers never race; each game
 keeps its own rooms and rules and calls `serve()` for every connection.
@@ -7,12 +8,14 @@ keeps its own rooms and rules and calls `serve()` for every connection.
 
 import asyncio
 import json
+import re
 import secrets
 import time
 from collections.abc import Awaitable, Callable, Container
 from urllib.parse import urlsplit
 
 from fastapi import WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketDisconnected
 
 from errors import ApiError
 
@@ -21,6 +24,7 @@ MESSAGES_PER_SECOND = 30
 HELLO_TIMEOUT = 10
 # no look-alikes (0/O, 1/I), so a code can be read out over voice chat
 _CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+GUEST_NAME = re.compile(r"[A-Za-z0-9ÄÖÜäöüß_ .-]{2,16}")
 
 
 def code(taken: Container[str], length: int = 6) -> str:
@@ -28,6 +32,14 @@ def code(taken: Container[str], length: int = 6) -> str:
         new = "".join(secrets.choice(_CODE) for _ in range(length))
         if new not in taken:
             return new
+
+
+def guest_name(raw: str | None) -> str:
+    """The display name of a guest (no account), or an ApiError for the form's name field."""
+    name = re.sub(r"\s+", " ", raw or "").strip()
+    if not GUEST_NAME.fullmatch(name):
+        raise ApiError(400, "Der Name braucht 2 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -", field="name")
+    return name
 
 
 def origin_ok(socket: WebSocket) -> bool:
@@ -64,7 +76,8 @@ async def hello(socket: WebSocket) -> dict:
 
 async def serve(socket: WebSocket, handle: Callable[[dict], Awaitable[None]]) -> None:
     """Receives JSON objects until the socket closes and hands each one to `handle`. Messages over
-    the size or rate limit are dropped; an ApiError goes back to this socket as an error."""
+    the size or rate limit are dropped; an ApiError goes back to this socket as an error. Ends
+    when the browser leaves or the server closed the socket (another window took the seat)."""
     window, count = 0.0, 0
     try:
         while True:
@@ -84,5 +97,5 @@ async def serve(socket: WebSocket, handle: Callable[[dict], Awaitable[None]]) ->
                 await send(socket, {"type": "error", "error": err.message})
             except ValueError:
                 await send(socket, {"type": "error", "error": "Ungültige Nachricht."})
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, WebSocketDisconnected):
         pass

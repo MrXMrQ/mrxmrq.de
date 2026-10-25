@@ -3,3 +3,5 @@ uvicorn==0.54.0
 argon2-cffi==25.1.0
 tzdata==2026.4
 websockets==17.2
+# chess rules (GPL-3.0-or-later; runs only on the server, never shipped to browsers)
+chess==1.11.2
