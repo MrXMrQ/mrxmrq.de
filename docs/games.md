@@ -1,6 +1,6 @@
 # Browser Games
 
-Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
+Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies) works differently and has [its own section](#pixel-quiz). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
 
 ```
 browser (static page) ──/api/games/…──▶ api (games.py) ──▶ SQLite: puzzles, runs, streaks
@@ -184,3 +184,75 @@ npm run check        # types
 ```
 
 The API tests move the clock (`daily.offset_ms`) to test day boundaries (including the change to winter time), streaks over several days and expiry.
+
+## Pixel-Quiz
+
+A quiz show for a group of friends at `/games/pixel-quiz/`, after the user's Jeopardy-X-Quizduell project. One person hosts and moderates, 2–6 others play; they talk in Discord, the site shows the board, the buzzer and (optionally) their camera pictures.
+
+```
+browser (host / players) ──HTTP /api/quiz/…──▶ api (quizroutes.py)  lobbies in memory, uploads in /data/quiz-media
+          │              ──WS  /api/quiz/ws/…─▶   game state, buzzer, WebRTC handshake
+          └──── WebRTC, video only, browser ↔ browser (STUN stun.cloudflare.com, no relay) ────┘
+```
+
+### Flow
+
+- **Lobbies** (`/games/pixel-quiz/`): the open ones with host, board, players and a lock for passwords. Hosting needs an account (`/games/pixel-quiz/host/`); joining works as a guest with a name (2–16 characters). One lobby per account; at most 20 at a time.
+- **Game** (`/games/pixel-quiz/play/?lobby=…`): the host starts. Players pick clockwise (joining order); the host clicks the question the current player names. It opens blurred for the players (its text isn't sent yet), the host reveals it, then releases the buzzer. The first buzz that reaches the server answers; the host judges: right +value, wrong −half the value, that player is locked out and the buzzer opens for the others. If everybody was wrong or the host closes the question, nobody scores. `mix` questions show their hint pictures one by one on the host's click.
+- **Rounds**: when a board is empty the host starts round 2 (values ×2) or the ranking.
+- **Lobby end**: 2 minutes after the host left, after 30 minutes without action, 10 minutes after the end, or on a restart of the api. Uploaded boards and images are deleted with the lobby.
+- **Seats**: creating or joining returns a seat token (local storage `quiz:seats`), sent as the first WebSocket message; with it a refresh keeps the place. Only its HMAC is kept.
+
+### Board format
+
+The format of the original project, plus optional rounds; imported as `.json`, or as `.zip` with the images:
+
+```json
+{
+  "board_name": "Mein Quiz",
+  "rounds": [
+    { "categories": [
+      { "name": "Weltall", "questions": [
+        { "type": "text",  "value": 100, "text": "Welcher Planet hat Ringe?", "answer": "Saturn" },
+        { "type": "image", "value": 200, "text": "Welcher Planet ist das?", "image_main": "mars.png", "answer": "Mars" },
+        { "type": "mix",   "value": 300, "text": "Welches Tier?", "image_main": "kombi.png", "hints": ["a.png", "b.png"], "answer": "Greif" }
+      ] }
+    ] },
+    { "categories": [ "… round 2 …" ] }
+  ]
+}
+```
+
+- 1–2 rounds (without `rounds`, `categories` is round 1), 2–6 categories, 3–5 questions each; text up to 300 characters, answer 200, names 40.
+- `value` is the round-1 value (100 · position if missing); round 2 doubles it.
+- Images are matched by file name (paths are ignored); PNG, JPEG, WebP or GIF by their first bytes, at most 2 MB each, 15 MB per board, 20 MB per upload; ZIP sizes are checked before unpacking. They get random names and are only served while the lobby exists; players learn an image URL when its question is revealed.
+- Presets: `app/api/quiz-presets/*.json` (2 rounds of 6 × 4, German); a new file there is a new preset.
+
+### Protocol
+
+WebSocket `/api/quiz/ws/<lobby>`; the first message is `{"token": "…"}`, then JSON messages:
+
+| From | Message | Meaning |
+|---|---|---|
+| host | `{"type":"action","action":"start"\|"pick"\|"reveal"\|"hint"\|"release"\|"judge"\|"close"\|"next-round"\|"end"\|"kick", …}` | `pick` with `cat`, `q`; `judge` with `correct`; `kick` with `player` |
+| player | `{"type":"buzz"}`, `{"type":"leave"}` | |
+| everyone | `{"type":"camera","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; WebRTC handshake relayed to one seat |
+| server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, reveal, release, buzz, judge, close, round, end, leave, gone), `signal`, `error`, `closed`, `kicked` | |
+
+The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
+
+### Cameras
+
+`src/lib/games/quiz/rtc.svelte.ts`: video only, 320 × 240 at 15 fps, every seat sends to every other (mesh, at most 7). Perfect negotiation per pair (the larger seat id is polite), so cameras can be switched on and off at any time. STUN from Cloudflare, no TURN: no ports on the router and the home IP stays hidden, but in rare networks (some mobile or company networks) a picture stays black; the game works anyway. A seat that drops gets a fresh connection when it is back.
+
+### Files
+
+| File | Content |
+|---|---|
+| `app/api/quizboard.py` | format, import (JSON/ZIP), images, presets |
+| `app/api/quizgame.py` | game state and rules, views per seat |
+| `app/api/quizroutes.py` | lobbies (HTTP), WebSocket, limits, janitor |
+| `app/api/test_quiz.py` | import, rules, lobbies and a full game over WebSockets |
+| `src/routes/games/pixel-quiz/` | lobby list, `host/`, `play/` |
+| `src/lib/games/quiz/` | `connection.svelte.ts` (WebSocket), `rtc.svelte.ts` (cameras), `sounds.ts` (Web Audio), `board.ts` (check and template), `Board`, `QuestionView`, `Contestants` |
+
