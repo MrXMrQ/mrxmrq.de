@@ -1,6 +1,6 @@
 # Browser Games
 
-Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies) works differently and has [its own section](#pixel-quiz). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
+Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies) and **Schach** (online chess) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
 
 ```
 browser (static page) ──/api/games/…──▶ api (games.py) ──▶ SQLite: puzzles, runs, streaks
@@ -230,7 +230,7 @@ The format of the original project, plus optional rounds; imported as `.json`, o
 
 ### Protocol
 
-WebSocket `/api/quiz/ws/<lobby>`; the first message is `{"token": "…"}`, then JSON messages:
+WebSocket `/api/quiz/ws/<lobby>` (receive loop, limits and room codes from `app/api/rooms.py`, shared with chess); the first message is `{"token": "…"}`, then JSON messages:
 
 | From | Message | Meaning |
 |---|---|---|
@@ -239,7 +239,7 @@ WebSocket `/api/quiz/ws/<lobby>`; the first message is `{"token": "…"}`, then 
 | everyone | `{"type":"camera","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; WebRTC handshake relayed to one seat |
 | server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, reveal, release, buzz, judge, close, round, end, leave, gone), `signal`, `error`, `closed`, `kicked` | |
 
-The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
+The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/` and `/api/chess/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
 
 ### Cameras
 
@@ -254,5 +254,129 @@ The WebSocket refuses other origins, ignores more than 30 messages per second an
 | `app/api/quizroutes.py` | lobbies (HTTP), WebSocket, limits, janitor |
 | `app/api/test_quiz.py` | import, rules, lobbies and a full game over WebSockets |
 | `src/routes/games/pixel-quiz/` | lobby list, `host/`, `play/` |
-| `src/lib/games/quiz/` | `connection.svelte.ts` (WebSocket), `rtc.svelte.ts` (cameras), `sounds.ts` (Web Audio), `board.ts` (check and template), `Board`, `QuestionView`, `Contestants` |
+| `src/lib/games/quiz/` | `connection.svelte.ts` (WebSocket, on `GameSocket`), `rtc.svelte.ts` (cameras), `sounds.ts` (Web Audio through `Beeper`), `seats.ts` (on `SeatStore`), `board.ts` (check and template), `Board`, `QuestionView`, `Contestants` |
 
+
+## Schach
+
+Online chess at `/games/chess/` in three modes: **ranked** (accounts, Elo), **private lobbies** with friends (guests welcome, never rated) and **tournaments** (accounts, 2–4 players, knockout).
+
+```
+browser ──HTTP /api/chess/…──────────▶ api (chessroutes.py)  lobbies, queue in memory; games, ratings, tournaments in SQLite
+   │     ──WS /api/chess/ws/game/<id>──▶   moves, clocks, draw offers, rematch    python-chess checks every move
+   │     ──WS /api/chess/ws/queue──────▶   ranked matchmaking
+   └──── ──WS /api/chess/ws/tournament/<id>▶ live bracket (actions over HTTP)
+```
+
+The server is the referee, as everywhere: the browser sends a move in UCI with the ply it was made on and never a position, a time or a result. The browser has no chess rules of its own: it gets the position (FEN), the moves (SAN and UCI) and the legal moves of the side to move, and only replays moves to browse a game (`board.ts`).
+
+### Rules
+
+[python-chess](https://python-chess.readthedocs.io) (GPL-3.0-or-later, runs only in the api container) checks moves and ends games: checkmate, stalemate, insufficient material, and threefold repetition and the fifty-move rule end the game at once (nobody has to claim them). On top of that, `chessgame.py`:
+
+| Situation | Rule |
+|---|---|
+| Clocks | Fischer increment. They start once both sides have moved; then the clock of the side to move runs on the server. |
+| First move | Each side has 60 s for its first move (tournaments: 120 s). Otherwise a casual or ranked game is **aborted** (no result, no rating change), a tournament game is **lost** ("Nicht angetreten"). Untimed casual games have no limit. |
+| Abort | Casual and ranked games, until both have moved; tournament games never. |
+| Time out | Loss, or a draw if the opponent can't mate with what is left (FIDE 6.9). |
+| Disconnect | After both have moved: disconnected for more than **60 s** while the opponent is connected → loss ("Partie verlassen"). If both are gone the clock decides; an untimed casual game with both gone for 24 h is aborted. |
+| Draw offer | Stands until answered or the opponent moves (which declines it). Turned down: a new offer only after one's own next move. Offers from both sides are an agreement. |
+| Duplicate or stale moves | Every move names the ply it was made on; a repeated or outdated one is refused ("Die Stellung hat sich inzwischen geändert"), as is a move for the other side. |
+
+All game state is touched only on the event loop (like the Pixel-Quiz), so two messages never change a game at the same time. A ticker (every 250 ms) applies the time rules and runs the matchmaking.
+
+### Rating
+
+Elo (`elo.py`), start 1200, never below 100. Each player's change uses their own K-factor (FIDE): 40 for the first 30 rated games, then 20, 10 from 2400. Changes are rounded half away from zero, so equal players move by the same amount.
+
+- Only finished **ranked** games are rated, and tournament games of a tournament created as "zählt für die Elo-Wertung". Casual games never; aborted games have no result at all.
+- `chessdb.finish()` ends a game with `UPDATE … WHERE status = 'active'` and applies both rating changes **in the same transaction**: a result is stored once, a second or simultaneous finish changes nothing (tested with eight threads).
+- If an account was deleted during a rated game, the game is still stored but unrated.
+
+### Matchmaking
+
+`chessqueue.py`, one queue over `/ws/queue` (accounts only), time control 10+5 for everyone (a single pool, the site is small).
+
+- Search range ±100 Elo, 50 wider every 10 s of waiting, at most ±1000. Two players are paired when their difference fits **both** ranges; the one who waited longest goes first and gets the closest rating.
+- A pair has **15 s to accept**. Whoever declines or lets it run out leaves the queue; the other one goes back to waiting with their original place.
+- One entry per account (a second window replaces the first). Closing the page leaves the queue at once; during an offer it counts as declining.
+- No search while the account has a running ranked or tournament game, or is entered in an open tournament (checked again when the game is created). Joining a tournament takes the account out of the queue.
+
+### Private lobbies
+
+An account opens a lobby (one per account), chooses the time control (1+0 … 30+0 or no clock) and its colour (white, black, random), and shares the link `/games/chess/play/?game=<code>` or the six-character code. The friend joins with their account or as a guest with a name and says "Bereit"; changing the settings resets that. The host starts. Afterwards both can agree on a **rematch** with swapped colours. Lobbies close after 30 minutes without action or 2 minutes after the host left; a guest gone for 2 minutes frees the seat.
+
+### Tournaments
+
+`chesstournament.py`, accounts only, one open tournament per account. The host chooses the name, the time control (3+2 to 15+10, always with clock), the seeding (by rating, ties by lot, or drawn) and whether it is rated.
+
+| Entrants | Bracket |
+|---|---|
+| 4 | semifinals 1 v 4 and 2 v 3, then final and the match for 3rd place |
+| 3 | seed 1 has a **bye** into the final (no game, no invented result), semifinal 2 v 3; its loser is 3rd |
+| 2 | final |
+
+- Colours of a match's first game are drawn. A **draw** is followed by one **Armageddon** game with swapped colours: White has the full time, Black 4/5 of it, and a draw sends Black through. So every match ends with a played, decisive result.
+- The bracket is stored as JSON in `chess_tournaments.bracket` after every result; finished places go to `chess_entrants.place`. A game that ended right before a restart is recorded when the api starts.
+- The tournament page shows the entrants (online when their page is open), the bracket with running games (entrants can watch them, read only) and the podium. A new game of one's own while the tournament page is open leads straight to the board.
+- Tournament results don't change the Elo rating unless the tournament is rated; places and medals show on the profile.
+
+### Restarts and persistence
+
+Running games are stored with every move and restored when the api starts: clocks continue from the last move (the downtime is not charged), the first-move window starts again, and everybody counts as disconnected from that moment (the 60 s reconnect window starts anew). Lobbies and the queue are in memory only; a restart closes them.
+
+### Protocol
+
+`/api/chess/ws/game/<id>`: the first message is `{"token": "…"}` (seat token of a private game) or `{}` (accounts are recognised by their session). Tournament entrants that don't play in the game watch it.
+
+| From | Message | Meaning |
+|---|---|---|
+| host (lobby) | `settings` (`time`, `color`), `start`, `kick`, `close` | |
+| guest (lobby) | `ready` (`ready`), `leave` | |
+| player | `move` (`uci`, `ply`), `resign`, `abort`, `draw-offer`, `draw-answer` (`accept`), `rematch` | |
+| server | `lobby`, `state` (each seat its own view; legal moves only for the side to move), `rematch` (`game`), `error`, `closed` (`finished: true` when the game is over and no longer live), `kicked` | |
+
+`/ws/queue` (session only): client `accept`, `decline`; server `queue` (rating, waited, range, players), `offer` (opponent, 15 s), `accepted`, `requeued` (reason), `matched` (game), `closed` (reason, `game` of a running one). `/ws/tournament/<id>`: server `tournament` (the whole view) on every change.
+
+HTTP under `/api/chess/`: `GET me` (overview, own profile, running games), `GET players/{name}`, `GET leaderboard`, `POST lobbies`, `GET lobbies/{id}`, `POST lobbies/{id}/join`, `GET games/{id}` (a finished game for its players, header `X-Chess-Token` for guests), `POST tournaments`, `GET tournaments/{id}`, `POST tournaments/{id}/join|leave|kick|cancel|start`. Limits (memory only): 20 new lobbies/tournaments per IP and hour, 40 joins per 15 minutes; the WebSocket limits of `rooms.py` (30 messages per second, 32 KB).
+
+### Profiles and leaderboard
+
+The ranking lists accounts with at least one rated game that appear on leaderboards; ties: more games first. A profile shows rating, best rating, rated games, wins/draws/losses, win rate, tournament medals and the latest games with their rating changes (a small curve of the rating after each). Others only see public profiles, and there only ranked and tournament games; opponents who don't appear on leaderboards are shown without name. Own finished games can be replayed (`/games/chess/play/?game=…`, the board steps through the moves).
+
+### Data
+
+Migration 3 in `db.py`, queries in `chessdb.py`:
+
+| Table | Content |
+|---|---|
+| `chess_games` | one row per started game: mode, rated, status (`active`, `finished`, `aborted`), white/black account or guest name, seat token hashes, starting times, increment, moves (UCI), clocks, result and reason, ratings before and changes, tournament and slot, Armageddon flag, times |
+| `chess_ratings` | per account: rating, peak, games, wins, losses, draws |
+| `chess_tournaments` | name, host, status (`lobby`, `running`, `finished`), time control, rated, seeding, bracket (JSON) |
+| `chess_entrants` | tournament, account, rating when joining, seed, place |
+
+Games and tournaments outlive a deleted account (`ON DELETE SET NULL`): the opponent keeps the game, the deleted side shows as "Gelöschtes Konto"; the rating is deleted with the account. Games with a guest are deleted 7 days after their end, aborted games after a day, tournaments that never started after a day. Everything is part of the data export (`schach`).
+
+### Files
+
+| File | Content |
+|---|---|
+| `app/api/rooms.py` | shared with the Pixel-Quiz: room codes, guest names, WebSocket origin check, receive loop with limits |
+| `app/api/chessrules.py` | python-chess wrapper: moves, outcomes, time-out rule, views |
+| `app/api/chessgame.py` | one game: seats, clocks, draw offers, aborts and forfeits |
+| `app/api/chessqueue.py`, `chesstournament.py`, `elo.py` | matchmaking, bracket, rating |
+| `app/api/chessdb.py`, `chessroutes.py` | storage; HTTP, WebSockets, ticker, restore |
+| `app/api/test_chess.py` | rules, Elo, clocks, queue, brackets, storing once, and the API over WebSockets |
+| `src/lib/games/chess/` | `board.ts` (FEN, replay, German notation, texts), `pieces.ts` + `Piece` (pixel pieces drawn from masks), `Board` (click, drag, keyboard, promotion), `PlayerBar`, `MoveList`, `ChessProfile`, `BracketView`, `Podium`, `connection.svelte.ts`, `queue.svelte.ts`, `sounds.ts` |
+| `src/lib/games/socket.svelte.ts`, `seats.ts`, `beep.ts` | shared with the Pixel-Quiz: reconnecting WebSocket, seat tokens, Web Audio |
+| `src/routes/games/chess/` | hub (`+page`), `play/`, `tournament/`, `player/` |
+
+The notation is German (K, D, T, L, S). The board snaps to whole sprite pixels (squares in steps of 16 px) where there is room, so the pixel pieces stay sharp.
+
+### Limits
+
+- No cheat detection: nothing compares moves with an engine. The safeguards are the server-side rules above (legal moves only, server clocks and results, one move per ply, no rating through the API).
+- No lag compensation: the server's clock counts from its own receive time.
+- One ranked time control (10+5) and one rating for all time controls.
+- No spectators outside tournaments, no chat (voice happens in Discord, as for the quiz).

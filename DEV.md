@@ -25,7 +25,7 @@ npm run stats:dev
 The Konto page and the games need the API (Python) next to the dev server:
 
 ```bash
-npm run api:setup   # once
+npm run api:setup   # once, and again after new requirements (chess: python-chess)
 npm run api:dev     # http://127.0.0.1:3000, proxied by Vite under /api
 npm run api:test    # its tests (accounts and games)
 npm run test:games  # browser logic of the games (node --test)
