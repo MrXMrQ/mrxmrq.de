@@ -1,4 +1,4 @@
-"""Accounts API of mrxmrq.de: username + password, no e-mail.
+"""Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py.
 
 Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
 shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
@@ -8,9 +8,11 @@ Environment:
     ACCOUNTS_PEPPER   secret mixed into every hash, at least 64 hex characters (required)
     ACCOUNTS_DB       path of the SQLite file (default /data/accounts.db)
     COOKIE_SECURE=0   plain `session` cookie without Secure, for local development over http
+    GAMES_PREPARE=0   don't generate puzzles in the background (tests)
 """
 
 import logging
+import os
 import re
 import sqlite3
 from contextlib import asynccontextmanager
@@ -22,6 +24,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 
 import db
+import games
 import security
 from limits import Limiter
 from web import COOKIE, ApiError, client_ip, current_session, end_session, require_session, start_session, too_many
@@ -49,6 +52,9 @@ limits = {
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.purge_sessions()
+    games.housekeeping(force=True)
+    if os.environ.get("GAMES_PREPARE", "1") != "0":
+        games.start_preparing()
     log.info("accounts api ready, %d accounts", db.count_users())
     yield
     db.close()
@@ -56,6 +62,7 @@ async def lifespan(_app: FastAPI):
 
 # no interactive docs in production: nothing here is meant to be explored
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(games.router)
 
 
 # ---------- errors ----------
@@ -283,6 +290,7 @@ def export(request: Request):
             "aufBestenlisten": bool(user["leaderboards"]),
         },
         "sitzungen": [{"angemeldetAm": s["created_at"], "gueltigBis": s["expires_at"]} for s in db.user_sessions(user["id"])],
+        "spiele": games.export(user["id"]),
         "hinweis": "Passwort und Wiederherstellungscode sind nur als nicht umkehrbarer Hash gespeichert.",
     }
     headers = {"Content-Disposition": f'attachment; filename="mrxmrq-konto-{user["name"]}.json"'}
