@@ -11,8 +11,20 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
 | `/minecraft/[slug]/` | `src/routes/minecraft/[slug]/` | project overview |
 | `/minecraft/[slug]/spieler/` | `src/routes/minecraft/[slug]/spieler/` | player page (`?name=` / `?uuid=`) |
+| `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | placeholders (noindex), content follows |
 
 Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions), `src/routes/Header.svelte` (navigation), `src/routes/layout.css` (design system).
+
+### Footer
+
+`src/lib/components/SiteFooter.svelte` is the compact footer of every page: brand, pages, Minecraft projects (running first, at most five in two columns, then "Alle Projekte"), legal links (Impressum, Datenschutz) and the disclaimer in one line. A page can add a slim context strip with jump links and players:
+
+```ts
+import { useFooter } from '$lib/footer.svelte';
+useFooter(() => ({ links: [{ href: '#events', label: 'Letzte Events' }], slug, players, updatedAt }));
+```
+
+The context is set in an effect, so only in the browser (prerendered pages never share it), and cleared when the page is left. Players appear as a row of heads (at most ten, sorted by play time, then "+N") with a search field whose results drop down.
 
 `[slug]` routes are prerendered once per project through `entries()` in their `+page.ts`, which reads the registry. Unknown slugs return 404.
 
@@ -26,23 +38,30 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions), `
 
 Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm paper background, pixel look with notched outlines instead of rounded corners, Minecraft colours as accents. Inspired by craftattack.one.
 
+The Minecraft pages are built from **bands**: full-width sections, each in one colour, separated by pixel teeth. Inside them sit **boxes** (pixel cards with a stepped drop shadow), often filled with a tone. Order used on a project page: hero in the project tone → night (key figures) → gold (fun fact) → grass (online) → ender (events) → paper (leaderboards) → ender footer with a grass edge.
+
 ### Tokens
 
 | Token | Value / use |
 |---|---|
 | `--paper`, `--paper-2`, `--shade` | background, secondary background, warm shadow |
 | `--ink`, `--ink-soft`, `--white` | text, secondary text, card background |
-| `--grass` `--diamond` `--gold` `--redstone` `--lava` `--sky` `--amethyst` `--pink` `--dirt` `--ender` | accent colours ("tones") |
+| `--grass` `--emerald` `--diamond` `--gold` `--redstone` `--lava` `--sky` `--amethyst` `--pink` `--lapis` `--dirt` `--ender` | accent colours ("tones"); the light ones share a similar OKLCH lightness and keep ≥ 6.4:1 contrast with `--on-tone`; `lapis`, `dirt`, `ender` are dark and carry light text |
 | `--line` | outlines, borders, separator lines |
 | `--hard` | hard offset shadows (buttons, hovered cards) |
+| `--night`, `--night-fg` | the dark band (`data-band="night"`) and its text |
+| `--drop` | stepped pixel drop shadow of boxes and buttons |
+| `--bevel` | Minecraft-style bevel (light top edge, dark bottom edge) of tone boxes, tone buttons and stickers |
+| `--teeth` | height of the pixel teeth between bands |
 | `--on-tone` | text on tone-coloured backgrounds (always dark) |
 | `--dots` | hero dot grid |
 | `--px` | pixel unit of outlines (3px) |
 | `--outline`, `--outline-thin` | notched pixel border (box-shadow) |
 | `--shadow`, `--shadow-lift` | resting card shadow, hover shadow |
 | `--ease`, `--fast`, `--slow` | motion |
-| `--wrap`, `--gutter`, `--space-block`, `--gap` | layout |
+| `--wrap`, `--gutter`, `--space-block`, `--space-band`, `--gap` | layout |
 | `--font-display` | Monocraft (headings, numbers, labels) |
+| `--pix-2` … `--pix-12` | the only sizes for Monocraft text (N × 9px), see below |
 | `--font-body` | Bricolage Grotesque (text) |
 
 ### Dark Mode
@@ -55,7 +74,9 @@ Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm 
 
 ### Tones
 
-`data-tone="<name>"` sets `--tone` (the colour) and `--tone-soft` (a light tint) for an element and its children. Components use these instead of fixed colours, e.g. tile strips, board headers, bars and swatches.
+`data-tone="<name>"` sets `--tone` (the colour), `--tone-soft` (a light tint) and `--tone-fg` (text on the tone: dark, light for `ender` and `dirt`) for an element and its children. Components use these instead of fixed colours, e.g. boards, tiles, bars and swatches.
+
+In the dark theme, bands become deep, still saturated tints of their tone (`oklch(from var(--tone) 0.3 …)`, `color-mix` as fallback; gold and lava are shifted to amber, dark yellow looks olive); text turns light; tone-filled boxes keep their bright colour. Bands shade slightly towards the bottom, the night band is a night sky; big headings in bands get a hard pixel shadow in a darker shade of the band.
 
 ### Utility Classes
 
@@ -64,6 +85,11 @@ Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm 
 | `.wrap` | centred content column with side gutter |
 | `.section` | vertical spacing between sections |
 | `.section-title` | heading row (`h2` + optional `small`) |
+| `.band` (+ `data-tone` / `data-band="night"`, `.teeth`, `.tight`) | full-width coloured section; `.teeth` bites into the band above |
+| `.band-head`, `.h-band`, `.h-hero`, `.eyebrow` | band heading row, uppercase display headings, small uppercase label |
+| `.box` (+ `data-tone`, `.flat`, `.lift`) | pixel box with drop shadow; filled with the tone if it has one |
+| `.sticker` | label in a tone box |
+| `.soft` | secondary text inside bands (follows the band colour) |
 | `.card` | white pixel card; `a.card` lifts on hover |
 | `.chip` (+ `.dot`, `.dot.pulse`) | small label / status pill |
 | `.btn` (+ `data-tone`) | button or link button |
@@ -72,15 +98,28 @@ Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm 
 | `.swatch` | small coloured pixel square in `--tone` |
 | `.skeleton` | loading placeholder with shimmer |
 | `.reveal` | fade-in; stagger with `style:--i={index}` |
+| `use:reveal` (`$lib/minecraft/reveal.ts`) | fade-in when scrolled into view (`.rv`/`.rv.in`); stagger with `--i` |
 | `.mono`, `.num`, `.muted`, `.visually-hidden` | typography helpers |
 
 ### Motion
 
 - Page changes and theme switches cross-fade via the View Transitions API (`onNavigate` in `+layout.svelte`, `toggleTheme` in `Header.svelte`); the header keeps its place (`view-transition-name`).
 - Hover lifts, `.reveal` and growing bars use `--ease`.
+- Minecraft pages: floating pixel blocks in the hero (`McHero`), numbers count up (`CountUp`), boxes fade in on scroll (`use:reveal`), new events flash in, online heads pop in, the fun fact slides in.
+- Parallax (`use:parallax={depth}`, `$lib/minecraft/parallax.ts`): decoration moves by `depth` × the distance scrolled (negative: faster than the page, close; positive: slower, far). Used for the four hero blocks (`McHero`, −0.9 … 0.8) and `BandDeco` (−0.5 … 0.7). Keep it minimal: few, simple blocks. Positions are cached, frames only write whole-pixel transforms. Never put text in a parallax layer.
+- Components appear and disappear with the scroll: band headings and `use:reveal` elements fade in while they scroll into view (staggered by `--i`) and fade out while they leave at the top; the fade out starts `--fade-out` (12vh) below the sticky header (`--header-h`) and is done before the element reaches it. Both directions travel 56px with the `translate` property, so hover transforms keep working. Scroll-driven (`animation-timeline: view()`) where supported; otherwise `reveal.ts` computes the same curve from the scroll position. Fully visible in between and exactly in place.
+- The header text fades while the header scrolls away; the progress bar under the site header fills with the scroll position.
+- No hover rotates or tilts anything; hovers lift (`translateY`).
 - `prefers-reduced-motion: reduce` disables all animations and transitions.
 
 ### Fonts
+
+**Monocraft must stay sharp.** It has 9 font pixels per em, so it is only crisp when every font pixel covers whole screen pixels:
+
+- sizes only from `--pix-N` (18, 27, 36, 45, 54, 72, 90, 108px); never `rem` or `clamp()`, step sizes with media queries instead
+- the line height must be an even number of pixels (`line-height: 1` is fine except at 27px and 45px: use 28px and 46px)
+- no `em` letter-spacing, no rotation, no lasting fractional transforms (parallax only moves decoration), no synthetic bold (`font-synthesis: none` on `body`)
+- labels that need to be smaller than 18px use the body font (bold, uppercase) instead
 
 - Monocraft: `static/fonts/Monocraft.ttf` (OFL), loaded with `@font-face` and preloaded in `src/app.html`.
 - Bricolage Grotesque: `@fontsource-variable/bricolage-grotesque` (dev dependency, bundled at build time).
@@ -95,22 +134,31 @@ Defined in [`src/routes/layout.css`](../app/src/routes/layout.css). Style: warm 
 | `live.svelte.ts` | `Live` class: reactive data + periodic refresh (`$effect(() => live.start())`) |
 | `format.ts` | German number/date formatting, ticks → duration, cm → m/km, bytes, item ids → readable names |
 | `labels.ts` | German labels for stat categories and `minecraft:custom` stats |
+| `facts.ts` | fun fact recipes and `FactDeck` (draws and computes one fact at a time), see [minecraft.md](minecraft.md#fun-facts) |
+| `reveal.ts` | scroll reveal action |
+| `parallax.ts` | scroll parallax action for decoration |
 
 ### Components
 
 | Component | Use |
 |---|---|
+| `McHero` | coloured page header with floating pixel blocks (eyebrow, title, lead, extra content) |
+| `BandDeco` | faint pixel squares behind a band that drift at different depths (`seed`, `count`); `stars` adds a few twinkling pixels (night bands) |
 | `PlayerHead` | cached player head, falls back to a Steve placeholder |
-| `StatTile` | key figure with tone strip, label, value and hint; long values shrink |
-| `StatusChip` | Live / Server offline / Archiviert + update time |
-| `BoardCard` | top-10 leaderboard of one metric with medal ranks |
+| `StatTile` | key figure in a tone box with icon, label, counting number (or text) and hint |
+| `CountUp` | number that counts up to its value |
+| `PixelIcon` | 8×8 pixel icons; `METRIC_ICONS` maps metric ids to icons |
+| `BoardCard` | top-10 leaderboard of one metric in its tone, with ranks |
+| `FunFact` | "Wusstest du?" box with "Noch einer" |
+| `EventFeed` | event list (deaths, advancements, first joins) with "Mehr anzeigen" |
+| `FavList` | one favourite list ("Meist abgebaut", …) |
+| `HourChart` | minutes played per hour of the day |
 | `StatList` | stat list with XP-bar style bars; filter from 25 rows, paginated |
 | `DownloadButton` | world download with size; disabled "Welt wird vorbereitet …" state |
-| `Skeleton` | grid of loading placeholders |
-| `src/lib/components/PageHero` | page title block (eyebrow, title, lead, extra content) |
+| `src/lib/components/PageHero` | page title block of the other pages (eyebrow, title, lead, extra content) |
 
 ### Labels and Formatting
 
 - Custom stats are grouped on the player page by unit (actions, distances, times, damage) because their values are not comparable.
-- Unknown stat ids (e.g. from mods) are shown with a readable name derived from the id (`create:andesite_alloy` → `Andesite Alloy`).
+- Blocks, items and mobs get their German name from the player file (`names`, written by the exporter from `minecraft-de.json`). Unknown ids (e.g. from mods) are shown with a readable name derived from the id (`create:andesite_alloy` → `Andesite Alloy`).
 - To translate another stat, add it to `CUSTOM_LABELS` in `labels.ts`.

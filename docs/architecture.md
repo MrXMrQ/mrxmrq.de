@@ -52,7 +52,7 @@ Consequence: pages exist per project at build time (from `projects.json`), but t
 
 ### stats-exporter
 
-- [`app/stats-exporter/exporter.mjs`](../app/stats-exporter/exporter.mjs) (main loop), [`metrics.mjs`](../app/stats-exporter/metrics.mjs) (metric definitions and stat paths), [`slp.mjs`](../app/stats-exporter/slp.mjs) (Server List Ping), [`downloads.mjs`](../app/stats-exporter/downloads.mjs) (world zips)
+- [`app/stats-exporter/exporter.mjs`](../app/stats-exporter/exporter.mjs) (main loop), [`metrics.mjs`](../app/stats-exporter/metrics.mjs) (metric definitions and stat paths), [`extras.mjs`](../app/stats-exporter/extras.mjs) (extra stats, favourites), [`logs.mjs`](../app/stats-exporter/logs.mjs) (server logs: deaths, joins, play times), [`events.mjs`](../app/stats-exporter/events.mjs) (event feed), [`names.mjs`](../app/stats-exporter/names.mjs) + `minecraft-de.json` (German names, death messages), [`slp.mjs`](../app/stats-exporter/slp.mjs) (Server List Ping), [`downloads.mjs`](../app/stats-exporter/downloads.mjs) (world zips)
 - Node standard library only, no npm dependencies; the `zip` binary for downloads
 - runs as user `node` (uid 1000, can read the world files)
 - `read_only: true`, `cap_drop: ALL`, `no-new-privileges`
@@ -66,8 +66,8 @@ Every `STATS_INTERVAL_MINUTES` (and once at start):
 
 1. Read `projects.json`; skip projects with `"active": false`.
 2. For each project:
-   - **running**: read stats + advancements of every player, compute metrics, ping the server, write `summary.json` and one file per player
-   - **archived**: keep the existing `summary.json`; only if none exists, export once without ping
+   - **running**: read stats + advancements of every player and the server logs, compute metrics, extras, favourites and events, ping the server, write `summary.json`, `events.json` and one file per player
+   - **archived**: keep the existing `summary.json`; only if none exists (or it was written by an older data version), export once without ping, keeping the old date
    - errors are logged per project and never stop the others
 3. Write `projects.json` (index with status and download info).
 4. Clean up: delete data folders of projects no longer listed (only folders containing a `summary.json`), delete heads no project uses.
@@ -81,8 +81,9 @@ What the exporter reads from a world:
 - `server.properties` → `level-name`
 - `<level>/players/stats/*.json` and `<level>/players/advancements/*.json` (26.x), or `<level>/stats/` and `<level>/advancements/` (older)
 - `usercache.json`, `whitelist.json`, `ops.json` → player names
+- `logs/latest.log`, `logs/*.log.gz` → only joins, leaves, server stops, vanilla death messages and "UUID of player" lines of the server thread (see [minecraft.md](minecraft.md#events-and-server-logs))
 
-It never reads `playerdata`/`players/data` (inventories, positions).
+It never reads `playerdata`/`players/data` (inventories, positions). Chat, commands and IP addresses in the logs are skipped line by line and never reach the output.
 
 ## Data Format
 
@@ -93,7 +94,8 @@ Everything lives in the `stats-data` volume and is served under `/data/`.
 ├── projects.json                 index for the project list
 ├── heads/<uuid>.png              cached player heads (64 px)
 └── <slug>/
-    ├── summary.json              project overview and leaderboard data
+    ├── summary.json              project overview, leaderboard and fun fact data
+    ├── events.json               event feed (newest 300)
     ├── players/<uuid>.json       full stats of one player
     └── <slug>-welt.zip           world download (if enabled)
 ```
@@ -119,16 +121,25 @@ Everything lives in the `stats-data` volume and is served under `/data/`.
 
 ```jsonc
 {
+	"version": 2,                                         // data version, see "Exporter Run Cycle"
 	"slug": "ca1",
 	"name": "Craft Attack 1",
 	"updatedAt": "…",
 	"server": { "reachable": true, "online": [{ "name": "MrXMrQ", "uuid": "…" }], "count": 1, "max": 10 },
 	"totals": { "players": 12, "playtime": 427.6, "deaths": 169, … },  // sum over all players
-	"metrics": [{ "id": "playtime", "label": "Spielzeit", "unit": "h", "decimals": 1, "tone": "gold",
+	"metrics": [{ "id": "playtime", "label": "Spielzeit", "unit": "h", "decimals": 1, "tone": "sky",
 	              "board": { "title": "Dauerzocker", "subtitle": "Meiste Spielzeit" } }, …],
+	"extras": [{ "id": "placed", "label": "Blöcke gesetzt", "kind": "count", "tone": "gold" }, …],
 	"boards": ["playtime", "diamonds", …],
 	"highlights": ["playtime", "deaths"],
-	"players": [{ "uuid": "…", "name": "MrXMrQ", "lastSeen": "…", "values": { "playtime": 106.7, … } }]
+	"players": [{
+		"uuid": "…", "name": "MrXMrQ",
+		"firstSeen": "…", "lastSeen": "…", "lastJoin": "…",   // first join, stats file written, last join (logs)
+		"values": { "playtime": 106.7, … },                    // metrics
+		"extra": { "placed": 16916, "flown": 22879788, … },    // raw: counts, cm, ticks, tenths of a point
+		"fav": { "mined": { "key": "minecraft:netherrack", "name": "Netherrack", "count": 7451 }, … },
+		"play": { "hours": [0, …, 206, 46], "sessions": 64, "longest": 137 }  // minutes per hour, from logs
+	}]
 }
 ```
 
@@ -139,7 +150,27 @@ The player entry from `summary.json` plus:
 ```jsonc
 {
 	"stats": { "minecraft:custom": { "minecraft:jump": 388, … }, "minecraft:mined": { … }, … },  // raw, as in the world
-	"advancements": [{ "id": "minecraft:story/mine_stone", "done": true, "date": "2026-10-11 16:07:17 +0200" }]
+	"names": { "minecraft:mined": { "minecraft:stone": "Stein", … }, … },                       // German names per category
+	"advancements": [{ "id": "minecraft:story/mine_stone", "done": true, "date": "2026-10-11T14:07:17.000Z",
+	                   "title": "Steinzeit", "description": "…", "frame": "task" }],
+	"favourites": { "mined": [{ "key": "…", "name": "…", "count": 7451 }, …], "placed": […], "killed": […],
+	                "animals": […], "crafted": […], "killedBy": […] },                        // top 10 each
+	"events": [ … ]                                                                               // newest 30 of this player
+}
+```
+
+### `<slug>/events.json`
+
+```jsonc
+{
+	"updatedAt": "…",
+	"events": [   // newest first
+		{ "type": "death", "at": "…", "uuid": "…", "name": "DunkleMelone",
+		  "killer": { "uuid": "…", "name": "MrXMrQ" } /* or null */, "message": "DunkleMelone wurde von MrXMrQ aufgespießt" },
+		{ "type": "advancement", "at": "…", "uuid": "…", "name": "Kiyruma", "id": "minecraft:story/obtain_armor",
+		  "title": "Mach dich fein", "frame": "task", "first": true },
+		{ "type": "join", "at": "…", "uuid": "…", "name": "ColleX" }
+	]
 }
 ```
 
@@ -159,7 +190,7 @@ The player entry from `summary.json` plus:
 - Public, read-only site: no accounts, cookies, forms or server-side code.
 - Both containers are read-only, run without Linux capabilities and with `no-new-privileges`.
 - Worlds are mounted read-only into the exporter only.
-- Published data: player names, UUIDs, stats, advancements, last activity. Not published: positions, inventories, IPs.
+- Published data: player names, UUIDs, stats, advancements, last activity, deaths and join/leave times (as sessions and play time per hour). Not published: positions, inventories, chat, commands, IPs.
 - World zips exclude player data.
 - Visitors never contact third parties: fonts are self-hosted, heads are cached by the exporter.
 - Minecraft servers are reached only over their internal Docker networks; no RCON password is used.

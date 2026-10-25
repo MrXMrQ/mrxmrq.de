@@ -6,7 +6,7 @@
 
 	const links = [
 		{ href: resolve('/'), label: 'Portfolio', match: (p: string) => p === '/' },
-		{ href: resolve('/games/'), label: 'Game Download', match: (p: string) => p.startsWith('/games') },
+		{ href: resolve('/games/'), label: 'Game Download', short: 'Games', match: (p: string) => p.startsWith('/games') },
 		{ href: resolve('/minecraft/'), label: 'Minecraft', match: (p: string) => p.startsWith('/minecraft') }
 	];
 
@@ -49,7 +49,11 @@
 				{#each links as link (link.href)}
 					<li>
 						<a href={link.href} aria-current={link.match(page.url.pathname) ? 'page' : undefined}>
-							{link.label}
+							{#if link.short}
+								<span class="full">{link.label}</span><span class="short" aria-hidden="true">{link.short}</span>
+							{:else}
+								{link.label}
+							{/if}
 						</a>
 					</li>
 				{/each}
@@ -73,6 +77,8 @@
 			</svg>
 		</button>
 	</div>
+	<!-- reading progress, driven by the scroll position (where supported) -->
+	<span class="progress" aria-hidden="true"></span>
 </header>
 
 <style>
@@ -85,6 +91,29 @@
 		-webkit-backdrop-filter: blur(10px) saturate(1.2);
 		box-shadow: 0 2px 0 0 var(--line);
 		view-transition-name: site-header;
+	}
+
+	.progress {
+		display: none;
+	}
+
+	@supports (animation-timeline: scroll()) {
+		.progress {
+			position: absolute;
+			inset: auto 0 -4px;
+			display: block;
+			height: 4px;
+			background: linear-gradient(90deg, var(--grass), var(--emerald), var(--diamond), var(--amethyst), var(--pink));
+			transform-origin: left;
+			animation: progress linear both;
+			animation-timeline: scroll(root);
+		}
+
+		@keyframes progress {
+			from {
+				transform: scaleX(0);
+			}
+		}
 	}
 
 	.bar {
@@ -102,7 +131,8 @@
 		align-items: center;
 		gap: 10px;
 		font-family: var(--font-display);
-		font-size: 1.2rem;
+		font-size: var(--pix-3);
+		line-height: 28px;
 		text-decoration: none;
 	}
 
@@ -112,7 +142,7 @@
 	}
 
 	.brand:hover img {
-		transform: rotate(-8deg) scale(1.08);
+		transform: translateY(-2px);
 	}
 
 	nav {
@@ -137,7 +167,8 @@
 		display: block;
 		padding: 6px 12px;
 		font-family: var(--font-display);
-		font-size: 0.8rem;
+		font-size: var(--pix-2);
+		line-height: 1;
 		text-decoration: none;
 		white-space: nowrap;
 		transition:
@@ -152,6 +183,10 @@
 	nav a[aria-current='page'] {
 		background: var(--ink);
 		color: var(--paper);
+	}
+
+	.short {
+		display: none;
 	}
 
 	.theme {
@@ -174,7 +209,7 @@
 
 	.theme:hover {
 		background: var(--white);
-		transform: rotate(-12deg);
+		transform: translateY(-2px);
 	}
 
 	/* Phone: logo + theme toggle in the first row, navigation below */
@@ -196,6 +231,20 @@
 
 		nav ul {
 			justify-content: center;
+		}
+
+		/* the full labels do not fit next to each other on phones */
+		.full {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
+		}
+
+		.short {
+			display: inline;
 		}
 	}
 </style>

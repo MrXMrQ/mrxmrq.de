@@ -9,6 +9,7 @@
 //   STATS_HEAD_REFRESH_HOURS   re-download player heads after        (default 24)
 //   STATS_WORLD_DOWNLOADS      0 = never build world zips            (default 1)
 //   STATS_WORLD_DOWNLOAD_HOURS rebuild zips of running projects after (default 24)
+//   STATS_LOG_TIMEZONE         time zone of the servers' log timestamps (default Europe/Berlin)
 //   ONCE=1                     run once and exit
 //   PING_VIA_HOST=1            ping localhost:<server.hostPort> instead of the container (local dev)
 
@@ -16,7 +17,11 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDownload, downloadInfo, removeDownload } from './downloads.mjs';
+import { involves, markFirsts, mcDateToIso, mergeEvents } from './events.mjs';
+import { extraValues, favourites, publicExtras, statNames } from './extras.mjs';
+import { readLogs } from './logs.mjs';
 import { computeMetric, publicMetric, resolveBoards, resolveMetrics } from './metrics.mjs';
+import { advancementInfo } from './names.mjs';
 import { ping } from './slp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +35,12 @@ const HEAD_URL = (uuid) => `https://mc-heads.net/avatar/${uuid}/64`;
 const HEAD_MAX_AGE_MS = (Number(process.env.STATS_HEAD_REFRESH_HOURS) || 24) * 60 * 60 * 1000;
 const WORLD_DOWNLOADS = process.env.STATS_WORLD_DOWNLOADS !== '0';
 const DOWNLOAD_MAX_AGE_MS = (Number(process.env.STATS_WORLD_DOWNLOAD_HOURS) || 24) * 60 * 60 * 1000;
+const LOG_TZ = process.env.STATS_LOG_TIMEZONE || 'Europe/Berlin';
+
+// Bumped when the exported data gains fields; archived projects are exported once more then.
+const DATA_VERSION = 2;
+// Events per player kept in the player file
+const PLAYER_EVENTS = 30;
 
 const UUID_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
 
@@ -95,15 +106,32 @@ async function playerNames(serverDir) {
 	return names;
 }
 
-/** Completed advancements (recipe unlocks excluded) with the date they were finished. */
+/**
+ * Advancements (recipe unlocks excluded) with the date they were finished and, for vanilla
+ * ones, their German title. `firstSeen` is the earliest criterion of all entries including
+ * recipes: the crafting table recipe is unlocked right on the first join.
+ */
 function parseAdvancements(raw) {
 	const list = [];
+	let firstSeen = null;
 	for (const [id, entry] of Object.entries(raw ?? {})) {
-		if (id === 'DataVersion' || id.includes(':recipes/') || typeof entry !== 'object') continue;
-		const dates = Object.values(entry.criteria ?? {}).sort();
-		list.push({ id, done: entry.done === true, date: entry.done ? (dates.at(-1) ?? null) : null });
+		if (id === 'DataVersion' || typeof entry !== 'object') continue;
+		const dates = Object.values(entry.criteria ?? {})
+			.map(mcDateToIso)
+			.filter(Boolean)
+			.sort();
+		if (dates[0] && (!firstSeen || dates[0] < firstSeen)) firstSeen = dates[0];
+		if (id.includes(':recipes/')) continue;
+		const info = advancementInfo(id);
+		list.push({
+			id,
+			done: entry.done === true,
+			date: entry.done ? (dates.at(-1) ?? null) : null,
+			...(info ? { title: info.title, description: info.description, frame: info.frame } : {})
+		});
 	}
-	return list.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+	list.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+	return { list, firstSeen };
 }
 
 function serverStatus({ server }) {
@@ -136,7 +164,12 @@ async function cacheHeads(uuids) {
 	if (fetched) log(`cached ${fetched} heads`);
 }
 
-async function exportProject(project, { ping = true } = {}) {
+/**
+ * @param {object} project
+ * @param {{ ping?: boolean, updatedAt?: string }} options `updatedAt` keeps the date of an
+ *   archive that is only exported again to gain new fields
+ */
+async function exportProject(project, { ping = true, updatedAt = new Date().toISOString() } = {}) {
 	const serverDir = join(WORLDS_DIR, project.world);
 	const dirs = await playerDirs(join(serverDir, await levelName(serverDir)));
 	if (!dirs) throw new Error(`world not found in ${serverDir}`);
@@ -145,9 +178,12 @@ async function exportProject(project, { ping = true } = {}) {
 		playerNames(serverDir),
 		ping ? serverStatus(project) : { reachable: false, online: [], count: 0, max: 0 }
 	]);
+	const logs = await readLogs(serverDir, names, LOG_TZ);
 	const metrics = resolveMetrics(project);
 	const outDir = join(OUT_DIR, project.slug);
 	const players = [];
+	const details = [];
+	const events = [...logs.deaths];
 
 	for (const file of await readdir(dirs.stats).catch(() => [])) {
 		const uuid = file.match(UUID_FILE)?.[1];
@@ -159,18 +195,52 @@ async function exportProject(project, { ping = true } = {}) {
 			readJson(join(dirs.advancements, file), {}),
 			stat(statsPath)
 		]);
-		const advancements = parseAdvancements(advRaw);
+		const { list: advancements, firstSeen: advFirst } = parseAdvancements(advRaw);
 		const done = advancements.filter((a) => a.done).map((a) => a.id);
+		const name = names.get(uuid) ?? uuid.slice(0, 8);
+		const logFirst = logs.firstJoin.get(uuid);
+		const firstSeen = [advFirst, logFirst].filter(Boolean).sort()[0] ?? null;
+		const favs = favourites(stats);
 
 		const player = {
 			uuid,
-			name: names.get(uuid) ?? uuid.slice(0, 8),
+			name,
+			firstSeen,
 			lastSeen: info.mtime.toISOString(),
-			values: Object.fromEntries(metrics.map((m) => [m.id, computeMetric(m, stats, done)]))
+			lastJoin: logs.lastJoin.get(uuid) ?? null,
+			values: Object.fromEntries(metrics.map((m) => [m.id, computeMetric(m, stats, done)])),
+			extra: extraValues(stats),
+			// top entry of each favourite list, for fun facts
+			fav: Object.fromEntries(Object.entries(favs).map(([id, top]) => [id, top[0] ?? null])),
+			play: logs.play.get(uuid) ?? null
 		};
 		players.push(player);
-		await writeJson(join(outDir, 'players', `${uuid}.json`), { ...player, stats, advancements });
+		details.push({ player, stats, advancements, favs });
+
+		for (const a of advancements) {
+			if (!a.done || !a.date || !a.title) continue;
+			events.push({ type: 'advancement', at: a.date, uuid, name, id: a.id, title: a.title, frame: a.frame });
+		}
+		if (firstSeen) events.push({ type: 'join', at: firstSeen, uuid, name });
 	}
+
+	markFirsts(events);
+	const previousEvents = await readJson(join(outDir, 'events.json'), { events: [] });
+	const feed = mergeEvents(events, previousEvents.events);
+	// per player: all of their events, not only the ones in the capped project feed
+	const allEvents = mergeEvents(events, previousEvents.events, Infinity);
+
+	for (const { player, stats, advancements, favs } of details) {
+		await writeJson(join(outDir, 'players', `${player.uuid}.json`), {
+			...player,
+			stats,
+			names: statNames(stats),
+			advancements,
+			favourites: favs,
+			events: allEvents.filter((e) => involves(e, player.uuid)).slice(0, PLAYER_EVENTS)
+		});
+	}
+	await writeJson(join(outDir, 'events.json'), { updatedAt, events: feed });
 
 	// Drop detail files of players that no longer exist in the world.
 	const keep = new Set(players.map((p) => `${p.uuid}.json`));
@@ -185,12 +255,14 @@ async function exportProject(project, { ping = true } = {}) {
 	);
 
 	const summary = {
+		version: DATA_VERSION,
 		slug: project.slug,
 		name: project.name,
-		updatedAt: new Date().toISOString(),
+		updatedAt,
 		server,
 		totals: { players: players.length, ...totals },
 		metrics: metrics.map(publicMetric),
+		extras: publicExtras(),
 		boards: resolveBoards(project, metrics),
 		highlights: project.highlights ?? [],
 		players
@@ -237,15 +309,16 @@ async function run() {
 		};
 		let previous = await readJson(join(OUT_DIR, project.slug, 'summary.json'), null);
 
-		// Archived: keep the last export frozen, no ping. Only if nothing was ever exported,
-		// read the world once so a project can be registered as archived right away.
+		// Archived: keep the last export frozen, no ping. Only if nothing was ever exported (or
+		// by an older exporter version), read the world once so a project can be registered as
+		// archived right away and old archives gain new fields while their world still exists.
 		if (entry.archived) {
-			if (!previous) {
+			if (!previous || previous.version !== DATA_VERSION) {
 				try {
-					previous = await exportProject(project, { ping: false });
+					previous = await exportProject(project, { ping: false, updatedAt: previous?.updatedAt });
 					log(`[${project.slug}] archived, exported once: ${previous.players.length} players`);
 				} catch (err) {
-					log(`[${project.slug}] archived, no data and world not readable:`, err.message);
+					log(`[${project.slug}] archived, world not readable, keeping the last export:`, err.message);
 				}
 			}
 			for (const p of previous?.players ?? []) uuids.add(p.uuid);

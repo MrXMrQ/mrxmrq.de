@@ -15,6 +15,10 @@ Changes to `projects.json` need a rebuild: `docker compose up -d --build` in `ap
 - [Register a New Server](#register-a-new-server)
 - [Tracking Stats with Paths](#tracking-stats-with-paths)
 - [Leaderboards and Highlights](#leaderboards-and-highlights)
+- [Events and Server Logs](#events-and-server-logs)
+- [Fun Facts](#fun-facts)
+- [Extra Stats and Favourites](#extra-stats-and-favourites)
+- [German Names](#german-names)
 - [Archive, Hide, Remove](#archive-hide-remove)
 - [World Downloads](#world-downloads)
 - [Players and Whitelist](#players-and-whitelist)
@@ -26,9 +30,9 @@ Changes to `projects.json` need a rebuild: `docker compose up -d --build` in `ap
 
 | Route | Content |
 |---|---|
-| `/minecraft/` | all projects, one section per group; running projects before archived ones; live status, player count, quick download |
-| `/minecraft/<slug>/` | status, "Auf einen Blick" totals, players online, leaderboards, table of all players (search + sort), world download |
-| `/minecraft/<slug>/spieler/?name=<Name>` | one player: key figures with rank, all stats in tabs (Allgemein, Abgebaut, Kämpfe, Hergestellt, …, Erfolge); `?uuid=` works too |
+| `/minecraft/` | totals, a "Läuft gerade" card per running server (players online, key figures), then one band per group with project cards; running projects before archived ones; quick download |
+| `/minecraft/<slug>/` | built like a server page on craftattack.one: header with status and world download, "Auf einen Blick" (online, players, highlights), "Wusstest du?" fun facts, "Gerade online", "Letzte Events", the leaderboards, footer with links, all projects and all players |
+| `/minecraft/<slug>/spieler/?name=<Name>` | one player: header (online since …, first join, #1 stickers), stats with rank, "Noch mehr Zahlen", "Spielverhalten" (play time per hour, sessions, ratios), "Lieblinge", "Zuletzt passiert", and all raw stats and advancements behind "Alle Statistiken"; `?uuid=` works too |
 
 Pages are prerendered for every project in `projects.json`. Their data is loaded in the browser from `/data/` and refreshed every 60 seconds, so new stats appear without a rebuild.
 
@@ -45,6 +49,7 @@ Pages are prerendered for every project in `projects.json`. Their data is loaded
 | `STATS_HEAD_REFRESH_HOURS` | `24` | hours until player heads are downloaded again |
 | `STATS_WORLD_DOWNLOADS` | `1` | `0` = build no world zips (existing ones stay) |
 | `STATS_WORLD_DOWNLOAD_HOURS` | `24` | hours until the zip of a running project is rebuilt |
+| `STATS_LOG_TIMEZONE` | `Europe/Berlin` | time zone of the timestamps in the server logs (the `TZ` of the Minecraft containers), used for event times and play times |
 
 Apply changes with `docker compose up -d`.
 
@@ -119,7 +124,7 @@ Projects without a known group appear in a section "Weitere" at the end.
 
 ### Tones
 
-`grass`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `dirt`, `ender`
+`grass`, `emerald`, `diamond`, `gold`, `redstone`, `lava`, `sky`, `amethyst`, `pink`, `lapis`, `dirt`, `ender`
 
 ## Register a New Server
 
@@ -213,18 +218,21 @@ Tip: to find the right path, open a player's stats file of that world, e.g. `jq 
 | `blocks` | Blöcke abgebaut | `mined/*` | Abrissbirne |
 | `mobkills` | Mob-Kills | `custom/mob_kills` | Monsterjäger |
 | `distance` | Strecke (km) | `custom/*_one_cm`, `!custom/fall_one_cm` ÷ 100000 | Weltenbummler |
+| `totems` | Totems verbraucht | `used/totem_of_undying` | Unsterblich |
+| `damage` | Schaden ausgeteilt (♥) | `custom/damage_dealt` ÷ 20 | Kampfmaschine |
+| `food` | Mahlzeiten | `used/<every food>`, `custom/eat_cake_slice` | Vielfraß |
 | `playerkills` | PvP-Kills | `custom/player_kills` | Kopfgeldjäger |
 | `jumps` | Sprünge | `custom/jump` | Flummi |
-| `damage` | Schaden verteilt (♥) | `custom/damage_dealt` ÷ 20 | Schläger |
 | `advancements` | Fortschritte | `advancements` | Streber |
 
 Defined in [`app/stats-exporter/metrics.mjs`](../app/stats-exporter/metrics.mjs). Use `"preset": "none"` to start without them.
 
 ## Leaderboards and Highlights
 
-- **Leaderboards** (top 10 each): `boards` lists metric ids in display order. Without `boards`, a vanilla project shows `playtime`, `diamonds`, `deaths`, `blocks`, `mobkills`, `distance`. Every `track` entry with a `board` is appended automatically.
+- **Leaderboards** (top 10 each): `boards` lists metric ids in display order. Without `boards`, a vanilla project shows the nine boards of craftattack.one: `playtime`, `diamonds`, `deaths`, `blocks`, `mobkills`, `distance`, `totems`, `damage`, `food`. Every `track` entry with a `board` is appended automatically.
 - **Highlights**: `highlights` lists metric ids whose totals over all players appear under "Auf einen Blick", next to "Online" and "Spieler".
-- The table "Alle Spieler" and the player page always show every metric.
+- The player page always shows every metric, with the player's rank. A player who leads one of the project's leaderboards gets a "#1 …" sticker in the header.
+- The tone of a metric colours its leaderboard, its tile and its icon.
 
 Example (Cobblemon): keep four vanilla boards and add three from the mod:
 
@@ -234,6 +242,54 @@ Example (Cobblemon): keep four vanilla boards and add three from the mod:
 	{ "id": "pokemon", "label": "Pokémon gefangen", "paths": ["custom/cobblemon:captured"], "board": "Pokéfänger" }
 ]
 ```
+
+## Events and Server Logs
+
+"Letzte Events" (project page) and "Zuletzt passiert" (player page) show, newest first:
+
+| Event | Source |
+|---|---|
+| advancement ("hat den Fortschritt … erzielt", "das Ziel … erreicht", "die Aufgabe … gemeistert") | the player's advancement file, with the date it was finished; only vanilla advancements that are announced in chat; "1." badge: first player on the server |
+| death (in German, killer linked if it was a player) | server logs |
+| first join ("ist zum ersten Mal auf dem Server") | earliest of: first "joined the game" in the logs, first advancement criterion (the crafting table recipe is unlocked right on the first join) |
+
+The exporter reads `logs/latest.log` and `logs/*.log.gz` of each server (vanilla/Paper/Fabric and Forge/NeoForge formats). Only lines of the server thread are looked at, and only these messages are used: joins, leaves, server stops, vanilla death messages (matched against every death message template of the game, so chat lines never match) and the "UUID of player …" line (to recognise old names). **Chat, commands and connection details such as IP addresses are never read into the output.**
+
+From the joins and leaves it also computes per player: sessions, the longest session, the last join ("Online seit 14:03 Uhr") and minutes played per hour of the day (chart on the player page).
+
+- Archived log files are parsed once per exporter process; `latest.log` on every run.
+- Deaths only exist in the logs. Deaths that were exported once stay in `events.json` even after old log files were deleted. Play times are always computed from the logs that exist.
+- `events.json` keeps the newest 300 events, each player file the player's newest 30.
+- Death messages of mods are not shown (they do not match a vanilla template).
+- Times in the logs are local times; set `STATS_LOG_TIMEZONE` if the servers do not run in `Europe/Berlin`.
+
+## Fun Facts
+
+"Wusstest du?" shows one fun fact at a time, "Noch einer" draws the next. The recipes live in [`app/src/lib/minecraft/facts.ts`](../app/src/lib/minecraft/facts.ts): each one says which player it is about (the most extreme one or a random one that qualifies) and how the sentence reads. Only the drawn recipe is computed, for exactly one player; recipes that apply to nobody are skipped. A shuffled deck makes every fact appear once before any repeats. After a refresh the current fact keeps its player and only updates its numbers.
+
+To add a fact, add an entry to `RECIPES`: `pick` (`max`, `min`, `random`), `value(player)` (a number, or `null` if it does not apply) and `text(value, player)` with `{name}` where the name goes. Facts use the metric values, the extra stats, the favourites and the play times of `summary.json`.
+
+## Extra Stats and Favourites
+
+Besides the metrics, the exporter computes a fixed set of extra stats and favourite lists for every player ([`app/stats-exporter/extras.mjs`](../app/stats-exporter/extras.mjs)); they are the same for every project and need no configuration.
+
+- **Noch mehr Zahlen**: blocks placed, animals killed, items crafted / picked up / dropped, tools worn out, fish, damage taken, animals bred, trades, raids, chests, enchantments, sleeps, bells, cake, note blocks, ender pearls, fireworks, ancient debris, emerald ore, distances (on foot, swum, elytra, ridden, fallen, climbed), time sneaked, time since the last death.
+- **Lieblinge**: top 10 most mined, placed, killed (monsters), killed (animals), crafted and the mobs that killed the player most often ("Erzfeinde").
+
+"Blöcke gesetzt" counts every placeable block in `used`; the list of placeable blocks comes from the loot tables of the game (see below).
+
+## German Names
+
+[`app/stats-exporter/minecraft-de.json`](../app/stats-exporter/minecraft-de.json) holds the German names of blocks, items, entities and advancements, the death message templates (English → German) and the placeable blocks. The exporter uses it for events, favourites and the stat lists of the player page; ids without a translation (mods) get a readable name from the id.
+
+It is generated from a server jar and Mojang's official German language file. After a Minecraft update:
+
+```bash
+cd app
+node scripts/build-mc-lang.mjs /home/server/worlds/minecraft-craft-attack-1/versions/26.3/paper-26.3.jar 26.3
+```
+
+(path and version of the new jar; needs `unzip` and internet access), then commit the file and deploy.
 
 ## Archive, Hide, Remove
 
@@ -249,7 +305,7 @@ Order for ending a project:
 2. Wait for the next exporter run (`docker compose logs stats-exporter`).
 3. Now the world folder, the server service and its network can be deleted. Remove the network from `stats-exporter` in `app/docker-compose.yml` as well, otherwise the next deploy fails with "network not found".
 
-A project can also be registered as archived right away: if it has no data yet, the exporter reads its world once (without ping) and freezes the result.
+A project can also be registered as archived right away: if it has no data yet, the exporter reads its world once (without ping) and freezes the result. When a new exporter version adds data fields, archived projects are read once more as long as their world still exists; their "Stand" date stays the same.
 
 Clean-up only touches projects that are no longer in `projects.json`. Archived and hidden projects are never deleted.
 
@@ -311,4 +367,7 @@ This packs every project with `"download": true`, including large worlds. Delete
 | Download stays "Welt wird vorbereitet …" | first zip still being built (check logs for `world zip built`), `STATS_WORLD_DOWNLOADS=0`, or local development |
 | Log: `previous run still busy, skipping` | a large world zip is being built; harmless |
 | Stats lag behind the game | Minecraft only saves stats on autosave/logout |
+| No deaths in "Letzte Events" | the server has no `logs/` folder (or it was deleted), or the deaths come from a mod; advancements and first joins still appear |
+| Event times off by one or two hours | `STATS_LOG_TIMEZONE` does not match the `TZ` of the Minecraft container |
+| English or technical names (e.g. `Andesite Alloy`) | mod content, or `minecraft-de.json` is older than the Minecraft version; regenerate it (see [German Names](#german-names)) |
 | `stats-exporter` unhealthy | no successful run for 3 × `STATS_INTERVAL_MINUTES`; see logs |

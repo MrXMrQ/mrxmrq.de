@@ -1,16 +1,20 @@
 <script lang="ts">
+	import { useFooter } from '$lib/footer.svelte';
+	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { resolve } from '$app/paths';
-	import PageHero from '$lib/components/PageHero.svelte';
-	import { loadProjects, loadSummary, playerHref } from '$lib/minecraft/api';
+	import { loadEvents, loadProjects, loadSummary, playerHref } from '$lib/minecraft/api';
 	import BoardCard from '$lib/minecraft/BoardCard.svelte';
 	import DownloadButton from '$lib/minecraft/DownloadButton.svelte';
+	import EventFeed from '$lib/minecraft/EventFeed.svelte';
 	import { fmtDate, fmtMetric, fmtNumber, timeAgo } from '$lib/minecraft/format';
+	import FunFact from '$lib/minecraft/FunFact.svelte';
 	import { Live } from '$lib/minecraft/live.svelte';
-	import { getGroup } from '$lib/minecraft/registry';
+	import McHero from '$lib/minecraft/McHero.svelte';
+	import { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
-	import Skeleton from '$lib/minecraft/Skeleton.svelte';
+	import { getGroup } from '$lib/minecraft/registry';
+	import { reveal } from '$lib/minecraft/reveal';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
-	import StatusChip from '$lib/minecraft/StatusChip.svelte';
 	import type { MetricDef } from '$lib/minecraft/types';
 
 	let { data } = $props();
@@ -18,354 +22,393 @@
 
 	const live = $derived(new Live(() => loadSummary(project.slug)));
 	$effect(() => live.start());
-
 	const summary = $derived(live.data);
+
+	const feed = $derived(new Live(() => loadEvents(project.slug)));
+	$effect(() => feed.start());
 
 	// Download info lives in the project index
 	const index = new Live(loadProjects);
 	$effect(() => index.start());
 	const download = $derived(index.data?.find((p) => p.slug === project.slug)?.download);
+
 	const metricById = $derived(new Map((summary?.metrics ?? []).map((m) => [m.id, m])));
-	const pick = (ids: string[] = []) =>
-		ids.map((id) => metricById.get(id)).filter((m): m is MetricDef => !!m);
+	const pick = (ids: string[] = []) => ids.map((id) => metricById.get(id)).filter((m): m is MetricDef => !!m);
 	const boards = $derived(pick(summary?.boards));
 	const highlights = $derived(pick(summary?.highlights));
 
-	// All players table
-	let query = $state('');
-	let sortKey = $state('name');
-	let sortDesc = $state(false);
-
-	function sortBy(key: string) {
-		if (sortKey === key) sortDesc = !sortDesc;
-		else {
-			sortKey = key;
-			sortDesc = key !== 'name';
-		}
-	}
-
-	const rows = $derived.by(() => {
-		const q = query.trim().toLowerCase();
-		const list = (summary?.players ?? []).filter((p) => p.name.toLowerCase().includes(q));
-		const value = (p: (typeof list)[number]) =>
-			sortKey === 'name' ? p.name.toLowerCase() : sortKey === 'lastSeen' ? p.lastSeen : p.values[sortKey];
-		return list.sort((a, b) => {
-			const [x, y] = [value(a), value(b)];
-			const cmp = x < y ? -1 : x > y ? 1 : 0;
-			return sortDesc ? -cmp : cmp;
-		});
+	// keeps "aktualisiert vor …" current between refreshes
+	let now = $state(Date.now());
+	$effect(() => {
+		const id = setInterval(() => (now = Date.now()), 30_000);
+		return () => clearInterval(id);
 	});
 
-	const ariaSort = (key: string) =>
-		sortKey === key ? (sortDesc ? 'descending' : 'ascending') : undefined;
+	const status = $derived.by(() => {
+		if (!summary) return live.loading ? { state: 'loading', text: 'Zahlen werden geladen …' } : { state: 'error', text: 'Keine Daten verfügbar' };
+		if (project.archived) return { state: 'archived', text: `Archiviert · Stand ${fmtDate(summary.updatedAt)}` };
+		const ago = timeAgo(summary.updatedAt, now);
+		return summary.server.reachable
+			? { state: 'online', text: `Server online · aktualisiert ${ago}` }
+			: { state: 'offline', text: `Server offline · letzter Stand ${ago}` };
+	});
+
+	const online = $derived(summary?.server.online ?? []);
+	const group = $derived(getGroup(project.group));
+
+	const footerLinks = $derived([
+		{ href: '#wusstest-du', label: 'Wusstest du?' },
+		...(project.archived ? [] : [{ href: '#online', label: 'Gerade online' }]),
+		{ href: '#events', label: 'Letzte Events' },
+		{ href: '#bestenlisten', label: 'Bestenlisten' }
+	]);
+
+	/** Highlight label like on craftattack.one: "Stunden gespielt" instead of "Spielzeit (h)". */
+	const highlightLabel = (m: MetricDef) => (m.id === 'playtime' ? 'Stunden gespielt' : m.label);
+	const highlightFormat = (m: MetricDef) => (n: number) =>
+		m.id === 'playtime' ? fmtNumber(n) : fmtMetric(n, { ...m, decimals: n < 100 ? m.decimals : 0 });
+
+	// footer: page links only once the sections exist, and the project's players
+	useFooter(() => ({
+		links: summary ? footerLinks : [],
+		slug: project.slug,
+		players: summary?.players,
+		updatedAt: summary?.updatedAt
+	}));
 </script>
 
 <svelte:head>
 	<title>{project.name} · Minecraft · mrxmrq</title>
-	<meta name="description" content="Bestenlisten und Spieler-Statistiken von {project.name}" />
+	<meta name="description" content="Live-Stats, Bestenlisten und Events von {project.name}" />
 </svelte:head>
 
-<PageHero
-	eyebrow="Minecraft · {getGroup(project.group)?.name ?? project.short}"
+<McHero
+	tone={project.tone}
+	eyebrow="{project.archived ? 'Aus dem Archiv' : 'Live vom Server'} · {group?.name ?? project.short}"
 	title={project.name}
-	lead={project.description}
+	lead="{project.description}. {project.archived
+		? 'Wer hat am meisten gezockt, wer ist am häufigsten gestorben und wer saß auf den Diamanten?'
+		: 'Wer ist drauf, wer zockt am meisten, wer stirbt am häufigsten und wer sitzt auf den Diamanten?'}"
 >
-	<div class="hero-meta">
+	<p class="status" data-state={status.state}>
+		<span class="dot"></span>
+		{status.text}
+	</p>
+	<div class="actions">
 		<a class="btn" href={resolve('/minecraft/')}>← Alle Projekte</a>
-		{#if summary}
-			<StatusChip
-				archived={project.archived}
-				reachable={summary.server.reachable}
-				count={summary.server.count}
-				max={summary.server.max}
-				updatedAt={summary.updatedAt}
-			/>
-		{/if}
+		{#if download}<DownloadButton {download} />{/if}
 	</div>
-	{#if download}
-		<div class="download reveal">
-			<DownloadButton {download} />
-			<span class="muted">
-				{download.pending ? 'Wird gerade gepackt – gleich verfügbar' : `Stand ${fmtDate(download.updatedAt)}`}{download.note
-					? ` · ${download.note}`
-					: ''}
-			</span>
-		</div>
-	{/if}
-</PageHero>
+	{#if download?.note}<p class="note soft">{download.note}</p>{/if}
+</McHero>
 
 {#if !summary}
-	<section class="wrap section">
-		{#if live.loading}
-			<Skeleton count={4} height={104} min={180} />
-			<div class="spacer"></div>
-			<Skeleton count={3} height={320} min={300} />
-		{:else}
-			<div class="card">
-				<p class="mono">Keine Daten verfügbar.</p>
-				<p class="muted">Der Stats-Exporter hat für dieses Projekt noch nichts geliefert.</p>
-			</div>
-		{/if}
+	<section class="band teeth" data-band="night">
+		<div class="wrap">
+			{#if live.loading}
+				<div class="figs" aria-busy="true">
+					{#each { length: 4 }, i (i)}<span class="skeleton fig-sk"></span>{/each}
+				</div>
+			{:else}
+				<div class="box flat empty-box">
+					<h2>Keine Daten verfügbar.</h2>
+					<p>Der Stats-Exporter hat für dieses Projekt noch nichts geliefert. Schau gleich nochmal rein.</p>
+				</div>
+			{/if}
+		</div>
 	</section>
 {:else}
-	<section class="wrap section">
-		<div class="section-title"><h2>Auf einen Blick</h2></div>
-		<div class="grid tiles">
-			{#if !project.archived}
-				<StatTile
-					label="Online"
-					value={summary.server.reachable ? `${summary.server.count}/${summary.server.max}` : 'offline'}
-					tone={summary.server.reachable ? 'grass' : 'redstone'}
-				/>
-			{/if}
-			<StatTile label="Spieler" value={fmtNumber(summary.totals.players)} tone="sky" i={1} />
-			{#each highlights as metric, i (metric.id)}
-				<StatTile
-					label="{metric.label} gesamt"
-					value={fmtMetric(summary.totals[metric.id] ?? 0, metric)}
-					tone={metric.tone}
-					i={i + 2}
-				/>
-			{/each}
+	<section class="band teeth" data-band="night" aria-labelledby="blick">
+		<BandDeco stars seed={1} count={7} />
+		<div class="wrap">
+			<h2 id="blick" class="visually-hidden">Auf einen Blick</h2>
+			<div class="figs">
+				{#if !project.archived}
+					<StatTile
+						label="Online"
+						icon="arrow"
+						tone={summary.server.reachable ? 'grass' : 'redstone'}
+						value={summary.server.reachable ? summary.server.count : undefined}
+						text={summary.server.reachable ? undefined : 'offline'}
+						format={fmtNumber}
+						hint={summary.server.reachable ? `von ${summary.server.max} Plätzen` : 'gerade nicht erreichbar'}
+					/>
+				{/if}
+				<StatTile label="Spieler" icon="star" tone="amethyst" value={summary.totals.players} format={fmtNumber} hint="waren schon dabei" />
+				{#each highlights as metric (metric.id)}
+					<StatTile
+						label={highlightLabel(metric)}
+						icon={METRIC_ICONS[metric.id]}
+						tone={metric.tone === 'ender' ? 'redstone' : metric.tone}
+						value={summary.totals[metric.id] ?? 0}
+						format={highlightFormat(metric)}
+						hint="alle zusammen"
+					/>
+				{/each}
+			</div>
+		</div>
+	</section>
+
+	<section id="wusstest-du" class="band teeth tight" data-tone="gold" aria-label="Wusstest du?">
+		<div class="wrap" use:reveal>
+			<FunFact slug={project.slug} {summary} />
 		</div>
 	</section>
 
 	{#if !project.archived}
-	<section class="wrap section">
-		<div class="section-title">
-			<h2>Gerade online</h2>
-			<small>{summary.server.count} Spieler</small>
-		</div>
-		{#if summary.server.online.length}
-			<div class="online">
-				{#each summary.server.online as player (player.uuid)}
-					<a class="chip reveal" data-tone="grass" href={playerHref(project.slug, player.name)}>
-						<PlayerHead uuid={player.uuid} name={player.name} size={22} />
-						{player.name}
-					</a>
-				{/each}
-			</div>
-		{:else}
-			<p class="muted empty-note">
-				{summary.server.reachable ? 'Gerade ist niemand online.' : 'Der Server ist gerade nicht erreichbar.'}
-			</p>
-		{/if}
-	</section>
-	{/if}
-
-	{#if boards.length}
-		<section class="wrap section">
-			<div class="section-title">
-				<h2>Bestenlisten</h2>
-				<small>Top 10</small>
-			</div>
-			<div class="grid" style:--min="300px">
-				{#each boards as metric, i (metric.id)}
-					<BoardCard slug={project.slug} {metric} players={summary.players} {i} />
-				{/each}
+		<section id="online" class="band teeth tight" data-tone="emerald" aria-labelledby="online-h">
+		<BandDeco seed={2} count={4} />
+			<div class="wrap">
+				<h2 id="online-h" class="h-band online-h" use:reveal>
+					<span class="dot" class:off={!summary.server.reachable}></span>
+					Gerade online
+					{#if online.length}<span class="count">({online.length})</span>{/if}
+				</h2>
+				{#if online.length}
+					<ul class="chips">
+						{#each online as player, i (player.uuid)}
+							<li style:--i={i}>
+								<a class="chip-in" href={playerHref(project.slug, player.name)} title="Spielerseite von {player.name}">
+									<PlayerHead uuid={player.uuid} name="" size={32} />
+									<span>{player.name}</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+					{#if summary.server.count > online.length}
+						<p class="more-online">… und {summary.server.count - online.length} weitere</p>
+					{/if}
+				{:else}
+					<p class="empty-online">
+						{summary.server.reachable
+							? 'Gerade ist keiner drauf. Alle am Schlafen?'
+							: 'Der Server ist offline, also ist auch keiner drauf.'}
+					</p>
+				{/if}
 			</div>
 		</section>
 	{/if}
 
-	<section class="wrap section">
-		<div class="section-title">
-			<h2>Alle Spieler</h2>
-			<small>{summary.players.length} insgesamt</small>
-		</div>
-
-		<label class="search">
-			<span class="visually-hidden">Spieler suchen</span>
-			<input class="input" type="search" placeholder="Spieler suchen …" bind:value={query} />
-		</label>
-
-		<div class="card table-wrap">
-			<table>
-				<thead>
-					<tr>
-						<th class="sticky" aria-sort={ariaSort('name')}>
-							<button onclick={() => sortBy('name')}>Spieler</button>
-						</th>
-						{#each summary.metrics as metric (metric.id)}
-							<th class="n" aria-sort={ariaSort(metric.id)}>
-								<button onclick={() => sortBy(metric.id)}>{metric.label}</button>
-							</th>
-						{/each}
-						<th class="n" aria-sort={ariaSort('lastSeen')}>
-							<button onclick={() => sortBy('lastSeen')}>Zuletzt aktiv</button>
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each rows as player (player.uuid)}
-						<tr>
-							<td class="sticky">
-								<a class="player" href={playerHref(project.slug, player.name)}>
-									<PlayerHead uuid={player.uuid} name={player.name} size={22} />
-									{player.name}
-								</a>
-							</td>
-							{#each summary.metrics as metric (metric.id)}
-								<td class="n num" class:active={sortKey === metric.id}>
-									{fmtMetric(player.values[metric.id] ?? 0, metric)}
-								</td>
-							{/each}
-							<td class="n muted">{timeAgo(player.lastSeen)}</td>
-						</tr>
-					{:else}
-						<tr><td colspan={summary.metrics.length + 2} class="muted">Kein Spieler gefunden.</td></tr>
-					{/each}
-				</tbody>
-			</table>
+	<section id="events" class="band teeth tight" data-tone="ender" aria-labelledby="events-h">
+		<BandDeco stars seed={3} count={8} />
+		<div class="wrap">
+			<div class="band-head" use:reveal>
+				<div>
+					<h2 id="events-h" class="h-band">Letzte Events</h2>
+					<p class="soft">Tode, Erfolge und neue Gesichter auf dem Server</p>
+				</div>
+			</div>
+			{#if feed.data}
+				<EventFeed slug={project.slug} events={feed.data.events} />
+			{:else if feed.loading}
+				<div class="feed-sk" aria-busy="true">
+					{#each { length: 4 }, i (i)}<span class="skeleton"></span>{/each}
+				</div>
+			{:else}
+				<p class="empty-online">Die Events konnten gerade nicht geladen werden.</p>
+			{/if}
 		</div>
 	</section>
+
+	{#if boards.length}
+		<section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
+		<BandDeco seed={4} count={9} />
+			<div class="wrap">
+				<div class="band-head" use:reveal>
+					<div>
+						<h2 id="boards-h" class="h-band">Bestenlisten</h2>
+						<p class="soft">Top 10 · Name anklicken für die ganze Spielerseite</p>
+					</div>
+				</div>
+				<div class="grid boards">
+					{#each boards as metric, i (metric.id)}
+						<BoardCard slug={project.slug} {metric} players={summary.players} {i} />
+					{/each}
+				</div>
+			</div>
+		</section>
+	{/if}
 {/if}
 
+
 <style>
-	.hero-meta {
+	.status {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 26px 0 0;
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 24px;
+	}
+
+	.dot {
+		flex: none;
+		width: 12px;
+		height: 12px;
+		background: var(--dot, var(--grass));
+		box-shadow: 0 0 0 3px var(--night);
+	}
+
+	.status[data-state='online'] .dot {
+		--dot: #fff;
+		animation: blink 1.4s steps(2, jump-none) infinite;
+	}
+
+	.status[data-state='offline'] .dot,
+	.status[data-state='error'] .dot {
+		--dot: var(--redstone);
+	}
+
+	.status[data-state='loading'] .dot {
+		--dot: var(--gold);
+		animation: blink 0.8s steps(2, jump-none) infinite;
+	}
+
+	.status[data-state='archived'] .dot {
+		--dot: var(--paper-2);
+	}
+
+	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px 16px;
-		margin-top: 8px;
+		gap: 4px 10px;
+		margin-top: 18px;
 	}
 
-	.tiles {
-		--min: 190px;
+	.note {
+		margin: 6px 0 0;
+		font-size: 0.9rem;
 	}
 
-	@media (max-width: 560px) {
-		.tiles {
-			--gap: 12px;
-			--min: 130px;
+	.figs {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px 16px;
+	}
+
+	@media (min-width: 860px) {
+		.figs {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 16px 24px;
 		}
 	}
 
-	.download {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 14px;
-		margin-top: 10px;
-		font-size: 0.82rem;
+	.fig-sk {
+		height: 150px;
+		opacity: 0.2;
 	}
 
-	.spacer {
-		height: var(--space-block);
+	.empty-box h2 {
+		margin-bottom: 8px;
 	}
 
-	.online {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-
-	.online .chip {
-		padding: 4px 12px 4px 4px;
-		font-weight: 600;
-	}
-
-	.empty-note {
+	.empty-box p {
 		margin: 0;
 	}
 
-	.search .input {
-		margin-bottom: 18px;
+	/* ----- online ----- */
+	.online-h {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin-bottom: 22px;
 	}
 
-	.table-wrap {
+	.online-h .dot {
+		--dot: #fff;
+		width: 16px;
+		height: 16px;
+		animation: blink 1.4s steps(2, jump-none) infinite;
+	}
+
+	.online-h .dot.off {
+		--dot: var(--redstone);
+		animation: none;
+	}
+
+	.count {
+		opacity: 0.7;
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 12px;
+		margin: 0;
 		padding: 0;
-		overflow-x: auto;
+		list-style: none;
 	}
 
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.88rem;
+	.chips li {
+		animation: pop 420ms var(--ease) both;
+		animation-delay: calc(var(--i) * 50ms);
 	}
 
-	th,
-	td {
-		padding: 9px 14px;
-		text-align: left;
-		white-space: nowrap;
-	}
-
-	thead th {
-		background: var(--paper-2);
-		box-shadow: inset 0 -2px 0 0 var(--line);
-	}
-
-	th button {
-		all: unset;
-		cursor: pointer;
-		font-family: var(--font-display);
-		font-size: 0.75rem;
-		transition: color var(--fast) var(--ease);
-	}
-
-	th button:hover {
-		color: var(--ink-soft);
-	}
-
-	th[aria-sort] button::after {
-		content: ' ▼';
-	}
-
-	th[aria-sort='ascending'] button::after {
-		content: ' ▲';
-	}
-
-	th button:focus-visible {
-		outline: 2px solid var(--ink);
-		outline-offset: 2px;
-	}
-
-	.sticky {
-		position: sticky;
-		left: 0;
-		z-index: 1;
-		background: var(--white);
-		box-shadow: inset -2px 0 0 0 var(--paper-2);
-	}
-
-	thead .sticky {
-		background: var(--paper-2);
-		box-shadow:
-			inset 0 -2px 0 0 var(--line),
-			inset -2px 0 0 0 var(--shade);
-	}
-
-	.n {
-		text-align: right;
-	}
-
-	td.active {
-		background: color-mix(in srgb, var(--gold) 14%, transparent);
-	}
-
-	tbody tr {
-		transition: background var(--fast) var(--ease);
-	}
-
-	tbody tr + tr td {
-		border-top: 1px solid var(--paper-2);
-	}
-
-	tbody tr:hover,
-	tbody tr:hover .sticky {
-		background: var(--paper);
-	}
-
-	.player {
-		display: inline-flex;
+	.chip-in {
+		display: flex;
 		align-items: center;
 		gap: 10px;
-		font-weight: 600;
+		min-height: 44px;
+		padding: 6px 14px 6px 6px;
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline);
+		margin: var(--px);
+		font-weight: 700;
 		text-decoration: none;
+		transition:
+			background var(--fast) var(--ease),
+			transform var(--fast) var(--ease);
 	}
 
-	.player:hover {
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	.chip-in :global(.head) {
+		margin: 0;
+	}
+
+	@media (hover: hover) {
+		.chip-in:hover {
+			background: var(--gold);
+			color: var(--on-tone);
+			transform: translateY(-3px);
+		}
+	}
+
+	.empty-online,
+	.more-online {
+		margin: 0;
+		font-size: 1.1rem;
+		font-weight: 650;
+	}
+
+	.more-online {
+		margin-top: 12px;
+	}
+
+	.feed-sk {
+		display: grid;
+		gap: 12px 20px;
+	}
+
+	@media (min-width: 760px) {
+		.feed-sk {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	.feed-sk .skeleton {
+		height: 60px;
+		opacity: 0.25;
+	}
+
+	.boards {
+		--min: 300px;
+		gap: 24px 20px;
+	}
+
+	@media (max-width: 400px) {
+		.boards {
+			--min: 240px;
+		}
 	}
 </style>
