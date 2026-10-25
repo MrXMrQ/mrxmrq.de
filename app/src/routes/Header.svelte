@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import logo from '$lib/assets/logo.svg';
+	import { account } from '$lib/account.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { ACCOUNT, SECTIONS, sectionOf } from '$lib/nav';
 
@@ -166,11 +167,12 @@
 				href={ACCOUNT.href}
 				data-tone={ACCOUNT.tone}
 				aria-current={current?.id === ACCOUNT.id ? 'page' : undefined}
-				aria-label="Konto (kommt bald)"
-				title="Konto · kommt bald"
+				aria-label={account.user ? `Konto von ${account.user.name}` : 'Konto: anmelden oder registrieren'}
+				title={account.user ? `Angemeldet als ${account.user.name}` : 'Anmelden'}
 			>
 				<span class="avatar"><PixelIcon name={ACCOUNT.icon ?? 'user'} size={16} /></span>
-				<span class="account-label">{ACCOUNT.label}</span>
+				<span class="account-label">{account.user?.name ?? ACCOUNT.label}</span>
+				{#if account.user}<span class="online" aria-hidden="true"></span>{/if}
 			</a>
 		</div>
 	</div>
@@ -532,8 +534,20 @@
 	}
 
 	.account {
+		position: relative;
 		gap: 10px;
 		padding-right: 12px;
+	}
+
+	/* logged in: a small green pixel on the avatar */
+	.online {
+		position: absolute;
+		left: 30px;
+		top: 26px;
+		width: 10px;
+		height: 10px;
+		background: var(--grass);
+		box-shadow: 0 0 0 2px var(--line);
 	}
 
 	.avatar {

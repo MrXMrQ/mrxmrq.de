@@ -5,7 +5,8 @@ import { defineConfig } from 'vite';
 export default defineConfig({
 	// development: the accounts API runs separately (npm run api:dev)
 	server: {
-		proxy: { '/api': 'http://127.0.0.1:3000' }
+		// keep the Host header: the API compares it with Origin, like behind nginx
+		proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false } }
 	},
 	plugins: [
 		sveltekit({
