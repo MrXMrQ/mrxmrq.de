@@ -21,12 +21,12 @@ export class ApiError extends Error {
 }
 
 /** GET without a body, POST (JSON) with one. Errors carry the server's German message. */
-export async function api<T>(path: string, body?: object): Promise<T> {
+export async function api<T>(path: string, body?: object, headers?: Record<string, string>): Promise<T> {
 	let res: Response;
 	try {
 		res = await fetch(`/api/${path}`, {
 			method: body ? 'POST' : 'GET',
-			headers: body ? { 'content-type': 'application/json' } : undefined,
+			headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
 			body: body ? JSON.stringify(body) : undefined
 		});
 	} catch {
