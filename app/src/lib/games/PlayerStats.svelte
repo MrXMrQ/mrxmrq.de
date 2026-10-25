@@ -79,7 +79,7 @@
 				tone="pink"
 				i={2}
 			/>
-			<StatTile label="Bestzeit" text={fmtTime(stats.daily.bestMs)} hint="Schnitt {fmtTime(stats.daily.averageMs)}" icon="clock" tone="sky" i={3} />
+			<StatTile label="Bestzeit" text={fmtTime(stats.daily.bestMs)} hint="Schnitt {fmtTime(stats.daily.averageMs)}" icon="clock" tone="sky" size="medium" i={3} />
 		</div>
 
 		{#if stats.daily.history.length}
