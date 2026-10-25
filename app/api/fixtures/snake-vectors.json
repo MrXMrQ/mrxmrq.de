@@ -1,0 +1,106 @@
+[
+	{
+		"name": "straight into the wall",
+		"seed": 1,
+		"inputs": "",
+		"ticks": 16,
+		"result": {
+			"score": 0,
+			"ticks": 16,
+			"durationMs": 2240,
+			"alive": false,
+			"full": false
+		}
+	},
+	{
+		"name": "turning back is ignored",
+		"seed": 1,
+		"inputs": "0l",
+		"ticks": 16,
+		"result": {
+			"score": 0,
+			"ticks": 16,
+			"durationMs": 2240,
+			"alive": false,
+			"full": false
+		}
+	},
+	{
+		"name": "quits alive",
+		"seed": 99,
+		"inputs": "2u,3l",
+		"ticks": 6,
+		"result": {
+			"score": 0,
+			"ticks": 6,
+			"durationMs": 840,
+			"alive": true,
+			"full": false
+		}
+	},
+	{
+		"name": "seed 0 counts as 1",
+		"seed": 0,
+		"inputs": "1d,4l,6u",
+		"ticks": 40,
+		"result": {
+			"score": 0,
+			"ticks": 11,
+			"durationMs": 1540,
+			"alive": false,
+			"full": false
+		}
+	},
+	{
+		"name": "bot 12345",
+		"seed": 12345,
+		"inputs": "0u,2r,1u,2r,2u,1r,2d,1r,5u,1r,2d,4l,2d,1r,1u,1l,2d,1l,1d,1l,1d,2r,1d,3r,1d,1r,1u,5l,1d,2l,6u,1r,1u,1l,1u,1r,1u,1r,2d,4l,2d,1l,1d,1l,3u,1r,1u,1r,1u,1r,3u,1r,1u,5l,1u,3r,1d,2r,1d,2l,1u,1l,1d,1l,3u,1l,3d,1l,1d,2l,1d,2l,1d,5r,3u,1r,5d,1r,4u,1l,1u,1r,1u,1l,1u,2r,1u,2l,1d,1l,1d,3l,2d,1l,2d,2l,3u,5l,2u,1r,1u,1r,3d,1r,1d,2l,2u,1r,1d",
+		"ticks": 190,
+		"result": {
+			"score": 14,
+			"ticks": 190,
+			"durationMs": 21268,
+			"alive": false,
+			"full": false
+		}
+	},
+	{
+		"name": "bot 987654321",
+		"seed": 987654321,
+		"inputs": "1d,1r,1d,2r,1u,3r,2u,4l,1d,2l,2u,2l,1d,6r,2u,1r,2d,1r,1d,2r,1d,1r,6u,2r,1u,4r,1d,3l,1u,5l,1u,1r,1u,3l,2d,1l,1u,1l,9d,3l,1d,1l,4u,2r,1d,1r,1u,2l,3d,2r,1d,7r,2d,1r,4d,1r,1u,1r,4u,1r,4d,1l,2d,1r,1d,1l,1d,1l,1u,6r,1u,5l,3d,3l,1d,3l,1d,1l,3d,1l,1u,3r,2u,1r,bd,1l,1d,2l,1d,1l,3d,3r,1u,2r,1d,2r,1u,4l,2u,2l,6u,2l,4u,1l,2u,1l,1u,1r,2d,1r,3d,1r,1d,1r,1d,2r,9u,1l,1u,2l,1u,2l,1u,1l,1u,1r,3u,1l,4d,1l,8d,1l,2d,1l,2d,3r,6u,1r,3d,1r,7u,1l,6u,1l,6d,3r,1d,1r,3d,4r,4u,1r,1u,6r,1u,2l,1u,3l,1d,1l,1d,1l,1d,3l,1d,1l,2u,2r,2u,4r",
+		"ticks": 375,
+		"result": {
+			"score": 22,
+			"ticks": 375,
+			"durationMs": 36060,
+			"alive": false,
+			"full": false
+		}
+	},
+	{
+		"name": "bot 4294967295",
+		"seed": 4294967295,
+		"inputs": "1u,1r,1u,1r,1u,3r,1u,1l,1u,1r,2d,1r,2d,2r,1d,1r,2d,3r,3d,5l,2u,1l,3u,6l,1u,3l,1u,2r,1d,1r,2u,1l,9d,2l,1d,1l,1d,4r,1d,2l,3d,2r,1u,1r,4d,1r,3d,1r,bu,1l,5d,1l,5u,1l,6u,1r,2u,1r,3u,1r,4d,1l,3d,1r,6u,3l,1u,3l,6d,1l,2u,1l,4d,5r,4u,2r,1d,2r,2d,1l,4d,1l,1u,1l,1u,1l,3d,1r,1d,1r,1u",
+		"ticks": 204,
+		"result": {
+			"score": 17,
+			"ticks": 204,
+			"durationMs": 22712,
+			"alive": false,
+			"full": false
+		}
+	},
+	{
+		"name": "bot 42",
+		"seed": 42,
+		"inputs": "1d,1r,1d,1r,4d,1r,3d,1r,1u,2l,1u,6l,1u,2l,1u,1l,2d,1l,7d,1l,1u,1r,2d,1l,1u,1l,2d,4r,1d,2r,4d,1r,2d,1r,bd,1r,1u,2l,1d,3l,3u,2l,2u,1l,1u,3l,2d,9l,1u,3l,2d,1l,1u,1l,1u,2r,1u,2r,1u,1l,2u,1r,4d,1r,4u,1r,1d,1r,2d,2l,4u,1l,2d,1l,2u,3r,6u,1r,2d,1r,3d,1l,6u,1l,7d,1l,2u,1l,2d,1l,1d,1l,1u,2r,1u,1l,1u,1r,2d,2r,2d,4r,1d,2r,1d,2r,5d,1r,1u,1r,1u,1r,1u,1l,1u,3l,5u,4l,2d,6r,1d,2r,1d,1r,5u,3l,1u,1l,2u,1l,3u,1l,1u,1l,1u,1l,4u,1r,1u,3l,1d,2l,1d,7r",
+		"ticks": 300,
+		"result": {
+			"score": 16,
+			"ticks": 300,
+			"durationMs": 32576,
+			"alive": true,
+			"full": false
+		}
+	}
+]

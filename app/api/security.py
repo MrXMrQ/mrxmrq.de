@@ -32,6 +32,11 @@ _hasher = PasswordHasher()
 _slots = threading.BoundedSemaphore(2)
 
 
+def pepper() -> bytes:
+    """The secret itself, for keys derived from it (daily puzzles in daily.py)."""
+    return _pepper
+
+
 def _peppered(password: str) -> str:
     return hmac.new(_pepper, unicodedata.normalize("NFC", password).encode(), hashlib.sha256).hexdigest()
 
