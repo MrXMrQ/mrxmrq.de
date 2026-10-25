@@ -1,19 +1,18 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import logo from '$lib/assets/logo.svg';
 	import { footer } from '$lib/footer.svelte';
-	import { playerHref, projectHref } from '$lib/minecraft/api';
+	import { playerHref } from '$lib/minecraft/api';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
-	import { registry } from '$lib/minecraft/registry';
+	import { FOOTER_GROUPS } from '$lib/nav';
 
-	/** Compact footer of every page; pages can add jump links and players (see $lib/footer.svelte). */
+	/**
+	 * Compact footer of every page: the link columns come from $lib/nav; pages can add jump links
+	 * and players (see $lib/footer.svelte).
+	 */
 
-	const PROJECT_LIMIT = 5;
 	const HEAD_LIMIT = 10;
 	const MATCH_LIMIT = 6;
-
-	// running projects first, then archived ones, in registry order
-	const projects = [...registry.filter((p) => !p.archived), ...registry.filter((p) => p.archived)];
 
 	const ctx = $derived(footer.context);
 	const players = $derived(
@@ -86,7 +85,7 @@
 
 		<div class="cols">
 			<div class="brand">
-				<a class="logo" href={resolve('/')}>
+				<a class="logo" href="/">
 					<img src={logo} alt="" width="28" height="28" />
 					<span>mrxmrq</span>
 				</a>
@@ -98,42 +97,31 @@
 				{/if}
 			</div>
 
-			<nav aria-label="Seiten">
-				<h2>Seiten</h2>
-				<ul>
-					<li><a href={resolve('/')}>Portfolio</a></li>
-					<li><a href={resolve('/games/')}>Game Download</a></li>
-					<li><a href={resolve('/minecraft/')}>Minecraft</a></li>
-				</ul>
-			</nav>
-
-			<nav class="projects" aria-label="Minecraft-Projekte">
-				<h2>Minecraft</h2>
-				<ul>
-					{#each projects.slice(0, PROJECT_LIMIT) as project (project.slug)}
-						<li>
-							<a href={projectHref(project.slug)} aria-current={ctx?.slug === project.slug ? 'page' : undefined}>
-								<span class="swatch" data-tone={project.tone}></span>
-								<span>{project.name}</span>
-								{#if !project.archived}<span class="live">live</span>{/if}
-							</a>
-						</li>
-					{/each}
-					<li>
-						<a class="all" href={resolve('/minecraft/')}>
-							{projects.length > PROJECT_LIMIT ? `Alle ${projects.length} Projekte` : 'Alle Projekte'} →
-						</a>
-					</li>
-				</ul>
-			</nav>
-
-			<nav aria-label="Rechtliches">
-				<h2>Rechtliches</h2>
-				<ul>
-					<li><a href={resolve('/impressum/')}>Impressum</a></li>
-					<li><a href={resolve('/datenschutz/')}>Datenschutz</a></li>
-				</ul>
-			</nav>
+			{#each FOOTER_GROUPS as group (group.id)}
+				<nav class:two={group.items.length + (group.all ? 1 : 0) > 4} aria-label={group.label}>
+					<h2>
+						{#if group.href}<a href={group.href}>{group.label}</a>{:else}{group.label}{/if}
+					</h2>
+					<ul>
+						{#each group.items as item (item.href)}
+							<li>
+								<a href={item.href} aria-current={page.url.pathname === item.href ? 'page' : undefined}>
+									{#if item.tone && group.href}<span class="swatch" data-tone={item.tone}></span>{/if}
+									<span>{item.label}</span>
+									{#if item.live}
+										<span class="tag live">live</span>
+									{:else if item.planned}
+										<span class="tag">bald</span>
+									{/if}
+								</a>
+							</li>
+						{/each}
+						{#if group.all}
+							<li><a class="all" href={group.all.href}>{group.all.label} →</a></li>
+						{/if}
+					</ul>
+				</nav>
+			{/each}
 		</div>
 
 		<div class="legal">
@@ -300,20 +288,34 @@
 	/* ----- columns ----- */
 	.cols {
 		display: grid;
-		grid-template-columns: minmax(220px, 1.3fr) minmax(130px, 0.8fr) minmax(280px, 1.6fr) minmax(130px, 0.8fr);
+		grid-template-columns: minmax(200px, 1.1fr) repeat(2, minmax(250px, 1.5fr)) minmax(120px, 0.7fr);
 		gap: 20px 32px;
 	}
 
-	@media (max-width: 960px) {
+	@media (max-width: 1060px) {
 		.cols {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			/* 'Rechtliches' moves up next to 'Seiten' */
-			grid-auto-flow: row dense;
 		}
 
-		.brand,
-		.projects {
+		.brand {
 			grid-column: 1 / -1;
+		}
+
+		/* "Mehr" as one row of links under the others */
+		.cols nav:last-child {
+			grid-column: 1 / -1;
+		}
+
+		.cols nav:last-child ul {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 2px 24px;
+		}
+	}
+
+	@media (max-width: 560px) {
+		.cols {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 
@@ -342,6 +344,7 @@
 
 	h2 {
 		margin: 0 0 8px;
+		width: fit-content;
 		font-size: var(--pix-2);
 		line-height: 24px;
 		text-transform: uppercase;
@@ -353,8 +356,8 @@
 		gap: 1px;
 	}
 
-	/* projects in two columns keep the footer low */
-	.projects ul {
+	/* longer lists in two columns keep the footer low */
+	.two ul {
 		grid-template-columns: repeat(2, max-content);
 		column-gap: 28px;
 	}
@@ -367,9 +370,10 @@
 		font-weight: 600;
 	}
 
-	.cols nav a:hover span,
+	h2 a:hover,
+	.cols nav a:hover span:not(.tag),
 	.cols nav a:hover:not(:has(span)),
-	.cols nav a[aria-current='page'] span {
+	.cols nav a[aria-current='page'] span:not(.tag) {
 		text-decoration: underline 2px;
 		text-underline-offset: 4px;
 	}
@@ -379,17 +383,24 @@
 		height: 8px;
 	}
 
-	.live {
+	.tag {
 		padding: 0 5px;
-		background: var(--grass);
-		color: var(--on-tone);
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--band-fg) 35%, transparent);
 		font-size: 0.7rem;
 		font-weight: 800;
 		text-transform: uppercase;
+		opacity: 0.8;
+	}
+
+	.tag.live {
+		background: var(--grass);
+		color: var(--on-tone);
+		box-shadow: none;
+		opacity: 1;
 	}
 
 	.all {
-		color: var(--grass);
+		color: var(--primary);
 	}
 
 	.small {

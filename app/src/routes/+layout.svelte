@@ -4,13 +4,14 @@
 	// imported (not in static/) so it is bundled with the build and never served stale from a cache
 	import logo from '$lib/assets/logo.svg';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
+	import { sectionOf } from '$lib/nav';
 	import Header from './Header.svelte';
 	import './layout.css';
 
 	let { children } = $props();
 
-	// Pages made of bands (Minecraft) run straight into the footer band.
-	const banded = $derived(page.url.pathname.startsWith('/minecraft'));
+	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
+	const banded = $derived(!!sectionOf(page.url.pathname)?.banded);
 
 	/**
 	 * Back/forward: the stats of a page are fetched after it rendered, so it is still short when
