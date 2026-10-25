@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Piece from '$lib/games/chess/Piece.svelte';
+
 	/** Static pixel picture of a game for its card and its page (decoration, no game logic). */
 	let { id, large = false }: { id: string; large?: boolean } = $props();
 
@@ -20,6 +22,10 @@
 	const QUIZ = [100, 200, 300];
 	const PLAYED = [1, 6];
 	const OPEN = 8;
+
+	// Chess: the corner of a board after 1. e4 e5 2. Sf3 — a 4 × 4 cut, the last move marked
+	const CHESS = ['', 'p', '', 'k', 'p', '', 'p', '', '', 'P', '', '', 'N', '', 'P', 'K'];
+	const CHESS_LAST = [12];
 
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
 	const REGIONS = 'aabbbaacbbdcccbddceedddee';
@@ -59,6 +65,14 @@
 		<div class="quiz">
 			{#each { length: 12 }, i (i)}
 				<span class="field" class:played={PLAYED.includes(i)} class:open={i === OPEN}>{PLAYED.includes(i) ? '' : QUIZ[Math.floor(i / 4)]}</span>
+			{/each}
+		</div>
+	{:else if id === 'chess'}
+		<div class="chess">
+			{#each CHESS as piece, i (i)}
+				<span class="csq" class:light={(i + Math.floor(i / 4)) % 2 === 0} class:last={CHESS_LAST.includes(i)}>
+					{#if piece}<span class="cp"><Piece {piece} /></span>{/if}
+				</span>
 			{/each}
 		</div>
 	{:else}
@@ -224,6 +238,33 @@
 	.quiz .field.open {
 		background: var(--gold);
 		color: var(--on-tone);
+	}
+
+	/* ----- chess ----- */
+	.chess {
+		display: grid;
+		grid-template-columns: repeat(4, calc(var(--cell) * 2.6));
+		box-shadow: 0 0 0 var(--px) var(--night-fg);
+	}
+
+	.csq {
+		display: grid;
+		place-items: center;
+		aspect-ratio: 1;
+		background: #4c7639;
+	}
+
+	.csq.light {
+		background: #c9b991;
+	}
+
+	.csq.last {
+		box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--gold) 50%, transparent);
+	}
+
+	.cp {
+		width: 100%;
+		height: 100%;
 	}
 
 	/* ----- puzzle ----- */

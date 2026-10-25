@@ -68,6 +68,16 @@ export const GAMES: Game[] = [
 		tone: 'diamond',
 		icon: 'bell',
 		planned: false
+	},
+	{
+		id: 'chess',
+		name: 'Schach',
+		tagline: 'Gewertet, privat oder im Turnier',
+		description: 'Online-Schach mit Uhr: gewertete Partien mit Elo, private Lobbys für Freunde und Turniere für bis zu vier.',
+		plans: ['gewertete Partien mit Elo', 'private Lobbys mit Einladungslink', 'K.-o.-Turniere für 2 bis 4'],
+		tone: 'emerald',
+		icon: 'knight',
+		planned: false
 	}
 ];
 

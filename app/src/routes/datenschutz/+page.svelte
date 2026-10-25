@@ -106,7 +106,7 @@
 	<h3>Schutz vor Missbrauch</h3>
 	<p>
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
-		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz. Dafür nutzt
+		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz und im Schach. Dafür nutzt
 		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
 		DSGVO).
@@ -133,6 +133,30 @@
 		Teilnehmenden technisch deine IP-Adresse, und deine IP-Adresse wird dem STUN-Dienst von Cloudflare übermittelt, der
 		den Browsern hilft, sich zu finden. Rechtsgrundlage ist deine Einwilligung, die du mit dem Einschalten gibst und mit
 		dem Ausschalten jederzeit widerrufst (Art. 6 Abs. 1 lit. a DSGVO).
+	</p>
+
+	<h2>Schach</h2>
+	<p>
+		Für Schachpartien speichern wir, was das Spiel und die Wertung brauchen: die beiden Spielenden (Benutzername, ohne
+		Konto ein frei gewählter Name), alle Züge, die Bedenkzeiten, das Ergebnis mit seinem Grund und bei gewerteten
+		Partien die Elo-Wertung vor der Partie und ihre Änderung. Zu deinem Konto speichern wir deine aktuelle und deine
+		beste Wertung und deine Bilanz (Siege, Remis, Niederlagen). Bei Turnieren kommen der Name des Turniers, die
+		Teilnehmenden, die Setzliste, der Turnierbaum und die Plätze dazu. Laufende Partien liegen in der Datenbank, damit
+		sie einen Neustart des Servers überstehen; offene Lobbys und die Suche nach einem Gegner hält der Server nur im
+		Arbeitsspeicher.
+	</p>
+	<p>
+		Eine Partie sehen nur die beiden Spielenden, Turnierpartien auch die anderen Teilnehmenden des Turniers. Öffentlich
+		sind die Schach-Rangliste und die Spielerprofile mit Wertung, Bilanz, Turnierplätzen und den letzten gewerteten und
+		Turnierpartien, aber nur bei Konten, bei denen „Mit meinem Namen auf Bestenlisten erscheinen“ an ist. Gegner, bei
+		denen es aus ist, stehen dort ohne Namen; private Partien erscheinen nie auf einem öffentlichen Profil.
+	</p>
+	<p>
+		Partien mit einem Gast löschen wir 7 Tage nach ihrem Ende, abgebrochene Partien nach einem Tag, nie gestartete
+		Turniere nach einem Tag. Partien und Turniere zwischen Konten bleiben als Spielverlauf und Grundlage der Wertung
+		gespeichert, solange es die Konten gibt. Löschst du dein Konto, löschen wir deine Wertung; in den Partien und
+		Turnieren deiner Gegner steht dann „Gelöschtes Konto“ statt deines Namens. Rechtsgrundlage ist die Bereitstellung
+		des Spiels, das du nutzt (Art. 6 Abs. 1 lit. b DSGVO).
 	</p>
 
 	<h2>Cookies und lokaler Speicher</h2>
@@ -180,6 +204,18 @@
 					<td><code>quiz:name</code>, <code>quiz:muted</code></td>
 					<td>lokaler Speicher</td>
 					<td>dein zuletzt benutzter Quiz-Name ohne Konto und ob die Quiz-Töne aus sind</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>chess:seats</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein Platz in privaten Schachpartien (Schlüssel), damit du nach dem Neuladen weiterspielst</td>
+					<td>bis du ihn im Browser löschst; die Partien mit Gästen löschen wir 7 Tage nach ihrem Ende</td>
+				</tr>
+				<tr>
+					<td><code>chess:name</code>, <code>chess:muted</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein zuletzt benutzter Name für Schach ohne Konto und ob die Schach-Töne aus sind</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

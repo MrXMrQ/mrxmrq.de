@@ -28,7 +28,7 @@ The containers, all defined in [`app/docker-compose.yml`](../app/docker-compose.
 | `web` | [`app/Dockerfile`](../app/Dockerfile): Node build stage → `nginxinc/nginx-unprivileged` | serves the prerendered site and the `stats-data` volume under `/data/` |
 | `stats-exporter` | [`app/stats-exporter/Dockerfile`](../app/stats-exporter/Dockerfile): `node:24-alpine` + `zip` | reads worlds, pings servers, writes data into `stats-data` |
 | `stats-init` | same image as the exporter | one-shot at start: `chown` of `stats-data` to the exporter user, then exits |
-| `api` | [`app/api/Dockerfile`](../app/api/Dockerfile): `python:3.12-alpine` | accounts (username + password) and the browser games (puzzles, runs, streaks, leaderboards) in SQLite on the volume `accounts-data`; nginx proxies `/api/` to it over the internal network `api-net`. See [accounts.md](accounts.md) and [games.md](games.md) |
+| `api` | [`app/api/Dockerfile`](../app/api/Dockerfile): `python:3.12-alpine` | accounts (username + password), the browser games (puzzles, runs, streaks, leaderboards) and chess (games, Elo ratings, tournaments) in SQLite on the volume `accounts-data`, the multiplayer rooms (Pixel-Quiz, chess lobbies and matchmaking) in memory; nginx proxies `/api/` to it over the internal network `api-net`. See [accounts.md](accounts.md) and [games.md](games.md) |
 
 The website never touches the worlds; the exporter never serves anything. They only share the `stats-data` volume (exporter writes, nginx reads).
 
