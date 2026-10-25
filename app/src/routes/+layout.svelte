@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
+	import { loadAccount } from '$lib/account.svelte';
 	// imported (not in static/) so it is bundled with the build and never served stale from a cache
 	import logo from '$lib/assets/logo.svg';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
@@ -9,6 +11,9 @@
 	import './layout.css';
 
 	let { children } = $props();
+
+	// who is logged in (the pages are static, so this is only known in the browser)
+	onMount(loadAccount);
 
 	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
 	const banded = $derived(!!sectionOf(page.url.pathname)?.banded);

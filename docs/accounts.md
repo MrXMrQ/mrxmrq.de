@@ -1,0 +1,91 @@
+# Accounts
+
+Accounts exist for the browser games: results, best values and streaks per player, and leaderboards. An account is a **username and a password, nothing else**: no e-mail address, no real name, no birthday (data minimisation, Art. 5 DSGVO).
+
+## Overview
+
+```
+browser ──▶ cloudflared ──▶ web (nginx) ──/api/──▶ api (Python, FastAPI) ──▶ SQLite (volume accounts-data)
+                              sets X-Client-IP      internal network api-net, no internet
+```
+
+- **Website**: static as before. The Konto page (`/account/`) and the header ask `/api/me` in the browser who is logged in (`src/lib/account.svelte.ts`).
+- **api** container: [`app/api/`](../app/api/), Python 3.12 with FastAPI, uvicorn and argon2-cffi (pinned in `requirements.txt`), `sqlite3` from the standard library. One process, read-only, non-root, no capabilities, only on the internal network `api-net` (no internet access).
+- **nginx** proxies `/api/` (GET/POST, bodies up to 8 KB) and passes the visitor IP from Cloudflare's `CF-Connecting-IP` as `X-Client-IP`. nginx writes no access log.
+
+## Data
+
+| Table | Columns |
+|---|---|
+| `users` | `id` (internal number, so a rename never breaks results), `name` (unique, case-insensitive), `password_hash`, `recovery_hash`, `leaderboards`, `created_at`, `password_changed_at` |
+| `sessions` | `token_hash`, `user_id`, `created_at`, `expires_at` |
+
+Game tables come with the games; they reference `users(id)` with `ON DELETE CASCADE`, so deleting an account removes everything that belongs to it. Schema changes are steps in `MIGRATIONS` in `db.py` (`PRAGMA user_version` counts the applied ones).
+
+## Security
+
+- **Passwords**: Argon2id (RFC 9106 low-memory profile, 64 MiB), at most two hashes at a time. Before hashing, the password is mixed with `ACCOUNTS_PEPPER` (HMAC), a secret that is only in `.env`, never in the database. Hashes made with older settings are upgraded at the next login.
+- **Rules**: at least 10 characters, not one of the most common passwords, not containing the username.
+- **Recovery code**: 20 characters of Crockford base32 (100 bits), shown once at sign-up; stored as HMAC. With name + code a new password can be set; the code is then used up and replaced, every other session ends. Look-alikes (O/0, I/L/1) and missing dashes are accepted when typing.
+- **Sessions**: 32 random bytes in the cookie `__Host-session` (HttpOnly, Secure, SameSite=Lax, path `/`); the database stores only an HMAC of it. Valid 30 days, extended when used.
+- **Cross-site requests**: writes need JSON (`Content-Type: application/json`) and, if the browser sends an `Origin`, it must match the host.
+- **Attempt limits** (memory only, never on disk): login 20 failures per IP and 8 per name in 15 minutes; sign-up 5 per IP per hour; recovery 10 per IP and 5 per name per hour. Unknown names take as long to fail as known ones.
+- **Errors** are logged without request data (no names, no passwords).
+
+## Endpoints
+
+All JSON, all under `/api/`. Errors: `{ "error": "<German message>", "field"?: "name|password|current|adult" }`.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /api/health` | | `{ ok }` |
+| `GET /api/me` | | `{ user: { name, createdAt, leaderboards } \| null }` |
+| `POST /api/register` | `name, password, adult` | `201 { user, recoveryCode }` + session |
+| `POST /api/login` | `name, password` | `{ user }` + session |
+| `POST /api/logout` | | session ended |
+| `POST /api/recover` | `name, code, password` | `{ user, recoveryCode }` (new code) + session |
+| `POST /api/password` | `current, password` | other sessions end |
+| `POST /api/recovery-code` | `password` | `{ recoveryCode }` |
+| `POST /api/settings` | `leaderboards` | `{ user }` |
+| `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO) |
+| `POST /api/delete` | `password` | account and all its data deleted (Art. 17 DSGVO) |
+
+## Moderation
+
+There is no admin page on purpose. On the server:
+
+```bash
+cd app
+docker compose exec api python admin.py list
+docker compose exec api python admin.py rename <name> <new name>
+docker compose exec api python admin.py delete <name>
+```
+
+## Configuration
+
+`ACCOUNTS_PEPPER` in `app/.env` (required, Compose refuses to start without it):
+
+```bash
+openssl rand -hex 32
+```
+
+**Never change or lose it**: every password and recovery code depends on it. Keep a copy with the backup of the `accounts-data` volume.
+
+## Development
+
+```bash
+cd app
+npm run api:setup     # once: Python venv in api/.venv with the pinned packages
+npm run api:dev       # API on :3000 with a fixed dev pepper, database in .dev-data/
+npm run dev -- --host # Vite proxies /api to it
+npm run api:test      # end-to-end tests against a throwaway database
+```
+
+Locally the cookie is called `session` and has no `Secure` flag (`COOKIE_SECURE=0`), so login works over plain http.
+
+## Legal
+
+- Impressum and Datenschutzerklärung: `src/routes/impressum/`, `src/routes/datenschutz/`. The operator's details (`PUBLIC_IMPRESSUM_*`, `PUBLIC_DATENSCHUTZ_BEHOERDE*`) live only in `app/.env`, never in Git; Compose passes them to the web build as build args and [`src/lib/legal.ts`](../app/src/lib/legal.ts) reads them. The production build stops and names the missing entries while one is empty.
+- The session cookie and the theme in local storage are strictly necessary (§ 25 Abs. 2 Nr. 2 TDDDG): no consent banner.
+- Accounts from 18 (checkbox at sign-up).
+- Whenever something new is stored (game results, new cookies), update the Datenschutzerklärung and its date.

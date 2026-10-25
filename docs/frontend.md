@@ -10,11 +10,11 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`) and downloads (coming) |
 | `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game (`wordle`, `sudoku`, `snake`, `puzzles`) |
 | `/games/downloads/` | `src/routes/games/downloads/+page.svelte` | my own games to download (placeholder until the first one is finished) |
-| `/account/` | `src/routes/account/+page.svelte` | account placeholder (noindex); no login, sessions or storage yet |
+| `/account/` | `src/routes/account/+page.svelte` | login, sign-up, recovery; logged in: settings, export, deletion (`src/lib/account/`, see [accounts.md](accounts.md)) |
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
 | `/minecraft/[slug]/` | `src/routes/minecraft/[slug]/` | project overview |
 | `/minecraft/[slug]/spieler/` | `src/routes/minecraft/[slug]/spieler/` | player page (`?name=` / `?uuid=`) |
-| `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | placeholders (noindex), content follows |
+| `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | legal pages (noindex) in `LegalText`; operator details from `app/.env` via `src/lib/legal.ts`, the build stops while one is missing |
 
 Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, scroll handling), `src/routes/Header.svelte` (navigation), `src/routes/layout.css` (design system).
 

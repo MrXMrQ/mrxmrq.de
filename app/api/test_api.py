@@ -1,0 +1,166 @@
+"""End-to-end tests of the accounts API against a throwaway database.
+
+    cd app/api && .venv/bin/python -m unittest -v
+"""
+
+import os
+import secrets
+import tempfile
+import time
+import unittest
+
+os.environ["ACCOUNTS_PEPPER"] = secrets.token_hex(32)
+os.environ["ACCOUNTS_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["COOKIE_SECURE"] = "0"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import db  # noqa: E402
+import main  # noqa: E402
+
+PASSWORD = "gutesPasswort9"
+
+
+class AccountsTest(unittest.TestCase):
+    def setUp(self):
+        for limiter in main.limits.values():
+            limiter._hits.clear()
+        self.client = TestClient(main.app)
+
+    def register(self, name="DunkleMelone", password=PASSWORD, adult=True, client=None):
+        return (client or self.client).post("/api/register", json={"name": name, "password": password, "adult": adult})
+
+    def tearDown(self):
+        for user in db.list_users():
+            db.delete_user(user["id"])
+
+    # ----- sign-up -----
+
+    def test_register_rules(self):
+        self.assertEqual(self.register(name="a!").status_code, 400)
+        self.assertEqual(self.register(name="Admin").json()["error"], "Dieser Name ist reserviert.")
+        self.assertEqual(self.register(adult=False).json()["field"], "adult")
+        self.assertEqual(self.register(password="kurz").json()["field"], "password")
+        self.assertEqual(self.register(password="minecraft123").status_code, 400)
+        self.assertEqual(self.register(password="xxDunkleMelonexx").status_code, 400)
+        self.assertEqual(self.register(adult="ja").status_code, 400)  # strict bool
+
+    def test_register_and_session(self):
+        res = self.register()
+        self.assertEqual(res.status_code, 201)
+        self.assertRegex(res.json()["recoveryCode"], r"^([0-9A-Z]{4}-){4}[0-9A-Z]{4}$")
+        cookie = res.headers["set-cookie"]
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=lax", cookie)
+        self.assertEqual(self.client.get("/api/me").json()["user"]["name"], "DunkleMelone")
+        # names are unique without case
+        self.assertEqual(self.register(name="dunklemelone", client=TestClient(main.app)).status_code, 409)
+
+    def test_nothing_readable_in_database(self):
+        code = self.register().json()["recoveryCode"]
+        row = db.user_by_name("DunkleMelone")
+        self.assertTrue(row["password_hash"].startswith("$argon2id$"))
+        self.assertNotIn(PASSWORD, row["password_hash"])
+        self.assertNotEqual(row["recovery_hash"], code)
+        token = self.client.cookies.get("session")
+        self.assertIsNone(db.get_session(token))  # only its hash is stored
+
+    # ----- login -----
+
+    def test_login_logout(self):
+        self.register()
+        self.client.post("/api/logout")
+        self.assertIsNone(self.client.get("/api/me").json()["user"])
+        self.assertEqual(self.client.post("/api/login", json={"name": "DunkleMelone", "password": "falsch1234"}).status_code, 401)
+        res = self.client.post("/api/login", json={"name": "dunkleMELONE", "password": PASSWORD})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["user"]["name"], "DunkleMelone")
+
+    def test_unknown_name_takes_as_long(self):
+        self.register()
+        start = time.perf_counter()
+        self.client.post("/api/login", json={"name": "DunkleMelone", "password": "falschesPasswort"})
+        known = time.perf_counter() - start
+        start = time.perf_counter()
+        res = self.client.post("/api/login", json={"name": "Niemand", "password": "falschesPasswort"})
+        unknown = time.perf_counter() - start
+        self.assertEqual(res.json()["error"], "Name oder Passwort stimmt nicht.")
+        self.assertGreater(unknown, known * 0.5)
+
+    def test_login_is_limited(self):
+        for i in range(8):
+            self.client.post("/api/login", json={"name": "Brute", "password": f"falsch{i:06}"})
+        res = self.client.post("/api/login", json={"name": "Brute", "password": "falschesPasswort"})
+        self.assertEqual(res.status_code, 429)
+        self.assertIn("Retry-After", res.headers)
+
+    # ----- recovery and password -----
+
+    def test_recover_with_sloppy_code(self):
+        code = self.register().json()["recoveryCode"]
+        self.client.post("/api/logout")
+        bad = self.client.post("/api/recover", json={"name": "DunkleMelone", "code": "AAAA", "password": "neuesPasswort1"})
+        self.assertEqual(bad.status_code, 401)
+        sloppy = code.lower().replace("-", " ").replace("0", "o").replace("1", "l")
+        res = self.client.post("/api/recover", json={"name": "DunkleMelone", "code": sloppy, "password": "neuesPasswort1"})
+        self.assertEqual(res.status_code, 200)
+        self.assertNotEqual(res.json()["recoveryCode"], code)
+        # the old code is used up
+        again = self.client.post("/api/recover", json={"name": "DunkleMelone", "code": code, "password": "neuesPasswort2"})
+        self.assertEqual(again.status_code, 401)
+        self.assertEqual(self.client.post("/api/login", json={"name": "DunkleMelone", "password": "neuesPasswort1"}).status_code, 200)
+
+    def test_change_password_logs_out_elsewhere(self):
+        self.register()
+        other = TestClient(main.app)
+        other.post("/api/login", json={"name": "DunkleMelone", "password": PASSWORD})
+        self.assertIsNotNone(other.get("/api/me").json()["user"])
+        wrong = self.client.post("/api/password", json={"current": "nope", "password": "nochBesser12"})
+        self.assertEqual(wrong.status_code, 403)
+        ok = self.client.post("/api/password", json={"current": PASSWORD, "password": "nochBesser12"})
+        self.assertEqual(ok.status_code, 200)
+        self.assertIsNotNone(self.client.get("/api/me").json()["user"])
+        self.assertIsNone(other.get("/api/me").json()["user"])
+
+    # ----- settings, export, deletion -----
+
+    def test_settings_and_export(self):
+        self.register()
+        res = self.client.post("/api/settings", json={"leaderboards": False})
+        self.assertFalse(res.json()["user"]["leaderboards"])
+        export = self.client.get("/api/export")
+        self.assertIn("attachment", export.headers["content-disposition"])
+        data = export.json()
+        self.assertEqual(data["konto"]["name"], "DunkleMelone")
+        self.assertFalse(data["konto"]["aufBestenlisten"])
+        self.assertNotIn("argon2", export.text)
+
+    def test_delete_account(self):
+        self.register()
+        user_id = db.user_by_name("DunkleMelone")["id"]
+        self.assertEqual(self.client.post("/api/delete", json={"password": "falsch"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/delete", json={"password": PASSWORD}).status_code, 200)
+        self.assertIsNone(db.user_by_name("DunkleMelone"))
+        self.assertEqual(db.user_sessions(user_id), [])
+        self.assertEqual(self.client.post("/api/login", json={"name": "DunkleMelone", "password": PASSWORD}).status_code, 401)
+
+    # ----- abuse -----
+
+    def test_cross_site_and_form_posts_are_refused(self):
+        self.register()
+        cross = self.client.post("/api/settings", json={"leaderboards": False}, headers={"origin": "https://evil.example"})
+        self.assertEqual(cross.status_code, 403)
+        form = self.client.post("/api/settings", content="leaderboards=false",
+                                headers={"content-type": "application/x-www-form-urlencoded"})
+        self.assertEqual(form.status_code, 400)
+        self.assertTrue(self.client.get("/api/me").json()["user"]["leaderboards"])
+
+    def test_needs_login_and_unknown_routes(self):
+        self.assertEqual(self.client.get("/api/export").status_code, 401)
+        self.assertEqual(self.client.get("/api/nope").status_code, 404)
+        self.assertEqual(self.client.post("/api/login", json={"name": "x" * 500, "password": "y"}).status_code, 400)
+        self.assertIsNone(self.client.get("/docs").json().get("openapi"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -94,11 +94,10 @@ export const ACCOUNT: NavSection = {
 	id: 'account',
 	href: '/account/',
 	label: 'Konto',
-	description: 'Anmeldung und Spielstände, kommt bald',
+	description: 'Anmelden, Einstellungen, deine Daten',
 	tone: 'sky',
 	icon: 'user',
-	banded: true,
-	planned: true
+	banded: true
 };
 
 export const LEGAL: NavLink[] = [

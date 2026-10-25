@@ -6,13 +6,13 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 |---|---|---|
 | Portfolio | `/` | placeholder |
 | Games | `/games/` | hub; Wordle, Sudoku, Snake and Logikrätsel (`/games/<id>/`) and the game downloads (`/games/downloads/`) are "kommt bald" pages |
-| Konto | `/account/` | placeholder, no accounts yet |
-| Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | placeholders |
+| Konto | `/account/` | live: sign-up and login with username + password (no e-mail), settings, data export, deletion |
+| Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | texts written; operator details only in `app/.env` (the production build stops until they are filled in) |
 | Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |
 
 The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page is built like a server page on craftattack.one: key figures, "Wusstest du?" fun facts, the players currently online, the latest events (deaths, advancements, first joins) and nine top-10 leaderboards. Each player has a page with their stats and ranks, many more numbers, when they play, their favourites (most mined, placed, killed, …), their latest events and all raw stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.
 
-The site has a light and a dark theme (follows the system, switchable in the header, where the sun sets and the moon rises in the page header). It is public and read-only: no accounts, no logins, no cookies (the theme choice is kept in the browser's local storage).
+The site has a light and a dark theme (follows the system, switchable in the header, where the sun sets and the moon rises in the page header). Accounts for the browser games are just a username and a password (no e-mail); the only cookie is the login session, the theme choice is kept in the browser's local storage. No tracking, no ads, no access logs.
 
 ## How It Works
 
@@ -27,6 +27,7 @@ app/projects.json ──build──▶ SvelteKit (static) ──▶ nginx contai
 - **web**: SvelteKit with `adapter-static`; every page is prerendered and served by a hardened nginx container.
 - **stats-exporter**: a small Node script without dependencies. Every few minutes it reads the stat and advancement files of each world and the deaths/joins in its server logs (never chat or IPs), pings the servers and writes JSON (plus player heads and world zips) into a shared volume.
 - The browser loads that JSON from `/data/…` and refreshes it every minute.
+- **api**: a small Python service (FastAPI, SQLite) for the accounts, only reachable through nginx under `/api/`, see [docs/accounts.md](docs/accounts.md).
 
 Details: [docs/architecture.md](docs/architecture.md).
 
@@ -56,6 +57,7 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 | [DEV.md](DEV.md) | development, build, deploy, logs |
 | [docs/minecraft.md](docs/minecraft.md) | registering Minecraft projects, groups, stat paths and leaderboards, archiving, world downloads, settings, troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | containers, data flow, exporter run cycle, data format, security |
+| [docs/accounts.md](docs/accounts.md) | accounts: data, security, API endpoints, moderation, legal notes |
 | [docs/frontend.md](docs/frontend.md) | routes, design system, components, Minecraft GUI styles |
 
 ## Repository Layout
@@ -67,11 +69,12 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 ├── docs/                     detailed documentation
 └── app/
     ├── projects.json         Minecraft project registry (groups + projects)
-    ├── docker-compose.yml    web + stats-exporter
+    ├── docker-compose.yml    web + stats-exporter + api
     ├── Dockerfile            web image (SvelteKit build → nginx)
     ├── nginx.conf
     ├── .env.example          settings (copy to .env)
     ├── stats-exporter/       exporter script, German Minecraft names + its Dockerfile
+    ├── api/                  accounts API (Python, FastAPI, SQLite) + its Dockerfile and tests
     ├── scripts/              build-mc-lang.mjs (regenerates the German names)
     ├── src/
     │   ├── routes/           pages, layout, global CSS
