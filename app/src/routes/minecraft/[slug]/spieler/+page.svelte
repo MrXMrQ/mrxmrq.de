@@ -24,12 +24,12 @@
 	import HourChart from '$lib/minecraft/HourChart.svelte';
 	import { CATEGORY_LABELS, categoryLabel, customLabel } from '$lib/minecraft/labels';
 	import { Live } from '$lib/minecraft/live.svelte';
-	import PixelIcon, { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
+	import PixelIcon, { EXTRA_ICONS, METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 	import StatList from '$lib/minecraft/StatList.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
-	import type { FavouriteList, MetricDef, PlayerSummary, StatRow } from '$lib/minecraft/types';
+	import type { ExtraDef, FavouriteList, MetricDef, PlayerSummary, StatRow } from '$lib/minecraft/types';
 
 	let { data } = $props();
 	const project = $derived(data.project);
@@ -83,6 +83,23 @@
 				rank(m.id) === 1
 		)
 	);
+
+	// ----- Noch mehr Zahlen: grouped by unit, each with the best value on the server -----
+	const EXTRA_GROUPS = [
+		{ title: 'Aktionen', kinds: ['count'] },
+		{ title: 'Strecken', kinds: ['distance'] },
+		{ title: 'Zeiten & Schaden', kinds: ['time', 'damage'] }
+	];
+
+	const extraGroups = $derived(
+		EXTRA_GROUPS.map((g) => ({
+			title: g.title,
+			extras: (summary?.extras ?? []).filter((e) => g.kinds.includes(e.kind))
+		})).filter((g) => g.extras.length)
+	);
+
+	const bestExtra = (id: string) => Math.max(0, ...players.map((p) => p.extra?.[id] ?? 0));
+	const extraIcon = (extra: ExtraDef) => EXTRA_ICONS[extra.id] ?? EXTRA_ICONS[extra.kind] ?? 'star';
 
 	// ----- Spielverhalten -----
 	const play = $derived(player?.play);
@@ -398,18 +415,32 @@
 						<p class="soft">Alles, was sonst so zusammenkommt</p>
 					</div>
 				</div>
-				<ul class="extras">
-					{#each summary.extras as extra, i (extra.id)}
-						{@const value = player.extra[extra.id] ?? 0}
-						<li class="box flat extra" data-tone={extra.tone} style:--i={i % 4} use:reveal>
-							<span class="extra-label">{extra.label}</span>
-							<strong class="num">{fmtExtra(value, extra)}</strong>
-							<span class="extra-rank num" title="Platz unter allen Spielern">
-								{value > 0 ? `#${extraRank(extra.id)}` : '–'}
-							</span>
-						</li>
-					{/each}
-				</ul>
+				{#each extraGroups as group (group.title)}
+					<div class="extra-group">
+						<p class="eyebrow group-title">{group.title}</p>
+						<ul class="extras">
+							{#each group.extras as extra, i (extra.id)}
+								{@const value = player.extra[extra.id] ?? 0}
+								{@const best = bestExtra(extra.id)}
+								{@const place = value > 0 ? extraRank(extra.id) : 0}
+								<li class="extra" class:zero={!value} data-tone={extra.tone} style:--i={i % 4} use:reveal>
+									<span class="extra-icon"><PixelIcon name={extraIcon(extra)} size={16} /></span>
+									<span class="extra-label">{extra.label}</span>
+									<span class="extra-rank num" data-place={place && place <= 3 ? place : undefined} title="Platz unter allen Spielern">
+										{place ? `#${place}` : '–'}
+									</span>
+									<strong class="num">{fmtExtra(value, extra)}</strong>
+									<!-- how close to the best player on the server -->
+									<span
+										class="meter"
+										style:--p={best ? value / best : 0}
+										title={best ? `${fmtNumber((value / best) * 100)} % vom Besten (${fmtExtra(best, extra)})` : undefined}
+									></span>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/each}
 			</div>
 		</section>
 	{/if}
@@ -782,11 +813,32 @@
 		}
 	}
 
-	/* ----- extras ----- */
+	/* ----- extras: a tinted tile per number, each in its own tone ----- */
+	.extra-group + .extra-group {
+		margin-top: clamp(24px, 3.5vw, 36px);
+	}
+
+	/* group label with a line that runs to the edge (like the favourites) */
+	.group-title,
+	.fav-group-title {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		margin-bottom: 16px;
+	}
+
+	.group-title::after,
+	.fav-group-title::after {
+		content: '';
+		flex: 1;
+		height: 4px;
+		background: color-mix(in srgb, var(--band-fg) 22%, transparent);
+	}
+
 	.extras {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
-		gap: 10px 14px;
+		gap: 12px 14px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -794,33 +846,96 @@
 
 	.extra {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-columns: 36px minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 2px 12px;
-		padding: 12px 14px;
-		background: var(--white);
+		gap: 8px 12px;
+		min-width: 0;
+		padding: 12px 14px 14px;
+		background: var(--tone-soft);
 		color: var(--ink);
-		box-shadow: inset 6px 0 0 0 var(--tone), var(--outline);
-		padding-left: 20px;
+		box-shadow: inset 0 var(--px) 0 0 var(--tone), var(--outline);
+		margin: var(--px);
+		transition: transform var(--fast) var(--ease);
+	}
+
+	@media (hover: hover) {
+		.extra:hover {
+			transform: translateY(-3px);
+		}
+	}
+
+	/* nothing yet: step back so the real numbers stand out */
+	.extra.zero {
+		background: color-mix(in srgb, var(--tone-soft) 45%, var(--white));
+	}
+
+	.extra.zero .extra-icon,
+	.extra.zero strong {
+		opacity: 0.55;
+	}
+
+	.extra-icon {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--bevel), var(--outline-thin);
+		margin: 2px;
 	}
 
 	.extra-label {
-		grid-column: 1 / -1;
 		font-size: 0.85rem;
-		font-weight: 650;
-		opacity: 0.8;
+		font-weight: 700;
+		line-height: 1.25;
 	}
 
 	.extra strong {
+		grid-column: 1 / -1;
 		font-size: var(--pix-3);
 		line-height: 28px;
 		white-space: nowrap;
 	}
 
 	.extra-rank {
+		align-self: start;
 		padding: 3px 6px;
 		background: var(--night);
 		color: var(--night-fg);
+	}
+
+	/* medals like on the leaderboards */
+	.extra-rank[data-place] {
+		background: var(--medal);
+		color: var(--on-tone);
+		box-shadow:
+			inset 0 2px 0 rgb(255 255 255 / 0.55),
+			inset 0 -2px 0 rgb(0 0 0 / 0.22);
+	}
+
+	.extra-rank[data-place='1'] {
+		--medal: #ffd83f;
+	}
+
+	.extra-rank[data-place='2'] {
+		--medal: #e4e8ef;
+	}
+
+	.extra-rank[data-place='3'] {
+		--medal: #e8a064;
+	}
+
+	/* XP-bar style share of the best value on the server */
+	.meter {
+		grid-column: 1 / -1;
+		height: 8px;
+		background:
+			linear-gradient(90deg, transparent calc(100% - 2px), color-mix(in srgb, var(--ink) 22%, transparent) 0) 0 0 / 10% 100%,
+			linear-gradient(var(--tone) 0 0) 0 0 / calc(var(--p) * 100%) 100% no-repeat,
+			color-mix(in srgb, var(--ink) 12%, transparent);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 30%, transparent);
+		margin: 2px;
 	}
 
 	@media (max-width: 560px) {
@@ -830,11 +945,12 @@
 		}
 
 		.extra {
-			padding: 10px 10px 10px 16px;
+			grid-template-columns: minmax(0, 1fr) auto;
+			padding: 10px;
 		}
 
-		.extra {
-			min-width: 0;
+		.extra-icon {
+			display: none;
 		}
 
 		.extra strong {
@@ -888,21 +1004,6 @@
 	/* ----- favourites ----- */
 	.fav-group + .fav-group {
 		margin-top: clamp(28px, 4vw, 44px);
-	}
-
-	/* group label with a line that runs to the edge */
-	.fav-group-title {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		margin-bottom: 16px;
-	}
-
-	.fav-group-title::after {
-		content: '';
-		flex: 1;
-		height: 4px;
-		background: color-mix(in srgb, var(--band-fg) 22%, transparent);
 	}
 
 	.favs {
