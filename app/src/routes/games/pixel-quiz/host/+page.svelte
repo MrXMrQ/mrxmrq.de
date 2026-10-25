@@ -1,0 +1,341 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { account, api, ApiError, errorText } from '$lib/account.svelte';
+	import { getGame } from '$lib/games';
+	import GameShell from '$lib/games/GameShell.svelte';
+	import { check, type Checked } from '$lib/games/quiz/board';
+	import { keepSeat, playHref } from '$lib/games/quiz/seats';
+	import type { BoardSummary, Preset } from '$lib/games/quiz/types';
+
+	const game = getGame('pixel-quiz')!;
+	const UPLOAD_MAX = 20 * 1024 * 1024;
+
+	let presets = $state<Preset[]>([]);
+	let presetError = $state<string | null>(null);
+	let name = $state('');
+	let password = $state('');
+	let maxPlayers = $state(6);
+	// a preset id, or "own" for an uploaded board
+	let choice = $state<string>('');
+	let file = $state<File | null>(null);
+	let preview = $state<Checked | null>(null);
+	let fileError = $state<string | null>(null);
+	let error = $state<string | null>(null);
+	let busy = $state(false);
+	let dragging = $state(false);
+
+	$effect(() => {
+		api<{ presets: Preset[] }>('quiz/presets')
+			.then((res) => {
+				presets = res.presets;
+				choice ||= res.presets[0]?.id ?? '';
+			})
+			.catch((err) => (presetError = errorText(err)));
+	});
+
+	$effect(() => {
+		if (account.user && !name) name = `${account.user.name}s Quiz`;
+	});
+
+	async function pick(next: File | undefined) {
+		file = null;
+		preview = null;
+		fileError = null;
+		if (!next) return;
+		choice = 'own';
+		if (next.size > UPLOAD_MAX) {
+			fileError = 'Die Datei ist größer als 20 MB.';
+			return;
+		}
+		file = next;
+		if (next.name.toLowerCase().endsWith('.json')) {
+			try {
+				preview = check(JSON.parse(await next.text()));
+				if (preview.images.length) fileError = 'Dieses Board braucht Bilder: bitte die JSON mit den Bildern als ZIP hochladen.';
+			} catch {
+				fileError = 'Das ist kein gültiges JSON.';
+			}
+		}
+	}
+
+	function onDrop(event: DragEvent) {
+		event.preventDefault();
+		dragging = false;
+		pick(event.dataTransfer?.files[0]);
+	}
+
+	async function upload(lobby: string, token: string): Promise<BoardSummary> {
+		const zip = file!.name.toLowerCase().endsWith('.zip');
+		let res: Response;
+		try {
+			res = await fetch(`/api/quiz/lobbies/${lobby}/board`, {
+				method: 'POST',
+				headers: { 'x-quiz-token': token, 'content-type': zip ? 'application/zip' : 'application/json' },
+				body: file
+			});
+		} catch {
+			throw new ApiError('Der Server ist gerade nicht erreichbar. Bitte versuch es gleich nochmal.', 0);
+		}
+		const data = await res.json().catch(() => ({}));
+		if (!res.ok) throw new ApiError(data.error ?? 'Das Board konnte nicht geladen werden.', res.status);
+		return data.board;
+	}
+
+	async function create(event: SubmitEvent) {
+		event.preventDefault();
+		if (choice === 'own' && (!file || fileError || preview?.problems.length)) {
+			error = 'Bitte erst ein gültiges Board auswählen.';
+			return;
+		}
+		busy = true;
+		error = null;
+		try {
+			const lobby = await api<{ id: string; token: string }>('quiz/lobbies', {
+				name,
+				password: password || null,
+				maxPlayers,
+				preset: choice === 'own' ? presets[0].id : choice
+			});
+			keepSeat(lobby.id, { id: 'host', token: lobby.token });
+			if (choice === 'own') await upload(lobby.id, lobby.token);
+			await goto(playHref(lobby.id));
+		} catch (err) {
+			error = errorText(err);
+		} finally {
+			busy = false;
+		}
+	}
+
+	const round1 = (p: Preset) => p.rounds[0].map((c) => c.name).join(' · ');
+</script>
+
+<svelte:head>
+	<title>Lobby hosten · Pixel-Quiz · mrxmrq</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<GameShell {game} eyebrow="Lobby hosten" jumps={false}>
+	{#snippet aside()}
+		<section class="rules" aria-labelledby="host-h">
+			<h2 id="host-h" class="eyebrow">Als Host</h2>
+			<ul>
+				<li>Du moderierst: nur du siehst die Antworten.</li>
+				<li>Du klickst die Frage an, die der Spieler ansagt, deckst sie auf und gibst den Buzzer frei.</li>
+				<li>Danach bewertest du: richtig oder falsch.</li>
+			</ul>
+			<p class="soft small">Die Lobby schließt, wenn du sie 2 Minuten verlässt. Hochgeladene Boards und Bilder werden dann gelöscht.</p>
+			<a class="back" href="/games/pixel-quiz/">← Zu den Lobbys</a>
+		</section>
+	{/snippet}
+
+	<div class="setup">
+		{#if !account.ready}
+			<div class="loading" aria-busy="true"><span class="skeleton"></span></div>
+		{:else if !account.user}
+			<div class="box flat">
+				<p class="strong">Zum Hosten brauchst du ein Konto.</p>
+				<p class="soft small">Mitspielen geht auch ohne, über die Lobby-Liste.</p>
+				<a class="btn small" data-tone="sky" href="/account/">Zum Konto →</a>
+			</div>
+		{:else}
+			<form class="box" onsubmit={create}>
+				<div class="fields">
+					<label>
+						<span>Name der Lobby</span>
+						<input class="input" bind:value={name} required minlength="2" maxlength="40" />
+					</label>
+					<label>
+						<span>Passwort <small>(optional)</small></span>
+						<input class="input" type="text" bind:value={password} maxlength="64" autocomplete="off" placeholder="ohne Passwort offen" />
+					</label>
+					<label>
+						<span>Spieler</span>
+						<select class="input" bind:value={maxPlayers}>
+							{#each [2, 3, 4, 5, 6] as n (n)}<option value={n}>bis {n}</option>{/each}
+						</select>
+					</label>
+				</div>
+
+				<fieldset class="boards">
+					<legend>Board</legend>
+					{#if presetError}<p class="error">{presetError}</p>{/if}
+					{#each presets as preset (preset.id)}
+						<label class="option" class:on={choice === preset.id}>
+							<input type="radio" name="board" value={preset.id} bind:group={choice} />
+							<span class="option-name">{preset.name}</span>
+							<span class="option-meta">{preset.rounds.length} Runden · {round1(preset)}</span>
+						</label>
+					{/each}
+					<label
+						class="option drop"
+						class:on={choice === 'own'}
+						class:dragging
+						ondragover={(e) => (e.preventDefault(), (dragging = true))}
+						ondragleave={() => (dragging = false)}
+						ondrop={onDrop}
+					>
+						<input type="radio" name="board" value="own" bind:group={choice} />
+						<span class="option-name">Eigenes Board</span>
+						<span class="option-meta">JSON oder ZIP (mit Bildern) hierher ziehen oder auswählen</span>
+						<input
+							class="file"
+							type="file"
+							accept=".json,.zip,application/json,application/zip"
+							onchange={(e) => pick((e.currentTarget as HTMLInputElement).files?.[0])}
+						/>
+					</label>
+					{#if choice === 'own'}
+						<div class="preview" aria-live="polite">
+							{#if file}<p class="soft small">{file.name} · {(file.size / 1024).toFixed(0)} KB</p>{/if}
+							{#if fileError}<p class="error">{fileError}</p>{/if}
+							{#if preview}
+								<p class="strong">{preview.name}</p>
+								{#each preview.rounds as round, r (r)}
+									<p class="small">Runde {r + 1}: {round.map((c) => `${c.name} (${c.questions})`).join(' · ')}</p>
+								{/each}
+								{#each preview.problems.slice(0, 6) as problem (problem)}<p class="error">{problem}</p>{/each}
+								{#if preview.problems.length > 6}<p class="error">… und {preview.problems.length - 6} weitere</p>{/if}
+							{:else if file && !fileError}
+								<p class="small">Die ZIP wird beim Erstellen geprüft.</p>
+							{/if}
+						</div>
+					{/if}
+				</fieldset>
+
+				<button class="btn" data-tone={game.tone} disabled={busy || !presets.length}>{busy ? 'Wird eröffnet …' : 'Lobby eröffnen'}</button>
+				{#if error}<p class="error" role="alert">{error}</p>{/if}
+			</form>
+		{/if}
+	</div>
+</GameShell>
+
+<style>
+	.setup {
+		width: min(100%, 720px);
+	}
+
+	.fields {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+		gap: 12px 16px;
+		margin-bottom: 18px;
+	}
+
+	label > span,
+	legend {
+		font-size: 0.85rem;
+		font-weight: 800;
+	}
+
+	.fields label {
+		display: grid;
+		gap: 4px;
+	}
+
+	.fields .input {
+		width: auto;
+	}
+
+	.boards {
+		display: grid;
+		gap: 8px;
+		margin: 0 0 16px;
+		padding: 0;
+		border: 0;
+	}
+
+	legend {
+		margin-bottom: 6px;
+	}
+
+	.option {
+		position: relative;
+		display: grid;
+		gap: 2px;
+		padding: 10px 12px 10px 40px;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+		cursor: pointer;
+		transition: transform var(--fast) var(--ease);
+	}
+
+	@media (hover: hover) {
+		.option:hover {
+			transform: translateY(-2px);
+		}
+	}
+
+	.option.on {
+		background: color-mix(in srgb, var(--diamond) 30%, var(--white));
+		box-shadow: var(--outline-thin), inset 4px 0 0 var(--diamond);
+	}
+
+	.option input[type='radio'] {
+		position: absolute;
+		top: 13px;
+		left: 12px;
+		accent-color: var(--lapis);
+	}
+
+	.option-name {
+		font-weight: 800;
+	}
+
+	.option-meta {
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--ink-soft);
+	}
+
+	.drop.dragging {
+		box-shadow: var(--outline-thin), 0 0 0 4px var(--gold);
+	}
+
+	.file {
+		margin-top: 6px;
+		font-size: 0.85rem;
+	}
+
+	.preview {
+		padding: 10px 12px;
+		background: var(--white);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+	}
+
+	.preview p,
+	.box p {
+		margin: 0 0 6px;
+	}
+
+	.strong {
+		font-weight: 800;
+	}
+
+	.small {
+		font-size: 0.85rem;
+	}
+
+	.error {
+		margin: 6px 0 0;
+		color: var(--redstone);
+		font-weight: 700;
+	}
+
+	.rules ul {
+		display: grid;
+		gap: 8px;
+		margin: 0 0 12px;
+		padding-left: 1.1em;
+		font-weight: 600;
+	}
+
+	.back {
+		font-weight: 700;
+	}
+
+	.loading .skeleton {
+		height: 240px;
+	}
+</style>

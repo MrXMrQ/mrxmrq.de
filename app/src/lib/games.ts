@@ -58,6 +58,16 @@ export const GAMES: Game[] = [
 		tone: 'grass',
 		icon: 'snake',
 		planned: false
+	},
+	{
+		id: 'pixel-quiz',
+		name: 'Pixel-Quiz',
+		tagline: 'Quizshow mit Buzzer',
+		description: 'Die Quizshow für deine Freunde: Lobby hosten, Board wählen und buzzern. Ihr redet im Discord, die Kamera ist optional.',
+		plans: ['Lobbys mit Passwort', 'eigene Boards als JSON oder ZIP', 'Kamerabilder der Kandidaten'],
+		tone: 'diamond',
+		icon: 'bell',
+		planned: false
 	}
 ];
 

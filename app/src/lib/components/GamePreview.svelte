@@ -16,6 +16,11 @@
 	const BOXES = [[1, 0, 0, 4], [0, 4, 1, 0], [0, 1, 4, 0], [4, 0, 0, 1]];
 	const SELECTED = [1, 3];
 
+	// Quiz: a board of values, two fields played, one open
+	const QUIZ = [100, 200, 300];
+	const PLAYED = [1, 6];
+	const OPEN = 8;
+
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
 	const REGIONS = 'aabbbaacbbdcccbddceedddee';
 	const TONES: Record<string, string> = { a: 'pink', b: 'sky', c: 'gold', d: 'grass', e: 'amethyst' };
@@ -48,6 +53,12 @@
 						<span class="sq" class:selected={b === SELECTED[0] && i === SELECTED[1]}>{n || ''}</span>
 					{/each}
 				</div>
+			{/each}
+		</div>
+	{:else if id === 'pixel-quiz'}
+		<div class="quiz">
+			{#each { length: 12 }, i (i)}
+				<span class="field" class:played={PLAYED.includes(i)} class:open={i === OPEN}>{PLAYED.includes(i) ? '' : QUIZ[Math.floor(i / 4)]}</span>
 			{/each}
 		</div>
 	{:else}
@@ -183,6 +194,35 @@
 
 	.sq.selected {
 		background: var(--sky);
+		color: var(--on-tone);
+	}
+
+	/* ----- quiz ----- */
+	.quiz {
+		display: grid;
+		grid-template-columns: repeat(4, calc(var(--cell) * 3.4));
+		gap: 4px;
+	}
+
+	.quiz .field {
+		display: grid;
+		place-items: center;
+		height: calc(var(--cell) * 2);
+		background: var(--lapis);
+		color: var(--gold);
+		box-shadow: var(--bevel);
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+	}
+
+	.quiz .field.played {
+		background: color-mix(in srgb, var(--lapis) 35%, var(--night));
+		box-shadow: none;
+	}
+
+	.quiz .field.open {
+		background: var(--gold);
 		color: var(--on-tone);
 	}
 

@@ -1,0 +1,361 @@
+{
+	"board_name": "Games & Internet",
+	"rounds": [
+		{
+			"categories": [
+				{
+					"name": "Videospiele",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt Nintendos Klempner mit der roten Mütze?",
+							"answer": "Mario"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "In welchem Spiel baut man aus Blöcken und trifft nachts auf Creeper?",
+							"answer": "Minecraft"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie heißt die Prinzessin, die der Zelda-Reihe ihren Namen gibt?",
+							"answer": "Zelda"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welches Studio entwickelte „The Witcher 3“?",
+							"answer": "CD Projekt Red"
+						}
+					]
+				},
+				{
+					"name": "Minecraft",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt das grüne Monster, das neben dir explodiert?",
+							"answer": "Creeper"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welchen Boss besiegt man im Ende?",
+							"answer": "Enderdrache"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie viele Obsidianblöcke braucht ein Netherportal mindestens (ohne Ecken)?",
+							"answer": "10"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welches Erz kommt in der Oberwelt nur in Gebirgsbiomen vor?",
+							"answer": "Smaragderz"
+						}
+					]
+				},
+				{
+					"name": "Internet",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche Domainendung hat Deutschland?",
+							"answer": ".de"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wofür steht „WWW“?",
+							"answer": "World Wide Web"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wer gilt als Erfinder des World Wide Web?",
+							"answer": "Tim Berners-Lee"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wofür steht die Abkürzung „HTTP“?",
+							"answer": "Hypertext Transfer Protocol"
+						}
+					]
+				},
+				{
+					"name": "Retro-Games",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche Farbe hat Pac-Man?",
+							"answer": "Gelb"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie heißt Segas blauer Igel?",
+							"answer": "Sonic"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welches Spiel mit fallenden Blöcken stammt aus der Sowjetunion?",
+							"answer": "Tetris"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wer entwickelte Tetris?",
+							"answer": "Alexei Paschitnow"
+						}
+					]
+				},
+				{
+					"name": "Streaming & Video",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche Videoplattform gehört zu Google?",
+							"answer": "YouTube"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welche Streaming-Plattform mit lila Logo gehört zu Amazon?",
+							"answer": "Twitch"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "In welchem Jahr wurde YouTube gegründet?",
+							"answer": "2005"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie heißt das erste Video, das je auf YouTube hochgeladen wurde?",
+							"answer": "„Me at the zoo“"
+						}
+					]
+				},
+				{
+					"name": "Tech-Firmen",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche Firma stellt das iPhone her?",
+							"answer": "Apple"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welche Firma steckt hinter der PlayStation?",
+							"answer": "Sony"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wer gründete Microsoft zusammen mit Paul Allen?",
+							"answer": "Bill Gates"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Unter welchem Namen startete Google 1996 als Forschungsprojekt?",
+							"answer": "BackRub"
+						}
+					]
+				}
+			]
+		},
+		{
+			"categories": [
+				{
+					"name": "Nintendo",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt Marios Bruder?",
+							"answer": "Luigi"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie heißt der rosa Held, der seine Gegner einsaugt?",
+							"answer": "Kirby"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie viele Pokémon gab es in der ersten Generation?",
+							"answer": "151"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Was stellte Nintendo her, bevor es Videospiele machte?",
+							"answer": "Spielkarten (Hanafuda)"
+						}
+					]
+				},
+				{
+					"name": "PC-Gaming",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt die Spieleplattform von Valve?",
+							"answer": "Steam"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches Battle-Royale-Spiel von Epic Games ist fürs Bauen bekannt?",
+							"answer": "Fortnite"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Für welches Spiel war „Defense of the Ancients“ (DotA) ursprünglich eine Mod?",
+							"answer": "Warcraft III"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "In welchem Jahr erschien die erste Version von Counter-Strike als Mod?",
+							"answer": "1999"
+						}
+					]
+				},
+				{
+					"name": "E-Sport",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt das Spiel von Riot Games mit Champions und drei Lanes?",
+							"answer": "League of Legends"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches Spiel von Psyonix ist Fußball mit Autos?",
+							"answer": "Rocket League"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "In welcher deutschen Stadt findet jedes Jahr die Counter-Strike-IEM statt?",
+							"answer": "Köln"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welcher Spieler hat die meisten League-of-Legends-Weltmeisterschaften gewonnen?",
+							"answer": "Faker"
+						}
+					]
+				},
+				{
+					"name": "Programmierung",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche zwei Ziffern benutzt das Binärsystem?",
+							"answer": "0 und 1"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welche Programmiersprache ist nach Monty Python benannt?",
+							"answer": "Python"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wofür steht „HTML“?",
+							"answer": "HyperText Markup Language"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welches Versionsverwaltungssystem entwickelte Linus Torvalds 2005?",
+							"answer": "Git"
+						}
+					]
+				},
+				{
+					"name": "Konsolen",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welche Firma stellt die Xbox her?",
+							"answer": "Microsoft"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie heißt Nintendos Hybridkonsole von 2017?",
+							"answer": "Nintendo Switch"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie hieß die letzte Heimkonsole von Sega?",
+							"answer": "Dreamcast"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Auf welchem Speichermedium kamen die Spiele für den Nintendo 64?",
+							"answer": "Steckmodule (Cartridges)"
+						}
+					]
+				},
+				{
+					"name": "Gaming-Wissen",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wofür steht „NPC“?",
+							"answer": "Non-Player Character"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie nennt man ein Spiel, bei dem man aus der Ich-Perspektive schießt?",
+							"answer": "Ego-Shooter (First-Person-Shooter)"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Was bedeutet die Abkürzung „RPG“?",
+							"answer": "Role-Playing Game (Rollenspiel)"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie nennt man es, ein Spiel so schnell wie möglich durchzuspielen?",
+							"answer": "Speedrun"
+						}
+					]
+				}
+			]
+		}
+	]
+}

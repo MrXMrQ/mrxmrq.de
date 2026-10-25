@@ -1,0 +1,361 @@
+{
+	"board_name": "Allgemeinwissen",
+	"rounds": [
+		{
+			"categories": [
+				{
+					"name": "Geografie",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welcher Fluss fließt durch Köln?",
+							"answer": "Rhein"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wie heißt die Hauptstadt von Kanada?",
+							"answer": "Ottawa"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welches Land hat seit 2023 die meisten Einwohner der Welt?",
+							"answer": "Indien"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welcher Staat ist vollständig von Südafrika umschlossen?",
+							"answer": "Lesotho"
+						}
+					]
+				},
+				{
+					"name": "Geschichte",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "In welchem Jahr fiel die Berliner Mauer?",
+							"answer": "1989"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches Schiff sank 1912 auf seiner Jungfernfahrt?",
+							"answer": "Titanic"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wer war der erste Bundeskanzler der Bundesrepublik Deutschland?",
+							"answer": "Konrad Adenauer"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "In welchem Jahr wurde Karl der Große zum Kaiser gekrönt?",
+							"answer": "800"
+						}
+					]
+				},
+				{
+					"name": "Wissenschaft",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welches chemische Symbol hat Gold?",
+							"answer": "Au"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wer stellte die Relativitätstheorie auf?",
+							"answer": "Albert Einstein"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie viele Knochen hat ein erwachsener Mensch ungefähr?",
+							"answer": "206"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Was misst die Einheit Becquerel?",
+							"answer": "Radioaktivität (Zerfälle pro Sekunde)"
+						}
+					]
+				},
+				{
+					"name": "Sprache & Literatur",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt die Zauberschule in Harry Potter?",
+							"answer": "Hogwarts"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wer schrieb „Faust“?",
+							"answer": "Johann Wolfgang von Goethe"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie nennt man ein Wort, das vorwärts und rückwärts gelesen gleich ist?",
+							"answer": "Palindrom"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wer schrieb die Erzählung „Die Verwandlung“, in der Gregor Samsa zum Käfer wird?",
+							"answer": "Franz Kafka"
+						}
+					]
+				},
+				{
+					"name": "Sport",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie viele Spieler einer Mannschaft stehen beim Fußball auf dem Platz?",
+							"answer": "11"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "In welcher Stadt fanden die Olympischen Sommerspiele 2024 statt?",
+							"answer": "Paris"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie oft wurde die deutsche Fußball-Nationalmannschaft der Männer Weltmeister?",
+							"answer": "4 Mal (1954, 1974, 1990, 2014)"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie lang ist ein Marathon genau?",
+							"answer": "42,195 km"
+						}
+					]
+				},
+				{
+					"name": "Film & Musik",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie heißt der Schneemann in „Die Eiskönigin“?",
+							"answer": "Olaf"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welche Band sang „Bohemian Rhapsody“?",
+							"answer": "Queen"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wer führte Regie bei „Jurassic Park“ (1993)?",
+							"answer": "Steven Spielberg"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie viele Sinfonien komponierte Ludwig van Beethoven?",
+							"answer": "9"
+						}
+					]
+				}
+			]
+		},
+		{
+			"categories": [
+				{
+					"name": "Natur & Tiere",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie viele Beine hat eine Spinne?",
+							"answer": "8"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches ist das größte Säugetier der Erde?",
+							"answer": "Blauwal"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welches ist das schnellste Landtier?",
+							"answer": "Gepard"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie viele Herzen hat ein Krake?",
+							"answer": "3"
+						}
+					]
+				},
+				{
+					"name": "Technik",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie viele Bit hat ein Byte?",
+							"answer": "8"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Wer gilt als Erfinder des Buchdrucks mit beweglichen Lettern in Europa?",
+							"answer": "Johannes Gutenberg"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wofür steht die Abkürzung „WLAN“?",
+							"answer": "Wireless Local Area Network"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wer schrieb den ersten Algorithmus für Charles Babbages Analytical Engine?",
+							"answer": "Ada Lovelace"
+						}
+					]
+				},
+				{
+					"name": "Kunst",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wer malte die „Mona Lisa“?",
+							"answer": "Leonardo da Vinci"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welcher Maler schnitt sich der Legende nach ein Ohr ab?",
+							"answer": "Vincent van Gogh"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "In welchem Museum hängt die „Mona Lisa“?",
+							"answer": "Louvre (Paris)"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welcher Kunstrichtung wird Salvador Dalí zugeordnet?",
+							"answer": "Surrealismus"
+						}
+					]
+				},
+				{
+					"name": "Politik & Gesellschaft",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Wie viele Bundesländer hat Deutschland?",
+							"answer": "16"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "In welcher Stadt hat die Europäische Zentralbank ihren Sitz?",
+							"answer": "Frankfurt am Main"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Wie viele Mitgliedstaaten hat die Europäische Union (Stand 2024)?",
+							"answer": "27"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welches Verfassungsorgan wählt den deutschen Bundespräsidenten?",
+							"answer": "Bundesversammlung"
+						}
+					]
+				},
+				{
+					"name": "Essen & Trinken",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Aus welchem Land stammt die Pizza Margherita?",
+							"answer": "Italien"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches Gewürz gilt als das teuerste der Welt?",
+							"answer": "Safran"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Aus welcher Pflanze wird Tequila hergestellt?",
+							"answer": "Agave (Blaue Agave)"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Welche Nudelsorte heißt übersetzt „kleine Zungen“?",
+							"answer": "Linguine"
+						}
+					]
+				},
+				{
+					"name": "Rekorde",
+					"questions": [
+						{
+							"type": "text",
+							"value": 100,
+							"text": "Welcher ist der höchste Berg der Welt?",
+							"answer": "Mount Everest"
+						},
+						{
+							"type": "text",
+							"value": 200,
+							"text": "Welches ist das flächenmäßig größte Land der Erde?",
+							"answer": "Russland"
+						},
+						{
+							"type": "text",
+							"value": 300,
+							"text": "Welcher ist der größte Ozean der Erde?",
+							"answer": "Pazifik"
+						},
+						{
+							"type": "text",
+							"value": 400,
+							"text": "Wie heißt die tiefste bekannte Stelle der Weltmeere?",
+							"answer": "Challengertief (im Marianengraben)"
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -32,6 +32,7 @@
 		<li>Passwörter werden nur als nicht umkehrbarer Hash gespeichert.</li>
 		<li>Dein Konto kannst du jederzeit selbst sofort löschen und deine Daten herunterladen.</li>
 		<li>Der Webserver schreibt keine Zugriffsprotokolle.</li>
+		<li>Kamerabilder im Pixel-Quiz sind freiwillig, laufen direkt zwischen den Mitspielern und werden nicht gespeichert.</li>
 	</ul>
 
 	<h2>Aufruf der Website</h2>
@@ -105,10 +106,33 @@
 	<h3>Schutz vor Missbrauch</h3>
 	<p>
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
-		Massen-Einträge auch neue Partien. Dafür nutzt
+		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz. Dafür nutzt
 		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
 		DSGVO).
+	</p>
+
+	<h2>Pixel-Quiz</h2>
+	<p>
+		Für eine Quiz-Lobby verarbeiten wir nur, was das Spiel braucht: den Namen der Lobby, den Benutzernamen des Hosts,
+		die Namen der Mitspielenden (ohne Konto frei gewählt), die Punkte und den Spielstand. Ein Lobby-Passwort liegt nur
+		als Hash vor. All das hält der Server ausschließlich im Arbeitsspeicher und vergisst es, sobald die Lobby endet: 2
+		Minuten nachdem der Host gegangen ist, 30 Minuten ohne Aktion oder 10 Minuten nach Spielende. Ein Neustart des
+		Servers beendet alle Lobbys.
+	</p>
+	<p>
+		Lädt der Host ein eigenes Board hoch, speichern wir die Fragen und Bilder auf dem Server, bis die Lobby endet, und
+		löschen sie dann. Bitte lade nur Inhalte hoch, die du verwenden darfst. Rechtsgrundlage ist die Bereitstellung des
+		Spiels, das ihr nutzt (Art. 6 Abs. 1 lit. b DSGVO).
+	</p>
+	<h3>Kamera</h3>
+	<p>
+		Die Kamera ist freiwillig und nur im Pixel-Quiz möglich, ohne Mikrofon (gesprochen wird zum Beispiel im Discord).
+		Schaltest du sie ein, geht dein Kamerabild direkt von deinem Browser zu den Browsern der anderen in der Lobby
+		(Peer-to-Peer, WebRTC); es läuft nicht über unseren Server und wird nirgends aufgezeichnet. Dabei sehen die anderen
+		Teilnehmenden technisch deine IP-Adresse, und deine IP-Adresse wird dem STUN-Dienst von Cloudflare übermittelt, der
+		den Browsern hilft, sich zu finden. Rechtsgrundlage ist deine Einwilligung, die du mit dem Einschalten gibst und mit
+		dem Ausschalten jederzeit widerrufst (Art. 6 Abs. 1 lit. a DSGVO).
 	</p>
 
 	<h2>Cookies und lokaler Speicher</h2>
@@ -144,6 +168,18 @@
 					<td><code>snake:best</code></td>
 					<td>lokaler Speicher</td>
 					<td>nur ohne Konto: dein Snake-Bestwert in diesem Browser</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>quiz:seats</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein Platz in Quiz-Lobbys (Kennung und Schlüssel), damit du nach dem Neuladen dabei bleibst</td>
+					<td>bis du die Lobby verlässt oder sie endet</td>
+				</tr>
+				<tr>
+					<td><code>quiz:name</code>, <code>quiz:muted</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein zuletzt benutzter Quiz-Name ohne Konto und ob die Quiz-Töne aus sind</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

@@ -1,4 +1,5 @@
-"""Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py.
+"""Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py,
+the Pixel-Quiz (lobbies, WebSocket) from quizroutes.py.
 
 Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
 shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
@@ -11,6 +12,7 @@ Environment:
     GAMES_PREPARE=0   don't generate puzzles in the background (tests)
 """
 
+import asyncio
 import logging
 import os
 import re
@@ -25,6 +27,8 @@ from pydantic import BaseModel, Field, StrictBool
 
 import db
 import games
+import quizboard
+import quizroutes
 import security
 from limits import Limiter
 from web import COOKIE, ApiError, client_ip, current_session, end_session, require_session, start_session, too_many
@@ -55,14 +59,19 @@ async def lifespan(_app: FastAPI):
     games.housekeeping(force=True)
     if os.environ.get("GAMES_PREPARE", "1") != "0":
         games.start_preparing()
+    # Pixel-Quiz lobbies live in memory: images of lobbies from before the restart go
+    quizboard.purge()
+    janitor = asyncio.create_task(quizroutes.janitor())
     log.info("accounts api ready, %d accounts", db.count_users())
     yield
+    janitor.cancel()
     db.close()
 
 
 # no interactive docs in production: nothing here is meant to be explored
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(games.router)
+app.include_router(quizroutes.router)
 
 
 # ---------- errors ----------

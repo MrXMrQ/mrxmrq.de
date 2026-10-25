@@ -15,6 +15,7 @@
 	let {
 		game,
 		eyebrow,
+		jumps = true,
 		status,
 		side,
 		aside,
@@ -22,6 +23,8 @@
 	}: {
 		game: Game;
 		eyebrow: string;
+		/** jumps to the leaderboards and statistics bands in the games row */
+		jumps?: boolean;
 		status?: Snippet;
 		side?: Snippet;
 		aside?: Snippet;
@@ -32,7 +35,7 @@
 	const NAV_H = 52;
 </script>
 
-<GameNav {game} height={NAV_H} />
+<GameNav {game} height={NAV_H} {jumps} />
 
 <section class="band stage" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
 	<Sky />
