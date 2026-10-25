@@ -6,6 +6,7 @@
 	import { QuizConnection } from '$lib/games/quiz/connection.svelte';
 	import Contestants from '$lib/games/quiz/Contestants.svelte';
 	import QuestionView from '$lib/games/quiz/QuestionView.svelte';
+	import { Cameras } from '$lib/games/quiz/rtc.svelte';
 	import { keepSeat, seatFor } from '$lib/games/quiz/seats';
 	import { isMuted, setMuted, sounds } from '$lib/games/quiz/sounds';
 	import type { QuizEvent } from '$lib/games/quiz/types';
@@ -19,12 +20,21 @@
 	let conn = $state<QuizConnection | null>(null);
 	let muted = $state(false);
 	let copied = $state(false);
+	let cameras = $state<Cameras | null>(null);
 
 	const info = $derived(conn?.state ?? null);
 	const play = $derived(info?.game ?? null);
 	const host = $derived(info?.role === 'host');
 	const picker = $derived(play?.players.find((p) => p.id === play.turn)?.name ?? null);
 	const ranking = $derived(play ? [...play.players].sort((a, b) => b.score - a.score) : []);
+	// the other seats that are connected right now (for the camera connections)
+	const others = $derived(
+		info
+			? [...(info.lobby.hostSeat.connected ? ['host'] : []), ...info.game.players.filter((p) => p.connected).map((p) => p.id)].filter(
+					(id) => id !== info.you
+				)
+			: []
+	);
 
 	const EVENT_SOUNDS: Partial<Record<QuizEvent['event'], () => void>> = {
 		open: sounds.open,
@@ -48,11 +58,37 @@
 		connection.onEvent = (event) => {
 			if (event.event === 'judge') (event.result === 'correct' ? sounds.correct : sounds.wrong)();
 			else EVENT_SOUNDS[event.event]?.();
+			// someone left or dropped: a fresh camera connection when they are back
+			if ((event.event === 'gone' || event.event === 'leave') && event.player) cameras?.drop(event.player);
 		};
+		connection.onSignal = (from, data) => cameras?.signal(from, data);
 		connection.connect();
 		conn = connection;
-		return () => connection.disconnect();
+		return () => {
+			connection.disconnect();
+			cameras?.destroy();
+		};
 	});
+
+	// cameras need to know who this seat is: from the first state on
+	$effect(() => {
+		const me = info?.you;
+		if (conn && me && !cameras) cameras = new Cameras(me, (to, data) => conn?.send({ type: 'signal', to, data }));
+	});
+
+	$effect(() => {
+		cameras?.sync(others);
+	});
+
+	async function toggleCamera() {
+		if (!cameras) return;
+		if (cameras.on) {
+			cameras.stop();
+			conn?.send({ type: 'camera', on: false });
+		} else if (await cameras.start(others)) {
+			conn?.send({ type: 'camera', on: true });
+		}
+	}
 
 	// the seat is gone for good: forget its token
 	$effect(() => {
@@ -104,6 +140,9 @@
 				{#if play.multiplier > 1}<Stat label="Punkte" value="×{play.multiplier}" tone="gold" />{/if}
 			{/if}
 			{#if picker && play.phase === 'board'}<Stat label="Wählt" value={picker} tone="diamond" />{/if}
+		{/if}
+		{#if info}
+			<button class="sound" onclick={toggleCamera} aria-pressed={cameras?.on ?? false}>{cameras?.on ? 'Kamera aus' : 'Kamera an'}</button>
 		{/if}
 		<button class="sound" onclick={toggleSound} aria-pressed={!muted}>{muted ? 'Ton aus' : 'Ton an'}</button>
 	{/snippet}
@@ -184,10 +223,10 @@
 			</div>
 
 			<p class="message" role="status">
-				{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …{:else if conn?.error}{conn.error}{/if}
+				{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …{:else if conn?.error}{conn.error}{:else if cameras?.error}{cameras.error}{/if}
 			</p>
 
-			<Contestants state={info} streams={{}} onkick={(id) => conn?.action('kick', { player: id })} />
+			<Contestants state={info} streams={cameras?.streams ?? {}} onkick={(id) => conn?.action('kick', { player: id })} />
 		{/if}
 	</div>
 </GameShell>
