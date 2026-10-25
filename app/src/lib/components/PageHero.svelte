@@ -50,19 +50,6 @@
 		background: linear-gradient(180deg, var(--sky-wash), var(--paper) 92%);
 	}
 
-	/* Subtle pixel dot grid that fades out downwards */
-	.hero::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background-image: radial-gradient(var(--dots) 1.5px, transparent 1.6px);
-		background-size: 14px 14px;
-		mask-image: linear-gradient(to bottom, transparent, #000 40%, transparent 95%);
-		-webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, transparent 95%);
-		opacity: 0.8;
-	}
-
 	.inner {
 		position: relative;
 		z-index: 1;

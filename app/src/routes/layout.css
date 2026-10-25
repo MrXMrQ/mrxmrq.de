@@ -42,9 +42,8 @@
 
 	/* Text on tone-coloured backgrounds stays dark in both themes */
 	--on-tone: #16120f;
-	/* Hard offset shadows (buttons, hovered cards) and the hero dot grid */
+	/* Hard offset shadows (buttons, hovered cards) */
 	--hard: var(--ink);
-	--dots: var(--shade);
 	/* Outlines, borders and separator lines */
 	--line: var(--ink);
 
@@ -156,7 +155,6 @@
 		--ink-soft: #a89c8c;
 		--white: #1d1915;
 		--hard: #4d4036;
-		--dots: #2d261f;
 		--line: #6f6255;
 		--night: #090a17;
 		--night-fg: #f1e8d6;
@@ -174,7 +172,6 @@
 	--ink-soft: #a89c8c;
 	--white: #1d1915;
 	--hard: #4d4036;
-	--dots: #2d261f;
 	--line: #6f6255;
 	--night: #090a17;
 	--night-fg: #f1e8d6;

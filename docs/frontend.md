@@ -69,7 +69,6 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 | `--bevel` | Minecraft-style bevel (light top edge, dark bottom edge) of tone boxes, tone buttons and stickers |
 | `--teeth` | height of the pixel teeth between bands |
 | `--on-tone` | text on tone-coloured backgrounds (always dark) |
-| `--dots` | hero dot grid |
 | `--px` | pixel unit of outlines (3px) |
 | `--outline`, `--outline-thin` | notched pixel border (box-shadow) |
 | `--shadow`, `--shadow-lift` | resting card shadow, hover shadow |
@@ -84,7 +83,7 @@ The Minecraft pages are built from **bands**: full-width sections, each in one c
 
 ### Dark Mode
 
-- The dark theme redefines the colour tokens (`--paper`, `--paper-2`, `--shade`, `--ink`, `--ink-soft`, `--white`, `--line`, `--hard`, `--dots`, `--sky-wash`) and sets `--nightfall: 1`; tones stay the same.
+- The dark theme redefines the colour tokens (`--paper`, `--paper-2`, `--shade`, `--ink`, `--ink-soft`, `--white`, `--line`, `--hard`, `--sky-wash`) and sets `--nightfall: 1`; tones stay the same.
 - Without a choice it follows the system (`prefers-color-scheme`, also live while the page is open). The sky button in `Header.svelte` sets `data-theme="light|dark"` on `<html>` and stores it in `localStorage` (`theme`).
 - The switch is the site's signature: `Sky.svelte` (in every page header) and the button follow `--nightfall`, which transitions, so the square sun sets on an arc while the moon rises and the stars come out (and back). The page itself cross-fades into the new colours with a view transition; during it (`html.theme-switch`) the sky and the button have their own `view-transition-name` and stay live instead of being faded as snapshots. Everything is CSS on the theme attribute, so the sky always matches the theme, also before hydration.
 - An inline script in `src/app.html` applies the stored theme before the first paint, so there is no flash.

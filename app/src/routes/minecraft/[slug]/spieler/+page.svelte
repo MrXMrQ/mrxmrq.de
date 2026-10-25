@@ -628,18 +628,6 @@
 		padding-block: clamp(24px, 4vw, 40px) clamp(48px, 7vw, 80px);
 	}
 
-	.hero::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background-image: radial-gradient(color-mix(in srgb, var(--band-fg) 16%, transparent) 1.5px, transparent 1.6px);
-		background-size: 16px 16px;
-		mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
-		-webkit-mask-image: linear-gradient(100deg, transparent 35%, #000 100%);
-		pointer-events: none;
-		z-index: -1;
-	}
-
 	.hero .wrap {
 		position: relative;
 		z-index: 1;

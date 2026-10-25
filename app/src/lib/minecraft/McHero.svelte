@@ -42,18 +42,6 @@
 		padding-block: clamp(40px, 7vw, 88px) clamp(48px, 7vw, 88px);
 	}
 
-	/* dot grid like the rest of the site */
-	.hero::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background-image: radial-gradient(color-mix(in srgb, var(--band-fg) 16%, transparent) 1.5px, transparent 1.6px);
-		background-size: 16px 16px;
-		mask-image: linear-gradient(100deg, transparent 30%, #000 100%);
-		-webkit-mask-image: linear-gradient(100deg, transparent 30%, #000 100%);
-		pointer-events: none;
-	}
-
 	.inner {
 		position: relative;
 		z-index: 1;
