@@ -1,4 +1,4 @@
-"""Accounts API of mrxmrq.de: username + password, no e-mail.
+"""Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py.
 
 Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
 shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
@@ -8,6 +8,7 @@ Environment:
     ACCOUNTS_PEPPER   secret mixed into every hash, at least 64 hex characters (required)
     ACCOUNTS_DB       path of the SQLite file (default /data/accounts.db)
     COOKIE_SECURE=0   plain `session` cookie without Secure, for local development over http
+    GAMES_PREPARE=0   don't generate puzzles in the background (tests)
 """
 
 import logging
@@ -23,15 +24,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 
 import db
+import games
 import security
 from limits import Limiter
+from web import COOKIE, ApiError, client_ip, current_session, end_session, require_session, start_session, too_many
 
 # uvicorn's logger, so the messages show up in `docker compose logs api`
 log = logging.getLogger("uvicorn.error")
-
-SECURE = os.environ.get("COOKIE_SECURE", "1") != "0"
-COOKIE = "__Host-session" if SECURE else "session"
-SESSION_DAYS = 30
 
 # Like Minecraft names; compared without case
 NAME = re.compile(r"[A-Za-z0-9_]{3,16}")
@@ -53,6 +52,9 @@ limits = {
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.purge_sessions()
+    games.housekeeping(force=True)
+    if os.environ.get("GAMES_PREPARE", "1") != "0":
+        games.start_preparing()
     log.info("accounts api ready, %d accounts", db.count_users())
     yield
     db.close()
@@ -60,21 +62,10 @@ async def lifespan(_app: FastAPI):
 
 # no interactive docs in production: nothing here is meant to be explored
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(games.router)
 
 
 # ---------- errors ----------
-
-
-class ApiError(Exception):
-    def __init__(self, status: int, message: str, **extra):
-        self.status = status
-        self.message = message
-        self.extra = extra
-
-
-def too_many(seconds: int) -> ApiError:
-    minutes = max(1, -(-seconds // 60))
-    return ApiError(429, f"Zu viele Versuche. Bitte warte {minutes} Minuten.", retryAfter=seconds)
 
 
 @app.exception_handler(ApiError)
@@ -138,47 +129,6 @@ class Settings(BaseModel):
 
 
 # ---------- helpers ----------
-
-
-def client_ip(request: Request) -> str:
-    """Visitor IP as nginx passes it on (Cloudflare's CF-Connecting-IP); only used for limits."""
-    return request.headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
-
-
-def start_session(response: Response, user_id: int) -> None:
-    token = security.new_token()
-    db.create_session(security.hash_secret(token), user_id, db.in_days(SESSION_DAYS))
-    response.set_cookie(
-        COOKIE, token, max_age=SESSION_DAYS * 24 * 3600, path="/", secure=SECURE, httponly=True, samesite="lax"
-    )
-
-
-def end_session(response: Response) -> None:
-    response.delete_cookie(COOKIE, path="/", secure=SECURE, httponly=True, samesite="lax")
-
-
-def current_session(request: Request) -> sqlite3.Row | None:
-    """The session of the request with its user, or None. Used sessions stay valid (sliding)."""
-    token = request.cookies.get(COOKIE)
-    if not token:
-        return None
-    token_hash = security.hash_secret(token)
-    session = db.get_session(token_hash)
-    if not session:
-        return None
-    if session["expires_at"] <= db.now():
-        db.delete_session(token_hash)
-        return None
-    if session["expires_at"] < db.in_days(SESSION_DAYS / 2):
-        db.extend_session(token_hash, db.in_days(SESSION_DAYS))
-    return session
-
-
-def require_session(request: Request) -> sqlite3.Row:
-    session = current_session(request)
-    if not session:
-        raise ApiError(401, "Bitte melde dich an.")
-    return session
 
 
 def public_user(user: sqlite3.Row) -> dict:
@@ -340,6 +290,7 @@ def export(request: Request):
             "aufBestenlisten": bool(user["leaderboards"]),
         },
         "sitzungen": [{"angemeldetAm": s["created_at"], "gueltigBis": s["expires_at"]} for s in db.user_sessions(user["id"])],
+        "spiele": games.export(user["id"]),
         "hinweis": "Passwort und Wiederherstellungscode sind nur als nicht umkehrbarer Hash gespeichert.",
     }
     headers = {"Content-Disposition": f'attachment; filename="mrxmrq-konto-{user["name"]}.json"'}

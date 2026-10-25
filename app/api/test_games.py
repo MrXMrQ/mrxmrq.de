@@ -1,0 +1,497 @@
+"""End-to-end tests of the games API against a throwaway database, with a movable clock.
+
+    cd app/api && .venv/bin/python -m unittest -v test_games
+"""
+
+import json
+import os
+import secrets
+import tempfile
+import time
+import unittest
+from datetime import datetime
+
+os.environ.setdefault("ACCOUNTS_PEPPER", secrets.token_hex(32))
+os.environ.setdefault("ACCOUNTS_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
+os.environ.setdefault("COOKIE_SECURE", "0")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import boards  # noqa: E402
+import daily  # noqa: E402
+import db  # noqa: E402
+import gamedb  # noqa: E402
+import games  # noqa: E402
+import main  # noqa: E402
+import snake  # noqa: E402
+import wordle  # noqa: E402
+import zipgame  # noqa: E402
+from db import _all, _run  # noqa: E402
+
+PASSWORD = "gutesPasswort9"
+MONDAY = "2026-11-02T10:00:00+01:00"
+
+
+def at(when: str) -> None:
+    """Moves the games' clock to a moment (ISO with offset)."""
+    target = int(datetime.fromisoformat(when).timestamp() * 1000)
+    daily.offset_ms = target - time.time_ns() // 1_000_000
+
+
+def later(ms: int) -> None:
+    daily.offset_ms += ms
+
+
+def wrong_words(answer: str, n: int) -> list[str]:
+    return [w for w in sorted(wordle.ALLOWED) if w != answer][:n]
+
+
+class GamesTest(unittest.TestCase):
+    def setUp(self):
+        for limiter in [*main.limits.values(), *games.limits.values()]:
+            limiter._hits.clear()
+        games._activity_cache.update(at=0, key=None, rows=[])
+        at(MONDAY)
+
+    def tearDown(self):
+        daily.offset_ms = 0
+        for user in db.list_users():
+            db.delete_user(user["id"])
+        _run("DELETE FROM runs")
+
+    def user(self, name: str, leaderboards: bool = True) -> TestClient:
+        client = TestClient(main.app)
+        res = client.post("/api/register", json={"name": name, "password": PASSWORD, "adult": True})
+        self.assertEqual(res.status_code, 201)
+        if not leaderboards:
+            client.post("/api/settings", json={"leaderboards": False})
+        return client
+
+    def start(self, client: TestClient, game: str, **body) -> dict:
+        res = client.post(f"/api/games/{game}/start", json={"mode": "daily", **body})
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def guess(self, client: TestClient, run: dict, word: str, token: str | None = None):
+        headers = {"x-run-token": token} if token else {}
+        return client.post(f"/api/games/runs/{run['run']['id']}/guess", json={"word": word}, headers=headers)
+
+    def solve_wordle(self, client: TestClient, misses: int = 0, token: str | None = None) -> dict:
+        run = self.start(client, "wordle")
+        answer = wordle.answer(daily.today())
+        for word in wrong_words(answer, misses):
+            self.assertEqual(self.guess(client, run, word, token).status_code, 200)
+        res = self.guess(client, run, answer, token)
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def board(self, client: TestClient, board_id: str, **params) -> dict:
+        res = client.get(f"/api/games/boards/{board_id}", params=params)
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    # ----- Wordle, daily puzzles and streaks -----
+
+    def test_daily_puzzle_is_shared_and_resumes(self):
+        a, b = self.user("Alpha"), self.user("Bravo")
+        ra, rb = self.start(a, "wordle"), self.start(b, "wordle")
+        self.assertEqual(ra["run"]["day"], "2026-11-02")
+        self.assertEqual(gamedb.run(ra["run"]["id"])["puzzle_key"], gamedb.run(rb["run"]["id"])["puzzle_key"])
+        self.assertIsNone(ra["puzzle"]["answer"])
+        self.assertEqual(self.guess(a, ra, "crane").status_code, 200)
+        # a refresh (or another device) continues the same run with its guesses
+        again = self.start(a, "wordle")
+        self.assertEqual(again["run"]["id"], ra["run"]["id"])
+        self.assertEqual(again["puzzle"]["guesses"], ["crane"])
+        self.assertEqual(a.get(f"/api/games/runs/{ra['run']['id']}").json()["puzzle"]["guesses"], ["crane"])
+        # nobody else may play it
+        self.assertEqual(self.guess(b, ra, "crane").status_code, 404)
+
+    def test_guesses_are_checked_on_the_server(self):
+        a = self.user("Alpha")
+        run = self.start(a, "wordle")
+        self.assertEqual(self.guess(a, run, "qqqqq").status_code, 422)
+        self.assertEqual(self.guess(a, run, "toolong").status_code, 400)
+        res = self.guess(a, run, "crane").json()
+        self.assertEqual(res["puzzle"]["marks"], [wordle.feedback("crane", wordle.answer(daily.today()))])
+        self.assertEqual(res["run"]["attempts"], 1)
+
+    def test_win_counts_once_and_continues_the_streak(self):
+        a = self.user("Alpha")
+        res = self.solve_wordle(a, misses=2)
+        self.assertEqual(res["run"]["status"], "won")
+        self.assertEqual(res["run"]["attempts"], 3)
+        self.assertEqual(res["puzzle"]["answer"], wordle.answer("2026-11-02"))
+        self.assertEqual(res["streak"]["current"], 1)
+        # sending the winning guess again (refresh, reconnect) changes nothing
+        self.assertEqual(self.guess(a, res, wordle.answer("2026-11-02")).status_code, 409)
+        self.assertEqual(self.start(a, "wordle")["streak"]["total"], 1)
+
+        at("2026-11-03T08:00:00+01:00")
+        self.assertEqual(self.solve_wordle(a)["streak"]["current"], 2)
+        at("2026-11-05T23:30:00+01:00")  # 4 November missed
+        self.assertEqual(self.start(a, "wordle")["streak"]["current"], 0)
+        streak = self.solve_wordle(a)["streak"]
+        self.assertEqual((streak["current"], streak["best"], streak["total"]), (1, 2, 3))
+        # the streak table agrees with the history
+        user_id = db.user_by_name("Alpha")["id"]
+        derived = games.streaks.derive(gamedb.won_days(user_id, "wordle"))
+        self.assertEqual(games.streaks.load(user_id, "wordle"), derived)
+
+    def test_failed_game_is_recorded_but_never_a_win(self):
+        a, b = self.user("Alpha"), self.user("Bravo")
+        answer = wordle.answer(daily.today())
+        run = self.start(a, "wordle")
+        for word in wrong_words(answer, 6):
+            res = self.guess(a, run, word)
+        self.assertEqual(res.json()["run"]["status"], "lost")
+        self.assertEqual(res.json()["puzzle"]["answer"], answer)
+        self.assertEqual(res.json()["streak"]["current"], 0)
+        self.assertEqual(self.guess(a, run, answer).status_code, 409)
+        self.solve_wordle(b, misses=1)
+
+        self.assertEqual([r["name"] for r in self.board(a, "wordle-fastest")["rows"]], ["Bravo"])
+        rows = self.board(a, "wordle-today")["rows"]
+        self.assertEqual([(r["name"], r["solved"], r["result"]) for r in rows], [("Bravo", True, "won"), ("Alpha", False, "lost")])
+        stats = a.get("/api/games/wordle/stats").json()
+        self.assertEqual((stats["daily"]["played"], stats["daily"]["won"], stats["daily"]["winRate"]), (1, 0, 0))
+
+    def test_yesterdays_run_expires(self):
+        a = self.user("Alpha")
+        run = self.start(a, "wordle")
+        self.guess(a, run, "crane")
+        at("2026-11-03T00:00:01+01:00")
+        self.assertEqual(self.guess(a, run, wordle.answer("2026-11-02")).status_code, 409)
+        games.housekeeping(force=True)
+        self.assertEqual(gamedb.run(run["run"]["id"])["status"], "abandoned")
+        fresh = self.start(a, "wordle")
+        self.assertNotEqual(fresh["run"]["id"], run["run"]["id"])
+        self.assertEqual(fresh["run"]["day"], "2026-11-03")
+        self.assertEqual(fresh["streak"]["total"], 0)
+
+    # ----- guests -----
+
+    def test_guests_play_with_a_run_token(self):
+        guest = TestClient(main.app)
+        run = self.start(guest, "wordle")
+        token = run["run"]["token"]
+        self.assertTrue(run["run"]["guest"])
+        self.assertTrue(run["run"]["guestName"].startswith("Gast · "))
+        self.assertNotIn("streak", run)
+        self.assertEqual(self.guess(guest, run, "crane").status_code, 404)  # without its token
+        self.assertEqual(self.guess(guest, run, "crane", token).status_code, 200)
+        # refresh: the browser sends its run back and continues
+        again = self.start(guest, "wordle", resume={"id": run["run"]["id"], "token": token})
+        self.assertEqual(again["run"]["id"], run["run"]["id"])
+        self.assertNotIn("token", again["run"])
+        # a wrong token starts a new run instead
+        other = self.start(guest, "wordle", resume={"id": run["run"]["id"], "token": "x" * 40})
+        self.assertNotEqual(other["run"]["id"], run["run"]["id"])
+        # guests have no statistics, no Snake runs
+        self.assertEqual(guest.get("/api/games/wordle/stats").status_code, 401)
+        self.assertEqual(guest.post("/api/games/snake/start", json={"mode": "endless"}).status_code, 401)
+
+    def test_guest_boards_are_separate(self):
+        a = self.user("Alpha")
+        self.solve_wordle(a)
+        guest = TestClient(main.app)
+        run = self.start(guest, "wordle")
+        token = run["run"]["token"]
+        self.guess(guest, run, wordle.answer(daily.today()), token)
+
+        fastest = self.board(a, "wordle-fastest")["rows"]
+        self.assertEqual([(r["name"], r["guest"]) for r in fastest], [("Alpha", False)])
+        guests = self.board(guest, "wordle-guests", run=run["run"]["id"])
+        self.assertEqual(len(guests["rows"]), 1)
+        self.assertTrue(guests["rows"][0]["guest"] and guests["rows"][0]["me"])
+        self.assertEqual(guests["rows"][0]["name"], run["run"]["guestName"])
+        # guests never appear on streak boards; old guest boards are gone
+        self.assertEqual([r["name"] for r in self.board(a, "wordle-streak")["rows"]], ["Alpha"])
+        self.assertEqual(a.get("/api/games/boards/wordle-guests", params={"day": "2026-10-01"}).status_code, 400)
+        self.assertEqual(a.get("/api/games/boards/wordle-fastest", params={"day": "2026-11-09"}).status_code, 400)
+
+    def test_guest_runs_are_deleted_after_a_week(self):
+        guest = TestClient(main.app)
+        run = self.start(guest, "wordle")
+        at("2026-11-10T10:00:00+01:00")
+        games.housekeeping(force=True)
+        self.assertIsNone(gamedb.run(run["run"]["id"]))
+
+    def test_hidden_accounts_stay_off_boards_and_activity(self):
+        hidden, seen = self.user("Hidden", leaderboards=False), self.user("Seen")
+        self.solve_wordle(hidden)
+        run = self.start(seen, "wordle")
+        self.assertEqual(self.board(seen, "wordle-fastest")["rows"], [])
+        # not even ranked for itself, but its own statistics count
+        self.assertEqual(self.board(hidden, "wordle-fastest")["me"], None)
+        activity = seen.get("/api/games/wordle/activity", params={"run": run["run"]["id"]}).json()
+        self.assertEqual(activity["finished"], [])
+        self.assertEqual(hidden.get("/api/games/wordle/stats").json()["daily"]["won"], 1)
+
+    # ----- live activity -----
+
+    def test_activity_shows_colours_only(self):
+        a, b = self.user("Alpha"), self.user("Bravo")
+        ra = self.start(a, "wordle")
+        self.guess(a, ra, "crane")
+        self.guess(a, ra, "pious")
+        rb = self.start(b, "wordle")
+        guest = TestClient(main.app)
+        rg = self.start(guest, "wordle")
+
+        res = b.get("/api/games/wordle/activity", params={"run": rb["run"]["id"]})
+        data = res.json()
+        self.assertEqual([p["name"] for p in data["playing"]], ["Alpha"])
+        self.assertEqual(data["guests"], 1)
+        text = res.text
+        for word in ("crane", "pious", wordle.answer(daily.today())):
+            self.assertNotIn(word, text)
+        rows = data["playing"][0]["rows"]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(set(r) <= set("gyb") and len(r) == 5 for r in rows))
+        self.assertNotIn("Bravo", text)  # not oneself
+
+        # gone after a minute without a sign of life, back when asking again
+        later(games.ACTIVE_MS + 1000)
+        games._activity_cache.update(at=0)
+        self.assertEqual(b.get("/api/games/wordle/activity").json()["playing"], [])
+        a.get("/api/games/wordle/activity", params={"run": ra["run"]["id"]})
+        games._activity_cache.update(at=0)
+        self.assertEqual([p["name"] for p in b.get("/api/games/wordle/activity").json()["playing"]], ["Alpha"])
+
+        # finished players are listed apart
+        self.guess(a, ra, wordle.answer(daily.today()))
+        games._activity_cache.update(at=0)
+        data = b.get("/api/games/wordle/activity").json()
+        self.assertEqual(data["playing"], [])
+        self.assertEqual([(p["name"], p["status"]) for p in data["finished"]], [("Alpha", "won")])
+        self.assertEqual(rg["run"]["guest"], True)
+
+    # ----- leaderboards -----
+
+    def fake_run(self, name: str, duration: int, finished: int, attempts: int = 3, status: str = "won") -> None:
+        user = db.user_by_name(name) or db.user_by_id(db.create_user(name, "x", "x"))
+        run_id = secrets.token_hex(6)
+        start = daily.now_ms()
+        gamedb.create_run(run_id, "x", "wordle", "daily", wordle.daily_key(daily.today()), None, daily.today(),
+                          user["id"], None, start, {"guesses": [], "marks": []})
+        _run("UPDATE runs SET status = ?, duration_ms = ?, finished_ms = ?, attempts = ? WHERE id = ?",
+             status, duration, finished, attempts, run_id)
+
+    def test_sorting_and_tie_breaks(self):
+        a = self.user("Alpha")
+        self.fake_run("Late", 40_000, 3000)
+        self.fake_run("Early", 40_000, 1000)
+        self.fake_run("Slow", 90_000, 500, attempts=2)
+        self.fake_run("Fast", 20_000, 9000, attempts=5)
+        self.fake_run("Lost", 10_000, 100, attempts=6, status="lost")
+        fastest = [r["name"] for r in self.board(a, "wordle-fastest")["rows"]]
+        self.assertEqual(fastest, ["Fast", "Early", "Late", "Slow"])
+        fewest = [r["name"] for r in self.board(a, "wordle-fewest")["rows"]]
+        self.assertEqual(fewest, ["Slow", "Early", "Late", "Fast"])
+        today = self.board(a, "wordle-today")
+        self.assertEqual([r["name"] for r in today["rows"]], ["Slow", "Early", "Late", "Fast", "Lost"])
+        self.assertEqual([r["rank"] for r in today["rows"]], [1, 2, 3, 4, 5])
+        # another day's board is empty: days never mix
+        self.assertEqual(self.board(a, "wordle-fastest", day="2026-11-01")["rows"], [])
+
+    def test_own_row_below_the_top(self):
+        a = self.user("Alpha")
+        for i in range(boards.TOP + 2):
+            self.fake_run(f"P{i:03d}", 1000 + i, i)
+        run = self.start(a, "wordle")
+        later(5000)
+        self.guess(a, run, wordle.answer(daily.today()))
+        data = self.board(a, "wordle-fastest")
+        self.assertEqual(len(data["rows"]), boards.TOP)
+        self.assertEqual(data["me"]["name"], "Alpha")
+        self.assertEqual(data["me"]["rank"], boards.TOP + 3)
+        self.assertEqual(data["total"], boards.TOP + 3)
+
+    def test_board_metadata(self):
+        res = TestClient(main.app).get("/api/games/sudoku/boards").json()
+        ids = [b["id"] for b in res["boards"]]
+        for level in ("easy", "medium", "hard", "expert"):
+            self.assertIn(f"sudoku-{level}", ids)
+        self.assertIn("sudoku-daily", ids)
+        self.assertEqual(TestClient(main.app).get("/api/games/boards/nope").status_code, 404)
+
+    # ----- Sudoku -----
+
+    def test_sudoku_daily(self):
+        a = self.user("Alpha")
+        run = self.start(a, "sudoku")
+        self.assertEqual(run["run"]["difficulty"], "easy")  # Monday
+        self.assertIsNone(run["puzzle"]["solution"])
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        url = f"/api/games/runs/{run['run']['id']}"
+        free = [i for i, c in enumerate(data["givens"]) if c == "0"]
+
+        # checking marks wrong cells and counts them
+        entries = list(data["givens"])
+        entries[free[0]] = str(int(data["solution"][free[0]]) % 9 + 1)
+        res = a.post(f"{url}/check", json={"entries": "".join(entries)}).json()
+        self.assertEqual(res["wrong"], [free[0]])
+        self.assertEqual(res["run"]["mistakes"], 1)
+
+        # progress is saved and comes back
+        notes = [0] * 81
+        notes[free[1]] = 0b101
+        self.assertEqual(a.post(f"{url}/state", json={"state": {"entries": "".join(entries), "notes": notes}}).status_code, 200)
+        self.assertEqual(self.start(a, "sudoku")["puzzle"]["notes"][free[1]], 0b101)
+
+        # a full but wrong grid is refused and counted; givens can't be changed
+        wrong = list(data["solution"])
+        wrong[free[0]], wrong[free[1]] = wrong[free[1]], wrong[free[0]]
+        if wrong[free[0]] == wrong[free[1]]:
+            wrong[free[0]] = str(int(wrong[free[0]]) % 9 + 1)
+        self.assertEqual(a.post(f"{url}/solve", json={"entries": "".join(wrong)}).status_code, 422)
+        self.assertEqual(gamedb.run(run["run"]["id"])["attempts"], 1)
+        given = next(i for i, c in enumerate(data["givens"]) if c != "0")
+        changed = list(data["solution"])
+        changed[given] = str(int(changed[given]) % 9 + 1)
+        self.assertEqual(a.post(f"{url}/solve", json={"entries": "".join(changed)}).status_code, 400)
+
+        res = a.post(f"{url}/solve", json={"entries": data["solution"]})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["run"]["status"], "won")
+        self.assertEqual(res.json()["streak"]["current"], 1)
+        self.assertEqual(res.json()["run"]["mistakes"], 1)
+        # a second submission is refused, nothing counts twice
+        self.assertEqual(a.post(f"{url}/solve", json={"entries": data["solution"]}).status_code, 409)
+        self.assertEqual(self.board(a, "sudoku-daily")["rows"][0]["mistakes"], 1)
+
+    def test_sudoku_free_games(self):
+        a = self.user("Alpha")
+        first = self.start(a, "sudoku", mode="free", difficulty="easy")
+        self.assertEqual(first["run"]["mode"], "free")
+        self.assertEqual(self.start(a, "sudoku", mode="free", difficulty="easy")["run"]["id"], first["run"]["id"])
+        second = self.start(a, "sudoku", mode="free", difficulty="easy", new=True)
+        self.assertNotEqual(second["run"]["id"], first["run"]["id"])
+        self.assertEqual(gamedb.run(first["run"]["id"])["status"], "abandoned")
+        self.assertEqual(a.post("/api/games/sudoku/start", json={"mode": "free", "difficulty": "nope"}).status_code, 400)
+
+        data = gamedb.puzzle(gamedb.run(second["run"]["id"])["puzzle_key"])
+        later(65_000)
+        a.post(f"/api/games/runs/{second['run']['id']}/solve", json={"entries": data["solution"]})
+        rows = self.board(a, "sudoku-easy")["rows"]
+        self.assertEqual(len(rows), 1)
+        self.assertGreaterEqual(rows[0]["time"], 65_000)
+        # free games are not the daily challenge
+        self.assertEqual(self.board(a, "sudoku-daily")["rows"], [])
+        stats = a.get("/api/games/sudoku/stats").json()
+        self.assertEqual(stats["free"]["easy"]["won"], 1)
+        self.assertEqual(stats["daily"]["played"], 0)
+
+    def test_give_up_shows_the_solution(self):
+        a = self.user("Alpha")
+        run = self.start(a, "sudoku")
+        res = a.post(f"/api/games/runs/{run['run']['id']}/give-up").json()
+        self.assertEqual(res["run"]["status"], "lost")
+        self.assertIsNotNone(res["puzzle"]["solution"])
+        self.assertEqual(self.board(a, "sudoku-daily")["rows"], [])
+
+    # ----- Zip -----
+
+    def test_zip(self):
+        a = self.user("Alpha")
+        run = self.start(a, "puzzles")
+        self.assertIsNone(run["puzzle"]["solution"])
+        self.assertEqual(run["puzzle"]["size"], 6)  # Monday
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        url = f"/api/games/runs/{run['run']['id']}"
+
+        hint = a.post(f"{url}/hint", json={"path": data["path"][:3] + [data["path"][10]]}).json()
+        self.assertEqual(hint["keep"], 3)
+        self.assertEqual(hint["next"][0], data["path"][3])
+        self.assertEqual(hint["run"]["hints"], 1)
+        self.assertEqual(hint["puzzle"]["path"], data["path"][: 3 + len(hint["next"])])
+
+        res = a.post(f"{url}/path", json={"path": data["path"][::-1]})
+        self.assertEqual(res.status_code, 422)
+        self.assertEqual(gamedb.run(run["run"]["id"])["attempts"], 1)
+        res = a.post(f"{url}/path", json={"path": data["path"]}).json()
+        self.assertEqual(res["run"]["status"], "won")
+        self.assertEqual(res["puzzle"]["solution"], data["path"])
+        rows = self.board(a, "puzzles-fastest")["rows"]
+        self.assertEqual((rows[0]["name"], rows[0]["hints"]), ("Alpha", 1))
+
+    def test_zip_puzzle_is_valid(self):
+        data = games._make_daily("puzzles", "2026-11-02")
+        self.assertIsNone(zipgame.problem(data["path"], data))
+
+    # ----- Snake -----
+
+    def test_snake_is_replayed(self):
+        a = self.user("Alpha")
+        run = a.post("/api/games/snake/start", json={"mode": "endless"}).json()
+        seed = run["puzzle"]["seed"]
+        url = f"/api/games/runs/{run['run']['id']}/end"
+        result = snake.simulate(seed, [], 100)
+        # faster than real time is refused
+        later(result["durationMs"] // 10)
+        self.assertEqual(a.post(url, json={"inputs": "", "ticks": result["ticks"] + 40}).status_code, 422)
+        later(result["durationMs"] + 4000)
+        self.assertEqual(a.post(url, json={"inputs": "", "ticks": result["ticks"] + 3}).status_code, 422)
+        res = a.post(url, json={"inputs": "", "ticks": result["ticks"]}).json()
+        self.assertEqual(res["run"]["status"], "done")
+        self.assertEqual(res["run"]["score"], result["score"])
+        self.assertEqual(res["run"]["durationMs"], result["durationMs"])
+        # sent again: the first one counted
+        self.assertEqual(a.post(url, json={"inputs": "", "ticks": result["ticks"]}).json()["run"]["score"], result["score"])
+        rows = self.board(a, "snake-score")["rows"]
+        self.assertEqual((rows[0]["name"], rows[0]["score"]), ("Alpha", result["score"]))
+        self.assertEqual(a.get("/api/games/snake/stats").json()["snake"]["games"], 1)
+
+    def test_snake_best_per_player(self):
+        a = self.user("Alpha")
+        for _ in range(3):
+            run = a.post("/api/games/snake/start", json={"mode": "endless"}).json()
+            result = snake.simulate(run["puzzle"]["seed"], [], 100)
+            later(result["durationMs"] + 1000)
+            a.post(f"/api/games/runs/{run['run']['id']}/end", json={"inputs": "", "ticks": result["ticks"]})
+        self.assertEqual(len(self.board(a, "snake-score")["rows"]), 1)
+        self.assertEqual(len(self.board(a, "snake-survival")["rows"]), 1)
+
+    # ----- account -----
+
+    def test_export_and_delete(self):
+        a = self.user("Alpha")
+        self.solve_wordle(a)
+        export = a.get("/api/export").json()
+        self.assertEqual(export["spiele"]["partien"][0]["spiel"], "wordle")
+        self.assertEqual(export["spiele"]["serien"][0]["aktuell"], 1)
+        user_id = db.user_by_name("Alpha")["id"]
+        a.post("/api/delete", json={"password": PASSWORD})
+        self.assertEqual(_all("SELECT * FROM runs WHERE user_id = ?", user_id), [])
+        self.assertEqual(_all("SELECT * FROM streaks WHERE user_id = ?", user_id), [])
+
+    def test_today_overview(self):
+        a = self.user("Alpha")
+        self.solve_wordle(a)
+        data = a.get("/api/games/today").json()
+        self.assertEqual(data["today"], "2026-11-02")
+        self.assertEqual(data["games"]["wordle"]["status"], "won")
+        self.assertEqual(data["games"]["wordle"]["streak"], 1)
+        self.assertIsNone(data["games"]["sudoku"]["status"])
+        self.assertNotIn("status", TestClient(main.app).get("/api/games/today").json()["games"]["wordle"])
+
+    def test_unknown_game_and_mode(self):
+        client = TestClient(main.app)
+        self.assertEqual(client.post("/api/games/chess/start", json={"mode": "daily"}).status_code, 404)
+        self.assertEqual(client.post("/api/games/wordle/start", json={"mode": "free"}).status_code, 400)
+        self.assertEqual(client.get("/api/games/runs/nope").status_code, 404)
+
+    def test_state_is_checked(self):
+        a = self.user("Alpha")
+        run = self.start(a, "puzzles")
+        url = f"/api/games/runs/{run['run']['id']}/state"
+        self.assertEqual(a.post(url, json={"state": {"path": [0, 1, 2]}}).status_code, 200)
+        self.assertEqual(a.post(url, json={"state": {"path": [999]}}).status_code, 400)
+        wordle_run = self.start(a, "wordle")
+        self.assertEqual(a.post(f"/api/games/runs/{wordle_run['run']['id']}/state", json={"state": {}}).status_code, 400)
+        self.assertEqual(json.loads(gamedb.run(run["run"]["id"])["state"])["path"], [0, 1, 2])
+
+
+if __name__ == "__main__":
+    unittest.main()

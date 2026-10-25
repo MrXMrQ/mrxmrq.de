@@ -1,0 +1,263 @@
+"""Rules of the games without the web layer: days, streaks, Wordle, Sudoku, Zip and Snake.
+
+    cd app/api && .venv/bin/python -m unittest -v test_rules
+"""
+
+import json
+import os
+import random
+import secrets
+import tempfile
+import unittest
+
+os.environ.setdefault("ACCOUNTS_PEPPER", secrets.token_hex(32))
+os.environ.setdefault("ACCOUNTS_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
+os.environ.setdefault("COOKIE_SECURE", "0")
+
+import daily  # noqa: E402
+import snake  # noqa: E402
+import streaks  # noqa: E402
+import sudoku  # noqa: E402
+import wordle  # noqa: E402
+import zipgame  # noqa: E402
+from errors import ApiError  # noqa: E402
+from streaks import Streak  # noqa: E402
+
+VECTORS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "snake-vectors.json")
+
+
+def ms(iso: str) -> int:
+    from datetime import datetime
+
+    return int(datetime.fromisoformat(iso).timestamp() * 1000)
+
+
+class DayTest(unittest.TestCase):
+    def test_boundary_is_midnight_in_berlin(self):
+        # winter (UTC+1) and summer time (UTC+2)
+        self.assertEqual(daily.day_of(ms("2026-11-02T22:59:59.999+00:00")), "2026-11-02")
+        self.assertEqual(daily.day_of(ms("2026-11-02T23:00:00+00:00")), "2026-11-03")
+        self.assertEqual(daily.day_of(ms("2026-07-01T21:59:59.999+00:00")), "2026-07-01")
+        self.assertEqual(daily.day_of(ms("2026-07-01T22:00:00+00:00")), "2026-07-02")
+
+    def test_start_of_day(self):
+        self.assertEqual(daily.start_ms("2026-11-03"), ms("2026-11-02T23:00:00+00:00"))
+        # the night the clocks go back has 25 hours
+        self.assertEqual(daily.start_ms("2026-10-26") - daily.start_ms("2026-10-25"), 25 * 3600_000)
+        self.assertEqual(daily.day_of(daily.start_ms("2026-10-26") - 1), "2026-10-25")
+
+    def test_same_key_same_numbers(self):
+        self.assertEqual(daily.rng("x:2026-11-02").random(), daily.rng("x:2026-11-02").random())
+        self.assertNotEqual(daily.rng("x:2026-11-02").random(), daily.rng("x:2026-11-03").random())
+
+
+class StreakTest(unittest.TestCase):
+    def test_rules(self):
+        s = streaks.advance(Streak(), "2026-11-02")
+        self.assertEqual(s, Streak(1, 1, 1, "2026-11-02"))  # first one starts a streak
+        s = streaks.advance(s, "2026-11-03")
+        self.assertEqual((s.current, s.best, s.total), (2, 2, 2))  # yesterday solved: continues
+        self.assertEqual(streaks.advance(s, "2026-11-03"), s)  # same day again: nothing
+        self.assertEqual(streaks.advance(s, "2026-11-01"), s)  # an older day never rewrites it
+        s = streaks.advance(s, "2026-11-05")
+        self.assertEqual((s.current, s.best, s.total), (1, 2, 3))  # a day missed: starts again
+
+    def test_shown_streak_breaks_after_a_missed_day(self):
+        s = Streak(4, 4, 4, "2026-11-02")
+        self.assertEqual(streaks.shown(s, "2026-11-02"), 4)
+        self.assertEqual(streaks.shown(s, "2026-11-03"), 4)  # today not played yet: still alive
+        self.assertEqual(streaks.shown(s, "2026-11-04"), 0)
+        self.assertEqual(streaks.shown(Streak(), "2026-11-04"), 0)
+
+    def test_derive_matches_advancing(self):
+        rng = random.Random(5)
+        for _ in range(50):
+            days = sorted({daily.shift("2026-01-01", rng.randrange(60)) for _ in range(rng.randrange(1, 30))})
+            s = Streak()
+            for day in days:
+                s = streaks.advance(s, day)
+            self.assertEqual(streaks.derive(days + days[:3]), s)
+            # longest run of consecutive days
+            longest = run = 1
+            for a, b in zip(days, days[1:]):
+                run = run + 1 if daily.shift(a, 1) == b else 1
+                longest = max(longest, run)
+            self.assertEqual(s.best, longest)
+            self.assertEqual(s.total, len(days))
+
+
+class WordleTest(unittest.TestCase):
+    def test_feedback(self):
+        self.assertEqual(wordle.feedback("crane", "crane"), "ggggg")
+        self.assertEqual(wordle.feedback("eerie", "crane"), "bbybg")
+        # repeated letters: yellow only as often as left over after the greens
+        self.assertEqual(wordle.feedback("kebab", "abbey"), "bygyy")
+        self.assertEqual(wordle.feedback("lllll", "hello"), "bbggb")
+        self.assertEqual(wordle.feedback("geese", "those"), "bbbgg")
+        self.assertEqual(wordle.feedback("alley", "label"), "yyygb")
+        self.assertEqual(wordle.feedback("speed", "abide"), "bbyby")
+
+    def test_play(self):
+        data = {"answer": "crane"}
+        state = wordle.initial_state(data)
+        with self.assertRaises(ApiError):
+            wordle.play(state, data, "abc")
+        with self.assertRaises(ApiError) as err:
+            wordle.play(state, data, "qqqqq")
+        self.assertEqual(err.exception.status, 422)
+        for i in range(5):
+            state, outcome = wordle.play(state, data, "eerie")
+            self.assertIsNone(outcome)
+        state, outcome = wordle.play(state, data, "eerie")
+        self.assertEqual(outcome, "lost")
+        self.assertEqual(len(state["marks"]), 6)
+        with self.assertRaises(ApiError):
+            wordle.play(state, data, "crane")
+        state, outcome = wordle.play(wordle.initial_state(data), data, "CRANE ")
+        self.assertEqual(outcome, "won")
+
+    def test_answers(self):
+        self.assertGreater(len(wordle.ANSWERS), 1500)
+        self.assertTrue(set(wordle.ANSWERS) <= wordle.ALLOWED)
+        days = [daily.shift("2026-11-01", i) for i in range(400)]
+        words = [wordle.answer(d) for d in days]
+        self.assertEqual(words, [wordle.answer(d) for d in days])  # stable
+        self.assertEqual(len(set(words)), len(words))  # no repeats before the list is used up
+
+    def test_view_hides_the_answer(self):
+        data = {"answer": "crane"}
+        view = wordle.view(wordle.initial_state(data), data, False, "2026-11-02")
+        self.assertIsNone(view["answer"])
+        self.assertNotIn("crane", json.dumps(view))
+        self.assertEqual(wordle.view(wordle.initial_state(data), data, True, "2026-11-02")["answer"], "crane")
+
+
+class SudokuTest(unittest.TestCase):
+    def valid(self, grid: str) -> bool:
+        return all(sorted(grid[i] for i in unit) == list("123456789") for unit in sudoku.UNITS)
+
+    def test_generated_puzzles(self):
+        for difficulty in sudoku.DIFFICULTIES:
+            with self.subTest(difficulty=difficulty):
+                p = sudoku.generate(difficulty, random.Random(difficulty))
+                givens = [int(c) for c in p["givens"]]
+                self.assertEqual(sudoku.count_solutions(givens), 1)
+                self.assertTrue(self.valid(p["solution"]))
+                self.assertTrue(all(g in ("0", s) for g, s in zip(p["givens"], p["solution"])))
+                fewest, most, levels = sudoku.TARGETS[difficulty]
+                self.assertTrue(fewest <= sum(c != "0" for c in p["givens"]) <= most)
+                self.assertIn(sudoku.rate(givens), levels)
+
+    def test_daily_puzzle_is_the_same_for_everyone(self):
+        self.assertEqual(sudoku.daily_puzzle("2026-11-02"), sudoku.daily_puzzle("2026-11-02"))
+        self.assertEqual(sudoku.daily_level("2026-11-02"), "easy")  # Monday
+        self.assertEqual(sudoku.daily_level("2026-11-07"), "expert")  # Saturday
+
+    def test_counting(self):
+        p = sudoku.generate("easy", random.Random(1))
+        self.assertEqual(sudoku.count_solutions([int(c) for c in p["solution"]]), 1)
+        self.assertEqual(sudoku.count_solutions([0] * 81), 2)  # stops counting at two
+        broken = [int(c) for c in p["solution"]]
+        broken[0], broken[1] = broken[1], broken[0]
+        self.assertEqual(sudoku.count_solutions(broken), 0)
+
+    def test_checks(self):
+        p = sudoku.generate("easy", random.Random(2))
+        entries = list(p["givens"])
+        free = [i for i, c in enumerate(entries) if c == "0"]
+        entries[free[0]] = p["solution"][free[0]]
+        entries[free[1]] = str(int(p["solution"][free[1]]) % 9 + 1)
+        self.assertEqual(sudoku.wrong_cells("".join(entries), p), [free[1]])
+        changed = list(p["givens"])
+        given = next(i for i, c in enumerate(changed) if c != "0")
+        changed[given] = str(int(changed[given]) % 9 + 1)
+        with self.assertRaises(ApiError):
+            sudoku.clean_state({"entries": "".join(changed)}, p)
+        with self.assertRaises(ApiError):
+            sudoku.clean_state({"entries": "x" * 81}, p)
+        self.assertNotIn(p["solution"], json.dumps(sudoku.view(sudoku.initial_state(p), p, False, "2026-11-02")))
+
+
+class ZipTest(unittest.TestCase):
+    def puzzle(self, seed=3, shape=(6, 6, 14)):
+        return zipgame.generate(*shape, random.Random(seed))
+
+    def test_unique_solution(self):
+        for shape in zipgame.DAILY_SHAPES[:4]:
+            p = self.puzzle(shape=shape)
+            numbers = {c: n for c, n in p["numbers"]}
+            found, complete = zipgame.solutions(p["size"], numbers, {tuple(w) for w in p["walls"]})
+            self.assertTrue(complete)
+            self.assertEqual(found, [p["path"]])
+            self.assertIsNone(zipgame.problem(p["path"], p))
+
+    def test_wrong_paths(self):
+        p = self.puzzle()
+        path = p["path"]
+        self.assertIsNotNone(zipgame.problem(path[:-1], p))  # not every cell
+        self.assertIsNotNone(zipgame.problem(path[::-1], p))  # numbers backwards
+        self.assertIsNotNone(zipgame.problem([path[0], *path[2:], path[1]], p))  # jumps
+        self.assertIsNotNone(zipgame.problem([*path[:-1], path[0]], p))  # a cell twice
+        walled = {**p, "walls": [*p["walls"], sorted(path[:2])]}
+        self.assertIn("Wand", zipgame.problem(path, walled))
+
+    def test_hint(self):
+        p = self.puzzle()
+        keep, nxt = zipgame.hint([], p)
+        self.assertEqual(keep, 0)
+        self.assertEqual(nxt[0], p["path"][0])
+        keep, nxt = zipgame.hint(p["path"][:5] + [p["path"][9]], p)
+        self.assertEqual(keep, 5)
+        self.assertEqual(nxt[0], p["path"][5])
+        self.assertLessEqual(len(nxt), 4)
+
+    def test_daily_is_stable(self):
+        a = zipgame.new_puzzle("daily", "2026-11-02", None)
+        self.assertEqual(a, zipgame.new_puzzle("daily", "2026-11-02", None))
+        self.assertEqual(a[2]["size"], 6)  # Monday
+
+
+class SnakeTest(unittest.TestCase):
+    def test_vectors(self):
+        """The same games as the browser engine (src/lib/games/snake/engine.test.ts)."""
+        with open(VECTORS) as f:
+            vectors = json.load(f)
+        self.assertGreater(len(vectors), 3)
+        for v in vectors:
+            with self.subTest(name=v["name"]):
+                self.assertEqual(snake.simulate(v["seed"], snake.parse(v["inputs"]), v["ticks"]), v["result"])
+
+    def test_wall_and_turning_back(self):
+        # straight right from x=4: the wall is hit on the 16th move
+        result = snake.simulate(1, [], 100)
+        self.assertEqual((result["alive"], result["ticks"]), (False, 16))
+        # turning back is ignored: same as going straight
+        self.assertEqual(snake.simulate(1, snake.parse("0l"), 100), result)
+
+    def test_replay_checks(self):
+        result = snake.simulate(7, [], 100)
+        ticks, duration = result["ticks"], result["durationMs"]
+        self.assertEqual(snake.replay(7, "", ticks, duration), result)
+        with self.assertRaises(ApiError):
+            snake.replay(7, "", ticks + 5, duration)  # claims a longer game than possible
+        with open(VECTORS) as f:
+            long = max(json.load(f), key=lambda v: v["result"]["durationMs"])
+        played = long["result"]["durationMs"]
+        self.assertEqual(snake.replay(long["seed"], long["inputs"], long["ticks"], played)["score"], long["result"]["score"])
+        with self.assertRaises(ApiError):
+            snake.replay(long["seed"], long["inputs"], long["ticks"], played // 3)  # faster than real time
+        with self.assertRaises(ApiError):
+            snake.replay(7, "3u,0d", ticks, duration)  # two inputs on one tick
+        with self.assertRaises(ApiError):
+            snake.replay(7, "3x", ticks, duration)
+        with self.assertRaises(ApiError):
+            snake.replay(7, "", 0, duration)
+
+    def test_speeds_up(self):
+        self.assertEqual(snake.tick_ms(0), 140)
+        self.assertEqual(snake.tick_ms(10), 100)
+        self.assertEqual(snake.tick_ms(50), 60)
+
+
+if __name__ == "__main__":
+    unittest.main()

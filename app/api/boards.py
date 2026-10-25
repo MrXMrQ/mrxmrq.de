@@ -1,0 +1,200 @@
+"""Leaderboards: a registry of boards, each a filter and an order over validated runs (or streaks).
+
+A new board is one `Board` entry; the website renders every board from its metadata (`meta`).
+Ties are always broken by the board's order, then the earlier finish, then the run id, so a
+ranking never changes between two loads. Accounts appear only with `users.leaderboards = 1`;
+guest boards list guest runs only.
+"""
+
+from dataclasses import dataclass, field
+
+import daily
+from db import _all
+
+TOP = 50
+# guest runs are deleted after this many days, so older guest boards would be empty
+GUEST_DAYS = 7
+
+# what a column shows, and the run column it comes from
+COLUMNS = {
+    "time": {"label": "Zeit", "kind": "time", "sql": "duration_ms"},
+    "attempts": {"label": "Versuche", "kind": "count", "sql": "attempts"},
+    "mistakes": {"label": "Fehler", "kind": "count", "sql": "mistakes"},
+    "hints": {"label": "Hinweise", "kind": "count", "sql": "hints"},
+    "score": {"label": "Punkte", "kind": "count", "sql": "score"},
+    "result": {"label": "Ergebnis", "kind": "result", "sql": "status"},
+    "current": {"label": "Serie", "kind": "days", "sql": "current"},
+    "best": {"label": "Beste", "kind": "days", "sql": "best"},
+}
+
+
+@dataclass(frozen=True)
+class Board:
+    id: str
+    game: str
+    title: str
+    subtitle: str
+    # tab the board is shown under on the game page
+    group: str
+    columns: tuple[str, ...]
+    # SQL over the runs table: which runs count and how they are ranked (best first)
+    where: str = "status = 'won'"
+    order: str = "duration_ms"
+    # daily boards: one per day, runs of that day's puzzle only ({day} is filled in)
+    daily_key: str | None = None
+    mode: str | None = None
+    difficulty: str | None = None
+    audience: str = "accounts"  # accounts | guests
+    # only the best run of every player (all-time boards)
+    best_per_user: bool = False
+    kind: str = "runs"  # runs | streak
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def daily(self) -> bool:
+        return self.daily_key is not None or self.kind == "streak"
+
+
+def _streak(game: str) -> Board:
+    return Board(f"{game}-streak", game, "Serien", "Tage am Stück gelöst", "Serien", ("current", "best"), kind="streak")
+
+
+BOARDS: list[Board] = [
+    # ----- Wordle -----
+    Board("wordle-fastest", "wordle", "Am schnellsten", "Heute gelöst, nach Zeit", "Heute", ("time", "attempts"),
+          order="duration_ms, attempts", daily_key="wordle:{day}"),
+    Board("wordle-fewest", "wordle", "Wenigste Versuche", "Heute gelöst, nach Versuchen", "Heute", ("attempts", "time"),
+          order="attempts, duration_ms", daily_key="wordle:{day}"),
+    Board("wordle-today", "wordle", "Alle Ergebnisse", "Gelöst zuerst, dann nicht gelöst", "Heute", ("result", "attempts", "time"),
+          where="status IN ('won', 'lost')", order="(status = 'won') DESC, attempts, duration_ms", daily_key="wordle:{day}"),
+    Board("wordle-guests", "wordle", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "attempts"),
+          order="duration_ms, attempts", daily_key="wordle:{day}", audience="guests"),
+    _streak("wordle"),
+    # ----- Sudoku -----
+    Board("sudoku-daily", "sudoku", "Tages-Sudoku", "Heute gelöst, nach Zeit", "Heute", ("time", "mistakes"),
+          order="duration_ms, mistakes", daily_key="sudoku:daily:{day}"),
+    Board("sudoku-daily-guests", "sudoku", "Gäste", "Tages-Sudoku ohne Konto", "Gäste", ("time", "mistakes"),
+          order="duration_ms, mistakes", daily_key="sudoku:daily:{day}", audience="guests"),
+    *[
+        Board(f"sudoku-{level}", "sudoku", name, "Bestzeit je Spieler, freie Sudokus", "Bestzeiten", ("time", "mistakes"),
+              order="duration_ms, mistakes", mode="free", difficulty=level, best_per_user=True)
+        for level, name in (("easy", "Leicht"), ("medium", "Mittel"), ("hard", "Schwer"), ("expert", "Experte"))
+    ],
+    _streak("sudoku"),
+    # ----- Zip (game id "puzzles") -----
+    Board("puzzles-fastest", "puzzles", "Am schnellsten", "Heute gelöst, nach Zeit", "Heute", ("time", "hints"),
+          order="duration_ms, hints", daily_key="puzzles:{day}"),
+    Board("puzzles-clean", "puzzles", "Ohne Hilfe", "Heute gelöst, wenigste Hinweise", "Heute", ("hints", "time"),
+          order="hints, duration_ms", daily_key="puzzles:{day}"),
+    Board("puzzles-guests", "puzzles", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "hints"),
+          order="duration_ms, hints", daily_key="puzzles:{day}", audience="guests"),
+    _streak("puzzles"),
+    # ----- Snake -----
+    Board("snake-score", "snake", "Highscore", "Meiste Punkte je Spieler", "Allzeit", ("score", "time"),
+          where="status = 'done'", order="score DESC, duration_ms", mode="endless", best_per_user=True),
+    Board("snake-survival", "snake", "Am längsten", "Längste Runde je Spieler", "Allzeit", ("time", "score"),
+          where="status = 'done'", order="duration_ms DESC, score DESC", mode="endless", best_per_user=True),
+]
+
+BY_ID = {b.id: b for b in BOARDS}
+
+
+def for_game(game: str) -> list[Board]:
+    return [b for b in BOARDS if b.game == game]
+
+
+def meta(board: Board) -> dict:
+    return {
+        "id": board.id,
+        "title": board.title,
+        "subtitle": board.subtitle,
+        "group": board.group,
+        "daily": board.daily,
+        "guests": board.audience == "guests",
+        "difficulty": board.difficulty,
+        "columns": [{"key": c, "label": COLUMNS[c]["label"], "kind": COLUMNS[c]["kind"]} for c in board.columns],
+    }
+
+
+def oldest_day(board: Board, today: str) -> str | None:
+    return daily.shift(today, -GUEST_DAYS + 1) if board.audience == "guests" else None
+
+
+def _row(board: Board, r, me_user: int | None, me_run: str | None) -> dict:
+    row = {
+        "rank": r["rank"],
+        "name": r["name"],
+        "guest": r["user_id"] is None,
+        "me": (me_user is not None and r["user_id"] == me_user) or (me_run is not None and r["id"] == me_run),
+    }
+    if board.kind == "runs":
+        row["solved"] = r["status"] in ("won", "done")
+        row["day"] = r["day"]
+    for c in board.columns:
+        value = r[COLUMNS[c]["sql"]]
+        row[c] = ("won" if value == "won" else "lost") if c == "result" else value
+    return row
+
+
+def _runs_sql(board: Board) -> tuple[str, str]:
+    """The ranked runs of a board (CTE) and the order of the outer query."""
+    audience = "r.user_id IS NULL" if board.audience == "guests" else "r.user_id IS NOT NULL AND u.leaderboards = 1"
+    filters = ["r.game = ?", audience, f"({board.where})"]
+    if board.daily_key:
+        filters.append("r.puzzle_key = ?")
+    if board.mode:
+        filters.append("r.mode = ?")
+    if board.difficulty:
+        filters.append("r.difficulty = ?")
+    order = f"{board.order}, finished_ms, id"
+    partition = "COALESCE(r.user_id, r.id)" if board.best_per_user else "r.id"
+    sql = f"""
+        WITH best AS (
+            SELECT r.id, r.user_id, COALESCE(u.name, r.guest_name) AS name, r.status, r.score, r.duration_ms,
+                   r.attempts, r.mistakes, r.hints, r.finished_ms, r.day,
+                   ROW_NUMBER() OVER (PARTITION BY {partition} ORDER BY {board.order}, r.finished_ms, r.id) AS nth
+            FROM runs r LEFT JOIN users u ON u.id = r.user_id
+            WHERE {' AND '.join(filters)}
+        ),
+        ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY {order}) AS rank FROM best WHERE nth = 1)
+    """
+    return sql, order
+
+
+def _runs_args(board: Board, day: str) -> list:
+    args: list = [board.game]
+    if board.daily_key:
+        args.append(board.daily_key.format(day=day))
+    if board.mode:
+        args.append(board.mode)
+    if board.difficulty:
+        args.append(board.difficulty)
+    return args
+
+
+_STREAK_SQL = """
+    WITH ranked AS (
+        SELECT NULL AS id, s.user_id, u.name, s.current, s.best,
+               ROW_NUMBER() OVER (ORDER BY s.current DESC, s.best DESC, s.user_id) AS rank
+        FROM streaks s JOIN users u ON u.id = s.user_id
+        WHERE s.game = ? AND s.last_day >= ? AND s.current > 0 AND u.leaderboards = 1
+    )
+"""
+
+
+def ranking(board: Board, day: str, me_user: int | None = None, me_run: str | None = None, limit: int = TOP) -> dict:
+    """Top `limit` rows of a board for `day`, and the viewer's own row if it is further down."""
+    if board.kind == "streak":
+        # streaks still alive on `day`: solved that day or the day before
+        sql, args = _STREAK_SQL, [board.game, daily.shift(day, -1)]
+    else:
+        sql, args = _runs_sql(board)[0], _runs_args(board, day)
+    rows = _all(f"{sql} SELECT * FROM ranked ORDER BY rank LIMIT ?", *args, limit)
+    top = [_row(board, r, me_user, me_run) for r in rows]
+    me = None
+    if not any(r["me"] for r in top) and (me_user is not None or me_run is not None):
+        who, value = ("user_id = ?", me_user) if me_user is not None else ("id = ?", me_run)
+        mine = _all(f"{sql} SELECT * FROM ranked WHERE {who} ORDER BY rank LIMIT 1", *args, value)
+        me = _row(board, mine[0], me_user, me_run) if mine else None
+    total = _all(f"{sql} SELECT COUNT(*) AS n FROM ranked", *args)[0]["n"]
+    return {"board": meta(board), "day": day if board.daily else None, "rows": top, "me": me, "total": total}

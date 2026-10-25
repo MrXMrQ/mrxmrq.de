@@ -10,7 +10,7 @@ browser ──▶ cloudflared ──▶ web (nginx) ──/api/──▶ api (Py
 ```
 
 - **Website**: static as before. The Konto page (`/account/`) and the header ask `/api/me` in the browser who is logged in (`src/lib/account.svelte.ts`).
-- **api** container: [`app/api/`](../app/api/), Python 3.12 with FastAPI, uvicorn and argon2-cffi (pinned in `requirements.txt`), `sqlite3` from the standard library. One process, read-only, non-root, no capabilities, only on the internal network `api-net` (no internet access).
+- **api** container: [`app/api/`](../app/api/), Python 3.12 with FastAPI, uvicorn, argon2-cffi and tzdata (pinned in `requirements.txt`), `sqlite3` from the standard library. It also serves the games under `/api/games/` ([games.md](games.md)). One process, read-only, non-root, no capabilities, only on the internal network `api-net` (no internet access).
 - **Network** `api-net` is internal (no internet) and has its own small range `10.91.0.0/29`, because Docker's default address pools are used up on this server.
 - **nginx** proxies `/api/` (GET/POST, bodies up to 8 KB) and passes the visitor IP from Cloudflare's `CF-Connecting-IP` as `X-Client-IP`. nginx writes no access log.
 
@@ -21,7 +21,7 @@ browser ──▶ cloudflared ──▶ web (nginx) ──/api/──▶ api (Py
 | `users` | `id` (internal number, so a rename never breaks results), `name` (unique, case-insensitive), `password_hash`, `recovery_hash`, `leaderboards`, `created_at`, `password_changed_at` |
 | `sessions` | `token_hash`, `user_id`, `created_at`, `expires_at` |
 
-Game tables come with the games; they reference `users(id)` with `ON DELETE CASCADE`, so deleting an account removes everything that belongs to it. Schema changes are steps in `MIGRATIONS` in `db.py` (`PRAGMA user_version` counts the applied ones).
+The games add `puzzles`, `runs` (one row per game played) and `streaks` ([games.md](games.md#data)); runs and streaks reference `users(id)` with `ON DELETE CASCADE`, so deleting an account removes everything that belongs to it. Guest runs have no user and are deleted after 7 days. Schema changes are steps in `MIGRATIONS` in `db.py` (`PRAGMA user_version` counts the applied ones).
 
 ## Security
 
@@ -48,7 +48,7 @@ All JSON, all under `/api/`. Errors: `{ "error": "<German message>", "field"?: "
 | `POST /api/password` | `current, password` | other sessions end |
 | `POST /api/recovery-code` | `password` | `{ recoveryCode }` |
 | `POST /api/settings` | `leaderboards` | `{ user }` |
-| `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO) |
+| `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO), including all games played and streaks |
 | `POST /api/delete` | `password` | account and all its data deleted (Art. 17 DSGVO) |
 
 ## Moderation

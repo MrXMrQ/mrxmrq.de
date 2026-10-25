@@ -1,0 +1,161 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { Game } from '$lib/games';
+	import BandDeco from '$lib/minecraft/BandDeco.svelte';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+	import GameNav from './GameNav.svelte';
+
+	/**
+	 * The playing screen of a game: the row of games below the site header, then a compact header
+	 * (title, figures) and the game itself, together one screen high on desktop. `side` sits left
+	 * of the game, `aside` right of it; below 1100px both move under the game. Leaderboards and
+	 * statistics follow as bands below.
+	 */
+	let {
+		game,
+		eyebrow,
+		status,
+		side,
+		aside,
+		children
+	}: {
+		game: Game;
+		eyebrow: string;
+		status?: Snippet;
+		side?: Snippet;
+		aside?: Snippet;
+		children: Snippet;
+	} = $props();
+
+	/** height of the games row, taken off the screen height of the stage */
+	const NAV_H = 52;
+</script>
+
+<GameNav {game} height={NAV_H} />
+
+<section class="band stage" data-band="night" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
+	<BandDeco stars seed={60 + game.id.length} count={4} />
+	<div class="wrap frame">
+		<header class="head">
+			<div class="title">
+				<span class="ico" data-tone={game.tone}><PixelIcon name={game.icon} size={24} /></span>
+				<div>
+					<p class="eyebrow">{eyebrow}</p>
+					<h1 id="game-title" class="name">{game.name}</h1>
+				</div>
+			</div>
+			{#if status}
+				<div class="status">{@render status()}</div>
+			{/if}
+		</header>
+
+		<div class="layout" class:with-side={!!side} class:with-aside={!!aside}>
+			{#if side}<aside class="side" aria-label="Neben dem Spiel">{@render side()}</aside>{/if}
+			<div class="main">{@render children()}</div>
+			{#if aside}<aside class="aside" aria-label="Spielhilfe">{@render aside()}</aside>{/if}
+		</div>
+	</div>
+</section>
+
+<style>
+	/* one screen: the site header and the games row above, the game fills the rest */
+	.stage {
+		/* height left for the game itself below this header (boards size themselves to it) */
+		--room: calc(100svh - var(--header-h) - var(--nav-h) - 190px);
+		display: flex;
+		min-height: calc(100svh - var(--header-h) - var(--nav-h));
+		padding-block: 16px 28px;
+	}
+
+	.frame {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 20px;
+	}
+
+	.title {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+
+	.ico {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		background: var(--tone);
+		color: var(--on-tone);
+		box-shadow: var(--bevel), var(--outline-thin);
+		margin: 2px;
+	}
+
+	.eyebrow {
+		margin: 0 0 6px;
+		opacity: 0.75;
+	}
+
+	.name {
+		margin: 0;
+		font-size: var(--pix-4);
+		line-height: 1;
+		text-transform: uppercase;
+		text-shadow: 3px 3px 0 color-mix(in oklab, var(--band-bg) 70%, #000);
+	}
+
+	.status {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.layout {
+		display: grid;
+		flex: 1;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
+		gap: 20px 28px;
+	}
+
+	/* below the game on smaller screens */
+	.side {
+		order: 2;
+	}
+
+	.aside {
+		order: 3;
+	}
+
+	@media (min-width: 1100px) {
+		.layout.with-side {
+			grid-template-columns: minmax(0, 250px) minmax(0, 1fr);
+		}
+
+		.layout.with-aside {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 270px);
+		}
+
+		.layout.with-side.with-aside {
+			grid-template-columns: minmax(0, 250px) minmax(0, 1fr) minmax(0, 270px);
+		}
+
+		.side,
+		.aside {
+			order: 0;
+		}
+	}
+
+	.main {
+		display: flex;
+		justify-content: center;
+		min-width: 0;
+	}
+</style>

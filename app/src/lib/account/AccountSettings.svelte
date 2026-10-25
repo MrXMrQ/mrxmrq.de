@@ -124,7 +124,10 @@
 				<input type="checkbox" checked={user.leaderboards} onchange={toggleBoards} disabled={boardTask.busy} />
 				<span>Mit meinem Namen auf Bestenlisten erscheinen</span>
 			</label>
-			<p class="muted small">Ausgeschaltet zählen deine Ergebnisse weiter für dich, aber niemand sonst sieht sie.</p>
+			<p class="muted small">
+				Gilt auch für „Spielen gerade“ bei Wordle. Ausgeschaltet zählen deine Ergebnisse und Serien weiter für dich, aber
+				niemand sonst sieht sie.
+			</p>
 			{@render status(boardTask)}
 		</section>
 

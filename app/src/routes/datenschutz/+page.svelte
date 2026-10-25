@@ -66,13 +66,17 @@
 		<li>wann das Konto angelegt und wann das Passwort zuletzt geändert wurde,</li>
 		<li>ob du auf Bestenlisten erscheinen möchtest,</li>
 		<li>deine Anmeldungen (Sitzungen): einen Hash des Sitzungsschlüssels, Anmeldezeitpunkt und Ablaufdatum,</li>
-		<li>künftig deine Ergebnisse, Bestwerte und Serien (Streaks) in den Browser-Games.</li>
+		<li>
+			deine Partien in den Browser-Games: Spiel, Tag, Ergebnis, Start- und Endzeit, Versuche, Fehler und Hinweise sowie
+			den Spielstand (bei Wordle die geratenen Wörter, bei Sudoku und Zip deine Eingaben, bei Snake deine
+			Lenkbewegungen),
+		</li>
+		<li>daraus berechnet deine Serien (Streaks) und Bestwerte.</li>
 	</ul>
 	<p>
 		Wir fragen keine E-Mail-Adresse, keinen echten Namen und kein Geburtsdatum ab. Die Daten dienen nur dazu, dich
 		anzumelden, deine Spielstände zu speichern und Bestenlisten zu zeigen. Rechtsgrundlage ist die Bereitstellung des
-		Kontos, das du anlegst (Art. 6 Abs. 1 lit. b DSGVO). Ein Konto ist freiwillig; ohne Konto werden keine Ergebnisse
-		gespeichert.
+		Kontos, das du anlegst (Art. 6 Abs. 1 lit. b DSGVO). Ein Konto ist freiwillig.
 	</p>
 	<p>
 		Ein Konto gibt es ab 18 Jahren. Die Daten bleiben gespeichert, bis du das Konto löschst. Auf der
@@ -82,14 +86,26 @@
 
 	<h3>Bestenlisten</h3>
 	<p>
-		Auf Bestenlisten erscheinen dein Benutzername und deine Ergebnisse öffentlich. In den Kontoeinstellungen kannst du
-		das jederzeit abschalten; deine Ergebnisse zählen dann weiter nur für dich. Rechtsgrundlage ist Art. 6 Abs. 1 lit.
-		b DSGVO.
+		Auf Bestenlisten erscheinen dein Benutzername und deine Ergebnisse öffentlich. Beim Wordle zeigt „Spielen gerade“
+		außerdem, wer das Rätsel des Tages gerade spielt oder heute fertig ist: den Benutzernamen und nur die Farben der
+		Versuche, nie die Buchstaben. In den Kontoeinstellungen kannst du beides jederzeit abschalten; deine Ergebnisse
+		zählen dann weiter nur für dich. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+	</p>
+
+	<h3>Spielen ohne Konto</h3>
+	<p>
+		Die Tagesrätsel und Sudoku kannst du auch ohne Konto spielen. Dann speichern wir die Partie ohne jeden Bezug zu
+		deiner Person: Spiel, Tag, Ergebnis, Zeiten, Spielstand und einen zufälligen Gastnamen wie „Gast · 7QK2“, mit dem
+		gelöste Tagesrätsel auf der Gäste-Bestenliste erscheinen. Damit die Partie nach dem Neuladen weitergeht, liegt ein
+		zufälliger Schlüssel dazu im lokalen Speicher deines Browsers. Gast-Partien löschen wir nach 7 Tagen. Snake ohne
+		Konto läuft nur in deinem Browser. Rechtsgrundlage ist unser berechtigtes Interesse, die Spiele ohne Anmeldung
+		anzubieten (Art. 6 Abs. 1 lit. f DSGVO).
 	</p>
 
 	<h3>Schutz vor Missbrauch</h3>
 	<p>
-		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten. Dafür nutzt
+		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
+		Massen-Einträge auch neue Partien. Dafür nutzt
 		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
 		DSGVO).
@@ -116,6 +132,18 @@
 					<td><code>theme</code></td>
 					<td>lokaler Speicher</td>
 					<td>merkt sich, ob du das helle oder dunkle Design gewählt hast</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>games:runs</code></td>
+					<td>lokaler Speicher</td>
+					<td>nur ohne Konto: Kennung und Schlüssel deiner laufenden Partien, damit sie nach dem Neuladen weitergehen</td>
+					<td>bis du ihn im Browser löschst; die Partien selbst löschen wir nach 7 Tagen</td>
+				</tr>
+				<tr>
+					<td><code>snake:best</code></td>
+					<td>lokaler Speicher</td>
+					<td>nur ohne Konto: dein Snake-Bestwert in diesem Browser</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

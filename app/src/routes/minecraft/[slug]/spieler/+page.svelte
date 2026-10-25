@@ -228,8 +228,15 @@
 		activeTab = id;
 		const el = document.getElementById(`tab-${tabs.findIndex((t) => t.id === id)}`);
 		if (focus) el?.focus();
-		// keep the chosen tab visible in the scrolling strip on phones
-		el?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+		// keep the chosen tab visible in the scrolling strip; only the strip moves, never the page
+		const strip = el?.parentElement;
+		if (el && strip) {
+			const tab = el.getBoundingClientRect();
+			const box = strip.getBoundingClientRect();
+			if (tab.left < box.left || tab.right > box.right) {
+				strip.scrollBy({ left: tab.left - box.left - (box.width - tab.width) / 2, behavior: 'smooth' });
+			}
+		}
 	}
 
 	function rowsFor(category: string): StatRow[] {

@@ -1,0 +1,659 @@
+"""Routes of the browser games under /api/games/ (see docs/games.md).
+
+Every game played is a run with the server's start time. The browser sends moves (a guess,
+a grid, a path, Snake's steering), the server checks them against the puzzle it keeps and ends
+the run itself; scores, times and streaks are never taken from the browser.
+
+Accounts are recognised by their session; guests get a run token with their run (kept in the
+browser's local storage, only its HMAC is stored) and no other identity.
+"""
+
+import json
+import logging
+import secrets
+import sqlite3
+import threading
+import time
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field, StrictBool
+
+import boards
+import daily
+import db
+import gamedb
+import security
+import snake
+import streaks
+import sudoku
+import wordle
+import zipgame
+from errors import ApiError
+from limits import Limiter
+from web import client_ip, current_session, too_many
+
+log = logging.getLogger("uvicorn.error")
+
+router = APIRouter(prefix="/api/games")
+
+GAMES = {g.ID: g for g in (wordle, sudoku, zipgame, snake)}
+DAILY_GAMES = ("wordle", "sudoku", "puzzles")
+TOKEN_HEADER = "x-run-token"
+
+MINUTE = 60
+limits = {
+    # new runs per visitor, and guest attempts at the same daily puzzle (IPs stay in memory at
+    # most an hour, as the Datenschutzerklärung says)
+    "start_ip": Limiter(120, 60 * MINUTE),
+    "guest_daily": Limiter(4, 60 * MINUTE),
+}
+
+ACTIVE_MS = 60_000  # someone counts as playing while seen this recently
+ENDLESS_IDLE_MS = 2 * 3600_000
+FREE_IDLE_MS = 30 * 24 * 3600_000
+STATE_MAX = 4096
+POOL_SIZE = 5  # free Sudokus kept ready per difficulty
+
+# ---------- request bodies ----------
+
+
+class RunRef(BaseModel):
+    id: str = Field(max_length=32)
+    token: str = Field(max_length=64)
+
+
+class Start(BaseModel):
+    mode: str = Field(max_length=16)
+    difficulty: str | None = Field(default=None, max_length=16)
+    # a guest's earlier run of the same puzzle, to continue it
+    resume: RunRef | None = None
+    # free Sudoku: start a new one instead of continuing the open one
+    new: StrictBool = False
+
+
+class Guess(BaseModel):
+    word: str = Field(max_length=16)
+
+
+class Entries(BaseModel):
+    entries: str = Field(max_length=81)
+
+
+class Path(BaseModel):
+    path: list[int] = Field(max_length=100)
+
+
+class State(BaseModel):
+    state: dict
+
+
+class SnakeEnd(BaseModel):
+    inputs: str = Field(max_length=60_000)
+    ticks: int
+
+
+# ---------- puzzles ----------
+
+_generating = threading.Lock()
+
+
+def _make_daily(game_id: str, day: str) -> dict:
+    """Today's (or another day's) puzzle of a game: generated once, then read from the database."""
+    game = GAMES[game_id]
+    key = game.daily_key(day)
+    data = gamedb.puzzle(key)
+    if data:
+        return data
+    with _generating:
+        data = gamedb.puzzle(key)
+        if data:
+            return data
+        if game is sudoku:
+            data, difficulty = sudoku.daily_puzzle(day), sudoku.daily_level(day)
+        else:
+            _key, difficulty, data = game.new_puzzle("daily", day, None)
+        return gamedb.save_puzzle(key, game_id, difficulty, data)
+
+
+def _free_sudoku(difficulty: str) -> tuple[str, dict]:
+    taken = gamedb.take_from_pool(sudoku.ID, difficulty)
+    if taken:
+        return taken
+    key = sudoku.free_key()
+    return key, gamedb.save_puzzle(key, sudoku.ID, difficulty, sudoku.free_puzzle(difficulty))
+
+
+def prepare() -> None:
+    """Generates today's and tomorrow's puzzles and fills the Sudoku pool, so nobody waits."""
+    day = daily.today()
+    for d in (day, daily.shift(day, 1)):
+        for game_id in DAILY_GAMES:
+            _make_daily(game_id, d)
+    for difficulty in sudoku.DIFFICULTIES:
+        while gamedb.pool_size(sudoku.ID, difficulty) < POOL_SIZE:
+            gamedb.save_puzzle(sudoku.free_key(), sudoku.ID, difficulty, sudoku.free_puzzle(difficulty), taken=False)
+
+
+def start_preparing() -> None:
+    def loop():
+        while True:
+            try:
+                prepare()
+                housekeeping()
+            except Exception as err:  # never stop the thread; try again later
+                log.error("preparing puzzles failed: %s", type(err).__name__)
+            time.sleep(10 * MINUTE)
+
+    threading.Thread(target=loop, name="puzzles", daemon=True).start()
+
+
+_last_cleanup = 0.0
+
+
+def housekeeping(force: bool = False) -> None:
+    """At most once an hour: unfinished runs count as abandoned, old guest runs are deleted."""
+    global _last_cleanup
+    if not force and time.monotonic() - _last_cleanup < 3600:
+        return
+    _last_cleanup = time.monotonic()
+    now = daily.now_ms()
+    gamedb.abandon_stale(daily.today(), now - ENDLESS_IDLE_MS, now - FREE_IDLE_MS)
+    gamedb.purge_guests(now - boards.GUEST_DAYS * 24 * 3600_000)
+
+
+# ---------- runs ----------
+
+_GUEST_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def _guest_name() -> str:
+    return "Gast · " + "".join(secrets.choice(_GUEST_ALPHABET) for _ in range(4))
+
+
+def _game(game_id: str):
+    game = GAMES.get(game_id)
+    if not game:
+        raise ApiError(404, "Dieses Spiel gibt es nicht.")
+    return game
+
+
+def _puzzle_of(run: sqlite3.Row) -> dict | None:
+    return None if run["game"] == snake.ID else gamedb.puzzle(run["puzzle_key"])
+
+
+def present(run: sqlite3.Row, token: str | None = None, **extra) -> dict:
+    """A run as the browser sees it: its own progress, never the solution before the end."""
+    game = GAMES[run["game"]]
+    state = json.loads(run["state"])
+    finished = run["status"] != "playing"
+    now = daily.now_ms()
+    today = daily.today()
+    puzzle = snake.view(state, finished) if game is snake else game.view(state, _puzzle_of(run), finished, run["day"])
+    out = {
+        "run": {
+            "id": run["id"],
+            "game": run["game"],
+            "mode": run["mode"],
+            "difficulty": run["difficulty"],
+            "day": run["day"],
+            "status": run["status"],
+            "startedAt": run["started_ms"],
+            "finishedAt": run["finished_ms"],
+            "elapsedMs": (run["finished_ms"] or now) - run["started_ms"],
+            "durationMs": run["duration_ms"],
+            "score": run["score"],
+            "attempts": run["attempts"],
+            "mistakes": run["mistakes"],
+            "hints": run["hints"],
+            "guest": run["user_id"] is None,
+            "guestName": run["guest_name"],
+        },
+        "puzzle": puzzle,
+        "today": today,
+        "nextAt": daily.start_ms(daily.shift(today, 1)),
+        "serverNow": now,
+        **extra,
+    }
+    if token:
+        out["run"]["token"] = token
+    if run["user_id"] is not None and run["mode"] == "daily":
+        out["streak"] = streaks.public(streaks.load(run["user_id"], run["game"]), today)
+    return out
+
+
+def owned_run(request: Request, run_id: str) -> sqlite3.Row:
+    """The run, if the request may act on it: the account's session, or the guest's run token."""
+    run = gamedb.run(run_id)
+    if run and run["user_id"] is not None:
+        session = current_session(request)
+        if session and session["id"] == run["user_id"]:
+            return run
+    elif run:
+        token = request.headers.get(TOKEN_HEADER, "")
+        if token and security.same_secret(security.hash_secret(token), run["token_hash"]):
+            return run
+    raise ApiError(404, "Diese Partie gibt es nicht (mehr).")
+
+
+def playing(run: sqlite3.Row) -> None:
+    if run["status"] != "playing":
+        raise ApiError(409, "Diese Partie ist schon vorbei.")
+    if run["mode"] == "daily" and run["day"] != daily.today():
+        # housekeeping() marks it as abandoned
+        raise ApiError(409, "Das Rätsel dieses Tages ist abgelaufen. Das neue wartet schon.")
+
+
+def finish(run: sqlite3.Row, status: str, state: dict, **metrics) -> sqlite3.Row:
+    """Ends a run once, with the server's time; a solved daily puzzle counts for the streak in
+    the same transaction. Repeated calls (refresh, reconnect) change nothing."""
+    now = daily.now_ms()
+    metrics.setdefault("duration_ms", now - run["started_ms"])
+    with db.transaction():
+        if gamedb.finish(run["id"], status, now, state, **metrics) and status == "won":
+            if run["mode"] == "daily" and run["user_id"] is not None:
+                streaks.record(run["user_id"], run["game"], run["day"])
+    return gamedb.run(run["id"])
+
+
+def _guest_resume(ref: RunRef | None, game_id: str, mode: str, key: str | None) -> sqlite3.Row | None:
+    if not ref:
+        return None
+    run = gamedb.run(ref.id)
+    if not run or run["user_id"] is not None or run["game"] != game_id or run["mode"] != mode:
+        return None
+    if not security.same_secret(security.hash_secret(ref.token), run["token_hash"]):
+        return None
+    if mode == "daily":
+        return run if run["puzzle_key"] == key else None
+    return run if run["status"] == "playing" else None
+
+
+@router.post("/{game_id}/start")
+def start(game_id: str, body: Start, request: Request):
+    """A new run, or the one already going: an account plays each daily puzzle once."""
+    game = _game(game_id)
+    housekeeping()
+    if body.mode not in game.MODES:
+        raise ApiError(400, "Diesen Modus gibt es hier nicht.")
+    difficulty = None
+    if game is sudoku and body.mode == "free":
+        if body.difficulty not in sudoku.DIFFICULTIES:
+            raise ApiError(400, "Unbekannte Schwierigkeit.")
+        difficulty = body.difficulty
+    session = current_session(request)
+    user_id = session["id"] if session else None
+    if game is snake and user_id is None:
+        raise ApiError(401, "Ohne Konto zählt Snake nur in deinem Browser.")
+
+    day = daily.today()
+    key = game.daily_key(day) if body.mode == "daily" else None
+    if user_id is not None:
+        if body.mode == "daily":
+            if run := gamedb.daily_run(user_id, key):
+                return present(run)
+        elif body.mode == "free":
+            if run := gamedb.open_run(user_id, game.ID, "free", difficulty):
+                if not body.new:
+                    return present(run)
+                finish(run, "abandoned", json.loads(run["state"]))
+    else:
+        if run := _guest_resume(body.resume, game.ID, body.mode, key):
+            return present(run)
+
+    ip = client_ip(request)
+    if wait := limits["start_ip"].blocked(ip):
+        raise too_many(wait)
+    if user_id is None and key:
+        if wait := limits["guest_daily"].blocked(f"{ip}:{key}"):
+            raise too_many(wait)
+        limits["guest_daily"].hit(f"{ip}:{key}")
+    limits["start_ip"].hit(ip)
+
+    if body.mode == "daily":
+        data = _make_daily(game.ID, day)
+        if game is sudoku:
+            difficulty = data["difficulty"]
+        state = game.initial_state(data)
+    elif game is sudoku:
+        key, data = _free_sudoku(difficulty)
+        state = sudoku.initial_state(data)
+    else:  # Snake: a fresh board for every round
+        key, state = f"{snake.ID}:{secrets.token_hex(8)}", {"seed": secrets.randbits(32) or 1}
+
+    token = security.new_token()
+    run_id = secrets.token_urlsafe(12)
+    try:
+        run = gamedb.create_run(
+            run_id, security.hash_secret(token), game.ID, body.mode, key, difficulty, day, user_id,
+            None if user_id is not None else _guest_name(), daily.now_ms(), state,
+        )
+    except sqlite3.IntegrityError:  # the same account started the daily puzzle twice at once
+        run = gamedb.daily_run(user_id, key)
+        return present(run)
+    return present(run, token=token if user_id is None else None)
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: str, request: Request):
+    return present(owned_run(request, run_id))
+
+
+@router.post("/runs/{run_id}/state")
+def save_state(run_id: str, body: State, request: Request):
+    """Progress of a puzzle (Sudoku entries and notes, the Zip path), to continue elsewhere."""
+    with db.transaction():
+        run = owned_run(request, run_id)
+        playing(run)
+        game = GAMES[run["game"]]
+        if not hasattr(game, "clean_state"):
+            raise ApiError(400, "Dieses Spiel speichert keinen Zwischenstand.")
+        state = game.clean_state(body.state, _puzzle_of(run))
+        if len(json.dumps(state)) > STATE_MAX:
+            raise ApiError(400, "Der Spielstand ist zu groß.")
+        gamedb.save_state(run["id"], state, daily.now_ms())
+    return {"ok": True}
+
+
+@router.post("/runs/{run_id}/give-up")
+def give_up(run_id: str, request: Request):
+    """Ends a puzzle without solving it; the solution is shown, it counts as not solved."""
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] == snake.ID:
+            raise ApiError(400, "Snake endet von selbst.")
+        playing(run)
+        run = finish(run, "lost", json.loads(run["state"]))
+    return present(run)
+
+
+# ---------- Wordle ----------
+
+
+@router.post("/runs/{run_id}/guess")
+def guess(run_id: str, body: Guess, request: Request):
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] != wordle.ID:
+            raise ApiError(400, "Nur bei Wordle.")
+        playing(run)
+        state, outcome = wordle.play(json.loads(run["state"]), _puzzle_of(run), body.word)
+        attempts = len(state["guesses"])
+        if outcome:
+            run = finish(run, outcome, state, attempts=attempts)
+        else:
+            gamedb.save_state(run["id"], state, daily.now_ms(), attempts=attempts)
+            run = gamedb.run(run["id"])
+    return present(run)
+
+
+_activity_cache: dict = {"at": 0, "key": None, "rows": []}
+_activity_lock = threading.Lock()
+
+
+def _activity_rows(key: str, now: int) -> list[sqlite3.Row]:
+    with _activity_lock:
+        if _activity_cache["key"] != key or now - _activity_cache["at"] > 2000:
+            _activity_cache.update(at=now, key=key, rows=gamedb.active_runs(key, now - ACTIVE_MS))
+        return _activity_cache["rows"]
+
+
+@router.get("/wordle/activity")
+def activity(request: Request, run: str | None = None):
+    """Who is playing today's Wordle: names and colour patterns only, never letters.
+
+    Accounts that keep off the leaderboards and guests are never named (guests are counted).
+    Asking with one's own run counts as being there (the page asks every few seconds).
+    """
+    now = daily.now_ms()
+    key = wordle.daily_key(daily.today())
+    viewer = None
+    if run:
+        try:
+            mine = owned_run(request, run)
+        except ApiError:
+            mine = None
+        if mine and mine["puzzle_key"] == key:
+            gamedb.touch(mine["id"], now)
+            viewer = mine["user_id"] if mine["user_id"] is not None else mine["id"]
+    if viewer is None and (session := current_session(request)):
+        viewer = session["id"]
+
+    playing_now, done, guests = [], [], 0
+    for r in _activity_rows(key, now):
+        if r["user_id"] is None:
+            if r["status"] == "playing" and r["id"] != viewer:
+                guests += 1
+            continue
+        if not r["listed"] or r["user_id"] == viewer or r["status"] == "abandoned":
+            continue
+        entry = {"name": r["user_name"], "status": r["status"], "rows": wordle.pattern(json.loads(r["state"]))}
+        if r["status"] == "playing":
+            playing_now.append((r["seen_ms"], entry))
+        else:
+            done.append((r["finished_ms"], entry))
+    playing_now.sort(key=lambda e: -e[0])
+    done.sort(key=lambda e: -e[0])
+    return {
+        "playing": [e for _, e in playing_now[:30]],
+        "finished": [e for _, e in done[:30]],
+        "guests": guests,
+        "activeMs": ACTIVE_MS,
+    }
+
+
+# ---------- Sudoku ----------
+
+
+@router.post("/runs/{run_id}/check")
+def check(run_id: str, body: Entries, request: Request):
+    """Marks wrong entries without revealing right ones; every wrong cell counts as a mistake."""
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] != sudoku.ID:
+            raise ApiError(400, "Nur bei Sudoku.")
+        playing(run)
+        data = _puzzle_of(run)
+        state = json.loads(run["state"])
+        state["entries"] = sudoku._grid(body.entries, data["givens"])
+        wrong = sudoku.wrong_cells(state["entries"], data)
+        gamedb.save_state(run["id"], state, daily.now_ms(), mistakes=run["mistakes"] + len(wrong), hints=run["hints"] + 1)
+        run = gamedb.run(run["id"])
+    return present(run, wrong=wrong)
+
+
+@router.post("/runs/{run_id}/solve")
+def solve_sudoku(run_id: str, body: Entries, request: Request):
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] != sudoku.ID:
+            raise ApiError(400, "Nur bei Sudoku.")
+        playing(run)
+        data = _puzzle_of(run)
+        entries = sudoku._grid(body.entries, data["givens"])
+        state = {**json.loads(run["state"]), "entries": entries}
+        if "0" in entries:
+            raise ApiError(400, "Es sind noch Felder frei.")
+        attempts = (run["attempts"] or 0) + 1
+        wrong = entries != data["solution"]
+        if wrong:  # counted, so the error is raised after the transaction
+            gamedb.save_state(run["id"], state, daily.now_ms(), attempts=attempts)
+        else:
+            run = finish(run, "won", state, attempts=attempts)
+    if wrong:
+        raise ApiError(422, "Noch nicht ganz richtig.")
+    return present(run)
+
+
+# ---------- Zip ----------
+
+
+@router.post("/runs/{run_id}/path")
+def submit_path(run_id: str, body: Path, request: Request):
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] != zipgame.ID:
+            raise ApiError(400, "Nur beim Logikrätsel.")
+        playing(run)
+        data = _puzzle_of(run)
+        state = {"path": zipgame._path(body.path, data["size"])}
+        attempts = (run["attempts"] or 0) + 1
+        problem = zipgame.problem(state["path"], data)
+        if problem:  # counted, so the error is raised after the transaction
+            gamedb.save_state(run["id"], state, daily.now_ms(), attempts=attempts)
+        else:
+            run = finish(run, "won", state, attempts=attempts)
+    if problem:
+        raise ApiError(422, problem)
+    return present(run)
+
+
+@router.post("/runs/{run_id}/hint")
+def hint(run_id: str, body: Path, request: Request):
+    """The next piece of the path; the drawn path is cut back to its correct start."""
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] != zipgame.ID:
+            raise ApiError(400, "Nur beim Logikrätsel.")
+        playing(run)
+        data = _puzzle_of(run)
+        keep, nxt = zipgame.hint(zipgame._path(body.path, data["size"]), data)
+        state = {"path": [*body.path[:keep], *nxt]}
+        gamedb.save_state(run["id"], state, daily.now_ms(), hints=run["hints"] + 1)
+        run = gamedb.run(run["id"])
+    return present(run, keep=keep, next=nxt)
+
+
+# ---------- Snake ----------
+
+
+@router.post("/runs/{run_id}/end")
+def end_snake(run_id: str, body: SnakeEnd, request: Request):
+    """Replays the round from its inputs; score and time come from the replay."""
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] != snake.ID:
+            raise ApiError(400, "Nur bei Snake.")
+        if run["status"] != "playing":
+            return present(run)  # sent twice: the first one counted
+        state = json.loads(run["state"])
+        result = snake.replay(state["seed"], body.inputs, body.ticks, daily.now_ms() - run["started_ms"])
+        state = {**state, "ticks": body.ticks}
+        run = finish(run, "done", state, score=result["score"], duration_ms=result["durationMs"])
+    return present(run, result=result)
+
+
+# ---------- statistics ----------
+
+
+def _daily_stats(runs: list[sqlite3.Row]) -> dict:
+    done = [r for r in runs if r["mode"] == "daily" and r["status"] != "playing"]
+    won = [r for r in done if r["status"] == "won"]
+    times = [r["duration_ms"] for r in won if r["duration_ms"] is not None]
+    return {
+        "played": len(done),
+        "won": len(won),
+        "winRate": round(100 * len(won) / len(done)) if done else None,
+        "bestMs": min(times) if times else None,
+        "averageMs": round(sum(times) / len(times)) if times else None,
+        "history": [
+            {"day": r["day"], "status": r["status"], "durationMs": r["duration_ms"], "attempts": r["attempts"],
+             "mistakes": r["mistakes"], "hints": r["hints"]}
+            for r in done[:30]
+        ],
+    }
+
+
+@router.get("/{game_id}/stats")
+def stats(game_id: str, request: Request):
+    """The player's own numbers: streak, results over time and personal bests."""
+    game = _game(game_id)
+    session = current_session(request)
+    if not session:
+        raise ApiError(401, "Mit einem Konto siehst du hier deine Statistik.")
+    runs = gamedb.user_runs(session["id"], game.ID)
+    out: dict = {"game": game.ID}
+    if "daily" in game.MODES:
+        out["streak"] = streaks.public(streaks.load(session["id"], game.ID), daily.today())
+        out["daily"] = _daily_stats(runs)
+    if game is wordle:
+        won = [r for r in runs if r["status"] == "won"]
+        out["distribution"] = [sum(1 for r in won if r["attempts"] == n) for n in range(1, wordle.TRIES + 1)]
+    if game is sudoku:
+        free = [r for r in runs if r["mode"] == "free" and r["status"] != "playing"]
+        out["free"] = {
+            level: {
+                "played": sum(1 for r in free if r["difficulty"] == level),
+                "won": sum(1 for r in free if r["difficulty"] == level and r["status"] == "won"),
+                "bestMs": min((r["duration_ms"] for r in free if r["difficulty"] == level and r["status"] == "won"), default=None),
+            }
+            for level in sudoku.DIFFICULTIES
+        }
+    if game is snake:
+        done = [r for r in runs if r["status"] == "done"]
+        out["snake"] = {
+            "games": len(done),
+            "bestScore": max((r["score"] for r in done), default=None),
+            "longestMs": max((r["duration_ms"] for r in done), default=None),
+            "averageScore": round(sum(r["score"] for r in done) / len(done), 1) if done else None,
+            "recent": [{"score": r["score"], "durationMs": r["duration_ms"], "at": r["finished_ms"]} for r in done[:10]],
+        }
+    return out
+
+
+@router.get("/today")
+def today_overview(request: Request):
+    """For the games page: today's day and, for accounts, what they have played today."""
+    today = daily.today()
+    session = current_session(request)
+    games = {}
+    for game_id in DAILY_GAMES:
+        game = GAMES[game_id]
+        entry: dict = {"key": game.daily_key(today)}
+        if session:
+            run = gamedb.daily_run(session["id"], game.daily_key(today))
+            entry["status"] = run["status"] if run else None
+            entry["streak"] = streaks.public(streaks.load(session["id"], game_id), today)["current"]
+        games[game_id] = entry
+    return {"today": today, "nextAt": daily.start_ms(daily.shift(today, 1)), "games": games}
+
+
+# ---------- leaderboards ----------
+
+
+@router.get("/{game_id}/boards")
+def game_boards(game_id: str):
+    game = _game(game_id)
+    return {"boards": [boards.meta(b) for b in boards.for_game(game.ID)], "today": daily.today()}
+
+
+@router.get("/boards/{board_id}")
+def board(board_id: str, request: Request, day: str | None = None, run: str | None = None):
+    found = boards.BY_ID.get(board_id)
+    if not found:
+        raise ApiError(404, "Diese Bestenliste gibt es nicht.")
+    today = daily.today()
+    day = day or today
+    if len(day) != 10 or not (day[:4] + day[5:7] + day[8:]).isdigit() or day > today:
+        raise ApiError(400, "Ungültiger Tag.")
+    if (oldest := boards.oldest_day(found, today)) and day < oldest:
+        raise ApiError(400, "So weit zurück gibt es keine Gäste-Ergebnisse.")
+    session = current_session(request)
+    return boards.ranking(found, day, me_user=session["id"] if session else None, me_run=run[:32] if run else None)
+
+
+# ---------- for the account export ----------
+
+
+def export(user_id: int) -> dict:
+    return {
+        "partien": [
+            {"spiel": r["game"], "modus": r["mode"], "tag": r["day"], "schwierigkeit": r["difficulty"], "status": r["status"],
+             "gestartetMs": r["started_ms"], "beendetMs": r["finished_ms"], "dauerMs": r["duration_ms"], "punkte": r["score"],
+             "versuche": r["attempts"], "fehler": r["mistakes"], "hinweise": r["hints"], "spielstand": json.loads(r["state"])}
+            for r in gamedb.user_runs(user_id, limit=100_000)
+        ],
+        "serien": [
+            {"spiel": s["game"], "aktuell": s["current"], "beste": s["best"], "gesamt": s["total"], "zuletzt": s["last_day"]}
+            for s in gamedb.user_streaks(user_id)
+        ],
+    }

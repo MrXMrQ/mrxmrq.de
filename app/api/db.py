@@ -1,13 +1,14 @@
-"""SQLite database of the accounts (Python's sqlite3, no ORM).
+"""SQLite database of the accounts and the browser games (Python's sqlite3, no ORM).
 
-Only what the accounts need: a name, hashes and timestamps. Game results get their own tables
-together with the browser games; everything belonging to a user is removed with the user
-(ON DELETE CASCADE).
+Accounts only hold a name, hashes and timestamps. Game results live in `runs` (one row per game
+played) and `streaks`; everything belonging to a user is removed with the user (ON DELETE
+CASCADE). The game queries are in gamedb.py.
 """
 
 import os
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 FILE = os.environ.get("ACCOUNTS_DB", "/data/accounts.db")
@@ -32,6 +33,55 @@ MIGRATIONS = [
     );
     CREATE INDEX sessions_user ON sessions(user_id);
     """,
+    # browser games: generated puzzles, one row per game played, daily streaks
+    """
+    CREATE TABLE puzzles (
+        key TEXT PRIMARY KEY,
+        game TEXT NOT NULL,
+        difficulty TEXT,
+        data TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        taken INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX puzzles_pool ON puzzles(game, difficulty, taken);
+    CREATE TABLE runs (
+        id TEXT PRIMARY KEY,
+        token_hash TEXT NOT NULL,
+        game TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        puzzle_key TEXT NOT NULL,
+        difficulty TEXT,
+        day TEXT NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        guest_name TEXT,
+        status TEXT NOT NULL DEFAULT 'playing',
+        started_ms INTEGER NOT NULL,
+        finished_ms INTEGER,
+        seen_ms INTEGER NOT NULL,
+        state TEXT NOT NULL DEFAULT '{}',
+        score INTEGER,
+        duration_ms INTEGER,
+        attempts INTEGER,
+        mistakes INTEGER NOT NULL DEFAULT 0,
+        hints INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE UNIQUE INDEX runs_daily_user ON runs(user_id, puzzle_key) WHERE user_id IS NOT NULL AND mode = 'daily';
+    CREATE INDEX runs_board ON runs(puzzle_key, status, duration_ms);
+    CREATE INDEX runs_best ON runs(game, mode, difficulty, status, duration_ms);
+    CREATE INDEX runs_score ON runs(game, status, score);
+    CREATE INDEX runs_user ON runs(user_id, game, started_ms);
+    CREATE INDEX runs_open ON runs(status, day);
+    CREATE TABLE streaks (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        game TEXT NOT NULL,
+        current INTEGER NOT NULL,
+        best INTEGER NOT NULL,
+        total INTEGER NOT NULL,
+        last_day TEXT NOT NULL,
+        PRIMARY KEY (user_id, game)
+    );
+    CREATE INDEX streaks_board ON streaks(game, last_day, current);
+    """,
 ]
 
 
@@ -49,8 +99,37 @@ def _connect() -> sqlite3.Connection:
 
 
 _conn = _connect()
-# one connection shared by the request threads, one statement at a time
-_lock = threading.Lock()
+# one connection shared by the request threads, one statement at a time; reentrant so the
+# helpers below also work inside transaction()
+_lock = threading.RLock()
+
+
+_depth = 0  # open transaction() blocks, guarded by _lock
+
+
+@contextmanager
+def transaction():
+    """Several statements as one unit: nobody else writes in between, all or nothing.
+    A transaction() inside another one simply joins it."""
+    global _depth
+    with _lock:
+        if _depth:
+            _depth += 1
+            try:
+                yield
+            finally:
+                _depth -= 1
+            return
+        _conn.execute("BEGIN IMMEDIATE")
+        _depth = 1
+        try:
+            yield
+        except BaseException:
+            _depth = 0
+            _conn.execute("ROLLBACK")
+            raise
+        _depth = 0
+        _conn.execute("COMMIT")
 
 
 def _run(sql: str, *args):

@@ -23,11 +23,11 @@ export const GAMES: Game[] = [
 		id: 'wordle',
 		name: 'Wordle',
 		tagline: 'Ein Wort am Tag',
-		description: 'Errate das deutsche Wort mit fünf Buchstaben in sechs Versuchen.',
+		description: 'Errate das englische Wort mit fünf Buchstaben in sechs Versuchen.',
 		plans: ['jeden Tag ein neues Wort', 'Bildschirmtastatur für Handys', 'Ergebnis ohne Spoiler teilen'],
 		tone: 'gold',
 		icon: 'tiles',
-		planned: true
+		planned: false
 	},
 	{
 		id: 'sudoku',
@@ -37,7 +37,17 @@ export const GAMES: Game[] = [
 		plans: ['mehrere Schwierigkeitsstufen', 'Notizen für Kandidaten', 'Fehler auf Wunsch markieren'],
 		tone: 'sky',
 		icon: 'grid',
-		planned: true
+		planned: false
+	},
+	{
+		id: 'puzzles',
+		name: 'Logikrätsel',
+		tagline: 'Jeden Tag ein neues Rätsel',
+		description: 'Zip: ein Pfad durch jedes Feld, die Zahlen der Reihe nach. Jeden Tag ein neues Rätsel für alle.',
+		plans: ['mehrere Rätselarten', 'jeden Tag dasselbe Rätsel für alle', 'Zeit und Serie im Browser'],
+		tone: 'pink',
+		icon: 'puzzle',
+		planned: false
 	},
 	{
 		id: 'snake',
@@ -47,17 +57,7 @@ export const GAMES: Game[] = [
 		plans: ['Steuerung mit Pfeiltasten, WASD oder Wischen', 'wird mit jeder Länge schneller', 'Highscore bleibt im Browser'],
 		tone: 'grass',
 		icon: 'snake',
-		planned: true
-	},
-	{
-		id: 'puzzles',
-		name: 'Logikrätsel',
-		tagline: 'Jeden Tag ein neues Rätsel',
-		description: 'Kleine Denkaufgaben für zwischendurch: ein paar Minuten, ein Rätsel pro Tag.',
-		plans: ['mehrere Rätselarten', 'jeden Tag dasselbe Rätsel für alle', 'Zeit und Serie im Browser'],
-		tone: 'pink',
-		icon: 'puzzle',
-		planned: true
+		planned: false
 	}
 ];
 
