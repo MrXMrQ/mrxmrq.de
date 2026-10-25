@@ -183,6 +183,6 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 ### Labels and Formatting
 
 - Custom stats are grouped on the player page by unit (actions, distances, times, damage) because their values are not comparable.
-- "Noch mehr Zahlen" (extras) are grouped the same way; each tile shows its rank (medals for 1–3) and a bar with the share of the best value on the server.
+- "Noch mehr Zahlen" (extras): one tile per number in its tone with an icon (`EXTRA_ICONS`) and the rank (medals for 1–3); numbers that are still zero step back.
 - Blocks, items and mobs get their German name from the player file (`names`, written by the exporter from `minecraft-de.json`). Unknown ids (e.g. from mods) are shown with a readable name derived from the id (`create:andesite_alloy` → `Andesite Alloy`).
 - To translate another stat, add it to `CUSTOM_LABELS` in `labels.ts`.

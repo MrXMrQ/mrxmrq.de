@@ -84,21 +84,7 @@
 		)
 	);
 
-	// ----- Noch mehr Zahlen: grouped by unit, each with the best value on the server -----
-	const EXTRA_GROUPS = [
-		{ title: 'Aktionen', kinds: ['count'] },
-		{ title: 'Strecken', kinds: ['distance'] },
-		{ title: 'Zeiten & Schaden', kinds: ['time', 'damage'] }
-	];
-
-	const extraGroups = $derived(
-		EXTRA_GROUPS.map((g) => ({
-			title: g.title,
-			extras: (summary?.extras ?? []).filter((e) => g.kinds.includes(e.kind))
-		})).filter((g) => g.extras.length)
-	);
-
-	const bestExtra = (id: string) => Math.max(0, ...players.map((p) => p.extra?.[id] ?? 0));
+	// ----- Noch mehr Zahlen -----
 	const extraIcon = (extra: ExtraDef) => EXTRA_ICONS[extra.id] ?? EXTRA_ICONS[extra.kind] ?? 'star';
 
 	// ----- Spielverhalten -----
@@ -448,32 +434,20 @@
 						<p class="soft">Alles, was sonst so zusammenkommt</p>
 					</div>
 				</div>
-				{#each extraGroups as group (group.title)}
-					<div class="extra-group">
-						<p class="eyebrow group-title">{group.title}</p>
-						<ul class="extras">
-							{#each group.extras as extra, i (extra.id)}
-								{@const value = player.extra[extra.id] ?? 0}
-								{@const best = bestExtra(extra.id)}
-								{@const place = value > 0 ? extraRank(extra.id) : 0}
-								<li class="extra" class:zero={!value} data-tone={extra.tone} style:--i={i % 4} use:reveal>
-									<span class="extra-icon"><PixelIcon name={extraIcon(extra)} size={16} /></span>
-									<span class="extra-label">{extra.label}</span>
-									<span class="extra-rank num" data-place={place && place <= 3 ? place : undefined} title="Platz unter allen Spielern">
-										{place ? `#${place}` : '–'}
-									</span>
-									<strong class="num">{fmtExtra(value, extra)}</strong>
-									<!-- how close to the best player on the server -->
-									<span
-										class="meter"
-										style:--p={best ? value / best : 0}
-										title={best ? `${fmtNumber((value / best) * 100)} % vom Besten (${fmtExtra(best, extra)})` : undefined}
-									></span>
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/each}
+				<ul class="extras">
+					{#each summary.extras as extra, i (extra.id)}
+						{@const value = player.extra[extra.id] ?? 0}
+						{@const place = value > 0 ? extraRank(extra.id) : 0}
+						<li class="extra" class:zero={!value} data-tone={extra.tone} style:--i={i % 4} use:reveal>
+							<span class="extra-icon"><PixelIcon name={extraIcon(extra)} size={16} /></span>
+							<span class="extra-label">{extra.label}</span>
+							<span class="extra-rank num" data-place={place && place <= 3 ? place : undefined} title="Platz unter allen Spielern">
+								{place ? `#${place}` : '–'}
+							</span>
+							<strong class="num">{fmtExtra(value, extra)}</strong>
+						</li>
+					{/each}
+				</ul>
 			</div>
 		</section>
 	{/if}
@@ -836,12 +810,7 @@
 	}
 
 	/* ----- extras: a tinted tile per number, each in its own tone ----- */
-	.extra-group + .extra-group {
-		margin-top: clamp(24px, 3.5vw, 36px);
-	}
-
-	/* group label with a line that runs to the edge (like the favourites) */
-	.group-title,
+	/* group label with a line that runs to the edge */
 	.fav-group-title {
 		display: flex;
 		align-items: center;
@@ -849,7 +818,6 @@
 		margin-bottom: 16px;
 	}
 
-	.group-title::after,
 	.fav-group-title::after {
 		content: '';
 		flex: 1;
@@ -948,31 +916,36 @@
 		--medal: #e8a064;
 	}
 
-	/* XP-bar style share of the best value on the server */
-	.meter {
-		grid-column: 1 / -1;
-		height: 8px;
-		background:
-			linear-gradient(90deg, transparent calc(100% - 2px), color-mix(in srgb, var(--ink) 22%, transparent) 0) 0 0 / 10% 100%,
-			linear-gradient(var(--tone) 0 0) 0 0 / calc(var(--p) * 100%) 100% no-repeat,
-			color-mix(in srgb, var(--ink) 12%, transparent);
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 30%, transparent);
-		margin: 2px;
-	}
-
 	@media (max-width: 560px) {
 		.extras {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 8px;
 		}
 
+		/* narrow tiles: icon and rank on top, the label below */
 		.extra {
 			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-areas: 'icon rank' 'label label' 'value value';
+			gap: 6px;
 			padding: 10px;
 		}
 
 		.extra-icon {
-			display: none;
+			grid-area: icon;
+			width: 28px;
+			height: 28px;
+		}
+
+		.extra-label {
+			grid-area: label;
+		}
+
+		.extra-rank {
+			grid-area: rank;
+		}
+
+		.extra strong {
+			grid-area: value;
 		}
 
 		.extra strong {
