@@ -228,9 +228,6 @@
 		{ kind: 'damage', title: 'Schaden', tone: 'redstone' }
 	] as const;
 
-	/** lists longer than this span the full width */
-	const LONG_LIST = 15;
-
 	const customGroups = $derived(
 		CUSTOM_GROUPS.map((g) => ({
 			...g,
@@ -298,26 +295,9 @@
 	<meta name="description" content="Stats, Lieblinge und Events von {player?.name ?? 'einem Spieler'} auf {project.name}" />
 </svelte:head>
 
-<!-- long lists across the full width (in columns), the short ones side by side below -->
-{#snippet statBoxes(groups: { title: string; tone: string; rows: StatRow[] }[])}
-	{#each groups.filter((g) => g.rows.length > LONG_LIST) as group (group.title)}
-		{@render statBox(group.title, group.tone, group.rows, true)}
-	{/each}
-	<div class="stat-boxes">
-		{#each groups.filter((g) => g.rows.length <= LONG_LIST) as group (group.title)}
-			{@render statBox(group.title, group.tone, group.rows)}
-		{/each}
-	</div>
-{/snippet}
-
-{#snippet statBox(title: string, tone: string, rows: StatRow[], wide = false)}
-	<section class="box stat-box" class:wide aria-label={title}>
-		<header data-tone={tone}>
-			<h3>{title}</h3>
-			<span class="num">{fmtNumber(rows.length)}</span>
-		</header>
-		<div class="stat-body"><StatList {rows} {tone} {wide} pageSize={wide ? 60 : 30} /></div>
-	</section>
+<!-- one panel per tab; its sections flow through columns -->
+{#snippet statPanel(sections: { title: string; tone: string; rows: StatRow[] }[])}
+	<div class="box stat-panel"><StatList {sections} /></div>
 {/snippet}
 
 {#if !summary || !player}
@@ -576,9 +556,9 @@
 						<div id="stat-panel" class="panel" role="tabpanel" aria-labelledby="tab-{tabs.findIndex((t) => t.id === currentTab?.id)}">
 							{#key currentTab?.id}
 								{#if currentTab?.id === 'minecraft:custom'}
-									{@render statBoxes(customGroups)}
+									{@render statPanel(customGroups)}
 								{:else if currentTab?.id === 'combat'}
-									{@render statBoxes([
+									{@render statPanel([
 										{ title: 'Erledigt', tone: 'amethyst', rows: rowsFor('minecraft:killed') },
 										{ title: 'Erledigt von', tone: 'redstone', rows: rowsFor('minecraft:killed_by') }
 									])}
@@ -616,7 +596,7 @@
 										{/each}
 									</ul>
 								{:else if currentTab}
-									{@render statBox(currentTab.label, currentTab.tone, rowsFor(currentTab.id), true)}
+									{@render statPanel([{ title: currentTab.label, tone: currentTab.tone, rows: rowsFor(currentTab.id) }])}
 								{/if}
 							{/key}
 						</div>
@@ -1119,45 +1099,8 @@
 		opacity: 0.6;
 	}
 
-	.stat-boxes {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-		gap: 0 20px;
-		align-items: start;
-	}
-
-	.stat-box {
-		padding: 0;
-		margin-bottom: 24px;
-	}
-
-	.stat-box header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		padding: 10px 16px;
-		background: var(--tone);
-		color: var(--tone-fg);
-		box-shadow: var(--bevel), 0 var(--px) 0 0 var(--line);
-		margin-bottom: var(--px);
-	}
-
-	.stat-box h3 {
-		margin: 0;
-		line-height: 24px;
-		text-transform: uppercase;
-	}
-
-	.stat-box header .num {
-		font-family: var(--font-body);
-		font-size: 0.85rem;
-		font-weight: 700;
-		opacity: 0.75;
-	}
-
-	.stat-body {
-		padding: 10px 16px 16px;
+	.stat-panel {
+		padding: clamp(14px, 2.5vw, 22px);
 	}
 
 	/* ----- advancements ----- */

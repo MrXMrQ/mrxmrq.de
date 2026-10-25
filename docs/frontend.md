@@ -173,7 +173,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `EventFeed` | event list (deaths, advancements, first joins) with "Mehr anzeigen" |
 | `FavList` | one favourite list ("Meist abgebaut", …) |
 | `HourChart` | minutes played per hour of the day |
-| `StatList` | stat list with XP-bar style bars; filter from 25 rows, paginated |
+| `StatList` | all stats of one category in one panel: sections flow through columns, one line per stat with a faint bar behind it (share of the section's biggest value); filter from 25 values, 60 per page |
 | `DownloadButton` | world download with size; disabled "Welt wird vorbereitet …" state |
 | `src/lib/components/PageHero` | page title block of the plain pages on a sky wash (eyebrow, title, lead, extra content) |
 | `src/lib/components/Sky` | day/night sky behind a page header (sun, clouds, moon, stars); one per page |
