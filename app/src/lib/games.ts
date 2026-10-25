@@ -40,16 +40,6 @@ export const GAMES: Game[] = [
 		planned: false
 	},
 	{
-		id: 'snake',
-		name: 'Snake',
-		tagline: 'Der Klassiker in Pixeln',
-		description: 'Äpfel fressen, länger werden und bloß nicht in den eigenen Schwanz beißen.',
-		plans: ['Steuerung mit Pfeiltasten, WASD oder Wischen', 'wird mit jeder Länge schneller', 'Highscore bleibt im Browser'],
-		tone: 'grass',
-		icon: 'snake',
-		planned: false
-	},
-	{
 		id: 'puzzles',
 		name: 'Logikrätsel',
 		tagline: 'Jeden Tag ein neues Rätsel',
@@ -57,6 +47,16 @@ export const GAMES: Game[] = [
 		plans: ['mehrere Rätselarten', 'jeden Tag dasselbe Rätsel für alle', 'Zeit und Serie im Browser'],
 		tone: 'pink',
 		icon: 'puzzle',
+		planned: false
+	},
+	{
+		id: 'snake',
+		name: 'Snake',
+		tagline: 'Der Klassiker in Pixeln',
+		description: 'Äpfel fressen, länger werden und bloß nicht in den eigenen Schwanz beißen.',
+		plans: ['Steuerung mit Pfeiltasten, WASD oder Wischen', 'wird mit jeder Länge schneller', 'Highscore bleibt im Browser'],
+		tone: 'grass',
+		icon: 'snake',
 		planned: false
 	}
 ];
