@@ -10,17 +10,31 @@
 		dice,
 		held,
 		roll,
+		cheer = 0,
 		ontoggle
 	}: {
 		dice: number[];
 		held: boolean[];
 		/** the dice thrown just now; a new `key` starts the animation */
 		roll: { key: number; dice: number[] };
+		/** a new key: the dice jump for a Fünferpasch */
+		cheer?: number;
 		ontoggle?: (index: number) => void;
 	} = $props();
 
 	let flicker = $state<(number | null)[]>([null, null, null, null, null]);
 	let rolling = $state<number[]>([]);
+	let cheering = $state(false);
+
+	$effect(() => {
+		if (!cheer) return;
+		cheering = true;
+		const stop = setTimeout(() => (cheering = false), 1500);
+		return () => {
+			clearTimeout(stop);
+			cheering = false;
+		};
+	});
 
 	$effect(() => {
 		const { key, dice: thrown } = roll;
@@ -50,6 +64,7 @@
 			value={flicker[i] ?? value}
 			held={held[i]}
 			rolling={rolling.includes(i)}
+			cheer={cheering}
 			index={i}
 			onclick={ontoggle && value ? () => ontoggle(i) : undefined}
 		/>

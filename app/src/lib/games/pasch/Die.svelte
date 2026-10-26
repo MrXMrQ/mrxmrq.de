@@ -9,6 +9,7 @@
 		value,
 		held = false,
 		rolling = false,
+		cheer = false,
 		index = 0,
 		small = false,
 		onclick
@@ -17,6 +18,8 @@
 		value: number;
 		held?: boolean;
 		rolling?: boolean;
+		/** part of a Fünferpasch: jumps in a wave and blinks gold */
+		cheer?: boolean;
 		index?: number;
 		small?: boolean;
 		onclick?: () => void;
@@ -27,13 +30,13 @@
 </script>
 
 {#if onclick}
-	<button type="button" class="die" class:held class:rolling class:blank={!value} class:small style:--i={index} aria-pressed={held} aria-label={label} {onclick}>
+	<button type="button" class="die" class:held class:rolling class:cheer class:blank={!value} class:small style:--i={index} aria-pressed={held} aria-label={label} {onclick}>
 		<span class="face" aria-hidden="true">
 			{#each { length: 9 }, i (i)}<span class:pip={pips.includes(i)}></span>{/each}
 		</span>
 	</button>
 {:else}
-	<span class="die" class:held class:rolling class:blank={!value} class:small style:--i={index} role="img" aria-label={label}>
+	<span class="die" class:held class:rolling class:cheer class:blank={!value} class:small style:--i={index} role="img" aria-label={label}>
 		<span class="face" aria-hidden="true">
 			{#each { length: 9 }, i (i)}<span class:pip={pips.includes(i)}></span>{/each}
 		</span>
@@ -147,8 +150,27 @@
 		100% { translate: 0 0; }
 	}
 
+	/* Fünferpasch: one die after the other jumps high and blinks gold */
+	.die.cheer {
+		animation: cheer 1000ms steps(1) both;
+		animation-delay: calc(var(--i) * 90ms);
+	}
+
+	@keyframes cheer {
+		0% { translate: 0 0; }
+		10% { translate: 0 -12px; background: var(--gold); }
+		20% { translate: 0 -24px; }
+		30% { translate: 0 -30px; background: #fffaf0; }
+		40% { translate: 0 -24px; background: var(--gold); }
+		50% { translate: 0 -12px; }
+		60% { translate: 0 0; background: #fffaf0; }
+		70% { translate: 0 -6px; background: var(--gold); }
+		80%, 100% { translate: 0 0; }
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.die,
+		.die.cheer,
 		.die.rolling {
 			animation: none;
 			transition: none;

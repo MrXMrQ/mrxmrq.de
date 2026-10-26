@@ -74,6 +74,8 @@ export function compare(prev: GameView | null, next: GameView): { thrown: number
 	if (next.phase === 'play' && sameTurn && next.rolls === prev.rolls + 1) {
 		thrown = next.held.flatMap((held, i) => (held ? [] : [i]));
 		changes.push('roll');
+		// five of a kind is celebrated the moment it lies on the table, not when it is entered
+		if (isFiveKind(next.dice)) changes.push('fiveKind');
 	}
 	const last = next.last;
 	if (last && next.version > prev.version && JSON.stringify(last) !== JSON.stringify(prev.last)) {
@@ -81,9 +83,9 @@ export function compare(prev: GameView | null, next: GameView): { thrown: number
 		else if (last.tiebreak !== undefined) {
 			thrown = [0, 1, 2, 3, 4];
 			changes.push('tiebreak');
+			if (last.dice && isFiveKind(last.dice)) changes.push('fiveKind');
 		} else if (last.box) {
-			const fiveKind = !!last.dice && new Set(last.dice).size === 1 && (last.bonus || (last.box === 'five_kind' && last.points === 50));
-			changes.push(fiveKind ? 'fiveKind' : 'score');
+			changes.push('score');
 		}
 	}
 	if (prev.status === 'active' && next.status !== 'active') changes.push('end');
@@ -92,6 +94,9 @@ export function compare(prev: GameView | null, next: GameView): { thrown: number
 	}
 	return { thrown, changes };
 }
+
+/** Five dice showing the same face (0 is a die not rolled yet). */
+export const isFiveKind = (dice: number[]) => dice.length === 5 && dice[0] > 0 && dice.every((d) => d === dice[0]);
 
 /** "1. Platz" style text of a place, shared places included. */
 export const placeText = (place: number | null) => (place ? `${place}. Platz` : '–');

@@ -5,7 +5,9 @@
 	import { account, api, errorText } from '$lib/account.svelte';
 	import { getGame } from '$lib/games';
 	import GameShell from '$lib/games/GameShell.svelte';
+	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import { PaschConnection, paschSeats, playHref, tournamentHref } from '$lib/games/pasch/connection.svelte';
+	import Celebration from '$lib/games/pasch/Celebration.svelte';
 	import DiceTray from '$lib/games/pasch/DiceTray.svelte';
 	import Die from '$lib/games/pasch/Die.svelte';
 	import ScoreSheet from '$lib/games/pasch/ScoreSheet.svelte';
@@ -37,7 +39,9 @@
 	/** the own choice of held dice while it is the own turn (sent along, the server echoes it) */
 	let held = $state([false, false, false, false, false]);
 	let heldKey = '';
-	/** "Fünferpasch!" for a moment */
+	/** the Fünferpasch party: a new key starts it, after the dice have landed */
+	let party = $state({ key: 0, text: '' });
+	/** read out for screen readers */
 	let cheer = $state<string | null>(null);
 	let cheerTimer: ReturnType<typeof setTimeout> | undefined;
 	let hurried = 0;
@@ -158,12 +162,20 @@
 		if (changes.includes('start')) sounds.start();
 		if (changes.includes('roll') || changes.includes('tiebreak')) sounds.roll();
 		if (changes.includes('fiveKind')) {
-			sounds.fiveKind();
-			const who = next.last ? next.players[next.last.seat]?.name : null;
-			cheer = next.last?.seat === next.you ? 'Fünferpasch!' : `Fünferpasch für ${who}!`;
+			// whoever threw them: the player to move, or the last thrower of a Stechen
+			const seat = changes.includes('tiebreak') ? (next.last?.seat ?? null) : next.turn;
+			const who = seat !== null ? next.players[seat]?.name : null;
+			const text = seat === next.you ? 'Fünferpasch!' : `Fünferpasch für ${who}!`;
 			clearTimeout(cheerTimer);
-			cheerTimer = setTimeout(() => (cheer = null), 1800);
-		} else if (changes.includes('score')) sounds.score();
+			// after the roll animation (420 ms), so the five faces are there
+			cheerTimer = setTimeout(() => {
+				sounds.fiveKind();
+				party = { key: party.key + 1, text };
+				cheer = text;
+				cheerTimer = setTimeout(() => (cheer = null), 2400);
+			}, 450);
+		}
+		if (changes.includes('score')) sounds.score();
 		if (changes.includes('out')) sounds.out();
 		if (changes.includes('yourTurn')) {
 			sounds.yourTurn();
@@ -305,7 +317,7 @@
 			<Stat label="Runde" value="{view.round}/{BOX_COUNT}" />
 			{#if turnLeft !== null}<Stat label="Zugzeit" value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 		{/if}
-		<button class="sound" onclick={toggleSound} aria-pressed={!muted}>{muted ? 'Ton aus' : 'Ton an'}</button>
+		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
 
 	<div class="play">
@@ -453,8 +465,9 @@
 
 			{#if v.status === 'active'}
 				<div class="tablecloth" class:mine={myTurn}>
-					{#if cheer}<p class="cheer" role="status">{cheer}</p>{/if}
-					<DiceTray dice={v.dice} held={myTurn ? held : v.held} {roll} ontoggle={canHold ? toggle : undefined} />
+					<Celebration key={party.key} text={party.text} />
+					{#if cheer}<p class="visually-hidden" role="status">{cheer}</p>{/if}
+					<DiceTray dice={v.dice} held={myTurn ? held : v.held} {roll} cheer={party.key} ontoggle={canHold ? toggle : undefined} />
 					{#if active && v.phase === 'play'}
 						<div class="roll-row">
 							{#if myTurn}
@@ -925,39 +938,6 @@
 		font-weight: 800;
 	}
 
-	.cheer {
-		position: absolute;
-		top: -14px;
-		left: 50%;
-		z-index: 2;
-		margin: 0;
-		padding: 8px 14px;
-		background: var(--gold);
-		color: var(--on-tone);
-		box-shadow: var(--bevel), var(--outline-thin);
-		font-family: var(--font-display);
-		font-size: var(--pix-2);
-		line-height: 1;
-		text-transform: uppercase;
-		translate: -50% 0;
-		animation: pop 1.8s var(--ease) both;
-	}
-
-	@keyframes pop {
-		0% {
-			opacity: 0;
-			translate: -50% 8px;
-		}
-		12%,
-		80% {
-			opacity: 1;
-			translate: -50% 0;
-		}
-		100% {
-			opacity: 0;
-		}
-	}
-
 	.tiebreak ol {
 		display: grid;
 		gap: 8px;
@@ -1112,19 +1092,6 @@
 		transform: none;
 	}
 
-	.sound {
-		align-self: stretch;
-		padding: 6px 12px;
-		border: 0;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
-		font-size: 0.8rem;
-		font-weight: 800;
-		text-transform: uppercase;
-		cursor: pointer;
-	}
 
 	.loading {
 		display: grid;
@@ -1137,9 +1104,4 @@
 		height: 160px;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.cheer {
-			animation: none;
-		}
-	}
 </style>
