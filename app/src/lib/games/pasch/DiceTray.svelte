@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import Die from './Die.svelte';
 
 	/**
 	 * The five dice on the table. While `roll` changes (a new key), the thrown dice flicker through
 	 * random faces for a moment before they show what the server rolled: decoration only, the
-	 * values are known already. `ontoggle` makes the dice holdable.
+	 * values are known already. `ontoggle` makes the dice holdable. Only keys that change while the
+	 * tray is there start something: the ones it is mounted with belong to the past.
 	 */
 	let {
 		dice,
@@ -25,9 +27,12 @@
 	let flicker = $state<(number | null)[]>([null, null, null, null, null]);
 	let rolling = $state<number[]>([]);
 	let cheering = $state(false);
+	let cheered = untrack(() => cheer);
+	let rolled = untrack(() => roll.key);
 
 	$effect(() => {
-		if (!cheer) return;
+		if (!cheer || cheer === cheered) return;
+		cheered = cheer;
 		cheering = true;
 		const stop = setTimeout(() => (cheering = false), 1500);
 		return () => {
@@ -38,7 +43,8 @@
 
 	$effect(() => {
 		const { key, dice: thrown } = roll;
-		if (!key || !thrown.length) return;
+		if (!key || key === rolled || !thrown.length) return;
+		rolled = key;
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		rolling = thrown;
 		const timer = setInterval(() => {

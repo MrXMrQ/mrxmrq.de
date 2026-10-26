@@ -1,10 +1,14 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+
 	/**
 	 * The Fünferpasch party over the dice table: a burst of pixel confetti in the site's tones and a
-	 * big banner that rises in. Every new `key` starts it again. Decoration only (aria-hidden; the
-	 * page announces the text itself); nothing turns, the confetti only moves.
+	 * big banner that rises in. Every new `key` starts it again; the key it is mounted with is the
+	 * past (a table built again, the next round) and starts nothing. Decoration only (aria-hidden;
+	 * the page announces the text itself); nothing turns, the confetti only moves.
 	 */
 	let { key, text }: { key: number; text: string } = $props();
+	let played = untrack(() => key);
 
 	const TONES = ['gold', 'redstone', 'grass', 'diamond', 'amethyst', 'pink', 'sky', 'lava'];
 	const COUNT = 44;
@@ -22,7 +26,8 @@
 	let shown = $state(0);
 
 	$effect(() => {
-		if (!key) return;
+		if (!key || key === played) return;
+		played = key;
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		pieces = still
 			? []
