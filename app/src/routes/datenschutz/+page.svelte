@@ -33,6 +33,7 @@
 		<li>Dein Konto kannst du jederzeit selbst sofort löschen und deine Daten herunterladen.</li>
 		<li>Der Webserver schreibt keine Zugriffsprotokolle.</li>
 		<li>Kamerabilder im Pixel-Quiz sind freiwillig, laufen direkt zwischen den Mitspielern und werden nicht gespeichert.</li>
+		<li>Kurzlinks (Pixel-Link) zählen Aufrufe nur als Summen pro Tag und Herkunfts-Domain, ohne IP-Adressen.</li>
 	</ul>
 
 	<h2>Aufruf der Website</h2>
@@ -106,7 +107,8 @@
 	<h3>Schutz vor Missbrauch</h3>
 	<p>
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
-		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach und bei Pixel-Pasch. Dafür nutzt
+		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach und bei Pixel-Pasch, bei Kurzlinks
+		außerdem Aufrufe, unbekannte Codes, neue Links und Meldungen. Dafür nutzt
 		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
 		DSGVO).
@@ -179,6 +181,32 @@
 		nach einem Tag. Spiele und Turniere zwischen Konten bleiben als Spielverlauf gespeichert, solange es die Konten gibt.
 		Löschst du dein Konto, steht in den Spielen und Turnieren der anderen „Gelöschtes Konto“ statt deines Namens.
 		Rechtsgrundlage ist die Bereitstellung des Spiels, das du nutzt (Art. 6 Abs. 1 lit. b DSGVO).
+	</p>
+
+	<h2>Pixel-Link (Kurzlinks)</h2>
+	<p>
+		Mit einem Konto kannst du Kurzlinks erstellen. Zu jedem Link speichern wir den Code, die Zieladresse, ob es ein
+		Wunschname ist, ob er an oder aus ist, ein Ablaufdatum, wenn du eins setzt, wann er erstellt und zuletzt geändert
+		wurde, und ob und wie oft er gemeldet wurde. Die Links gehören zu deinem Konto: nur du siehst deine Liste und die
+		Zahlen. Wohin ein Kurzlink führt, kann dagegen jeder sehen, der ihn kennt. Die Daten bleiben, bis du den Link oder
+		dein Konto löschst; sie stehen auch im Daten-Download der Kontoseite. Rechtsgrundlage ist die Bereitstellung der
+		Funktion, die du nutzt (Art. 6 Abs. 1 lit. b DSGVO).
+	</p>
+	<h3>Aufruf eines Kurzlinks</h3>
+	<p>
+		Öffnet jemand einen Kurzlink, leitet unser Server ihn zur Zieladresse weiter und zählt den Aufruf. Gespeichert wird
+		nur die Zahl der Aufrufe pro Tag, pro Herkunfts-Domain (zum Beispiel „reddit.com“, nur wenn der Browser sie mitschickt,
+		nie die ganze Adresse) und die Uhrzeit des letzten Aufrufs, außerdem wie viele Aufrufe von Bots und Link-Vorschauen
+		kamen; ob es ein Bot war, erkennen wir an der Browserkennung, die wir nicht speichern. Es gibt dabei keine Cookies und
+		keine Daten zu einzelnen Personen. Damit ein Neuladen nicht doppelt zählt, hält der Server die IP-Adresse 30 Sekunden
+		im Arbeitsspeicher; gegen Missbrauch wie oben beschrieben höchstens 60 Minuten. Sie wird nicht auf die Festplatte
+		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse, Kurzlinks zuverlässig und sicher weiterzuleiten und
+		ihren Erstellern zu zeigen, wie oft sie geöffnet werden (Art. 6 Abs. 1 lit. f DSGVO).
+	</p>
+	<p>
+		Nach der Weiterleitung bist du auf der Website des Ziels; dort gilt deren Datenschutzerklärung. Mit „Link prüfen“
+		siehst du das Ziel, ohne den Link zu öffnen. Meldest du einen Link, speichern wir nur, dass und wann er gemeldet
+		wurde, nichts über dich.
 	</p>
 
 	<h2>Cookies und lokaler Speicher</h2>

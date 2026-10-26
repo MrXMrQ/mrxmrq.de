@@ -9,6 +9,7 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 | Konto | `/account/` | live: sign-up and login with username + password (no e-mail), settings, data export, deletion |
 | Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | texts written; operator details only in `app/.env` (the production build stops until they are filled in) |
 | Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |
+| Pixel-Link | `/pixel-link/`, `/s/<code>` | live: URL shortener for accounts: short links with alias, QR code, expiry, switching off, click statistics without tracking; anyone can check and report a short link |
 
 The Minecraft section shows every Minecraft server registered in [`app/projects.json`](app/projects.json), grouped into categories (Craft Attack, Modded, Grinding). Each project page is built like a server page on craftattack.one: key figures, "Wusstest du?" fun facts, the players currently online, the latest events (deaths, advancements, first joins) and nine top-10 leaderboards. Each player has a page with their stats and ranks, many more numbers, when they play, their favourites (most mined, placed, killed, …), their latest events and all raw stats. Finished projects can be archived: their stats are frozen and stay online after the server and its world are deleted. Worlds can be downloaded as zip.
 
@@ -27,7 +28,7 @@ app/projects.json ──build──▶ SvelteKit (static) ──▶ nginx contai
 - **web**: SvelteKit with `adapter-static`; every page is prerendered and served by a hardened nginx container.
 - **stats-exporter**: a small Node script without dependencies. Every few minutes it reads the stat and advancement files of each world and the deaths/joins in its server logs (never chat or IPs), pings the servers and writes JSON (plus player heads and world zips) into a shared volume.
 - The browser loads that JSON from `/data/…` and refreshes it every minute.
-- **api**: a small Python service (FastAPI, SQLite) for the accounts and the browser games (daily puzzles, results checked on the server, streaks, leaderboards), only reachable through nginx under `/api/`, see [docs/accounts.md](docs/accounts.md) and [docs/games.md](docs/games.md).
+- **api**: a small Python service (FastAPI, SQLite) for the accounts and the browser games (daily puzzles, results checked on the server, streaks, leaderboards) and the short links of Pixel-Link, only reachable through nginx under `/api/` and `/s/`, see [docs/accounts.md](docs/accounts.md), [docs/games.md](docs/games.md) and [docs/links.md](docs/links.md).
 
 Details: [docs/architecture.md](docs/architecture.md).
 
@@ -59,6 +60,7 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 | [docs/architecture.md](docs/architecture.md) | containers, data flow, exporter run cycle, data format, security |
 | [docs/accounts.md](docs/accounts.md) | accounts: data, security, API endpoints, moderation, legal notes |
 | [docs/games.md](docs/games.md) | browser games: rules, daily puzzles, server checks, streaks, guests, leaderboards, live activity, API, tests |
+| [docs/links.md](docs/links.md) | Pixel-Link (URL shortener): redirect, data, statistics, security, limits, moderation, configuration, deployment |
 | [docs/frontend.md](docs/frontend.md) | routes, design system, components, Minecraft GUI styles |
 
 ## Repository Layout

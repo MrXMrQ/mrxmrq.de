@@ -29,7 +29,10 @@ npm run api:setup   # once, and again after new requirements (chess: python-ches
 npm run api:dev     # http://127.0.0.1:3000, proxied by Vite under /api
 npm run api:test    # its tests (accounts and games)
 npm run test:games  # browser logic of the games (node --test)
+npm run test:links  # browser helpers of Pixel-Link (node --test)
 ```
+
+The API also answers the short links under `/s/` (Vite proxies them too); dead links show its JSON in development, the status pages need nginx. Pixel-Link: [docs/links.md](docs/links.md).
 
 Details: [docs/accounts.md](docs/accounts.md); the games: [docs/games.md](docs/games.md).
 

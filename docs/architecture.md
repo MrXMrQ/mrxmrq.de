@@ -191,6 +191,7 @@ The player entry from `summary.json` plus:
 - Accounts only hold a username, hashes and timestamps (no e-mail); details in [accounts.md](accounts.md). The only cookie is the login session.
 - All containers are read-only, run without Linux capabilities and with `no-new-privileges`; the api runs as non-root on an internal network without internet access.
 - nginx writes no access log (no visitor IPs on disk).
+- Pixel-Link short links (`/s/`) are answered by the api with an uncached 302; its click statistics are counters per day and per referring domain, never per visitor ([links.md](links.md)).
 - Worlds are mounted read-only into the exporter only.
 - Published data: player names, UUIDs, stats, advancements, last activity, deaths and join/leave times (as sessions and play time per hour). Not published: positions, inventories, chat, commands, IPs.
 - World zips exclude player data.
