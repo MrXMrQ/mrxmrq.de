@@ -25,9 +25,11 @@
 			{#each rows as r (r.entrant)}
 				<tr class:me={r.entrant === me} class:gone={!r.alive && r.place === null && !finished}>
 					<td class="num place" class:top={r.place === 1}>{r.place ?? '–'}</td>
-					<td class="name">
-						<strong>{r.name}</strong>
-						{#if r.alive && !finished}<span class="chip small-chip">im Rennen</span>{/if}
+					<td>
+						<span class="name">
+							<strong>{r.name}</strong>
+							{#if r.alive && !finished}<span class="chip small-chip">im Rennen</span>{/if}
+						</span>
 					</td>
 					<td class="num">{r.played}</td>
 					<td class="num">{r.wins} / {r.losses}</td>
@@ -68,6 +70,10 @@
 		padding: 8px;
 		border-top: 2px solid color-mix(in srgb, var(--ink) 10%, transparent);
 		font-weight: 700;
+	}
+
+	td.num {
+		white-space: nowrap;
 	}
 
 	.place {
@@ -116,6 +122,11 @@
 	@media (max-width: 560px) {
 		.wide-only {
 			display: none;
+		}
+
+		th,
+		td {
+			padding-inline: 5px;
 		}
 	}
 </style>

@@ -778,6 +778,24 @@
 		min-width: 0;
 	}
 
+	/* phones and tablets: one column, and the dice stay pinned below the site header while the
+	   sheet scrolls under them, so rolling and entering need no scrolling back and forth */
+	@media (max-width: 899px) {
+		.table-col,
+		.sheet-col {
+			display: contents;
+		}
+
+		.sheet-col > :global(*) {
+			order: 1;
+		}
+
+		.last,
+		.controls {
+			order: 2;
+		}
+	}
+
 	.status {
 		display: grid;
 		gap: 2px;
@@ -813,6 +831,20 @@
 		box-shadow: var(--outline), var(--drop);
 		margin: 4px 12px 12px 4px;
 		padding-bottom: 12px;
+	}
+
+	/* (after the rule above, so sticky wins over relative) */
+	@media (max-width: 899px) {
+		.tablecloth {
+			position: sticky;
+			top: calc(var(--header-h) + 6px);
+			z-index: 5;
+			padding-bottom: 4px;
+		}
+
+		.tablecloth :global(.tray) {
+			padding-block: 18px 10px;
+		}
 	}
 
 	.tablecloth.mine {

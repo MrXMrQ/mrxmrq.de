@@ -58,7 +58,7 @@
 					<th scope="col" class="player" class:turn={p.seat === turn} class:me={p.seat === you} class:out={!!p.out}>
 						<span class="who">
 							<span class="dot" class:on={p.connected} title={p.connected ? 'Verbunden' : 'Nicht verbunden'}></span>
-							<span class="pname">{p.name}</span>
+							<span class="pname" title={p.name}>{p.name}</span>
 						</span>
 						{#if p.seat === turn}<span class="tag">am Zug</span>{:else if p.out}<span class="tag out-tag" title={OUT_TEXT[p.out]}>raus</span>{:else if p.seat === you}<span class="tag you">du</span>{/if}
 					</th>
@@ -110,10 +110,10 @@
 						class="pick"
 						class:zero={option === 0}
 						class:confirm={confirm === box}
-						aria-label="{BOXES[box].name}: {option === 0 ? 'streichen' : `${option} Punkte eintragen`}"
+						aria-label="{BOXES[box].name}: {option === 0 ? (confirm === box ? 'wirklich streichen? Nochmal tippen' : 'streichen') : `${option} Punkte eintragen`}"
 						onclick={() => pick(box)}
 					>
-						{confirm === box ? 'Streichen?' : option}
+						{confirm === box ? 'Sicher?' : option}
 					</button>
 				{:else if option !== undefined}
 					<span class="maybe" title="wäre {option}">{option}</span>
@@ -311,6 +311,13 @@
 		font-size: 0.72rem;
 		font-weight: 800;
 		text-transform: uppercase;
+	}
+
+	/* the play page pins the dice above the sheet on narrow screens: focus stays visible below them */
+	@media (max-width: 899px) {
+		.pick {
+			scroll-margin-top: calc(var(--header-h) + 200px);
+		}
 	}
 
 	.pick:focus-visible {
