@@ -269,6 +269,38 @@ MIGRATIONS = [
         PRIMARY KEY (link_id, host)
     ) WITHOUT ROWID;
     """,
+    # Pixel-Ships (naval battle for two); queries in shipsdb.py. The fleets and every shot are in
+    # `state` (JSON); the figures of a seat are columns for statistics and the leaderboard.
+    """
+    CREATE TABLE ships_games (
+        id TEXT PRIMARY KEY,
+        mode TEXT NOT NULL,
+        status TEXT NOT NULL,
+        reason TEXT,
+        state TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 0,
+        turns INTEGER NOT NULL DEFAULT 0,
+        created_ms INTEGER NOT NULL,
+        finished_ms INTEGER
+    );
+    CREATE INDEX ships_games_status ON ships_games(status, finished_ms);
+    CREATE TABLE ships_players (
+        game_id TEXT NOT NULL REFERENCES ships_games(id) ON DELETE CASCADE,
+        seat INTEGER NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        guest_name TEXT,
+        token_hash TEXT,
+        character TEXT,
+        place INTEGER,
+        out TEXT,
+        shots INTEGER NOT NULL DEFAULT 0,
+        hits INTEGER NOT NULL DEFAULT 0,
+        sunk INTEGER NOT NULL DEFAULT 0,
+        abilities INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (game_id, seat)
+    );
+    CREATE INDEX ships_players_user ON ships_players(user_id, game_id);
+    """,
 ]
 
 
