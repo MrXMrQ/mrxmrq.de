@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Piece from '$lib/games/chess/Piece.svelte';
+	import Die from '$lib/games/kniffel/Die.svelte';
 
 	/** Static pixel picture of a game for its card and its page (decoration, no game logic). */
 	let { id, large = false }: { id: string; large?: boolean } = $props();
@@ -26,6 +27,10 @@
 	// Chess: the corner of a board after 1. e4 e5 2. Sf3 — a 4 × 4 cut, the last move marked
 	const CHESS = ['', 'p', '', 'k', 'p', '', 'p', '', '', 'P', '', '', 'N', '', 'P', 'K'];
 	const CHESS_LAST = [12];
+
+	// Kniffel: four fives held, the last die still rolling for the Kniffel
+	const DICE = [5, 5, 2, 5, 5];
+	const DICE_HELD = [true, true, false, true, true];
 
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
 	const REGIONS = 'aabbbaacbbdcccbddceedddee';
@@ -74,6 +79,10 @@
 					{#if piece}<span class="cp"><Piece {piece} /></span>{/if}
 				</span>
 			{/each}
+		</div>
+	{:else if id === 'kniffel'}
+		<div class="dice">
+			{#each DICE as value, i (i)}<Die {value} held={DICE_HELD[i]} index={i} small={!large} />{/each}
 		</div>
 	{:else}
 		<div class="regions">
@@ -265,6 +274,14 @@
 	.cp {
 		width: 100%;
 		height: 100%;
+	}
+
+	/* ----- kniffel ----- */
+	.dice {
+		display: flex;
+		align-items: flex-end;
+		gap: calc(var(--cell) / 2);
+		padding-top: var(--cell);
 	}
 
 	/* ----- puzzle ----- */

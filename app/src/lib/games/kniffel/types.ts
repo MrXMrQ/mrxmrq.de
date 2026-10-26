@@ -1,0 +1,226 @@
+/** What the Kniffel API sends (kniffelroutes.py, kniffelgame.py). */
+
+import type { KnockoutMatch } from '../types';
+
+export type Box =
+	| 'ones'
+	| 'twos'
+	| 'threes'
+	| 'fours'
+	| 'fives'
+	| 'sixes'
+	| 'three_kind'
+	| 'four_kind'
+	| 'full_house'
+	| 'small_straight'
+	| 'large_straight'
+	| 'kniffel'
+	| 'chance';
+
+/** why a player is out of a game */
+export type OutReason = 'left' | 'removed' | 'abandoned' | 'timeout';
+
+export interface PlayerView {
+	seat: number;
+	name: string;
+	guest: boolean;
+	connected: boolean;
+	out: OutReason | null;
+	sheet: Partial<Record<Box, number>>;
+	/** Kniffel bonuses (50 each) */
+	bonuses: number;
+	/** Kniffels rolled and entered */
+	kniffels: number;
+	filled: number;
+	place: number | null;
+	upper: number;
+	bonus: number;
+	lower: number;
+	kniffelBonus: number;
+	total: number;
+}
+
+/** the last thing that happened: an entry, a throw of the Stechen or a player who is out */
+export interface LastEvent {
+	seat: number;
+	box?: Box;
+	points?: number;
+	bonus?: boolean;
+	dice?: number[];
+	tiebreak?: number;
+	out?: OutReason;
+}
+
+export interface GameView {
+	id: string;
+	mode: 'casual' | 'tournament';
+	status: 'active' | 'finished' | 'aborted';
+	phase: 'play' | 'tiebreak';
+	/** how it ended: complete, forfeit (one was left), aborted */
+	reason: string | null;
+	/** own seat (null: watching) */
+	you: number | null;
+	/** seat of the lobby's host (casual) */
+	host: number | null;
+	/** seat to move (null once it is over) */
+	turn: number | null;
+	/** sent back with every roll and entry, so a repeated one is refused */
+	version: number;
+	/** the turn of the player to move, 1 to 13 */
+	round: number;
+	/** 0: not rolled yet this turn */
+	dice: number[];
+	held: boolean[];
+	rolls: number;
+	rollsLeft: number;
+	/** the boxes the dice may go into now, with their points (null before the first roll) */
+	options: Partial<Record<Box, number>> | null;
+	players: PlayerView[];
+	/** ms left of the turn (tournament games) */
+	turnLeft: number | null;
+	/** ms until the disconnected player to move is out */
+	grace: number | null;
+	/** rounds of the Stechen: per seat the five dice, null until thrown */
+	tiebreak: (number[] | null)[][] | null;
+	last: LastEvent | null;
+	tournament: string | null;
+	slot: string | null;
+	/** the lobby of the next round (casual) */
+	rematch: string | null;
+}
+
+export interface LobbySeat {
+	name: string;
+	guest: boolean;
+	connected: boolean;
+	ready: boolean;
+	host: boolean;
+}
+
+export interface LobbyView {
+	type: 'lobby';
+	id: string;
+	/** own index in `players` (0: the host) */
+	you: number;
+	public: boolean;
+	max: number;
+	players: LobbySeat[];
+	startable: boolean;
+}
+
+export interface LobbyInfo {
+	id: string;
+	status: 'open' | 'full' | 'started';
+	host?: string;
+	players?: string[];
+	max?: number;
+}
+
+export interface PublicLobby {
+	id: string;
+	status: 'open' | 'full';
+	host: string;
+	count: number;
+	max: number;
+}
+
+export interface MatchGame {
+	id: string;
+	/** entrant ids in seat order */
+	seats: number[];
+	totals: number[];
+	winner: number;
+	reason: string;
+	out: (OutReason | null)[];
+	/** sums per round of a Stechen */
+	tiebreak: (number | null)[][] | null;
+}
+
+export interface KniffelMatch extends KnockoutMatch {
+	games: MatchGame[];
+	playing: { id: string; seats: number[] } | null;
+}
+
+export interface Bracket {
+	seeds: number[];
+	bye: number | null;
+	matches: KniffelMatch[];
+}
+
+export interface Entrant {
+	id: number;
+	name: string;
+	seed: number | null;
+	place: number | null;
+	online: boolean;
+}
+
+export interface StandingRow {
+	entrant: number;
+	name: string;
+	seed: number | null;
+	played: number;
+	wins: number;
+	losses: number;
+	/** tournament points: one per match won */
+	points: number;
+	/** all Kniffel points of their games, kept apart from the tournament points */
+	kniffelPoints: number;
+	best: number | null;
+	/** only once the bracket has decided it */
+	place: number | null;
+	/** still has a match to play */
+	alive: boolean;
+}
+
+export interface TournamentView {
+	type: 'tournament';
+	id: string;
+	name: string;
+	host: string;
+	status: 'lobby' | 'running' | 'finished';
+	max: number;
+	entrants: Entrant[];
+	bracket: Bracket | null;
+	standings: StandingRow[];
+	you: { entrant: number | null; host: boolean; game: string | null } | null;
+}
+
+export interface RecentGame {
+	id: string;
+	mode: 'casual' | 'tournament';
+	finishedMs: number;
+	tournament: string | null;
+	players: { name: string; total: number; place: number | null; out: OutReason | null; you: boolean }[];
+}
+
+export interface Stats {
+	games: number;
+	wins: number;
+	forfeits: number;
+	best: number | null;
+	average: number | null;
+	kniffels: number;
+	medals: Partial<Record<'1' | '2' | '3', number>>;
+}
+
+export interface Overview {
+	playing: number;
+	lobbies: number;
+	me:
+		| (Stats & {
+				name: string;
+				recent: RecentGame[];
+				active: { id: string; mode: 'casual' | 'tournament'; players: string[] }[];
+				lobby: string | null;
+				tournament: string | null;
+		  })
+		| null;
+}
+
+export interface BestRow {
+	name: string;
+	total: number;
+	kniffels: number;
+	finished_ms: number;
+}
