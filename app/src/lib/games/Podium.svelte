@@ -1,15 +1,14 @@
 <script lang="ts">
-	import Piece from './Piece.svelte';
-	import type { Entrant } from './types';
+	import type { Snippet } from 'svelte';
 
-	/** The final places of a tournament: second, first and third on their steps. */
-	let { entrants }: { entrants: Entrant[] } = $props();
+	/** The final places of a tournament: second, first and third on their steps, the fourth below. */
+	let { entrants, trophy }: { entrants: { name: string; place: number | null }[]; trophy?: Snippet<[number]> } = $props();
 
 	const at = (place: number) => entrants.find((e) => e.place === place) ?? null;
 	const steps = $derived([
-		{ place: 2, entrant: at(2), tone: 'silver', piece: 'Q' },
-		{ place: 1, entrant: at(1), tone: 'gold', piece: 'K' },
-		{ place: 3, entrant: at(3), tone: 'lava', piece: 'R' }
+		{ place: 2, entrant: at(2), tone: 'silver' },
+		{ place: 1, entrant: at(1), tone: 'gold' },
+		{ place: 3, entrant: at(3), tone: 'lava' }
 	]);
 	const fourth = $derived(at(4));
 </script>
@@ -18,7 +17,7 @@
 	{#each steps as step (step.place)}
 		{#if step.entrant}
 			<div class="step p{step.place}" role="listitem">
-				<span class="trophy" aria-hidden="true"><Piece piece={step.piece} /></span>
+				{#if trophy}<span class="trophy" aria-hidden="true">{@render trophy(step.place)}</span>{/if}
 				<p class="name">{step.entrant.name}</p>
 				<div class="block" data-tone={step.tone === 'silver' ? undefined : step.tone} class:silver={step.tone === 'silver'}>
 					<span class="place">{step.place}</span>

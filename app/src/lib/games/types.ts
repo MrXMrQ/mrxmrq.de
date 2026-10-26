@@ -152,3 +152,15 @@ export interface WordleActivity {
 	guests: number;
 	activeMs: number;
 }
+
+/** One match of a knockout tournament (app/api/knockout.py), shared by Schach and Kniffel. */
+export interface KnockoutMatch {
+	id: 'sf1' | 'sf2' | 'sf' | 'final' | 'third';
+	label: string;
+	a: number | null;
+	b: number | null;
+	games: unknown[];
+	playing: unknown | null;
+	winner: number | null;
+	loser: number | null;
+}

@@ -1,5 +1,6 @@
 """Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py,
-the Pixel-Quiz (lobbies, WebSocket) from quizroutes.py, chess (lobbies, ranked, tournaments) from chessroutes.py.
+the Pixel-Quiz (lobbies, WebSocket) from quizroutes.py, chess (lobbies, ranked, tournaments) from chessroutes.py,
+Kniffel (lobbies, tournaments) from kniffelroutes.py.
 
 Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
 shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
@@ -29,6 +30,8 @@ import chessdb
 import chessroutes
 import db
 import games
+import kniffeldb
+import kniffelroutes
 import quizboard
 import quizroutes
 import security
@@ -67,10 +70,14 @@ async def lifespan(_app: FastAPI):
     # chess games go on after a restart; the ticker runs their clocks and the matchmaking
     chessroutes.restore()
     ticker = asyncio.create_task(chessroutes.ticker())
+    # Kniffel games too; its ticker applies the turn and reconnect limits
+    kniffelroutes.restore()
+    dice = asyncio.create_task(kniffelroutes.ticker())
     log.info("accounts api ready, %d accounts", db.count_users())
     yield
     janitor.cancel()
     ticker.cancel()
+    dice.cancel()
     db.close()
 
 
@@ -79,6 +86,7 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.include_router(games.router)
 app.include_router(quizroutes.router)
 app.include_router(chessroutes.router)
+app.include_router(kniffelroutes.router)
 
 
 # ---------- errors ----------
@@ -308,6 +316,7 @@ def export(request: Request):
         "sitzungen": [{"angemeldetAm": s["created_at"], "gueltigBis": s["expires_at"]} for s in db.user_sessions(user["id"])],
         "spiele": games.export(user["id"]),
         "schach": chessdb.export(user["id"]),
+        "kniffel": kniffeldb.export(user["id"]),
         "hinweis": "Passwort und Wiederherstellungscode sind nur als nicht umkehrbarer Hash gespeichert.",
     }
     headers = {"Content-Disposition": f'attachment; filename="mrxmrq-konto-{user["name"]}.json"'}

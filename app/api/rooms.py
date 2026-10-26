@@ -1,6 +1,6 @@
-"""Realtime building blocks shared by the multiplayer games (Pixel-Quiz, Schach): room codes,
-guest names, the WebSocket's origin check, sending and closing, and the receive loop with its
-limits.
+"""Realtime building blocks shared by the multiplayer games (Pixel-Quiz, Schach, Kniffel): room
+codes, guest names, finding a seat, the WebSocket's origin check, sending and closing, and the
+receive loop with its limits.
 
 A room's state is only ever touched from the event loop, so handlers never race; each game
 keeps its own rooms and rules and calls `serve()` for every connection.
@@ -11,12 +11,14 @@ import json
 import re
 import secrets
 import time
-from collections.abc import Awaitable, Callable, Container
+from collections.abc import Awaitable, Callable, Container, Iterable
+from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketDisconnected
 
+import security
 from errors import ApiError
 
 MESSAGE_MAX = 32 * 1024
@@ -40,6 +42,22 @@ def guest_name(raw: str | None) -> str:
     if not GUEST_NAME.fullmatch(name):
         raise ApiError(400, "Der Name braucht 2 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -", field="name")
     return name
+
+
+def find_seat(seats: Iterable[Any], token: str, user_id: int | None) -> Any:
+    """The seat a connection belongs to: by its seat token (only the HMAC is kept, in
+    `token_hash`), or by the account of the session (`user_id`). None if it has none here."""
+    present = [s for s in seats if s is not None]
+    if token:
+        token_hash = security.hash_secret(token)
+        for seat in present:
+            if seat.token_hash and security.same_secret(token_hash, seat.token_hash):
+                return seat
+    if user_id is not None:
+        for seat in present:
+            if seat.user_id == user_id:
+                return seat
+    return None
 
 
 def origin_ok(socket: WebSocket) -> bool:

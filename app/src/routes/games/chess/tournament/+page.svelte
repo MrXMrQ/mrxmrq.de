@@ -7,10 +7,11 @@
 	import { timeLabel } from '$lib/games/chess/board';
 	import BracketView from '$lib/games/chess/BracketView.svelte';
 	import { playHref, tournamentHref } from '$lib/games/chess/connection.svelte';
-	import Podium from '$lib/games/chess/Podium.svelte';
+	import Piece from '$lib/games/chess/Piece.svelte';
 	import { sounds } from '$lib/games/chess/sounds';
 	import type { TournamentView } from '$lib/games/chess/types';
 	import GameShell from '$lib/games/GameShell.svelte';
+	import Podium from '$lib/games/Podium.svelte';
 	import { GameSocket } from '$lib/games/socket.svelte';
 	import Stat from '$lib/games/Stat.svelte';
 
@@ -196,7 +197,9 @@
 			{#if view.status === 'finished'}
 				<section class="box podium-box" aria-labelledby="podium-h">
 					<h3 id="podium-h" class="eyebrow">Siegerehrung</h3>
-					<Podium entrants={view.entrants} />
+					<Podium entrants={view.entrants}>
+						{#snippet trophy(place)}<Piece piece={({ 1: 'K', 2: 'Q', 3: 'R' } as Record<number, string>)[place]} />{/snippet}
+					</Podium>
 				</section>
 			{/if}
 

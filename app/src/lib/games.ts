@@ -78,6 +78,16 @@ export const GAMES: Game[] = [
 		tone: 'emerald',
 		icon: 'knight',
 		planned: false
+	},
+	{
+		id: 'kniffel',
+		name: 'Kniffel',
+		tagline: 'Würfeln mit bis zu vier',
+		description: 'Fünf Würfel, drei Würfe, dreizehn Felder: Kniffel mit Freunden in einer Lobby oder im K.-o.-Turnier mit Siegertreppchen.',
+		plans: ['Lobbys für bis zu vier, Gäste willkommen', 'K.-o.-Turniere mit Spiel um Platz 3', 'der Server würfelt und rechnet'],
+		tone: 'redstone',
+		icon: 'dice',
+		planned: false
 	}
 ];
 

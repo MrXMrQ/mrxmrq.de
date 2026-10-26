@@ -1,5 +1,7 @@
 /** What the chess API sends (chessroutes.py, chessgame.py). */
 
+import type { KnockoutMatch } from '../types';
+
 export type Color = 'white' | 'black';
 export type Mode = 'casual' | 'ranked' | 'tournament';
 
@@ -87,7 +89,7 @@ export interface BracketGame {
 	armageddon: boolean;
 }
 
-export interface BracketMatch {
+export interface BracketMatch extends KnockoutMatch {
 	id: 'sf1' | 'sf2' | 'sf' | 'final' | 'third';
 	label: string;
 	a: number | null;
