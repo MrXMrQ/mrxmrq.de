@@ -420,6 +420,7 @@ The server is the referee: it rolls the dice (`random.SystemRandom`), knows whic
 |---|---|
 | Turn order | Drawn by lot at the start (lobby: all seats; tournament: who starts). Players who are out are skipped. |
 | Wrong seat, double click, outdated message | Only the seat to move may roll, hold or score. Rolls and entries name the game's `version`; a repeated or outdated one is refused ("Das Spiel hat sich inzwischen geändert") and changes nothing. Holds carry no version (they only show; the roll names its held dice again). |
+| Rolling faster than the dice land | Within a turn the next roll counts only `ROLL_GAP_MS` (350 ms) after the last one, a little less than the browser's roll animation (420 ms); the browser locks its roll button from the click until the dice lie still, so a fair click is never refused. |
 | Leaving | A player who leaves (or whom the host takes out) is **out**: the sheet stays as it is, the player ranks behind everyone who stayed. Only the host of a casual game can take players out, and only while still playing. |
 | Disconnect | The player to move who is disconnected for more than **90 s** while another player is connected is out ("war zu lange nicht verbunden"). Disconnected players whose turn it isn't lose nothing. If everyone is gone, the game waits; after 24 h it is aborted (no result). |
 | Turn limit | Tournament games only: **2 minutes** per turn (shown as a countdown, a beep at 30 and 10 s), then the player is out and loses the game. Casual games have no turn limit. |
