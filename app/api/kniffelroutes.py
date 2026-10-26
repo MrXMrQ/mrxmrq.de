@@ -291,7 +291,8 @@ async def _rematch(game: Game, seat: int | None) -> None:
         game.rematch = lobby.id
     await broadcast(game)
     for p in game.players:
-        await rooms.send(p.socket, {"type": "rematch", "game": game.rematch})
+        if p.out not in ("left", "removed"):  # only those who have a seat in the new lobby
+            await rooms.send(p.socket, {"type": "rematch", "game": game.rematch})
 
 
 def _may_watch(game: Game, user_id: int | None) -> bool:
