@@ -128,7 +128,7 @@
 	/* not rolled yet: an empty slot on the table */
 	.die.blank {
 		--die-bg: transparent;
-		box-shadow: inset 0 0 0 3px rgb(255 246 224 / 0.28);
+		box-shadow: inset 0 0 0 3px var(--die-slot, rgb(255 246 224 / 0.28));
 	}
 
 	/* a few hops on whole pixels while the faces flicker (DiceTray), each die a little later */

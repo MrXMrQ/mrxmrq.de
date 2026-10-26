@@ -818,19 +818,42 @@
 		font-weight: 800;
 	}
 
-	/* the dice lie on a dark game screen, like the previews */
+	/* the table the dice lie on: light paper by day, the night screen in the dark theme (like Snake) */
 	.tablecloth {
+		--table-bg: color-mix(in srgb, var(--paper-2) 75%, var(--white));
+		--table-grid: rgb(0 0 0 / 0.045);
+		--table-fg: var(--ink);
+		--table-faint: rgb(22 18 15 / 0.3);
+		--die-slot: rgb(22 18 15 / 0.22);
 		position: relative;
 		display: grid;
 		justify-items: center;
 		background:
-			linear-gradient(90deg, rgb(255 255 255 / 0.04) 2px, transparent 0) 0 0 / 12px 12px,
-			linear-gradient(rgb(255 255 255 / 0.04) 2px, transparent 0) 0 0 / 12px 12px,
-			var(--night);
-		color: var(--night-fg);
+			linear-gradient(90deg, var(--table-grid) 2px, transparent 0) 0 0 / 12px 12px,
+			linear-gradient(var(--table-grid) 2px, transparent 0) 0 0 / 12px 12px,
+			var(--table-bg);
+		color: var(--table-fg);
 		box-shadow: var(--outline), var(--drop);
 		margin: 4px 12px 12px 4px;
 		padding-bottom: 12px;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .tablecloth {
+			--table-bg: var(--night);
+			--table-grid: rgb(255 255 255 / 0.04);
+			--table-fg: var(--night-fg);
+			--table-faint: rgb(255 246 224 / 0.35);
+			--die-slot: rgb(255 246 224 / 0.28);
+		}
+	}
+
+	:global(:root[data-theme='dark']) .tablecloth {
+		--table-bg: var(--night);
+		--table-grid: rgb(255 255 255 / 0.04);
+		--table-fg: var(--night-fg);
+		--table-faint: rgb(255 246 224 / 0.35);
+		--die-slot: rgb(255 246 224 / 0.28);
 	}
 
 	/* (after the rule above, so sticky wins over relative) */
@@ -879,7 +902,7 @@
 
 	.rolls .pip.used {
 		background: transparent;
-		box-shadow: inset 0 0 0 2px rgb(255 246 224 / 0.35);
+		box-shadow: inset 0 0 0 2px var(--table-faint);
 	}
 
 	.keys {
@@ -897,7 +920,7 @@
 
 	kbd {
 		padding: 1px 5px;
-		background: rgb(255 246 224 / 0.15);
+		background: color-mix(in srgb, var(--table-fg) 12%, transparent);
 		font-family: var(--font-body);
 		font-weight: 800;
 	}
