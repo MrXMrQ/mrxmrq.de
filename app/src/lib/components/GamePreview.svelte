@@ -84,13 +84,6 @@
 		<div class="dice">
 			{#each DICE as value, i (i)}<Die {value} held={DICE_HELD[i]} index={i} small={!large} />{/each}
 		</div>
-	{:else if id === 'pixel-kino'}
-		<div class="kino">
-			<div class="kscreen"><span class="kplay"></span><span class="kbar"><span></span></span></div>
-			<div class="kseats">
-				{#each { length: 5 }, i (i)}<span class="kseat" class:lit={i === 2}></span>{/each}
-			</div>
-		</div>
 	{:else}
 		<div class="regions">
 			{#each REGIONS as region, i (i)}
@@ -289,59 +282,6 @@
 		align-items: flex-end;
 		gap: calc(var(--cell) / 2);
 		padding-top: var(--cell);
-	}
-
-	/* ----- pixel-kino: a screen with a play sign, a row of seats in front ----- */
-	.kino {
-		display: grid;
-		justify-items: center;
-		gap: var(--cell);
-	}
-
-	.kscreen {
-		position: relative;
-		display: grid;
-		place-items: center;
-		width: calc(var(--cell) * 10);
-		aspect-ratio: 16 / 9;
-		background: color-mix(in srgb, var(--lava) 35%, var(--night));
-		box-shadow: inset 0 0 0 3px var(--lava);
-	}
-
-	.kplay {
-		width: calc(var(--cell) * 1.5);
-		height: calc(var(--cell) * 2);
-		background: var(--white);
-		clip-path: polygon(0 0, 33% 0, 33% 17%, 67% 17%, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 83%, 33% 83%, 33% 100%, 0 100%);
-	}
-
-	.kbar {
-		position: absolute;
-		inset: auto 8% 10% 8%;
-		height: 3px;
-		background: color-mix(in srgb, var(--white) 30%, transparent);
-	}
-
-	.kbar span {
-		display: block;
-		width: 40%;
-		height: 100%;
-		background: var(--lava);
-	}
-
-	.kseats {
-		display: flex;
-		gap: calc(var(--cell) / 2);
-	}
-
-	.kseat {
-		width: var(--cell);
-		height: var(--cell);
-		background: color-mix(in srgb, var(--white) 25%, var(--night));
-	}
-
-	.kseat.lit {
-		background: var(--gold);
 	}
 
 	/* ----- puzzle ----- */

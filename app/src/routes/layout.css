@@ -139,8 +139,8 @@
 	color-scheme: light;
 }
 
-/* the header wraps into two rows on phones and small tablets (Header.svelte) */
-@media (max-width: 720px) {
+/* the header wraps into two rows on tablets and phones (Header.svelte) */
+@media (max-width: 1030px) {
 	:root {
 		--header-h: 112px;
 	}

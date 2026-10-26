@@ -6,7 +6,8 @@ import type { ChatMessage, FeedItem, Playback, PlayerState, RoomState } from './
 /** Seat tokens of rooms (guests and hosts); accounts also sit down by their session. */
 export const kinoSeats = new SeatStore<string>('kino:seats');
 
-export const roomHref = (id: string) => `/games/pixel-kino/room/?r=${encodeURIComponent(id)}`;
+export const KINO_HREF = '/pixel-kino/';
+export const roomHref = (id: string) => `/pixel-kino/room/?r=${encodeURIComponent(id)}`;
 
 /**
  * The WebSocket of one seat in a Pixel-Kino room: the room (people, host, status), the

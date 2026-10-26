@@ -574,6 +574,11 @@
 	}
 
 	.account-label {
+		/* long names (up to 16) end in "…" so the header stays one row; the full name is in the title */
+		max-width: 7ch;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 1;
@@ -591,7 +596,33 @@
 		box-shadow: none;
 	}
 
-	@media (max-width: 960px) {
+	/* Logo, five tabs and the buttons in one row need about 1100px: narrower, the account button
+	   shows only its icon, then the tabs move closer, then they get their own row (submenus stay).
+	   The header's height for the layout is --header-h in layout.css. */
+	@media (max-width: 1060px) {
+		.tab-link {
+			padding-inline: 9px;
+		}
+
+		.has-menu .tab-link {
+			padding-right: 4px;
+		}
+	}
+
+	@media (max-width: 1030px) {
+		.actions {
+			order: 2;
+		}
+
+		nav {
+			order: 3;
+			display: flex;
+			justify-content: center;
+			flex-basis: 100%;
+		}
+	}
+
+	@media (max-width: 1160px) {
 		.account {
 			padding: 0;
 		}
@@ -602,8 +633,8 @@
 	}
 
 	/* Phones and small tablets: logo and buttons in the first row, the tabs below without
-	   submenus (the hub pages /games/ and /minecraft/ list everything) */
-	@media (max-width: 720px) {
+	   submenus (the hub pages /games/ and /minecraft/ list everything), scrolling sideways */
+	@media (max-width: 760px) {
 		.bar {
 			gap: 8px 12px;
 		}
@@ -614,6 +645,8 @@
 
 		nav {
 			order: 3;
+			/* not the centring flexbox of the tablet row: it would push the scrolling strip out of reach */
+			display: block;
 			flex-basis: 100%;
 			overflow-x: auto;
 			scrollbar-width: none;

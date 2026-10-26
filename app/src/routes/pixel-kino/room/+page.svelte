@@ -3,18 +3,20 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { account, api, ApiError, errorText } from '$lib/account.svelte';
-	import { getGame } from '$lib/games';
 	import GameShell from '$lib/games/GameShell.svelte';
 	import Chat from '$lib/games/kino/Chat.svelte';
-	import { KinoConnection, kinoSeats, roomHref } from '$lib/games/kino/connection.svelte';
+	import { KINO_HREF, KinoConnection, kinoSeats, roomHref } from '$lib/games/kino/connection.svelte';
 	import Controls from '$lib/games/kino/Controls.svelte';
 	import People from '$lib/games/kino/People.svelte';
 	import Player from '$lib/games/kino/Player.svelte';
 	import type { RoomInfo } from '$lib/games/kino/types';
 	import Stat from '$lib/games/Stat.svelte';
 	import CopyButton from '$lib/links/CopyButton.svelte';
+	import { SECTIONS } from '$lib/nav';
 
-	const game = getGame('pixel-kino')!;
+	// its own tab: name, tone and icon of the section, the stage of the games without their row
+	const section = SECTIONS.find((s) => s.id === 'pixel-kino')!;
+	const game = { id: section.id, name: section.label, tone: section.tone ?? 'lava', icon: section.icon ?? 'screen' };
 	const NAME_KEY = 'kino:name';
 
 	let id = $state<string | null>(null);
@@ -119,7 +121,7 @@
 		conn?.send({ type: 'leave' });
 		conn?.disconnect();
 		if (id) kinoSeats.keep(id, null);
-		await goto('/games/pixel-kino/');
+		await goto(KINO_HREF);
 	}
 
 	function closeRoom() {
@@ -133,7 +135,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<GameShell {game} eyebrow={room ? `Raum ${room.room.id} · ${room.room.name}` : 'Watch Together'} jumps={false}>
+<GameShell {game} nav={false} eyebrow={room ? `Raum ${room.room.id} · ${room.room.name}` : 'Watch Together'} jumps={false}>
 	{#snippet status()}
 		{#if room}
 			<Stat label="Raum" value={room.room.id} />
@@ -177,12 +179,12 @@
 		{#if problem}
 			<div class="box flat note" role="alert">
 				<p>{problem}</p>
-				<a class="btn small" href="/games/pixel-kino/">Zum Pixel-Kino</a>
+				<a class="btn small" href={KINO_HREF}>Zum Pixel-Kino</a>
 			</div>
 		{:else if conn?.closed && !conn.noSeat}
 			<div class="box flat note" role="status">
 				<p><strong>{conn.closed}</strong></p>
-				<a class="btn small" data-tone={game.tone} href="/games/pixel-kino/">Zum Pixel-Kino</a>
+				<a class="btn small" data-tone={game.tone} href={KINO_HREF}>Zum Pixel-Kino</a>
 			</div>
 		{:else if info}
 			{@render invitation(info)}
