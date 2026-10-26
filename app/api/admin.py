@@ -3,12 +3,23 @@
     docker compose exec api python admin.py list
     docker compose exec api python admin.py rename <name> <new name>
     docker compose exec api python admin.py delete <name>
+
+Pixel-Link (short links):
+
+    docker compose exec api python admin.py links [text]           newest links, or those whose code,
+                                                                    destination or owner contains text
+    docker compose exec api python admin.py links reported         reported links
+    docker compose exec api python admin.py links block <code>     no more redirect; the owner can't undo it
+    docker compose exec api python admin.py links unblock <code>   allowed again (reports cleared)
+    docker compose exec api python admin.py links dismiss <code>   reports cleared, link stays as it is
+    docker compose exec api python admin.py links delete <code>
 """
 
 import re
 import sys
 
 import db
+import linkdb
 
 
 def find(name: str):
@@ -16,6 +27,39 @@ def find(name: str):
     if not user:
         sys.exit(f"Kein Konto „{name}“.")
     return user
+
+
+def links(args: list[str]) -> None:
+    command = args[0] if args else ""
+    if command == "reported":
+        rows = linkdb.reported()
+        for r in rows:
+            status = "gesperrt" if r["blocked"] else ("aus" if not r["enabled"] else "aktiv")
+            print(f"/s/{r['code']:<33} {r['reports']:>3}× gemeldet, zuletzt {r['reported_at'][:16]}  {status:<8} "
+                  f"von {r['owner'] or '-'}\n    → {r['target']}")
+        print(f"{len(rows)} gemeldete Links")
+    elif command in ("block", "unblock", "dismiss", "delete") and len(args) == 2:
+        code = args[1].removeprefix("/s/")
+        done = {
+            "block": lambda: linkdb.set_blocked(code, True),
+            "unblock": lambda: linkdb.set_blocked(code, False),
+            "dismiss": lambda: linkdb.clear_reports(code),
+            "delete": lambda: linkdb.delete_code(code),
+        }[command]()
+        if not done:
+            sys.exit(f"Kein Link /s/{code}.")
+        print({"block": "gesperrt", "unblock": "wieder erlaubt", "dismiss": "Meldungen gelöscht",
+               "delete": "gelöscht"}[command] + f": /s/{code}")
+    elif len(args) <= 1:
+        rows = linkdb.search(args[0] if args else "")
+        for r in rows:
+            status = "gesperrt" if r["blocked"] else ("aus" if not r["enabled"] else "aktiv")
+            reports = f", {r['reports']}× gemeldet" if r["reports"] else ""
+            print(f"/s/{r['code']:<33} {r['clicks']:>6} Aufrufe  {status:<8} von {r['owner'] or '-'}, "
+                  f"{r['created_at'][:10]}{reports}\n    → {r['target']}")
+        print(f"{len(rows)} Links (höchstens 50)")
+    else:
+        print("Befehle: links [text] | links reported | links block|unblock|dismiss|delete <code>")
 
 
 def main(args: list[str]) -> None:
@@ -36,8 +80,10 @@ def main(args: list[str]) -> None:
         user = find(args[1])
         db.delete_user(user["id"])
         print(f"{user['name']} gelöscht.")
+    elif command == "links":
+        links(args[1:])
     else:
-        print("Befehle: list | rename <name> <neuer name> | delete <name>")
+        print("Befehle: list | rename <name> <neuer name> | delete <name> | links …")
 
 
 if __name__ == "__main__":
