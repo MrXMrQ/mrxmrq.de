@@ -10,10 +10,12 @@
 	 * (title, figures) and the game itself, together one screen high on desktop. Behind it the
 	 * day/night sky of the page headers, so the game follows the theme (and its sunset). `side` sits left
 	 * of the game, `aside` right of it; below 1100px both move under the game. Leaderboards and
-	 * statistics follow as bands below.
+	 * statistics follow as bands below. Pages of their own section (Pixel-Kino) leave out the games
+	 * row with `nav={false}`.
 	 */
 	let {
 		game,
+		nav = true,
 		eyebrow,
 		jumps = true,
 		status,
@@ -21,7 +23,9 @@
 		aside,
 		children
 	}: {
-		game: Game;
+		game: Pick<Game, 'id' | 'name' | 'tone' | 'icon'>;
+		/** the row of games above (off outside the games section) */
+		nav?: boolean;
 		eyebrow: string;
 		/** jumps to the leaderboards and statistics bands in the games row */
 		jumps?: boolean;
@@ -32,10 +36,10 @@
 	} = $props();
 
 	/** height of the games row, taken off the screen height of the stage */
-	const NAV_H = 52;
+	const NAV_H = $derived(nav ? 52 : 0);
 </script>
 
-<GameNav {game} height={NAV_H} {jumps} />
+{#if nav}<GameNav {game} height={NAV_H} {jumps} />{/if}
 
 <section class="band stage" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
 	<Sky />

@@ -105,7 +105,8 @@
 			</div>
 
 			{#each FOOTER_GROUPS as group (group.id)}
-				<nav class:two={group.items.length + (group.all ? 1 : 0) > 4} aria-label={group.label}>
+				<!-- "Mehr" stays one list: its column is the narrowest -->
+				<nav class:two={group.id !== 'more' && group.items.length + (group.all ? 1 : 0) > 4} aria-label={group.label}>
 					<h2>
 						{#if group.href}<a href={group.href}>{group.label}</a>{:else}{group.label}{/if}
 					</h2>
@@ -317,6 +318,20 @@
 			display: flex;
 			flex-wrap: wrap;
 			gap: 2px 24px;
+		}
+
+		/* half the width is too narrow for two fixed columns: two per row where they fit
+		   (.cols: stronger than the grid rules further down) */
+		.cols .two ul {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 1px 28px;
+		}
+
+		.cols .two li {
+			flex: 1 0 calc(50% - 14px);
+			/* a name moves to the next row as a whole */
+			white-space: nowrap;
 		}
 	}
 

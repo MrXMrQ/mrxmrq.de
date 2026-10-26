@@ -1,7 +1,7 @@
 """Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py,
 the Pixel-Quiz (lobbies, WebSocket) from quizroutes.py, chess (lobbies, ranked, tournaments) from chessroutes.py,
 Pixel-Pasch (lobbies, tournaments) from paschroutes.py, the short links of Pixel-Link (/s/<code>, /api/links/)
-from linkroutes.py.
+from linkroutes.py, the Pixel-Kino rooms (watching YouTube together) from kinoroutes.py.
 
 Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
 shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
@@ -31,6 +31,7 @@ import chessdb
 import chessroutes
 import db
 import games
+import kinoroutes
 import linkdb
 import linkroutes
 import paschdb
@@ -76,6 +77,8 @@ async def lifespan(_app: FastAPI):
     # Pixel-Pasch games too; its ticker applies the turn and reconnect limits
     paschroutes.restore()
     dice = asyncio.create_task(paschroutes.ticker())
+    # Pixel-Kino rooms: the ticker hands the host's role on and closes empty rooms
+    kino_ticker = asyncio.create_task(kinoroutes.ticker())
     # Pixel-Link counts clicks in memory and stores them every few seconds
     link_clicks = asyncio.create_task(linkroutes.flusher())
     log.info("accounts api ready, %d accounts", db.count_users())
@@ -83,6 +86,7 @@ async def lifespan(_app: FastAPI):
     janitor.cancel()
     ticker.cancel()
     dice.cancel()
+    kino_ticker.cancel()
     link_clicks.cancel()
     await asyncio.gather(link_clicks, return_exceptions=True)
     db.close()
@@ -95,6 +99,7 @@ app.include_router(quizroutes.router)
 app.include_router(chessroutes.router)
 app.include_router(paschroutes.router)
 app.include_router(linkroutes.router)
+app.include_router(kinoroutes.router)
 
 
 # ---------- errors ----------

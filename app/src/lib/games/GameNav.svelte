@@ -7,7 +7,7 @@
 	 * order of GAMES) and, where a game has them, jumps to its leaderboards and statistics. It keeps its place while the
 	 * page changes between games (own view-transition-name). Not sticky: it never covers the game.
 	 */
-	let { game, height, jumps = true }: { game: Game; height: number; jumps?: boolean } = $props();
+	let { game, height, jumps = true }: { game: Pick<Game, 'id'>; height: number; jumps?: boolean } = $props();
 
 	let list = $state<HTMLUListElement>();
 

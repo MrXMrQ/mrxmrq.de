@@ -100,6 +100,15 @@ export const SECTIONS: NavSection[] = [
 		banded: true,
 		// a dead short link shows a Pixel-Link page under its own address
 		also: ['/s/']
+	},
+	{
+		id: 'pixel-kino',
+		href: '/pixel-kino/',
+		label: 'Pixel-Kino',
+		description: 'Videos zusammen schauen',
+		tone: 'lava',
+		icon: 'screen',
+		banded: true
 	}
 ];
 

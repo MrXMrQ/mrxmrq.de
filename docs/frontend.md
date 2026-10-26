@@ -15,6 +15,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game in `GAMES` (none right now; `handleUnseenRoutes` in `vite.config.ts` allows it to be empty) |
 | `/games/downloads/` | `src/routes/games/downloads/+page.svelte` | my own games to download (placeholder until the first one is finished) |
 | `/account/` | `src/routes/account/+page.svelte` | login, sign-up, recovery; logged in: settings, export, deletion (`src/lib/account/`, see [accounts.md](accounts.md)) |
+| `/pixel-kino/`, `room/?r=…` | `src/routes/pixel-kino/` | Pixel-Kino: open or join a room; the room with player, controls, people and chat (`src/lib/games/kino/`, see [kino.md](kino.md)) |
 | `/pixel-link/` | `src/routes/pixel-link/+page.svelte` | Pixel-Link: create short links, own links, "Link prüfen" (`src/lib/links/`, see [links.md](links.md)) |
 | `/pixel-link/[status]/` | `src/routes/pixel-link/[status]/` | pages for dead short links (`unbekannt`, `abgelaufen`, `aus`, `zu-viele`, `fehler`), shown by nginx under `/s/<code>`; server `load`, so they work under that address |
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
@@ -28,16 +29,16 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, sc
 
 `src/lib/nav.ts` is the one place for the site's links; header, footer and layout read from it:
 
-- `SECTIONS`: the header tabs (Portfolio, Games, Minecraft, Pixel-Link), each with an accent `tone`; `items` become the header dropdown and the section's footer column (Games from `GAMES` in `src/lib/games.ts`, Minecraft from the project registry, running first, at most five), `all` is the closing "Alle …" link; `banded` pages run straight into the footer band
+- `SECTIONS`: the header tabs (Portfolio, Games, Minecraft, Pixel-Link, Pixel-Kino), each with an accent `tone`; `items` become the header dropdown and the section's footer column (Games from `GAMES` in `src/lib/games.ts`, Minecraft from the project registry, running first, at most five), `all` is the closing "Alle …" link; `banded` pages run straight into the footer band
 - `ACCOUNT` (the Konto button in the header), `LEGAL`, and `FOOTER_GROUPS` (sections with items, then "Mehr")
 - `also`: further path prefixes of a section (Pixel-Link's `/s/`, where its status pages appear)
 - `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server; `separate: true` draws a line above an item in the header menu (Downloads below the browser games)
 
-Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Up to 720px the header has two rows and no dropdowns: the hub pages `/games/` and `/minecraft/` list everything. The tab strip scrolls sideways there and keeps the current tab in view (only the strip moves).
+Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Five tabs, logo and buttons need about 1100px in one row, so the header steps down: up to 1160px the account button shows only its icon (above that a name is cut at 7 characters, the full one in the title), up to 1060px the tabs move closer, up to 1030px the tabs get their own centred row under logo and buttons (dropdowns stay; `--header-h` in `layout.css` is 112px from here down), up to 760px the phone version: no dropdowns, the hub pages `/games/` and `/minecraft/` list everything, the tab strip scrolls sideways and keeps the current tab in view (only the strip moves).
 
 ### Footer
 
-`src/lib/components/SiteFooter.svelte` is the compact footer of every page: brand, the `FOOTER_GROUPS` columns from `src/lib/nav.ts` (Games, Minecraft, Mehr; lists longer than four links run in two columns) and the disclaimer in one line. A page can add a slim context strip with jump links and players:
+`src/lib/components/SiteFooter.svelte` is the compact footer of every page: brand, the `FOOTER_GROUPS` columns from `src/lib/nav.ts` (Games, Minecraft, Mehr; lists longer than four links run in two columns, below 1060px two per row where they fit; "Mehr" stays one list, below 1060px one row) and the disclaimer in one line. A page can add a slim context strip with jump links and players:
 
 ```ts
 import { useFooter } from '$lib/footer.svelte';
@@ -189,7 +190,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `src/lib/components/Sky` | day/night sky behind a page header (sun, clouds, moon, stars); one per page |
 | `src/lib/components/HeroBlocks` | floating pixel blocks on the right of a page header, three depths |
 | `src/lib/components/GamePreview` | static pixel picture of a game (cards, placeholder pages) |
-| `src/lib/games/GameShell` | playing area of a game: one screen high, compact header, side panels; sets `--room` for the board size |
+| `src/lib/games/GameShell` | playing area of a game: one screen high, compact header, side panels; sets `--room` for the board size; `nav={false}` leaves out the games row (the Pixel-Kino room) |
 | `src/lib/games/Leaderboard`, `PlayerStats`, `ResultCard`, `Stat` | leaderboards from the API registry, own statistics, end of a game, header figures (see [games.md](games.md#frontend)) |
 
 ### Labels and Formatting

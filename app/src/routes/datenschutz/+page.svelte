@@ -27,7 +27,10 @@
 
 	<h2>Das Wichtigste in Kürze</h2>
 	<ul>
-		<li>Kein Tracking, keine Werbung, keine Analyse-Tools, keine eingebundenen Inhalte von Dritten.</li>
+		<li>
+			Kein Tracking, keine Werbung, keine Analyse-Tools. Inhalte von Dritten gibt es nur im Pixel-Kino: YouTube-Videos,
+			und die erst, wenn du zustimmst.
+		</li>
 		<li>Ein Konto ist freiwillig und besteht nur aus Benutzername und Passwort, ohne E-Mail-Adresse.</li>
 		<li>Passwörter werden nur als nicht umkehrbarer Hash gespeichert.</li>
 		<li>Dein Konto kannst du jederzeit selbst sofort löschen und deine Daten herunterladen.</li>
@@ -183,6 +186,32 @@
 		Rechtsgrundlage ist die Bereitstellung des Spiels, das du nutzt (Art. 6 Abs. 1 lit. b DSGVO).
 	</p>
 
+	<h2 id="pixel-kino">Pixel-Kino (Videos zusammen schauen)</h2>
+	<p>
+		Für einen Kino-Raum verarbeiten wir nur, was der Raum braucht: seinen Namen, den Benutzernamen des Hosts, die Namen
+		der Teilnehmenden (ohne Konto frei gewählt), wer verbunden ist und wie es ihrem Player geht (lädt, läuft, Fehler,
+		Abstand zum Raum), das gewählte YouTube-Video mit Titel und Länge, den Abspielstand und die Chat-Nachrichten (die
+		letzten 50). All das hält der Server ausschließlich im Arbeitsspeicher und vergisst es, wenn der Raum endet: wenn
+		der Host ihn schließt, 10 Minuten nachdem niemand mehr verbunden ist, spätestens nach 24 Stunden oder bei einem
+		Neustart des Servers. Videos selbst laufen nie über unseren Server. Rechtsgrundlage ist die Bereitstellung der
+		Funktion, die ihr nutzt (Art. 6 Abs. 1 lit. b DSGVO).
+	</p>
+	<h3>YouTube</h3>
+	<p>
+		Die Videos kommen von YouTube, einem Dienst der Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland.
+		Der Player wird erst geladen, wenn du im Raum auf „YouTube laden“ klickst; vorher stellt dein Browser keine
+		Verbindung zu YouTube her. Danach lädt dein Browser den Player von youtube-nocookie.com und Skripte von youtube.com;
+		dabei erhält Google deine IP-Adresse, Angaben zu Browser und Gerät und welches Video du ansiehst, und YouTube kann
+		Daten im Speicher deines Browsers ablegen. Google kann diese Daten auch in den USA verarbeiten; Google ist unter dem
+		EU-US Data Privacy Framework zertifiziert (Art. 45 DSGVO). Was Google mit den Daten macht, steht in der
+		<a href="https://policies.google.com/privacy?hl=de" rel="noopener">Datenschutzerklärung von Google</a>.
+	</p>
+	<p>
+		Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Du kannst sie jederzeit mit
+		„YouTube ausschalten“ unter dem Video widerrufen; ohne YouTube bleibst du im Raum und kannst chatten. Wenn du
+		„Auf diesem Gerät merken“ wählst, merkt sich dein Browser die Zustimmung (<code>kino:youtube</code>, siehe unten).
+	</p>
+
 	<h2>Pixel-Link (Kurzlinks)</h2>
 	<p>
 		Mit einem Konto kannst du Kurzlinks erstellen. Zu jedem Link speichern wir den Code, die Zieladresse, ob es ein
@@ -281,6 +310,24 @@
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>
+					<td><code>kino:seats</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein Platz in Kino-Räumen (Schlüssel), damit du nach dem Neuladen im Raum bleibst</td>
+					<td>bis du den Raum verlässt oder er endet</td>
+				</tr>
+				<tr>
+					<td><code>kino:name</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein zuletzt benutzter Name im Pixel-Kino ohne Konto</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>kino:youtube</code></td>
+					<td>lokaler Speicher</td>
+					<td>nur wenn du es wählst: dass du dem Laden von YouTube-Videos zugestimmt hast</td>
+					<td>bis du „YouTube ausschalten“ wählst oder ihn im Browser löschst</td>
+				</tr>
+				<tr>
 					<td><code>__cf_bm</code></td>
 					<td>Cookie von Cloudflare</td>
 					<td>kann von Cloudflare zur Abwehr automatisierter Angriffe gesetzt werden</td>
@@ -289,6 +336,10 @@
 			</tbody>
 		</table>
 	</div>
+	<p>
+		Lädst du im Pixel-Kino YouTube, kann YouTube eigene Daten im Speicher deines Browsers ablegen. Das geschieht nur mit
+		deiner Einwilligung (siehe <a href="#pixel-kino">Pixel-Kino</a>).
+	</p>
 
 	<h2>Minecraft-Server und Statistiken</h2>
 	<p>
@@ -311,7 +362,8 @@
 
 	<h2>Keine Weitergabe</h2>
 	<p>
-		Außer an Cloudflare als Dienstleister für die Auslieferung geben wir keine Daten weiter. Es gibt keine
+		Außer an Cloudflare als Dienstleister für die Auslieferung geben wir keine Daten weiter. Lädst du im Pixel-Kino
+		YouTube, verbindet sich dein Browser selbst mit Google (siehe oben); wir übermitteln Google nichts. Es gibt keine
 		automatisierten Entscheidungen und kein Profiling.
 	</p>
 
