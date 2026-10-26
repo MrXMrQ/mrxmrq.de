@@ -15,6 +15,8 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game in `GAMES` (none right now; `handleUnseenRoutes` in `vite.config.ts` allows it to be empty) |
 | `/games/downloads/` | `src/routes/games/downloads/+page.svelte` | my own games to download (placeholder until the first one is finished) |
 | `/account/` | `src/routes/account/+page.svelte` | login, sign-up, recovery; logged in: settings, export, deletion (`src/lib/account/`, see [accounts.md](accounts.md)) |
+| `/pixel-link/` | `src/routes/pixel-link/+page.svelte` | Pixel-Link: create short links, own links, "Link prüfen" (`src/lib/links/`, see [links.md](links.md)) |
+| `/pixel-link/[status]/` | `src/routes/pixel-link/[status]/` | pages for dead short links (`unbekannt`, `abgelaufen`, `aus`, `zu-viele`, `fehler`), shown by nginx under `/s/<code>`; server `load`, so they work under that address |
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
 | `/minecraft/[slug]/` | `src/routes/minecraft/[slug]/` | project overview |
 | `/minecraft/[slug]/spieler/` | `src/routes/minecraft/[slug]/spieler/` | player page (`?name=` / `?uuid=`) |
@@ -26,11 +28,12 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, sc
 
 `src/lib/nav.ts` is the one place for the site's links; header, footer and layout read from it:
 
-- `SECTIONS`: the header tabs (Portfolio, Games, Minecraft), each with an accent `tone`; `items` become the header dropdown and the section's footer column (Games from `GAMES` in `src/lib/games.ts`, Minecraft from the project registry, running first, at most five), `all` is the closing "Alle …" link; `banded` pages run straight into the footer band
+- `SECTIONS`: the header tabs (Portfolio, Games, Minecraft, Pixel-Link), each with an accent `tone`; `items` become the header dropdown and the section's footer column (Games from `GAMES` in `src/lib/games.ts`, Minecraft from the project registry, running first, at most five), `all` is the closing "Alle …" link; `banded` pages run straight into the footer band
 - `ACCOUNT` (the Konto button in the header), `LEGAL`, and `FOOTER_GROUPS` (sections with items, then "Mehr")
+- `also`: further path prefixes of a section (Pixel-Link's `/s/`, where its status pages appear)
 - `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server; `separate: true` draws a line above an item in the header menu (Downloads below the browser games)
 
-Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Up to 720px the header has two rows and no dropdowns: the hub pages `/games/` and `/minecraft/` list everything.
+Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Up to 720px the header has two rows and no dropdowns: the hub pages `/games/` and `/minecraft/` list everything. The tab strip scrolls sideways there and keeps the current tab in view (only the strip moves).
 
 ### Footer
 
@@ -49,7 +52,7 @@ The context is set in an effect, so only in the browser (prerendered pages never
 
 1. Create `src/routes/<name>/+page.svelte`; use `PageHero` (plain pages) or `McHero` + bands (`.band`) for the title block and the content.
 2. Add it to `src/lib/nav.ts`: a new section, an item of an existing one, or a link under "Mehr". Header and footer pick it up.
-3. Links inside the site should end with `/` (`trailingSlash: 'always'`).
+3. Links inside the site should end with `/` (`trailingSlash: 'always'`). Asset paths are absolute (`paths.relative: false` in `vite.config.ts`), because nginx serves the Pixel-Link status pages under other addresses.
 
 **A new game:** add it to `GAMES` in `src/lib/games.ts` with `planned: true`; it appears in the header menu, the footer and on `/games/`, and `routes/games/[game]` serves its "kommt bald" page. Once it is built, create `src/routes/games/<id>/+page.svelte` (with `GameShell`, `Leaderboard` and `PlayerStats` from `src/lib/games/`) and set `planned: false`. The server side is described in [games.md](games.md#frontend).
 

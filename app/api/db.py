@@ -234,6 +234,41 @@ MIGRATIONS = [
     UPDATE pasch_games SET state = replace(replace(replace(state,
         '"kniffel": ', '"five_kind": '), '"kniffels": ', '"fiveKinds": '), '"box": "kniffel"', '"box": "five_kind"');
     """,
+    # Pixel-Link (short links under /s/); queries in linkdb.py. A link belongs to an account and
+    # goes with it. Statistics are counters per day and per referring domain, never per visitor.
+    """
+    CREATE TABLE links (
+        id INTEGER PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        target TEXT NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        custom INTEGER NOT NULL DEFAULT 0,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        blocked INTEGER NOT NULL DEFAULT 0,
+        expires_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        clicks INTEGER NOT NULL DEFAULT 0,
+        bot_hits INTEGER NOT NULL DEFAULT 0,
+        last_click_at TEXT,
+        reports INTEGER NOT NULL DEFAULT 0,
+        reported_at TEXT
+    );
+    CREATE INDEX links_user ON links(user_id, created_at);
+    CREATE INDEX links_reported ON links(reports) WHERE reports > 0;
+    CREATE TABLE link_days (
+        link_id INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        clicks INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (link_id, day)
+    ) WITHOUT ROWID;
+    CREATE TABLE link_referrers (
+        link_id INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+        host TEXT NOT NULL,
+        clicks INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (link_id, host)
+    ) WITHOUT ROWID;
+    """,
 ]
 
 

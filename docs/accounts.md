@@ -21,7 +21,7 @@ browser ──▶ cloudflared ──▶ web (nginx) ──/api/──▶ api (Py
 | `users` | `id` (internal number, so a rename never breaks results), `name` (unique, case-insensitive), `password_hash`, `recovery_hash`, `leaderboards`, `created_at`, `password_changed_at` |
 | `sessions` | `token_hash`, `user_id`, `created_at`, `expires_at` |
 
-The games add `puzzles`, `runs` (one row per game played) and `streaks` ([games.md](games.md#data)); runs and streaks reference `users(id)` with `ON DELETE CASCADE`, so deleting an account removes everything that belongs to it. Guest runs have no user and are deleted after 7 days. Schema changes are steps in `MIGRATIONS` in `db.py` (`PRAGMA user_version` counts the applied ones).
+The games add `puzzles`, `runs` (one row per game played) and `streaks` ([games.md](games.md#data)), Pixel-Link adds `links`, `link_days` and `link_referrers` ([links.md](links.md#data)); runs, streaks and links reference `users(id)` with `ON DELETE CASCADE`, so deleting an account removes everything that belongs to it. Guest runs have no user and are deleted after 7 days. Schema changes are steps in `MIGRATIONS` in `db.py` (`PRAGMA user_version` counts the applied ones).
 
 ## Security
 
@@ -48,7 +48,7 @@ All JSON, all under `/api/`. Errors: `{ "error": "<German message>", "field"?: "
 | `POST /api/password` | `current, password` | other sessions end |
 | `POST /api/recovery-code` | `password` | `{ recoveryCode }` |
 | `POST /api/settings` | `leaderboards` | `{ user }` |
-| `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO), including all games played and streaks |
+| `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO), including all games played, streaks and short links with their statistics |
 | `POST /api/delete` | `password` | account and all its data deleted (Art. 17 DSGVO) |
 
 ## Moderation
@@ -60,6 +60,7 @@ cd app
 docker compose exec api python admin.py list
 docker compose exec api python admin.py rename <name> <new name>
 docker compose exec api python admin.py delete <name>
+docker compose exec api python admin.py links …   # Pixel-Link: list, reported, block, unblock, dismiss, delete (see links.md)
 ```
 
 ## Configuration
