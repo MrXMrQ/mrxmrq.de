@@ -6,6 +6,7 @@
 	import { paschSeats, playHref, tournamentHref } from '$lib/games/pasch/connection.svelte';
 	import type { BestRow, Overview, PublicLobby } from '$lib/games/pasch/types';
 	import Stat from '$lib/games/Stat.svelte';
+	import Switch from '$lib/games/Switch.svelte';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 
@@ -162,10 +163,13 @@
 			<p class="soft">Lobby öffnen, Link schicken, losspielen. Deine Mitspieler brauchen kein Konto.</p>
 			{#if account.user}
 				<form class="form" onsubmit={createLobby}>
-					<label class="check">
-						<input type="checkbox" bind:checked={listed} />
-						<span>in der Liste offener Lobbys zeigen</span>
-					</label>
+					<Switch
+						bind:checked={listed}
+						label="In der Liste offener Lobbys zeigen"
+						hint="Dann sieht jeder deinen Namen und kann beitreten. Sonst nur mit Code oder Link."
+						on="Sichtbar"
+						off="Privat"
+					/>
 					<button class="btn" data-tone={game.tone} disabled={busy === 'lobby'}>Lobby erstellen</button>
 					{#if formError.lobby}<p class="error" role="alert">{formError.lobby}</p>{/if}
 				</form>
@@ -446,19 +450,6 @@
 
 	.form .btn {
 		margin-block: 0 8px;
-	}
-
-	.form .check {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding-bottom: 12px;
-	}
-
-	.check input {
-		width: 18px;
-		height: 18px;
-		accent-color: var(--redstone);
 	}
 
 	.code {

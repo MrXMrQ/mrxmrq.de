@@ -29,7 +29,7 @@ import paschroutes  # noqa: E402
 import knockout  # noqa: E402
 import main  # noqa: E402
 from errors import ApiError  # noqa: E402
-from paschgame import GRACE_MS, IDLE_MS, TURN_MS, Game, Player  # noqa: E402
+from paschgame import GRACE_MS, IDLE_MS, ROLL_GAP_MS, TURN_MS, Game, Player  # noqa: E402
 from paschrules import BOXES, LOWER, UPPER, bonus_earned, options, score, totals  # noqa: E402
 
 PASSWORD = "gutesPasswort9"
@@ -134,16 +134,31 @@ class GameTest(unittest.TestCase):
         g.roll(0, [True] * 5, 0, 1)  # the first roll throws all five, whatever is held
         self.assertEqual((g.dice, g.rolls, g.version), ([1, 2, 3, 4, 5], 1, 1))
         g.hold(0, [False, True, True, True, True])
-        g.roll(0, [True, True, True, True, False], 1, 2)  # the roll names the held dice itself
+        g.roll(0, [True, True, True, True, False], 1, 1001)  # the roll names the held dice itself
         self.assertEqual(g.dice, [1, 2, 3, 4, 6])
-        g.roll(0, [False, True, True, True, True], 2, 3)
+        g.roll(0, [False, True, True, True, True], 2, 2001)
         self.assertEqual((g.dice, g.rolls), ([6, 2, 3, 4, 6], 3))
         with self.assertRaises(ApiError) as caught:
-            g.roll(0, NONE_HELD, 3, 4)
+            g.roll(0, NONE_HELD, 3, 3001)
         self.assertIn("dreimal", caught.exception.message)
-        self.assertEqual(g.score(0, "sixes", 3, 5), 12)
+        self.assertEqual(g.score(0, "sixes", 3, 3002), 12)
         self.assertEqual((g.turn, g.rolls, g.dice, g.players[0].sheet), (1, 0, [0] * 5, {"sixes": 12}))
         self.assertEqual(g.last, {"seat": 0, "box": "sixes", "points": 12, "bonus": False, "dice": [6, 2, 3, 4, 6]})
+
+    def test_rolls_need_a_moment(self):
+        """Clicking or scripting faster than the dice tumble doesn't use up the rolls unseen."""
+        g = self.game(dice=[1, 2, 3, 4, 5] * 3)
+        g.roll(0, NONE_HELD, 0, 1000)
+        with self.assertRaises(ApiError) as caught:
+            g.roll(0, NONE_HELD, 1, 1000 + ROLL_GAP_MS - 1)  # a fresh version, but too soon
+        self.assertIn("Nicht so schnell", caught.exception.message)
+        self.assertEqual((g.rolls, g.version), (1, 1))
+        g.roll(0, NONE_HELD, 1, 1000 + ROLL_GAP_MS)
+        self.assertEqual(g.rolls, 2)
+        # a new turn starts without waiting: the gap only counts within one turn
+        g.score(0, "chance", 2, 1000 + ROLL_GAP_MS + 1)
+        g.roll(1, NONE_HELD, 3, 1000 + ROLL_GAP_MS + 2)
+        self.assertEqual((g.turn, g.rolls), (1, 1))
 
     def test_refused_actions_change_nothing(self):
         g = self.game(dice=[2, 2, 2, 5, 5])

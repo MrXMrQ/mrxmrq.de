@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ApiError, errorText } from '$lib/account.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 	import { changeLink, deleteLink, type LinkChange } from './api';
 	import CopyButton from './CopyButton.svelte';
 	import LinkStats from './LinkStats.svelte';
@@ -97,7 +98,8 @@
 		});
 </script>
 
-<article class="item box flat" class:dim={link.state !== 'active'} aria-labelledby="link-{link.id}">
+<!-- an opened panel (statistics, editing …) keeps the link still while you work in it -->
+<article class="item box flat" class:dim={link.state !== 'active'} aria-labelledby="link-{link.id}" use:reveal={!panel}>
 	<div class="main">
 		<div class="top">
 			<span class="sticker state" data-tone={look.tone} title={look.hint}>{look.label}</span>

@@ -8,7 +8,9 @@ Rules:
   free box of their sheet, with 0 points if nothing fits. After 13 turns each the sheet is full.
 - Every roll and every entry names the `version` of the game it was made on: a repeated or
   outdated submission is refused instead of rolling or scoring twice. Only the seat to move may
-  roll, hold or score; the server rolls the dice and computes all points.
+  roll, hold or score; the server rolls the dice and computes all points. Within a turn the next
+  roll comes ROLL_GAP_MS after the last at the earliest (the browser shows the dice tumbling for
+  a moment): clicking or scripting faster doesn't use up the rolls unseen.
 - A player who leaves (or whom the host removes) is out: their sheet stays as it is and they
   rank behind everyone who stayed. A player to move who is disconnected for more than GRACE_MS
   while another player is connected is out too ("abandoned"); in a tournament a turn may last
@@ -27,6 +29,7 @@ from paschrules import BOXES, bonus_earned, is_five_kind, options, totals
 
 MAX_PLAYERS = 4
 ROLLS = 3
+ROLL_GAP_MS = 350  # a little less than the browser's roll animation (420 ms), so no fair click is refused
 GRACE_MS = 90_000
 TURN_MS = 120_000  # tournament games only
 IDLE_MS = 24 * 3600 * 1000
@@ -88,6 +91,8 @@ class Game:
     held: list[bool] = field(default_factory=lambda: [False] * 5)
     rolls: int = 0
     version: int = 0
+    # when the last roll of this turn was made (not stored: after a restart the gap has passed anyway)
+    rolled_ms: int = 0
     # when the seat to move began its turn (or reconnected after a restart)
     turn_ms: int = 0
     status: str = "active"  # active, finished, aborted
@@ -149,6 +154,8 @@ class Game:
         self._check(seat, version, "play")
         if self.rolls >= ROLLS:
             raise ApiError(409, "Du hast schon dreimal gewürfelt. Trag jetzt ein Feld ein.")
+        if self.rolls and now - self.rolled_ms < ROLL_GAP_MS:
+            raise ApiError(409, "Nicht so schnell: die Würfel rollen noch.")
         if self.rolls == 0:
             held = [False] * 5
         else:
@@ -158,6 +165,7 @@ class Game:
         self.held = held
         self.dice = [d if keep else self.rng.randint(1, 6) for d, keep in zip(self.dice, held)]
         self.rolls += 1
+        self.rolled_ms = now
         self.version += 1
 
     def hold(self, seat: int | None, held: Any) -> None:

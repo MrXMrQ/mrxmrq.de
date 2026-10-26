@@ -99,7 +99,7 @@
 			</div>
 		{:else}
 			<div class="guest">
-				<div class="box signin">
+				<div class="box signin" use:reveal>
 					<p class="eyebrow">Mit Konto</p>
 					<p>
 						Links gehören zu deinem Konto: nur du siehst, änderst und löschst sie. Ein Konto ist ein Name und ein
@@ -107,7 +107,7 @@
 					</p>
 					<a class="btn" data-tone="diamond" href="/account/">Anmelden oder Konto anlegen</a>
 				</div>
-				<ul class="facts">
+				<ul class="facts" use:reveal style:--i="1">
 					{#each FACTS as fact (fact.text)}
 						<li>
 							<span class="ico" data-tone={fact.tone}><PixelIcon name={fact.icon} size={16} /></span>
@@ -145,7 +145,7 @@
 					<span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
 				</div>
 			{:else if !links.length}
-				<div class="box flat empty">
+				<div class="box flat empty" use:reveal>
 					<span class="ico" data-tone="diamond"><PixelIcon name="link" size={16} /></span>
 					<div>
 						<p><strong>Noch keine Links.</strong> Dein erster Kurzlink erscheint hier, mit Aufrufen, QR-Code und allem.</p>
@@ -170,7 +170,7 @@
 		</div>
 		<div class="check-row">
 			<LinkCheck initial={checkCode} />
-			<div class="rules" use:reveal>
+			<div class="rules" use:reveal style:--i="1">
 				<h3 class="eyebrow">Hausregeln</h3>
 				<p>
 					Keine Links zu Phishing, Schadsoftware, Betrug, Spam oder illegalen Inhalten. Solche Links sperren wir ohne

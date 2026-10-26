@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ApiError, errorText } from '$lib/account.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 	import { createLink } from './api';
 	import CopyButton from './CopyButton.svelte';
 	import { displayUrl, fromLocalInput, shortUrl, toLocalInput, type Link, type Quota } from './logic';
@@ -60,7 +61,7 @@
 
 {#if created}
 	{@const url = shortUrl(origin, created)}
-	<div class="box result" data-tone="diamond" role="status">
+	<div class="box result" data-tone="diamond" role="status" use:reveal>
 		<div class="text">
 			<p class="eyebrow">Dein Kurzlink ist fertig</p>
 			<a class="short mono" href={created.path} target="_blank" rel="noopener">{url.replace(/^https?:\/\//, '')}</a>
@@ -73,7 +74,7 @@
 		<QrCode text={url} name={created.code} />
 	</div>
 {:else}
-	<form class="box form" onsubmit={submit} novalidate>
+	<form class="box form" onsubmit={submit} novalidate use:reveal>
 		<label class="field">
 			<span>Lange Adresse</span>
 			<input

@@ -15,6 +15,7 @@
 	import { isMuted, setMuted, sounds } from '$lib/games/pasch/sounds';
 	import type { Box, GameView, LobbyInfo, PlayerView } from '$lib/games/pasch/types';
 	import Stat from '$lib/games/Stat.svelte';
+	import Switch from '$lib/games/Switch.svelte';
 
 	const game = getGame('pixel-pasch')!;
 	const NAME_KEY = 'pasch:name';
@@ -45,6 +46,11 @@
 	let cheer = $state<string | null>(null);
 	let cheerTimer: ReturnType<typeof setTimeout> | undefined;
 	let hurried = 0;
+	/** a roll was sent and its result has not landed yet (answer plus the dice tumbling): no second one */
+	let rollBusy = $state(false);
+	let rollTimer: ReturnType<typeof setTimeout> | undefined;
+	/** how long the thrown dice tumble (DiceTray); the server allows the next roll a little sooner */
+	const ROLL_MS = 420;
 
 	const view = $derived(past ?? conn?.game ?? null);
 	const lobby = $derived(past ? null : (conn?.lobby ?? null));
@@ -55,7 +61,9 @@
 	const myTurn = $derived(active && me !== null && view?.turn === me && !mine?.out);
 	const playPhase = $derived(view?.phase === 'play');
 	const canHold = $derived(myTurn && playPhase && !!view && view.rolls >= 1 && view.rolls < 3);
-	const canRoll = $derived(myTurn && playPhase && !!view && view.rollsLeft > 0 && !(view.rolls > 0 && held.every(Boolean)));
+	const canRoll = $derived(
+		myTurn && playPhase && !rollBusy && !!view && view.rollsLeft > 0 && !(view.rolls > 0 && held.every(Boolean))
+	);
 	const since = $derived(now && conn ? Math.max(0, now - conn.at) : 0);
 	const turnLeft = $derived(view?.turnLeft != null ? Math.max(0, view.turnLeft - since) : null);
 	const grace = $derived(view?.grace != null ? Math.max(0, view.grace - since) : null);
@@ -77,6 +85,13 @@
 		info = null;
 		problem = null;
 		confirmLeave = false;
+		// a new game (also the next round on this page): nothing of the last one may play again
+		clearTimeout(cheerTimer);
+		clearTimeout(rollTimer);
+		party = { key: 0, text: '' };
+		roll = { key: 0, dice: [] };
+		cheer = null;
+		rollBusy = false;
 		if (!gid) {
 			problem = 'Hier fehlt der Code des Spiels.';
 			return;
@@ -159,6 +174,11 @@
 	function onGame(next: GameView, previous: GameView | null) {
 		const { thrown, changes } = compare(previous, next);
 		if (thrown.length) roll = { key: roll.key + 1, dice: thrown };
+		// the own roll has landed: the button comes back once the dice lie still
+		if (rollBusy && next.version !== previous?.version) {
+			clearTimeout(rollTimer);
+			rollTimer = setTimeout(() => (rollBusy = false), changes.includes('roll') ? ROLL_MS : 0);
+		}
 		if (changes.includes('start')) sounds.start();
 		if (changes.includes('roll') || changes.includes('tiebreak')) sounds.roll();
 		if (changes.includes('fiveKind')) {
@@ -225,8 +245,21 @@
 	}
 
 	function rollDice() {
-		if (canRoll) conn?.roll([...held]);
+		if (!canRoll || !conn) return;
+		rollBusy = true;
+		clearTimeout(rollTimer);
+		// no answer (a dropped connection): the button comes back after a while
+		rollTimer = setTimeout(() => (rollBusy = false), 3000);
+		conn.roll([...held]);
 	}
+
+	// a refused roll (the server's answer is an error, no new state): free again at once
+	$effect(() => {
+		if (conn?.error && rollBusy) {
+			clearTimeout(rollTimer);
+			rollBusy = false;
+		}
+	});
 
 	function enter(box: Box) {
 		if (myTurn && playPhase) conn?.score(box);
@@ -387,10 +420,14 @@
 			<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? 'Link kopiert ✓' : 'Einladungslink kopieren'}</button>
 		</div>
 		{#if host}
-			<label class="check">
-				<input type="checkbox" checked={l.public} onchange={(e) => send('public', { public: e.currentTarget.checked })} />
-				<span>In der Liste offener Lobbys zeigen</span>
-			</label>
+			<Switch
+				checked={l.public}
+				label="In der Liste offener Lobbys zeigen"
+				hint="Mit deinem Namen und der Zahl der Plätze, bis das Spiel startet."
+				on="Sichtbar"
+				off="Privat"
+				onchange={(on) => send('public', { public: on })}
+			/>
 		{/if}
 
 		<ul class="seats">
@@ -583,17 +620,18 @@
 				{/each}
 			</ol>
 		{/if}
-		<div class="actions">
+		<!-- what comes next: the main way on first and large, the way back small beside it -->
+		<div class="next">
 			{#if v.mode === 'casual' && !past}
 				{#if v.host === v.you}
-					<button class="btn small" data-tone="grass" onclick={() => send('rematch')}>{v.rematch ? 'Zur neuen Runde' : 'Neue Runde'}</button>
+					<button class="btn" data-tone="grass" onclick={() => send('rematch')}>{v.rematch ? 'Zur neuen Runde' : 'Neue Runde'}</button>
 				{:else if v.rematch}
-					<a class="btn small" data-tone="grass" href={playHref(v.rematch)}>Zur neuen Runde</a>
+					<a class="btn" data-tone="grass" href={playHref(v.rematch)}>Zur neuen Runde</a>
 				{:else}
-					<span class="chip">Neue Runde startet {v.host !== null ? v.players[v.host].name : 'der Host'}</span>
+					<span class="chip waiting">Neue Runde startet {v.host !== null ? v.players[v.host].name : 'der Host'}</span>
 				{/if}
 			{/if}
-			{#if v.tournament}<a class="btn small" data-tone="grass" href={tournamentHref(v.tournament)}>Zum Turnier</a>{/if}
+			{#if v.tournament}<a class="btn" data-tone="grass" href={tournamentHref(v.tournament)}>Zum Turnier</a>{/if}
 			<a class="btn small" href="/games/pixel-pasch/">Zur Übersicht</a>
 		</div>
 	</section>
@@ -695,18 +733,6 @@
 		box-shadow: var(--outline-thin);
 	}
 
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-weight: 700;
-	}
-
-	.check input {
-		width: 18px;
-		height: 18px;
-		accent-color: var(--redstone);
-	}
 
 	.seats {
 		display: grid;
@@ -1082,6 +1108,39 @@
 	.rname {
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	/* the ways on after the end: set off from the ranking, room between the buttons and their shadows */
+	.next {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 14px 18px;
+		margin-top: 8px;
+		padding-top: 16px;
+		border-top: 2px dashed color-mix(in srgb, currentColor 30%, transparent);
+	}
+
+	.next .btn {
+		margin-block: 0;
+	}
+
+	.next .waiting {
+		padding: 6px 12px;
+		font-weight: 700;
+	}
+
+	@media (max-width: 480px) {
+		.next {
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		.next .btn,
+		.next .waiting {
+			justify-content: center;
+			text-align: center;
+		}
 	}
 
 	/* not possible right now: clearly not clickable */

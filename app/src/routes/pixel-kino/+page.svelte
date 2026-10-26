@@ -69,7 +69,7 @@
 		</div>
 
 		<div class="modes">
-			<section class="box mode" aria-labelledby="new-h">
+			<section class="box mode" aria-labelledby="new-h" use:reveal>
 				<h3 id="new-h" class="h3">Raum eröffnen</h3>
 				{#if !account.ready}
 					<div class="skeleton form-skel"></div>
@@ -101,7 +101,7 @@
 				{/if}
 			</section>
 
-			<section class="box mode" aria-labelledby="join-h">
+			<section class="box mode" aria-labelledby="join-h" use:reveal style:--i="1">
 				<h3 id="join-h" class="h3">Raum beitreten</h3>
 				<p class="muted">Mit dem Einladungslink geht es direkt in den Raum. Oder hier den Code eingeben:</p>
 				<form class="form code" onsubmit={join}>
@@ -133,7 +133,7 @@
 					</li>
 				{/each}
 			</ul>
-			<div class="box flat youtube" use:reveal>
+			<div class="box flat youtube" use:reveal style:--i="1">
 				<p class="eyebrow">YouTube</p>
 				<p>
 					Die Videos kommen von YouTube. Der Player lädt erst, wenn du im Raum zustimmst; vorher geht keine Anfrage an
