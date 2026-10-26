@@ -30,6 +30,8 @@ export interface NavSection extends NavLink {
 	items?: NavLink[];
 	/** last link of the submenu, e.g. "Alle Projekte" */
 	all?: NavLink;
+	/** further paths that belong to the section (Pixel-Link's short links under /s/) */
+	also?: string[];
 }
 
 /** at most this many projects in the menus; the rest are one click away on /minecraft/ */
@@ -87,6 +89,17 @@ export const SECTIONS: NavSection[] = [
 			href: '/minecraft/',
 			label: projects.length > PROJECT_LIMIT ? `Alle ${projects.length} Projekte` : 'Alle Projekte'
 		}
+	},
+	{
+		id: 'pixel-link',
+		href: '/pixel-link/',
+		label: 'Pixel-Link',
+		description: 'Kurze Links für lange Adressen',
+		tone: 'diamond',
+		icon: 'link',
+		banded: true,
+		// a dead short link shows a Pixel-Link page under its own address
+		also: ['/s/']
 	}
 ];
 
@@ -107,7 +120,9 @@ export const LEGAL: NavLink[] = [
 
 /** The section a path belongs to (for highlighting and the page layout). */
 export function sectionOf(pathname: string): NavSection | undefined {
-	return [...SECTIONS, ACCOUNT].find((s) => (s.href === '/' ? pathname === '/' : pathname.startsWith(s.href)));
+	return [...SECTIONS, ACCOUNT].find((s) =>
+		s.href === '/' ? pathname === '/' : [s.href, ...(s.also ?? [])].some((p) => pathname.startsWith(p))
+	);
 }
 
 export interface FooterGroup {

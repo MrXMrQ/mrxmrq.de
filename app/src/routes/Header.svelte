@@ -15,7 +15,20 @@
 	// after a click in a menu the pointer is still over it: keep that one shut until it leaves
 	let rest = $state<string | null>(null);
 
+	// Phones: the tabs scroll sideways and the last ones may sit outside the strip. Keep the
+	// current one in view; only the strip scrolls, never the page.
+	let strip = $state<HTMLElement>();
+	function showCurrentTab() {
+		const tab = strip?.querySelector<HTMLElement>('.tab.active');
+		if (!strip || !tab || strip.scrollWidth <= strip.clientWidth) return;
+		const left = tab.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+		if (left < strip.scrollLeft || left + tab.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+			strip.scrollLeft = left - (strip.clientWidth - tab.offsetWidth) / 2;
+		}
+	}
+
 	afterNavigate(() => {
+		showCurrentTab();
 		open = null;
 		rest = document.querySelector<HTMLElement>('.has-menu:hover')?.dataset.menu ?? null;
 	});
@@ -85,7 +98,7 @@
 			<span>mrxmrq</span>
 		</a>
 
-		<nav aria-label="Hauptnavigation">
+		<nav aria-label="Hauptnavigation" bind:this={strip}>
 			<ul class="tabs">
 				{#each SECTIONS as section (section.id)}
 					<li
