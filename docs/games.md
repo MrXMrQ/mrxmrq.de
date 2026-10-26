@@ -369,7 +369,7 @@ Games and tournaments outlive a deleted account (`ON DELETE SET NULL`): the oppo
 | `app/api/chessdb.py`, `chessroutes.py` | storage; HTTP, WebSockets, ticker, restore |
 | `app/api/test_chess.py` | rules, Elo, clocks, queue, brackets, storing once, and the API over WebSockets |
 | `src/lib/games/chess/` | `board.ts` (FEN, replay, German notation, texts), `pieces.ts` + `Piece` (pixel pieces drawn from masks), `Board` (click, drag, keyboard, promotion), `PlayerBar`, `MoveList`, `ChessProfile`, `BracketView` (on the shared `Bracket`), `connection.svelte.ts`, `queue.svelte.ts`, `sounds.ts` |
-| `src/lib/games/socket.svelte.ts`, `seats.ts`, `beep.ts`, `Bracket.svelte`, `Podium.svelte` | shared with the Pixel-Quiz and Pixel-Pasch: reconnecting WebSocket, seat tokens, Web Audio, knockout bracket, podium |
+| `src/lib/games/socket.svelte.ts`, `seats.ts`, `beep.ts`, `Bracket.svelte`, `Podium.svelte`, `MediaToggle.svelte` | shared with the Pixel-Quiz and Pixel-Pasch: reconnecting WebSocket, seat tokens, Web Audio, knockout bracket, podium, the sound and camera switches (pixel speaker and camera) |
 | `src/routes/games/chess/` | hub (`+page`), `play/`, `tournament/`, `player/` |
 
 The notation is German (K, D, T, L, S). The board snaps to whole sprite pixels (squares in steps of 16 px) where there is room, so the pixel pieces stay sharp.
@@ -483,11 +483,11 @@ Games and tournaments outlive a deleted account (`ON DELETE SET NULL`, shown as 
 | `app/api/paschdb.py`, `paschroutes.py` | storage, statistics; lobbies, WebSocket, tournaments, standings, ticker, restore |
 | `app/api/knockout.py` | the 2–4 player knockout bracket, shared with chess |
 | `app/api/test_pasch.py` | rules, turns and refused actions, a whole game for three, forfeits and time rules, the Stechen, storing once, standings, and the API over WebSockets (lobbies, reconnects, restart, 3- and 4-player tournaments, ties) |
-| `src/lib/games/pasch/` | `sheet.ts` (box names, pips, what changed between two states, with `sheet.test.ts`), `Die` (pixel die), `DiceTray` (the five dice, roll animation), `ScoreSheet`, `Standings`, `connection.svelte.ts`, `sounds.ts`, `types.ts`, `legacy.ts` (old storage keys) |
+| `src/lib/games/pasch/` | `sheet.ts` (box names, pips, what changed between two states, with `sheet.test.ts`), `Die` (pixel die), `DiceTray` (the five dice, roll animation), `Celebration` (the Fünferpasch party), `ScoreSheet`, `Standings`, `connection.svelte.ts`, `sounds.ts`, `types.ts`, `legacy.ts` (old storage keys) |
 | `src/lib/games/Bracket.svelte`, `Podium.svelte` | shared with chess: the knockout bracket and the podium (game parts come in as snippets) |
 | `src/routes/games/pixel-pasch/` | hub (`+page`: lobbies, tournaments, best games, own statistics), `play/`, `tournament/` |
 
-Dice are ivory with dark pips in both themes and sized in whole pixels (60 px, 48 px on phones); held dice lift and turn gold; a roll hops on whole pixels while the faces flicker (nothing rotates). Keyboard: `1`–`5` hold, `R` rolls.
+Dice are ivory with dark pips in both themes and sized in whole pixels (60 px, 48 px on phones); held dice lift and turn gold; a roll hops on whole pixels while the faces flicker (nothing rotates). Five of a kind is celebrated the moment it lies on the table (also in a Stechen), for everyone at the table: the dice jump gold one after the other, pixel confetti bursts out, the table flashes and a banner rises on its lower edge; reduced motion keeps only the banner. Keyboard: `1`–`5` hold, `R` rolls.
 
 ### Limits
 
