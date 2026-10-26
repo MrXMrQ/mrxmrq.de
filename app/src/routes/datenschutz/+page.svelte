@@ -106,7 +106,7 @@
 	<h3>Schutz vor Missbrauch</h3>
 	<p>
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
-		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz und im Schach. Dafür nutzt
+		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach und bei Kniffel. Dafür nutzt
 		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
 		DSGVO).
@@ -157,6 +157,28 @@
 		gespeichert, solange es die Konten gibt. Löschst du dein Konto, löschen wir deine Wertung; in den Partien und
 		Turnieren deiner Gegner steht dann „Gelöschtes Konto“ statt deines Namens. Rechtsgrundlage ist die Bereitstellung
 		des Spiels, das du nutzt (Art. 6 Abs. 1 lit. b DSGVO).
+	</p>
+
+	<h2>Kniffel</h2>
+	<p>
+		Für Kniffel-Spiele speichern wir, was das Spiel braucht: die Spielenden (Benutzername, ohne Konto ein frei gewählter
+		Name), die Reihenfolge, die Würfel, die Spielzettel, die Punkte und Plätze sowie, wer ein Spiel vorzeitig verlassen hat.
+		Laufende Spiele liegen in der Datenbank, damit sie einen Neustart des Servers überstehen; offene Lobbys hält der Server
+		nur im Arbeitsspeicher. Bei Turnieren kommen der Name des Turniers, die Teilnehmenden, die ausgeloste Setzliste, der
+		Turnierbaum mit den Ergebnissen und die Plätze dazu. Aus deinen beendeten Spielen berechnen wir deine Statistik (Spiele,
+		Siege, bestes Spiel, Schnitt, Kniffel, Turnierplätze).
+	</p>
+	<p>
+		Ein Spiel sehen nur die, die mitspielen, Turnierspiele auch die anderen Teilnehmenden des Turniers. Öffentlich ist die
+		Kniffel-Bestenliste mit deinem besten Spiel, aber nur bei Konten, bei denen „Mit meinem Namen auf Bestenlisten
+		erscheinen“ an ist. Machst du eine Lobby öffentlich, steht sie mit deinem Namen und der Zahl der Mitspielenden in der
+		Liste offener Lobbys, bis das Spiel startet.
+	</p>
+	<p>
+		Spiele mit einem Gast löschen wir 7 Tage nach ihrem Ende, abgebrochene Spiele nach einem Tag, nie gestartete Turniere
+		nach einem Tag. Spiele und Turniere zwischen Konten bleiben als Spielverlauf gespeichert, solange es die Konten gibt.
+		Löschst du dein Konto, steht in den Spielen und Turnieren der anderen „Gelöschtes Konto“ statt deines Namens.
+		Rechtsgrundlage ist die Bereitstellung des Spiels, das du nutzt (Art. 6 Abs. 1 lit. b DSGVO).
 	</p>
 
 	<h2>Cookies und lokaler Speicher</h2>
@@ -216,6 +238,18 @@
 					<td><code>chess:name</code>, <code>chess:muted</code></td>
 					<td>lokaler Speicher</td>
 					<td>dein zuletzt benutzter Name für Schach ohne Konto und ob die Schach-Töne aus sind</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>kniffel:seats</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein Platz in Kniffel-Lobbys und -Spielen (Schlüssel), damit du nach dem Neuladen weiterspielst</td>
+					<td>bis du ihn im Browser löschst; die Spiele mit Gästen löschen wir 7 Tage nach ihrem Ende</td>
+				</tr>
+				<tr>
+					<td><code>kniffel:name</code>, <code>kniffel:muted</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein zuletzt benutzter Name für Kniffel ohne Konto und ob die Kniffel-Töne aus sind</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>
