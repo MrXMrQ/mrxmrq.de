@@ -129,17 +129,7 @@ def _rating(user_id: int | None) -> int | None:
 
 def _seat(sides, token: str, user_id: int | None) -> Side | None:
     """The side a connection belongs to: by seat token, or by the account of the session."""
-    present = [s for s in sides if s is not None]
-    if token:
-        token_hash = security.hash_secret(token)
-        for side in present:
-            if side.token_hash and security.same_secret(token_hash, side.token_hash):
-                return side
-    if user_id is not None:
-        for side in present:
-            if side.user_id == user_id:
-                return side
-    return None
+    return rooms.find_seat(sides, token, user_id)
 
 
 def _session_id(conn) -> int | None:
