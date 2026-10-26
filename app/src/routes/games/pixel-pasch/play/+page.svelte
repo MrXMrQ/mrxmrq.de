@@ -5,24 +5,24 @@
 	import { account, api, errorText } from '$lib/account.svelte';
 	import { getGame } from '$lib/games';
 	import GameShell from '$lib/games/GameShell.svelte';
-	import { KniffelConnection, kniffelSeats, playHref, tournamentHref } from '$lib/games/kniffel/connection.svelte';
-	import DiceTray from '$lib/games/kniffel/DiceTray.svelte';
-	import Die from '$lib/games/kniffel/Die.svelte';
-	import ScoreSheet from '$lib/games/kniffel/ScoreSheet.svelte';
-	import { BOX_COUNT, BOXES, compare, OUT_TEXT, OUT_TEXT_YOU } from '$lib/games/kniffel/sheet';
-	import { isMuted, setMuted, sounds } from '$lib/games/kniffel/sounds';
-	import type { Box, GameView, LobbyInfo, PlayerView } from '$lib/games/kniffel/types';
+	import { PaschConnection, paschSeats, playHref, tournamentHref } from '$lib/games/pasch/connection.svelte';
+	import DiceTray from '$lib/games/pasch/DiceTray.svelte';
+	import Die from '$lib/games/pasch/Die.svelte';
+	import ScoreSheet from '$lib/games/pasch/ScoreSheet.svelte';
+	import { BOX_COUNT, BOXES, compare, OUT_TEXT, OUT_TEXT_YOU } from '$lib/games/pasch/sheet';
+	import { isMuted, setMuted, sounds } from '$lib/games/pasch/sounds';
+	import type { Box, GameView, LobbyInfo, PlayerView } from '$lib/games/pasch/types';
 	import Stat from '$lib/games/Stat.svelte';
 
-	const game = getGame('kniffel')!;
-	const NAME_KEY = 'kniffel:name';
+	const game = getGame('pixel-pasch')!;
+	const NAME_KEY = 'pasch:name';
 
 	let id = $state<string | null>(null);
-	let conn = $state<KniffelConnection | null>(null);
+	let conn = $state<PaschConnection | null>(null);
 	/** what an invitation shows to someone without a seat */
 	let info = $state<LobbyInfo | null>(null);
 	let problem = $state<string | null>(null);
-	/** a finished game that is no longer live, from /api/kniffel/games/<id> */
+	/** a finished game that is no longer live, from /api/pasch/games/<id> */
 	let past = $state<GameView | null>(null);
 	let name = $state('');
 	let joining = $state(false);
@@ -37,7 +37,7 @@
 	/** the own choice of held dice while it is the own turn (sent along, the server echoes it) */
 	let held = $state([false, false, false, false, false]);
 	let heldKey = '';
-	/** "Kniffel!" for a moment */
+	/** "Fünferpasch!" for a moment */
 	let cheer = $state<string | null>(null);
 	let cheerTimer: ReturnType<typeof setTimeout> | undefined;
 	let hurried = 0;
@@ -82,18 +82,18 @@
 		} catch {
 			name = '';
 		}
-		const token = kniffelSeats.get(gid);
+		const token = paschSeats.get(gid);
 		if (token || account.user) connect(gid, token);
 		else loadInfo(gid);
 		return () => conn?.disconnect();
 	}
 
 	function connect(gid: string, token: string | null) {
-		const connection = new KniffelConnection(gid, token);
+		const connection = new PaschConnection(gid, token);
 		connection.onGame = onGame;
 		connection.onRematch = (next) => {
-			const seat = kniffelSeats.get(gid);
-			if (seat) kniffelSeats.keep(next, seat);
+			const seat = paschSeats.get(gid);
+			if (seat) paschSeats.keep(next, seat);
 			goto(playHref(next));
 		};
 		connection.connect();
@@ -102,7 +102,7 @@
 
 	async function loadInfo(gid: string) {
 		try {
-			info = await api<LobbyInfo>(`kniffel/lobbies/${encodeURIComponent(gid)}`);
+			info = await api<LobbyInfo>(`pasch/lobbies/${encodeURIComponent(gid)}`);
 		} catch (err) {
 			problem = errorText(err);
 		}
@@ -114,8 +114,8 @@
 		if (!c?.closed || !id) return;
 		const gid = id;
 		if (c.finished) {
-			const token = kniffelSeats.get(gid);
-			api<{ game: GameView }>(`kniffel/games/${encodeURIComponent(gid)}`, undefined, token ? { 'x-kniffel-token': token } : {})
+			const token = paschSeats.get(gid);
+			api<{ game: GameView }>(`pasch/games/${encodeURIComponent(gid)}`, undefined, token ? { 'x-pasch-token': token } : {})
 				.then((res) => (past = res.game))
 				.catch((err) => (problem = errorText(err)));
 		} else if (!c.game && !c.lobby) {
@@ -157,10 +157,10 @@
 		if (thrown.length) roll = { key: roll.key + 1, dice: thrown };
 		if (changes.includes('start')) sounds.start();
 		if (changes.includes('roll') || changes.includes('tiebreak')) sounds.roll();
-		if (changes.includes('kniffel')) {
-			sounds.kniffel();
+		if (changes.includes('fiveKind')) {
+			sounds.fiveKind();
 			const who = next.last ? next.players[next.last.seat]?.name : null;
-			cheer = next.last?.seat === next.you ? 'Kniffel!' : `Kniffel für ${who}!`;
+			cheer = next.last?.seat === next.you ? 'Fünferpasch!' : `Fünferpasch für ${who}!`;
 			clearTimeout(cheerTimer);
 			cheerTimer = setTimeout(() => (cheer = null), 1800);
 		} else if (changes.includes('score')) sounds.score();
@@ -185,8 +185,8 @@
 		joining = true;
 		joinError = null;
 		try {
-			const seat = await api<{ token: string }>(`kniffel/lobbies/${encodeURIComponent(id)}/join`, { name: account.user ? null : name });
-			kniffelSeats.keep(id, seat.token);
+			const seat = await api<{ token: string }>(`pasch/lobbies/${encodeURIComponent(id)}/join`, { name: account.user ? null : name });
+			paschSeats.keep(id, seat.token);
 			try {
 				if (!account.user) localStorage.setItem(NAME_KEY, name);
 			} catch {
@@ -222,8 +222,8 @@
 
 	async function leaveLobby() {
 		send('leave');
-		if (id) kniffelSeats.keep(id, null);
-		await goto('/games/kniffel/');
+		if (id) paschSeats.keep(id, null);
+		await goto('/games/pixel-pasch/');
 	}
 
 	function leaveGame() {
@@ -282,7 +282,7 @@
 		if (l.tiebreak !== undefined) return `${who} ${l.seat === v.you ? 'wirfst' : 'wirft'} im Stechen ${l.tiebreak}.`;
 		if (l.box) {
 			const verb = l.seat === v.you ? 'trägst' : 'trägt';
-			return l.points ? `${who} ${verb} ${BOXES[l.box].name} ein: ${l.points}${l.bonus ? ' + 50 Kniffel-Bonus' : ''}.` : `${who} ${l.seat === v.you ? 'streichst' : 'streicht'} ${BOXES[l.box].name}.`;
+			return l.points ? `${who} ${verb} ${BOXES[l.box].name} ein: ${l.points}${l.bonus ? ' + 50 Fünferpasch-Bonus' : ''}.` : `${who} ${l.seat === v.you ? 'streichst' : 'streicht'} ${BOXES[l.box].name}.`;
 		}
 		return null;
 	};
@@ -291,7 +291,7 @@
 <svelte:window {onkeydown} />
 
 <svelte:head>
-	<title>{myTurn ? '● Du bist dran · ' : ''}Kniffel · mrxmrq</title>
+	<title>{myTurn ? '● Du bist dran · ' : ''}Pixel-Pasch · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
@@ -312,14 +312,14 @@
 		{#if problem}
 			<div class="box flat note" role="alert">
 				<p class="strong">{problem}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/kniffel/">Zur Kniffel-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">Zur Pixel-Pasch-Übersicht</a>
 			</div>
 		{:else if info && !view && !lobby}
 			{@render invitation(info)}
 		{:else if conn?.closed && !view && !lobby && !info}
 			<div class="box flat note" role="alert">
 				<p class="strong">{conn.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/kniffel/">Zur Kniffel-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">Zur Pixel-Pasch-Übersicht</a>
 			</div>
 		{:else if lobby}
 			{@render waitingRoom(lobby)}
@@ -335,7 +335,7 @@
 	<section class="box panel">
 		{#if invite.status === 'open'}
 			<p class="eyebrow">Einladung</p>
-			<h2 class="title">{invite.host} lädt dich zu Kniffel ein</h2>
+			<h2 class="title">{invite.host} lädt dich zu Pixel-Pasch ein</h2>
 			<p class="soft">Am Tisch: {invite.players?.join(', ')} · {invite.players?.length} von {invite.max}</p>
 			<form class="join" onsubmit={join}>
 				{#if account.user}
@@ -357,7 +357,7 @@
 			<h2 class="title">Das Spiel läuft schon</h2>
 			<p class="soft">Nur wer am Tisch sitzt, kann es sehen. Frag nach der nächsten Runde.</p>
 		{/if}
-		<a class="btn small" href="/games/kniffel/">Zur Kniffel-Übersicht</a>
+		<a class="btn small" href="/games/pixel-pasch/">Zur Pixel-Pasch-Übersicht</a>
 	</section>
 {/snippet}
 
@@ -581,7 +581,7 @@
 				{/if}
 			{/if}
 			{#if v.tournament}<a class="btn small" data-tone="grass" href={tournamentHref(v.tournament)}>Zum Turnier</a>{/if}
-			<a class="btn small" href="/games/kniffel/">Zur Übersicht</a>
+			<a class="btn small" href="/games/pixel-pasch/">Zur Übersicht</a>
 		</div>
 	</section>
 {/snippet}

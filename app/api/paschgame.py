@@ -1,6 +1,6 @@
-"""One Kniffel game while it is played: seats in turn order, the dice, the score sheets, forfeits
-and the Stechen of a tied tournament game (see docs/games.md#kniffel). Pure logic: the time
-(`now`, ms) is passed in, kniffelroutes.py sends the views and kniffeldb.py stores the game.
+"""One Pixel-Pasch game while it is played: seats in turn order, the dice, the score sheets, forfeits
+and the Stechen of a tied tournament game (see docs/games.md#pixel-pasch). Pure logic: the time
+(`now`, ms) is passed in, paschroutes.py sends the views and paschdb.py stores the game.
 
 Rules:
 - The turn order is drawn by lot at the start. On a turn the player rolls up to three times,
@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from errors import ApiError
-from kniffelrules import BOXES, bonus_earned, is_kniffel, options, totals
+from paschrules import BOXES, bonus_earned, is_five_kind, options, totals
 
 MAX_PLAYERS = 4
 ROLLS = 3
@@ -41,9 +41,9 @@ class Player:
     name: str
     token_hash: str | None = None
     sheet: dict[str, int] = field(default_factory=dict)
-    # Kniffel bonuses (50 each) and Kniffels rolled and entered anywhere
+    # Fünferpasch bonuses (50 each) and five of a kinds rolled and entered anywhere
     bonuses: int = 0
-    kniffels: int = 0
+    five_kinds: int = 0
     # why the player is out of the game (OUT_REASONS), None while playing
     out: str | None = None
     out_ms: int | None = None
@@ -184,12 +184,12 @@ class Game:
             if box in player.sheet:
                 raise ApiError(409, "Dieses Feld ist schon belegt.")
             if box in BOXES:
-                raise ApiError(409, "Ein weiterer Kniffel muss nach der Joker-Regel eingetragen werden.")
+                raise ApiError(409, "Ein weiterer Fünferpasch muss nach der Joker-Regel eingetragen werden.")
             raise ApiError(400, "Dieses Feld gibt es nicht.")
         bonus = bonus_earned(player.sheet, self.dice)
         player.sheet[box] = allowed[box]
         player.bonuses += int(bonus)
-        player.kniffels += int(is_kniffel(self.dice))
+        player.five_kinds += int(is_five_kind(self.dice))
         self.last = {"seat": seat, "box": box, "points": allowed[box], "bonus": bonus, "dice": list(self.dice)}
         self.version += 1
         self._next(now)
@@ -358,7 +358,7 @@ class Game:
             "players": [
                 {
                     "seat": i, "name": p.name, "guest": p.guest, "connected": p.connected, "out": p.out,
-                    "sheet": p.sheet, "bonuses": p.bonuses, "kniffels": p.kniffels, "filled": len(p.sheet),
+                    "sheet": p.sheet, "bonuses": p.bonuses, "fiveKinds": p.five_kinds, "filled": len(p.sheet),
                     "place": p.place, **totals(p.sheet, p.bonuses),
                 }
                 for i, p in enumerate(self.players)
@@ -375,12 +375,12 @@ class Game:
     # ---------- storage ----------
 
     def state(self) -> dict:
-        """What kniffeldb.py stores besides the seats' identities (names and tokens are columns)."""
+        """What paschdb.py stores besides the seats' identities (names and tokens are columns)."""
         return {
             "turn": self.turn, "dice": self.dice, "held": self.held, "rolls": self.rolls, "version": self.version,
             "phase": self.phase, "tiebreak": self.tiebreak, "last": self.last, "host": self.host,
             "players": [
-                {"sheet": p.sheet, "bonuses": p.bonuses, "kniffels": p.kniffels, "out": p.out, "outMs": p.out_ms, "place": p.place}
+                {"sheet": p.sheet, "bonuses": p.bonuses, "fiveKinds": p.five_kinds, "out": p.out, "outMs": p.out_ms, "place": p.place}
                 for p in self.players
             ],
         }
@@ -389,5 +389,5 @@ class Game:
         for key in ("turn", "dice", "held", "rolls", "version", "phase", "tiebreak", "last", "host"):
             setattr(self, key, state[key])
         for p, saved in zip(self.players, state["players"]):
-            p.sheet, p.bonuses, p.kniffels = dict(saved["sheet"]), saved["bonuses"], saved["kniffels"]
+            p.sheet, p.bonuses, p.five_kinds = dict(saved["sheet"]), saved["bonuses"], saved["fiveKinds"]
             p.out, p.out_ms, p.place = saved["out"], saved["outMs"], saved["place"]

@@ -153,7 +153,7 @@ export interface WordleActivity {
 	activeMs: number;
 }
 
-/** One match of a knockout tournament (app/api/knockout.py), shared by Schach and Kniffel. */
+/** One match of a knockout tournament (app/api/knockout.py), shared by Schach and Pixel-Pasch. */
 export interface KnockoutMatch {
 	id: 'sf1' | 'sf2' | 'sf' | 'final' | 'third';
 	label: string;

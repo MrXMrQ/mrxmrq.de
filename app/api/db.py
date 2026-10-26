@@ -211,6 +211,29 @@ MIGRATIONS = [
     );
     CREATE INDEX kniffel_players_user ON kniffel_players(user_id, game_id);
     """,
+    # Kniffel is called Pixel-Pasch ("Kniffel" is a trademark): tables, the counter column, the
+    # indexes and the box "kniffel" (now "five_kind") in the stored states get the new names.
+    """
+    ALTER TABLE kniffel_tournaments RENAME TO pasch_tournaments;
+    ALTER TABLE kniffel_entrants RENAME TO pasch_entrants;
+    ALTER TABLE kniffel_games RENAME TO pasch_games;
+    ALTER TABLE kniffel_players RENAME TO pasch_players;
+    ALTER TABLE pasch_players RENAME COLUMN kniffels TO five_kinds;
+    DROP INDEX kniffel_tournaments_open;
+    DROP INDEX kniffel_entrants_once;
+    DROP INDEX kniffel_entrants_user;
+    DROP INDEX kniffel_games_status;
+    DROP INDEX kniffel_games_tournament;
+    DROP INDEX kniffel_players_user;
+    CREATE INDEX pasch_tournaments_open ON pasch_tournaments(status);
+    CREATE UNIQUE INDEX pasch_entrants_once ON pasch_entrants(tournament_id, user_id);
+    CREATE INDEX pasch_entrants_user ON pasch_entrants(user_id);
+    CREATE INDEX pasch_games_status ON pasch_games(status, finished_ms);
+    CREATE INDEX pasch_games_tournament ON pasch_games(tournament_id);
+    CREATE INDEX pasch_players_user ON pasch_players(user_id, game_id);
+    UPDATE pasch_games SET state = replace(replace(replace(state,
+        '"kniffel": ', '"five_kind": '), '"kniffels": ', '"fiveKinds": '), '"box": "kniffel"', '"box": "five_kind"');
+    """,
 ]
 
 

@@ -1,6 +1,6 @@
 # Browser Games
 
-Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) and **Kniffel** (dice with friends) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Kniffel](#kniffel)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
+Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) and **Pixel-Pasch** (dice with friends) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Pixel-Pasch](#pixel-pasch)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
 
 ```
 browser (static page) ──/api/games/…──▶ api (games.py) ──▶ SQLite: puzzles, runs, streaks
@@ -239,7 +239,7 @@ WebSocket `/api/quiz/ws/<lobby>` (receive loop, limits and room codes from `app/
 | everyone | `{"type":"camera","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; WebRTC handshake relayed to one seat |
 | server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, reveal, release, buzz, judge, close, round, end, leave, gone), `signal`, `error`, `closed`, `kicked` | |
 
-The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/kniffel/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
+The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/pasch/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
 
 ### Cameras
 
@@ -309,7 +309,7 @@ An account opens a lobby (one per account), chooses the time control (1+0 … 30
 
 ### Tournaments
 
-`chesstournament.py` on the knockout bracket of `knockout.py` (shared with Kniffel), accounts only, one open tournament per account. The host chooses the name, the time control (3+2 to 15+10, always with clock), the seeding (by rating, ties by lot, or drawn) and whether it is rated.
+`chesstournament.py` on the knockout bracket of `knockout.py` (shared with Pixel-Pasch), accounts only, one open tournament per account. The host chooses the name, the time control (3+2 to 15+10, always with clock), the seeding (by rating, ties by lot, or drawn) and whether it is rated.
 
 | Entrants | Bracket |
 |---|---|
@@ -362,14 +362,14 @@ Games and tournaments outlive a deleted account (`ON DELETE SET NULL`): the oppo
 
 | File | Content |
 |---|---|
-| `app/api/rooms.py` | shared with the Pixel-Quiz and Kniffel: room codes, guest names, finding a seat, WebSocket origin check, receive loop with limits |
+| `app/api/rooms.py` | shared with the Pixel-Quiz and Pixel-Pasch: room codes, guest names, finding a seat, WebSocket origin check, receive loop with limits |
 | `app/api/chessrules.py` | python-chess wrapper: moves, outcomes, time-out rule, views |
 | `app/api/chessgame.py` | one game: seats, clocks, draw offers, aborts and forfeits |
 | `app/api/chessqueue.py`, `chesstournament.py`, `elo.py` | matchmaking, colours and Armageddon of a tournament match (the bracket is `knockout.py`), rating |
 | `app/api/chessdb.py`, `chessroutes.py` | storage; HTTP, WebSockets, ticker, restore |
 | `app/api/test_chess.py` | rules, Elo, clocks, queue, brackets, storing once, and the API over WebSockets |
 | `src/lib/games/chess/` | `board.ts` (FEN, replay, German notation, texts), `pieces.ts` + `Piece` (pixel pieces drawn from masks), `Board` (click, drag, keyboard, promotion), `PlayerBar`, `MoveList`, `ChessProfile`, `BracketView` (on the shared `Bracket`), `connection.svelte.ts`, `queue.svelte.ts`, `sounds.ts` |
-| `src/lib/games/socket.svelte.ts`, `seats.ts`, `beep.ts`, `Bracket.svelte`, `Podium.svelte` | shared with the Pixel-Quiz and Kniffel: reconnecting WebSocket, seat tokens, Web Audio, knockout bracket, podium |
+| `src/lib/games/socket.svelte.ts`, `seats.ts`, `beep.ts`, `Bracket.svelte`, `Podium.svelte` | shared with the Pixel-Quiz and Pixel-Pasch: reconnecting WebSocket, seat tokens, Web Audio, knockout bracket, podium |
 | `src/routes/games/chess/` | hub (`+page`), `play/`, `tournament/`, `player/` |
 
 The notation is German (K, D, T, L, S). The board snaps to whole sprite pixels (squares in steps of 16 px) where there is room, so the pixel pieces stay sharp.
@@ -382,21 +382,21 @@ The notation is German (K, D, T, L, S). The board snaps to whole sprite pixels (
 - No spectators outside tournaments, no chat (voice happens in Discord, as for the quiz).
 
 
-## Kniffel
+## Pixel-Pasch
 
-Kniffel (the German Yahtzee) at `/games/kniffel/` for 1 to 4 players: **lobbies** with friends (guests welcome) and **tournaments** (accounts, 2–4 entrants, 1 v 1 knockout). The lobby works like the chess lobby (and the Pixel-Quiz before it): an account opens it, shares the code or link, the others join and say "Bereit", the host starts.
+Pixel-Pasch, the dice game known as Yahtzee or Kniffel, at `/games/pixel-pasch/` for 1 to 4 players. Both of those names are trademarks (Hasbro, Schmidt Spiele), so the game has its own name, like the Pixel-Quiz, and five of a kind is the **Fünferpasch** (after Dreier- and Viererpasch). It launched as "Kniffel" for a day: migration 5 renamed its tables, nginx redirects `/games/kniffel/…` to `/games/pixel-pasch/…`, and the browser moves `kniffel:*` storage keys to `pasch:*` once. Modes: **lobbies** with friends (guests welcome) and **tournaments** (accounts, 2–4 entrants, 1 v 1 knockout). The lobby works like the chess lobby (and the Pixel-Quiz before it): an account opens it, shares the code or link, the others join and say "Bereit", the host starts.
 
 ```
-browser ──HTTP /api/kniffel/…──────────────▶ api (kniffelroutes.py)  lobbies in memory; games, tournaments in SQLite
-   │     ──WS /api/kniffel/ws/game/<id>───────▶   rolls, holds, entries           the server rolls and scores
-   └──── ──WS /api/kniffel/ws/tournament/<id>─▶   live bracket and table (actions over HTTP)
+browser ──HTTP /api/pasch/…──────────────▶ api (paschroutes.py)  lobbies in memory; games, tournaments in SQLite
+   │     ──WS /api/pasch/ws/game/<id>───────▶   rolls, holds, entries           the server rolls and scores
+   └──── ──WS /api/pasch/ws/tournament/<id>─▶   live bracket and table (actions over HTTP)
 ```
 
 The server is the referee: it rolls the dice (`random.SystemRandom`), knows which boxes the dice may go into and computes every point. The browser sends `roll` (with the held dice), `hold` and `score` (a box name), each with the `version` of the game it saw; it never sends a die, a point or a total.
 
 ### Rules
 
-`kniffelrules.py`:
+`paschrules.py`:
 
 | Box | Points |
 |---|---|
@@ -404,17 +404,17 @@ The server is the referee: it rolls the dice (`random.SystemRandom`), knows whic
 | Dreierpasch, Viererpasch | three / four of a kind: the sum of all dice |
 | Full House | three and two of a kind: 25 |
 | Kleine Straße, Große Straße | four / five in a row: 30 / 40 |
-| Kniffel | five of a kind: 50 |
+| Fünferpasch | five of a kind: 50 |
 | Chance | the sum of all dice |
 
 - Up to three rolls per turn; between them any dice can be held; the first roll throws all five. Then the dice go into one free box, with 0 points if nothing fits (striking a box needs a second click in the browser).
-- **Kniffel bonus**: every further Kniffel after a Kniffel scored with 50 gives 50 extra (none if the Kniffel box was struck with 0).
-- **Joker** (official forced-joker rule): a further Kniffel must go into its upper box if that is free; otherwise into any free lower box, where Full House and both straights count in full; if those are all used too, into a free upper box with 0.
+- **Fünferpasch bonus**: every further Fünferpasch after one scored with 50 gives 50 extra (none if its box was struck with 0).
+- **Joker** (official forced-joker rule): a further Fünferpasch must go into its upper box if that is free; otherwise into any free lower box, where Full House and both straights count in full; if those are all used too, into a free upper box with 0.
 - After 13 turns each the game ends. Equal totals share a place (1, 1, 3).
 
 ### Turns, leaving and time
 
-`kniffelgame.py`, everything on the event loop like chess, so two messages never change a game at the same time.
+`paschgame.py`, everything on the event loop like chess, so two messages never change a game at the same time.
 
 | Situation | Rule |
 |---|---|
@@ -429,7 +429,7 @@ The server is the referee: it rolls the dice (`random.SystemRandom`), knows whic
 
 ### Tournaments
 
-`kniffelroutes.py` on the bracket of `knockout.py` (shared with chess): accounts only, one open tournament per account, 2 to 4 entrants. Kniffel has no rating, so the **whole seeding is drawn by lot** at the start; the bye goes to seed 1.
+`paschroutes.py` on the bracket of `knockout.py` (shared with chess): accounts only, one open tournament per account, 2 to 4 entrants. Pixel-Pasch has no rating, so the **whole seeding is drawn by lot** at the start; the bye goes to seed 1.
 
 | Entrants | Bracket |
 |---|---|
@@ -437,19 +437,19 @@ The server is the referee: it rolls the dice (`random.SystemRandom`), knows whic
 | 3 | seed 1 has a **bye** into the final (no game, no points, no invented result), semifinal 2 v 3; its loser is 3rd |
 | 2 | final |
 
-- Every match is one whole Kniffel game, 1 v 1. **Equal totals** start a **Stechen** inside that game: both throw all five dice once (in seat order), the higher sum wins, a tie starts another round. The Kniffel points of the game stay as they were played. So every match ends with a played, server-validated winner.
+- Every match is one whole game, 1 v 1. **Equal totals** start a **Stechen** inside that game: both throw all five dice once (in seat order), the higher sum wins, a tie starts another round. The points of the game stay as they were played. So every match ends with a played, server-validated winner.
 - A player who is out (left, timeout, disconnect) loses the match.
-- **Standings** (`standings()`): per entrant the matches played, won and lost, **tournament points** (1 per match won; a bye is no match and gives none) and, kept apart, **Kniffel points** (the sum of their sheets) and their best game. The **places come from the bracket**, not from points. Order of the table: decided place (or else the best place still possible: 1 while in the final or a semifinal, 3 in the match for 3rd place), then tournament points, then Kniffel points, then seed.
-- The bracket is stored as JSON in `kniffel_tournaments.bracket` after every result, finished places go to `kniffel_entrants.place`, so a reload or a restart never loses a result. A finished tournament can't be started, joined or left again.
+- **Standings** (`standings()`): per entrant the matches played, won and lost, **tournament points** (1 per match won; a bye is no match and gives none) and, kept apart, **game points** (the sum of their sheets) and their best game. The **places come from the bracket**, not from points. Order of the table: decided place (or else the best place still possible: 1 while in the final or a semifinal, 3 in the match for 3rd place), then tournament points, then game points, then seed.
+- The bracket is stored as JSON in `pasch_tournaments.bracket` after every result, finished places go to `pasch_entrants.place`, so a reload or a restart never loses a result. A finished tournament can't be started, joined or left again.
 - Entrants may watch the other games of their tournament (read only); a new game of one's own while the tournament page is open leads straight to the table.
 
 ### Restarts and persistence
 
-A running game is stored after every roll, entry and forfeit (`kniffel_games.state`: dice, held, rolls, turn, version, sheets, Stechen; names and tokens are columns of `kniffel_players`). After a restart the api loads the running games; everybody counts as disconnected from that moment and the running turn starts anew (the downtime isn't charged). A tournament game that ended right before a restart is recorded at the start. The end of a game is stored once: `kniffeldb.finish()` is an `UPDATE … WHERE status = 'active'` that writes the places in the same transaction; a later save of an old copy changes nothing. Lobbies are in memory only; a restart closes them.
+A running game is stored after every roll, entry and forfeit (`pasch_games.state`: dice, held, rolls, turn, version, sheets, Stechen; names and tokens are columns of `pasch_players`). After a restart the api loads the running games; everybody counts as disconnected from that moment and the running turn starts anew (the downtime isn't charged). A tournament game that ended right before a restart is recorded at the start. The end of a game is stored once: `paschdb.finish()` is an `UPDATE … WHERE status = 'active'` that writes the places in the same transaction; a later save of an old copy changes nothing. Lobbies are in memory only; a restart closes them.
 
 ### Protocol
 
-`/api/kniffel/ws/game/<id>`: the first message is `{"token": "…"}` (seat token) or `{}` (accounts are recognised by their session).
+`/api/pasch/ws/game/<id>`: the first message is `{"token": "…"}` (seat token) or `{}` (accounts are recognised by their session).
 
 | From | Message | Meaning |
 |---|---|---|
@@ -459,33 +459,33 @@ A running game is stored after every roll, entry and forfeit (`kniffel_games.sta
 | host (game) | `remove` (`seat`), `rematch` (after the end) | |
 | server | `lobby`, `state` (the same view for every seat: dice, sheets with sums, the boxes the dice may go into with their points, countdowns), `rematch` (`game`), `error`, `closed`, `kicked` | |
 
-HTTP under `/api/kniffel/`: `GET me` (statistics, latest games, running games, own lobby and tournament), `GET leaderboard` (best complete game per account), `GET lobbies` (public lobbies: host and count only), `POST lobbies` (`public`), `GET lobbies/{id}` (what an invitation shows), `POST lobbies/{id}/join`, `GET games/{id}` (a finished game for its players, header `X-Kniffel-Token` for guests), `POST tournaments`, `GET tournaments/{id}`, `POST tournaments/{id}/join|leave|kick|cancel|start`. Limits as for chess: 20 new lobbies/tournaments per IP and hour, 40 joins per 15 minutes, the WebSocket limits of `rooms.py`.
+HTTP under `/api/pasch/`: `GET me` (statistics, latest games, running games, own lobby and tournament), `GET leaderboard` (best complete game per account), `GET lobbies` (public lobbies: host and count only), `POST lobbies` (`public`), `GET lobbies/{id}` (what an invitation shows), `POST lobbies/{id}/join`, `GET games/{id}` (a finished game for its players, header `X-Pasch-Token` for guests), `POST tournaments`, `GET tournaments/{id}`, `POST tournaments/{id}/join|leave|kick|cancel|start`. Limits as for chess: 20 new lobbies/tournaments per IP and hour, 40 joins per 15 minutes, the WebSocket limits of `rooms.py`.
 
 ### Data
 
-Migration 4 in `db.py`, queries in `kniffeldb.py`:
+Migrations 4 and 5 in `db.py`, queries in `paschdb.py`:
 
 | Table | Content |
 |---|---|
-| `kniffel_games` | mode (`casual`, `tournament`), status (`active`, `finished`, `aborted`), how it ended, state (JSON), version, tournament and slot, times |
-| `kniffel_players` | per seat: account or guest name, seat token hash, total, place, why out, boxes filled, Kniffels |
-| `kniffel_tournaments` | name, host, status (`lobby`, `running`, `finished`), bracket (JSON), times |
-| `kniffel_entrants` | tournament, account, seed, place |
+| `pasch_games` | mode (`casual`, `tournament`), status (`active`, `finished`, `aborted`), how it ended, state (JSON), version, tournament and slot, times |
+| `pasch_players` | per seat: account or guest name, seat token hash, total, place, why out, boxes filled, five of a kinds |
+| `pasch_tournaments` | name, host, status (`lobby`, `running`, `finished`), bracket (JSON), times |
+| `pasch_entrants` | tournament, account, seed, place |
 
-Games and tournaments outlive a deleted account (`ON DELETE SET NULL`, shown as "Gelöschtes Konto"); statistics are computed from the games, so they go with the account. Games with a guest are deleted 7 days after their end, aborted games after a day, tournaments that never started after a day. Everything is part of the data export (`kniffel`). Best and average scores only count complete sheets.
+Games and tournaments outlive a deleted account (`ON DELETE SET NULL`, shown as "Gelöschtes Konto"); statistics are computed from the games, so they go with the account. Games with a guest are deleted 7 days after their end, aborted games after a day, tournaments that never started after a day. Everything is part of the data export (`pixelPasch`). Best and average scores only count complete sheets.
 
 ### Files
 
 | File | Content |
 |---|---|
-| `app/api/kniffelrules.py` | boxes, points, upper bonus, Kniffel bonus, joker rule |
-| `app/api/kniffelgame.py` | one game: turn order, rolls, entries, forfeits, time rules, Stechen, places, views |
-| `app/api/kniffeldb.py`, `kniffelroutes.py` | storage, statistics; lobbies, WebSocket, tournaments, standings, ticker, restore |
+| `app/api/paschrules.py` | boxes, points, upper bonus, Fünferpasch bonus, joker rule |
+| `app/api/paschgame.py` | one game: turn order, rolls, entries, forfeits, time rules, Stechen, places, views |
+| `app/api/paschdb.py`, `paschroutes.py` | storage, statistics; lobbies, WebSocket, tournaments, standings, ticker, restore |
 | `app/api/knockout.py` | the 2–4 player knockout bracket, shared with chess |
-| `app/api/test_kniffel.py` | rules, turns and refused actions, a whole game for three, forfeits and time rules, the Stechen, storing once, standings, and the API over WebSockets (lobbies, reconnects, restart, 3- and 4-player tournaments, ties) |
-| `src/lib/games/kniffel/` | `sheet.ts` (box names, pips, what changed between two states, with `sheet.test.ts`), `Die` (pixel die), `DiceTray` (the five dice, roll animation), `ScoreSheet`, `Standings`, `connection.svelte.ts`, `sounds.ts`, `types.ts` |
+| `app/api/test_pasch.py` | rules, turns and refused actions, a whole game for three, forfeits and time rules, the Stechen, storing once, standings, and the API over WebSockets (lobbies, reconnects, restart, 3- and 4-player tournaments, ties) |
+| `src/lib/games/pasch/` | `sheet.ts` (box names, pips, what changed between two states, with `sheet.test.ts`), `Die` (pixel die), `DiceTray` (the five dice, roll animation), `ScoreSheet`, `Standings`, `connection.svelte.ts`, `sounds.ts`, `types.ts`, `legacy.ts` (old storage keys) |
 | `src/lib/games/Bracket.svelte`, `Podium.svelte` | shared with chess: the knockout bracket and the podium (game parts come in as snippets) |
-| `src/routes/games/kniffel/` | hub (`+page`: lobbies, tournaments, best games, own statistics), `play/`, `tournament/` |
+| `src/routes/games/pixel-pasch/` | hub (`+page`: lobbies, tournaments, best games, own statistics), `play/`, `tournament/` |
 
 Dice are ivory with dark pips in both themes and sized in whole pixels (60 px, 48 px on phones); held dice lift and turn gold; a roll hops on whole pixels while the faces flicker (nothing rotates). Keyboard: `1`–`5` hold, `R` rolls.
 

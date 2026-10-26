@@ -1,4 +1,4 @@
-/** What the Kniffel API sends (kniffelroutes.py, kniffelgame.py). */
+/** What the Pixel-Pasch API sends (paschroutes.py, paschgame.py). */
 
 import type { KnockoutMatch } from '../types';
 
@@ -14,7 +14,7 @@ export type Box =
 	| 'full_house'
 	| 'small_straight'
 	| 'large_straight'
-	| 'kniffel'
+	| 'five_kind'
 	| 'chance';
 
 /** why a player is out of a game */
@@ -27,16 +27,16 @@ export interface PlayerView {
 	connected: boolean;
 	out: OutReason | null;
 	sheet: Partial<Record<Box, number>>;
-	/** Kniffel bonuses (50 each) */
+	/** Fünferpasch bonuses (50 each) */
 	bonuses: number;
-	/** Kniffels rolled and entered */
-	kniffels: number;
+	/** five of a kinds rolled and entered */
+	fiveKinds: number;
 	filled: number;
 	place: number | null;
 	upper: number;
 	bonus: number;
 	lower: number;
-	kniffelBonus: number;
+	fiveKindBonus: number;
 	total: number;
 }
 
@@ -136,7 +136,7 @@ export interface MatchGame {
 	tiebreak: (number | null)[][] | null;
 }
 
-export interface KniffelMatch extends KnockoutMatch {
+export interface PaschMatch extends KnockoutMatch {
 	games: MatchGame[];
 	playing: { id: string; seats: number[] } | null;
 }
@@ -144,7 +144,7 @@ export interface KniffelMatch extends KnockoutMatch {
 export interface Bracket {
 	seeds: number[];
 	bye: number | null;
-	matches: KniffelMatch[];
+	matches: PaschMatch[];
 }
 
 export interface Entrant {
@@ -164,8 +164,8 @@ export interface StandingRow {
 	losses: number;
 	/** tournament points: one per match won */
 	points: number;
-	/** all Kniffel points of their games, kept apart from the tournament points */
-	kniffelPoints: number;
+	/** all points of their games, kept apart from the tournament points */
+	gamePoints: number;
 	best: number | null;
 	/** only once the bracket has decided it */
 	place: number | null;
@@ -200,7 +200,7 @@ export interface Stats {
 	forfeits: number;
 	best: number | null;
 	average: number | null;
-	kniffels: number;
+	fiveKinds: number;
 	medals: Partial<Record<'1' | '2' | '3', number>>;
 }
 
@@ -221,6 +221,6 @@ export interface Overview {
 export interface BestRow {
 	name: string;
 	total: number;
-	kniffels: number;
+	fiveKinds: number;
 	finished_ms: number;
 }

@@ -1,9 +1,9 @@
-"""Kniffel routes: lobbies for up to four, the game over a WebSocket, and knockout tournaments
-(see docs/games.md#kniffel).
+"""Pixel-Pasch routes: lobbies for up to four, the game over a WebSocket, and knockout tournaments
+(see docs/games.md#pixel-pasch).
 
 The server is the referee: it rolls the dice, checks every action of the seat to move and
-computes all points (kniffelgame.py, kniffelrules.py); a result is stored once
-(kniffeldb.finish). Like chess and the Pixel-Quiz everything is `async` on the event loop, so two
+computes all points (paschgame.py, paschrules.py); a result is stored once
+(paschdb.finish). Like chess and the Pixel-Quiz everything is `async` on the event loop, so two
 messages never change a game at the same time; every roll and entry also names the version of
 the game it was made on, so a repeated or outdated one is refused.
 
@@ -30,19 +30,19 @@ from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, StrictBool
 
 import db
-import kniffeldb
+import paschdb
 import knockout
 import rooms
 import security
 from daily import now_ms
 from errors import ApiError
-from kniffelgame import MAX_PLAYERS, Game, Player
+from paschgame import MAX_PLAYERS, Game, Player
 from limits import Limiter
 from web import client_ip, current_session, too_many
 
 log = logging.getLogger("uvicorn.error")
 
-router = APIRouter(prefix="/api/kniffel")
+router = APIRouter(prefix="/api/pasch")
 
 MIN = 60_000
 LOBBY_MAX = 50
@@ -52,7 +52,7 @@ KEEP_FINISHED_MS = 30 * MIN  # finished games stay in memory for their players (
 TICK_SECONDS = 0.25
 SWEEP_MS = 10_000
 PURGE_MS = 3600 * 1000
-TOKEN_HEADER = "x-kniffel-token"
+TOKEN_HEADER = "x-pasch-token"
 TOURNAMENT_NAME = re.compile(r"[^\x00-\x1f]{2,40}")
 
 MINUTE = 60
@@ -99,7 +99,7 @@ _last = {"sweep": 0, "purge": 0}
 def _new_id(length: int = 6) -> str:
     while True:
         gid = rooms.code(lobbies.keys() | games.keys(), length)
-        if not kniffeldb.game(gid) and not kniffeldb.tournament(gid):
+        if not paschdb.game(gid) and not paschdb.tournament(gid):
             return gid
 
 
@@ -202,7 +202,7 @@ async def _start_lobby(lobby: Lobby) -> None:
     for p in order:
         p.ready = False
     game = Game(lobby.id, "casual", order, now, host=order.index(lobby.host))
-    kniffeldb.insert_game(game)
+    paschdb.insert_game(game)
     lobbies.pop(lobby.id, None)
     games[game.id] = game
     await broadcast(game)
@@ -228,13 +228,13 @@ async def _changed(game: Game, save: bool = True) -> None:
         if game.stored:
             await broadcast(game)
             return
-        stored = kniffeldb.finish(game)
+        stored = paschdb.finish(game)
         await broadcast(game)
         if stored and game.tournament:
             await _advance(game)
         return
     if save:
-        kniffeldb.save(game)
+        paschdb.save(game)
     await broadcast(game)
 
 
@@ -299,7 +299,7 @@ def _may_watch(game: Game, user_id: int | None) -> bool:
     """Tournament games may be watched by the tournament's entrants."""
     if not game.tournament or user_id is None:
         return False
-    return any(e["user_id"] == user_id for e in kniffeldb.entrants(game.tournament))
+    return any(e["user_id"] == user_id for e in paschdb.entrants(game.tournament))
 
 
 @router.websocket("/ws/game/{gid}")
@@ -321,7 +321,7 @@ async def game_socket(socket: WebSocket, gid: str):
             if seat is None and _may_watch(game, user_id):
                 watching = game
         if seat is None and watching is None:
-            if not lobby and not game and kniffeldb.game(gid):
+            if not lobby and not game and paschdb.game(gid):
                 await rooms.close(socket, {"type": "closed", "finished": True, "reason": "Das Spiel ist vorbei."})
             else:
                 await rooms.close(socket, {"type": "closed", "reason": "Dieses Spiel gibt es nicht (mehr) oder du bist nicht dabei."})
@@ -365,10 +365,10 @@ async def game_socket(socket: WebSocket, gid: str):
 @router.get("/games/{gid}")
 async def get_game(gid: str, request: Request):
     """A finished game for its players (and the tournament's entrants): sheets and places."""
-    row = kniffeldb.game(gid)
+    row = paschdb.game(gid)
     if not row:
         raise ApiError(404, "Dieses Spiel gibt es nicht.")
-    game = games.get(gid) or kniffeldb.load(row, now_ms())
+    game = games.get(gid) or paschdb.load(row, now_ms())
     seat = rooms.find_seat(game.players, request.headers.get(TOKEN_HEADER, ""), _session_id(request))
     if seat is None and not _may_watch(game, _session_id(request)):
         raise ApiError(403, "Dieses Spiel ist privat.")
@@ -425,7 +425,7 @@ async def get_lobby(gid: str):
     lobby = lobbies.get(gid)
     if lobby:
         return _lobby_info(lobby)
-    if gid in games or kniffeldb.game(gid):
+    if gid in games or paschdb.game(gid):
         return {"id": gid, "status": "started"}
     raise ApiError(404, "Diese Lobby gibt es nicht (mehr).")
 
@@ -467,11 +467,11 @@ async def join_lobby(gid: str, body: JoinBody, request: Request):
 
 def standings(bracket: dict | None, entrants: list[dict]) -> list[dict]:
     """The tournament table: per entrant the matches played, won and lost, tournament points (one
-    per match won; a bye is no match and gives none) and, kept apart, the Kniffel points of their
+    per match won; a bye is no match and gives none) and, kept apart, the game points of their
     games. Order: decided place (or else the best place still possible), then tournament points,
-    then Kniffel points, then seed. A place is only shown once the bracket has decided it."""
+    then game points, then seed. A place is only shown once the bracket has decided it."""
     rows = {e["id"]: {"entrant": e["id"], "name": e["name"], "seed": e["seed"], "played": 0, "wins": 0, "losses": 0,
-                      "points": 0, "kniffelPoints": 0, "best": None, "place": None, "alive": bracket is not None}
+                      "points": 0, "gamePoints": 0, "best": None, "place": None, "alive": bracket is not None}
             for e in entrants}
     if not bracket:
         return sorted(rows.values(), key=lambda r: r["entrant"])
@@ -482,7 +482,7 @@ def standings(bracket: dict | None, entrants: list[dict]) -> list[dict]:
                 row = rows.get(eid)
                 if row is None:
                     continue
-                row["kniffelPoints"] += total
+                row["gamePoints"] += total
                 row["best"] = total if row["best"] is None else max(row["best"], total)
         if m["winner"] is not None:
             for eid in (m["a"], m["b"]):
@@ -503,15 +503,15 @@ def standings(bracket: dict | None, entrants: list[dict]) -> list[dict]:
     for eid, row in rows.items():
         row["place"] = decided.get(eid)
         row["alive"] = eid not in decided and any(m["winner"] is None and eid in (m["a"], m["b"]) for m in bracket["matches"])
-    order = sorted(rows.values(), key=lambda r: (best_possible(r["entrant"]), -r["points"], -r["kniffelPoints"], r["seed"] or 99))
+    order = sorted(rows.values(), key=lambda r: (best_possible(r["entrant"]), -r["points"], -r["gamePoints"], r["seed"] or 99))
     return order
 
 
 def _tournament_view(tid: str, user_id: int | None) -> dict:
-    t = kniffeldb.tournament(tid)
+    t = paschdb.tournament(tid)
     if not t:
         raise ApiError(404, "Dieses Turnier gibt es nicht.")
-    entrants = [dict(e) for e in kniffeldb.entrants(tid)]
+    entrants = [dict(e) for e in paschdb.entrants(tid)]
     online = {uid for uid in watchers.get(tid, {}).values() if uid is not None}
     bracket = json.loads(t["bracket"]) if t["bracket"] else None
     mine = next((e for e in entrants if user_id is not None and e["user_id"] == user_id), None)
@@ -542,7 +542,7 @@ async def _broadcast_tournament(tid: str) -> None:
     sockets = watchers.get(tid, {})
     if not sockets:
         return
-    if not kniffeldb.tournament(tid):
+    if not paschdb.tournament(tid):
         for socket in list(sockets):
             await rooms.close(socket, {"type": "closed", "reason": "Der Host hat das Turnier abgesagt."})
         return
@@ -552,17 +552,17 @@ async def _broadcast_tournament(tid: str) -> None:
 
 def _start_games(tid: str, bracket: dict, now: int) -> None:
     """Creates the game of every match that can be played now and stores the bracket."""
-    entrants = {e["id"]: e for e in kniffeldb.entrants(tid)}
+    entrants = {e["id"]: e for e in paschdb.entrants(tid)}
     rng = random.SystemRandom()  # who starts, by lot
     for m in knockout.playable(bracket):
         seats = [m["a"], m["b"]]
         rng.shuffle(seats)
         players = [Player(entrants[e]["user_id"], entrants[e]["name"], gone_ms=now) for e in seats]
         game = Game(_new_id(8), "tournament", players, now, host=None, tournament=tid, slot=m["id"])
-        kniffeldb.insert_game(game)
+        paschdb.insert_game(game)
         games[game.id] = game
         m["playing"] = {"id": game.id, "seats": seats}
-    kniffeldb.save_bracket(tid, bracket)
+    paschdb.save_bracket(tid, bracket)
 
 
 def _record(tid: str, bracket: dict, game: Game, now: int) -> None:
@@ -582,13 +582,13 @@ def _record(tid: str, bracket: dict, game: Game, now: int) -> None:
         })
         knockout.advance(bracket, game.slot, seats[winner])
     if knockout.done(bracket):
-        kniffeldb.finish_tournament(tid, bracket, knockout.places(bracket), now)
+        paschdb.finish_tournament(tid, bracket, knockout.places(bracket), now)
     else:
         _start_games(tid, bracket, now)
 
 
 async def _advance(game: Game) -> None:
-    t = kniffeldb.tournament(game.tournament)
+    t = paschdb.tournament(game.tournament)
     if not t or t["status"] != "running":
         return
     _record(t["id"], json.loads(t["bracket"]), game, now_ms())
@@ -605,7 +605,7 @@ class KickBody(BaseModel):
 
 def _host_of(tid: str, request: Request):
     session = _require_account(request, "Bitte melde dich an.")
-    t = kniffeldb.tournament(tid)
+    t = paschdb.tournament(tid)
     if not t:
         raise ApiError(404, "Dieses Turnier gibt es nicht.")
     if t["host_id"] != session["id"]:
@@ -621,13 +621,13 @@ async def create_tournament(body: TournamentBody, request: Request):
     name = re.sub(r"\s+", " ", body.name).strip()
     if not TOURNAMENT_NAME.fullmatch(name):
         raise ApiError(400, "Der Turniername braucht 2 bis 40 Zeichen.", field="name")
-    if kniffeldb.user_tournament(session["id"]):
+    if paschdb.user_tournament(session["id"]):
         raise ApiError(409, "Du bist schon in einem Turnier angemeldet.")
     _hit(request, "create_ip")
     tid, now = _new_id(), now_ms()
     with db.transaction():
-        kniffeldb.create_tournament(tid, name, session["id"], now)
-        kniffeldb.add_entrant(tid, session["id"], now)
+        paschdb.create_tournament(tid, name, session["id"], now)
+        paschdb.add_entrant(tid, session["id"], now)
     return {"id": tid}
 
 
@@ -641,16 +641,16 @@ async def join_tournament(tid: str, request: Request):
     session = _require_account(request, "Für Turniere brauchst du ein Konto.")
     _hit(request, "join_ip")
     with db.transaction():
-        t = kniffeldb.tournament(tid)
+        t = paschdb.tournament(tid)
         if not t:
             raise ApiError(404, "Dieses Turnier gibt es nicht.")
         if t["status"] != "lobby":
             raise ApiError(409, "Das Turnier läuft schon.")
-        if kniffeldb.user_tournament(session["id"]):
+        if paschdb.user_tournament(session["id"]):
             raise ApiError(409, "Du bist schon in einem Turnier angemeldet.")
-        if len(kniffeldb.entrants(tid)) >= knockout.SIZES[1]:
+        if len(paschdb.entrants(tid)) >= knockout.SIZES[1]:
             raise ApiError(409, "Das Turnier ist voll.")
-        kniffeldb.add_entrant(tid, session["id"], now_ms())
+        paschdb.add_entrant(tid, session["id"], now_ms())
     await _broadcast_tournament(tid)
     return _tournament_view(tid, session["id"])
 
@@ -658,12 +658,12 @@ async def join_tournament(tid: str, request: Request):
 @router.post("/tournaments/{tid}/leave")
 async def leave_tournament(tid: str, request: Request):
     session = _require_account(request, "Bitte melde dich an.")
-    t = kniffeldb.tournament(tid)
+    t = paschdb.tournament(tid)
     if not t or t["status"] != "lobby":
         raise ApiError(409, "Aus einem laufenden Turnier kann man nicht mehr austreten.")
     if t["host_id"] == session["id"]:
         raise ApiError(409, "Als Host sagst du das Turnier ab.")
-    kniffeldb.remove_entrant(tid, session["id"])
+    paschdb.remove_entrant(tid, session["id"])
     await _broadcast_tournament(tid)
     return {"ok": True}
 
@@ -671,10 +671,10 @@ async def leave_tournament(tid: str, request: Request):
 @router.post("/tournaments/{tid}/kick")
 async def kick_entrant(tid: str, body: KickBody, request: Request):
     session, _t = _host_of(tid, request)
-    entrant = next((e for e in kniffeldb.entrants(tid) if e["id"] == body.entrant), None)
+    entrant = next((e for e in paschdb.entrants(tid) if e["id"] == body.entrant), None)
     if not entrant or entrant["user_id"] == session["id"]:
         raise ApiError(404, "Diesen Teilnehmer gibt es nicht.")
-    kniffeldb.remove_entrant_id(entrant["id"])
+    paschdb.remove_entrant_id(entrant["id"])
     await _broadcast_tournament(tid)
     return {"ok": True}
 
@@ -682,7 +682,7 @@ async def kick_entrant(tid: str, body: KickBody, request: Request):
 @router.post("/tournaments/{tid}/cancel")
 async def cancel_tournament(tid: str, request: Request):
     _host_of(tid, request)
-    kniffeldb.delete_tournament(tid)
+    paschdb.delete_tournament(tid)
     await _broadcast_tournament(tid)
     return {"ok": True}
 
@@ -690,17 +690,17 @@ async def cancel_tournament(tid: str, request: Request):
 @router.post("/tournaments/{tid}/start")
 async def start_tournament(tid: str, request: Request):
     session, _t = _host_of(tid, request)
-    entrants = kniffeldb.entrants(tid)
+    entrants = paschdb.entrants(tid)
     if len(entrants) < knockout.SIZES[0]:
         raise ApiError(409, "Für ein Turnier braucht es mindestens 2 Teilnehmer.")
     for e in entrants:
         if e["user_id"] is not None and _playing_now(e["user_id"]):
             raise ApiError(409, f"{e['name']} spielt gerade noch ein Spiel.")
-    # no rating in Kniffel: the whole seeding (and with it the bye) is drawn by lot
+    # no rating in Pixel-Pasch: the whole seeding (and with it the bye) is drawn by lot
     seeded = knockout.seeds([{"id": e["id"]} for e in entrants], "random", random.Random(secrets.randbits(64)))
     bracket = knockout.build(seeded)
     now = now_ms()
-    if not kniffeldb.start_tournament(tid, bracket, seeded, now):
+    if not paschdb.start_tournament(tid, bracket, seeded, now):
         raise ApiError(409, "Das Turnier läuft schon.")
     _start_games(tid, bracket, now)
     await _broadcast_tournament(tid)
@@ -713,7 +713,7 @@ async def tournament_socket(socket: WebSocket, tid: str):
         await socket.close(code=1008)
         return
     await socket.accept()
-    if not kniffeldb.tournament(tid):
+    if not paschdb.tournament(tid):
         await rooms.close(socket, {"type": "closed", "reason": "Dieses Turnier gibt es nicht (mehr)."})
         return
     watchers.setdefault(tid, {})[socket] = _session_id(socket)
@@ -733,7 +733,7 @@ async def tournament_socket(socket: WebSocket, tid: str):
         sockets.pop(socket, None)
         if not sockets:
             watchers.pop(tid, None)
-        elif kniffeldb.tournament(tid):
+        elif paschdb.tournament(tid):
             await _broadcast_tournament(tid)
 
 
@@ -751,9 +751,9 @@ async def overview(request: Request):
             for g in games.values() if g.status == "active" and any(p.user_id == uid and p.playing for p in g.players)
         ]
         lobby = next((l.id for l in lobbies.values() if l.host.user_id == uid), None)
-        t = kniffeldb.user_tournament(uid)
+        t = paschdb.user_tournament(uid)
         me = {
-            "name": session["name"], **kniffeldb.stats(uid), "recent": kniffeldb.recent(uid),
+            "name": session["name"], **paschdb.stats(uid), "recent": paschdb.recent(uid),
             "active": active, "lobby": lobby, "tournament": t["id"] if t else None,
         }
     return {
@@ -765,7 +765,7 @@ async def overview(request: Request):
 
 @router.get("/leaderboard")
 async def leaderboard():
-    return {"players": [dict(r) for r in kniffeldb.leaderboard()]}
+    return {"players": [dict(r) for r in paschdb.leaderboard()]}
 
 
 # ---------- time, restart, housekeeping ----------
@@ -776,17 +776,17 @@ def restore() -> None:
     disconnected from now on and a running turn starts anew. A tournament game that ended right
     before the restart is recorded now."""
     now = now_ms()
-    for row in kniffeldb.active_games():
+    for row in paschdb.active_games():
         if row["id"] not in games:
-            games[row["id"]] = kniffeldb.load(row, now)
-    for t in kniffeldb.open_tournaments():
+            games[row["id"]] = paschdb.load(row, now)
+    for t in paschdb.open_tournaments():
         bracket = json.loads(t["bracket"])
         for m in bracket["matches"]:
-            row = kniffeldb.game(m["playing"]["id"]) if m["playing"] else None
+            row = paschdb.game(m["playing"]["id"]) if m["playing"] else None
             if row and row["status"] != "active":
-                _record(t["id"], bracket, kniffeldb.load(row, now), now)
-                bracket = json.loads(kniffeldb.tournament(t["id"])["bracket"])
-    log.info("kniffel: %d running games restored", len(games))
+                _record(t["id"], bracket, paschdb.load(row, now), now)
+                bracket = json.loads(paschdb.tournament(t["id"])["bracket"])
+    log.info("pasch: %d running games restored", len(games))
 
 
 async def tick(now: int | None = None) -> None:
@@ -799,7 +799,7 @@ async def tick(now: int | None = None) -> None:
         await sweep(now)
     if now - _last["purge"] >= PURGE_MS:
         _last["purge"] = now
-        kniffeldb.purge(now)
+        paschdb.purge(now)
 
 
 async def sweep(now: int) -> None:
@@ -828,4 +828,4 @@ async def ticker() -> None:
         try:
             await tick()
         except Exception as err:
-            log.error("kniffel ticker: %s", type(err).__name__)
+            log.error("pasch ticker: %s", type(err).__name__)

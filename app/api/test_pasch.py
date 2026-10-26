@@ -1,8 +1,8 @@
-"""Kniffel: scoring and the joker rule, turns and their checks, forfeits and time rules, the
+"""Pixel-Pasch: scoring and the joker rule, turns and their checks, forfeits and time rules, the
 Stechen, storing a result once, tournament standings, and lobbies, games and tournaments over
-HTTP and WebSockets (KniffelApiTest).
+HTTP and WebSockets (PaschApiTest).
 
-    cd app/api && .venv/bin/python -m unittest -v test_kniffel
+    cd app/api && .venv/bin/python -m unittest -v test_pasch
 """
 
 import os
@@ -24,13 +24,13 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import daily  # noqa: E402
 import db  # noqa: E402
-import kniffeldb  # noqa: E402
-import kniffelroutes  # noqa: E402
+import paschdb  # noqa: E402
+import paschroutes  # noqa: E402
 import knockout  # noqa: E402
 import main  # noqa: E402
 from errors import ApiError  # noqa: E402
-from kniffelgame import GRACE_MS, IDLE_MS, TURN_MS, Game, Player  # noqa: E402
-from kniffelrules import BOXES, LOWER, UPPER, bonus_earned, options, score, totals  # noqa: E402
+from paschgame import GRACE_MS, IDLE_MS, TURN_MS, Game, Player  # noqa: E402
+from paschrules import BOXES, LOWER, UPPER, bonus_earned, options, score, totals  # noqa: E402
 
 PASSWORD = "gutesPasswort9"
 NONE_HELD = [False] * 5
@@ -70,7 +70,7 @@ class RulesTest(unittest.TestCase):
     def test_full_house(self):
         self.assertEqual(score("full_house", [2, 3, 2, 3, 2]), 25)
         self.assertEqual(score("full_house", [2, 2, 2, 2, 3]), 0)
-        self.assertEqual(score("full_house", [6, 6, 6, 6, 6]), 0)  # a Kniffel only as a joker
+        self.assertEqual(score("full_house", [6, 6, 6, 6, 6]), 0)  # five of a kind only as a joker
         self.assertEqual(score("full_house", [6, 6, 6, 6, 6], joker=True), 25)
 
     def test_straights(self):
@@ -82,38 +82,38 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(score("large_straight", [2, 3, 4, 5, 6]), 40)
         self.assertEqual(score("large_straight", [1, 2, 3, 4, 6]), 0)
 
-    def test_kniffel_and_chance(self):
-        self.assertEqual(score("kniffel", [3, 3, 3, 3, 3]), 50)
-        self.assertEqual(score("kniffel", [3, 3, 3, 3, 2]), 0)
+    def test_pasch_and_chance(self):
+        self.assertEqual(score("five_kind", [3, 3, 3, 3, 3]), 50)
+        self.assertEqual(score("five_kind", [3, 3, 3, 3, 2]), 0)
         self.assertEqual(score("chance", [1, 2, 3, 4, 6]), 16)
 
     def test_totals_and_upper_bonus(self):
         # three of each number in the upper section: exactly 63
         sheet = {"ones": 3, "twos": 6, "threes": 9, "fours": 12, "fives": 15, "sixes": 18, "chance": 20}
-        self.assertEqual(totals(sheet), {"upper": 63, "bonus": 35, "lower": 20, "kniffelBonus": 0, "total": 118})
+        self.assertEqual(totals(sheet), {"upper": 63, "bonus": 35, "lower": 20, "fiveKindBonus": 0, "total": 118})
         sheet["sixes"] = 12
         self.assertEqual(totals(sheet)["bonus"], 0)  # 57: no bonus
-        self.assertEqual(totals({"kniffel": 50}, bonuses=2)["total"], 150)
+        self.assertEqual(totals({"five_kind": 50}, bonuses=2)["total"], 150)
 
     def test_free_boxes_may_be_struck(self):
         allowed = options({"chance": 20}, [1, 1, 2, 2, 4])
         self.assertNotIn("chance", allowed)
         self.assertEqual(len(allowed), 12)
-        self.assertEqual((allowed["ones"], allowed["kniffel"], allowed["full_house"]), (2, 0, 0))
+        self.assertEqual((allowed["ones"], allowed["five_kind"], allowed["full_house"]), (2, 0, 0))
 
-    def test_first_kniffel_follows_the_normal_rules(self):
+    def test_first_pasch_follows_the_normal_rules(self):
         allowed = options({}, [4, 4, 4, 4, 4])
-        self.assertEqual((allowed["kniffel"], allowed["fours"], allowed["full_house"]), (50, 20, 0))
+        self.assertEqual((allowed["five_kind"], allowed["fours"], allowed["full_house"]), (50, 20, 0))
         self.assertFalse(bonus_earned({}, [4, 4, 4, 4, 4]))
 
     def test_joker_must_use_its_upper_box(self):
-        self.assertEqual(options({"kniffel": 50}, [4, 4, 4, 4, 4]), {"fours": 20})
-        self.assertTrue(bonus_earned({"kniffel": 50}, [4, 4, 4, 4, 4]))
-        self.assertFalse(bonus_earned({"kniffel": 0}, [4, 4, 4, 4, 4]))  # struck: joker, but no bonus
-        self.assertEqual(options({"kniffel": 0}, [4, 4, 4, 4, 4]), {"fours": 20})
+        self.assertEqual(options({"five_kind": 50}, [4, 4, 4, 4, 4]), {"fours": 20})
+        self.assertTrue(bonus_earned({"five_kind": 50}, [4, 4, 4, 4, 4]))
+        self.assertFalse(bonus_earned({"five_kind": 0}, [4, 4, 4, 4, 4]))  # struck: joker, but no bonus
+        self.assertEqual(options({"five_kind": 0}, [4, 4, 4, 4, 4]), {"fours": 20})
 
     def test_joker_in_the_lower_section(self):
-        allowed = options({"kniffel": 50, "fours": 12, "chance": 9}, [4, 4, 4, 4, 4])
+        allowed = options({"five_kind": 50, "fours": 12, "chance": 9}, [4, 4, 4, 4, 4])
         self.assertEqual(allowed, {"three_kind": 20, "four_kind": 20, "full_house": 25, "small_straight": 30, "large_straight": 40})
 
     def test_joker_strikes_upper_boxes_last(self):
@@ -170,7 +170,7 @@ class GameTest(unittest.TestCase):
 
     def test_used_box_and_joker_are_refused(self):
         g = self.game("Anna", dice=[3] * 10)
-        g.players[0].sheet = {"kniffel": 50, "chance": 10}
+        g.players[0].sheet = {"five_kind": 50, "chance": 10}
         g.roll(0, NONE_HELD, 0, 1)
         with self.assertRaises(ApiError) as caught:
             g.score(0, "chance", 1, 2)
@@ -179,7 +179,7 @@ class GameTest(unittest.TestCase):
             g.score(0, "full_house", 1, 2)
         self.assertIn("Joker", caught.exception.message)
         self.assertEqual(g.score(0, "threes", 1, 2), 15)
-        self.assertEqual((g.players[0].bonuses, g.players[0].kniffels, g.players[0].total), (1, 1, 125))
+        self.assertEqual((g.players[0].bonuses, g.players[0].five_kinds, g.players[0].total), (1, 1, 125))
 
     def test_three_players_play_a_whole_game(self):
         g = self.game("Anna", "Ben", "Cleo")
@@ -336,14 +336,14 @@ class StandingsTest(unittest.TestCase):
 
     def test_bye_gives_no_points(self):
         b = knockout.build([1, 2, 3])
-        rows = kniffelroutes.standings(b, self.entrants(3))
+        rows = paschroutes.standings(b, self.entrants(3))
         self.assertEqual([(r["entrant"], r["points"], r["played"]) for r in rows], [(1, 0, 0), (2, 0, 0), (3, 0, 0)])
         self.play(b, "sf", 3, (180, 210))
-        rows = kniffelroutes.standings(b, self.entrants(3))
+        rows = paschroutes.standings(b, self.entrants(3))
         self.assertEqual([(r["entrant"], r["place"], r["alive"]) for r in rows], [(3, None, True), (1, None, True), (2, 3, False)])
         self.play(b, "final", 1, (250, 190))
-        rows = kniffelroutes.standings(b, self.entrants(3))
-        self.assertEqual([(r["name"], r["place"], r["points"], r["played"], r["kniffelPoints"]) for r in rows],
+        rows = paschroutes.standings(b, self.entrants(3))
+        self.assertEqual([(r["name"], r["place"], r["points"], r["played"], r["gamePoints"]) for r in rows],
                          [("E1", 1, 1, 1, 250), ("E3", 2, 1, 2, 400), ("E2", 3, 0, 1, 180)])
 
     def test_four_players_with_third_place(self):
@@ -352,26 +352,26 @@ class StandingsTest(unittest.TestCase):
         self.play(b, "sf2", 2, (230, 220))
         self.play(b, "final", 4, (180, 190))
         self.play(b, "third", 3, (170, 260))
-        rows = kniffelroutes.standings(b, self.entrants(4))
+        rows = paschroutes.standings(b, self.entrants(4))
         self.assertEqual([(r["name"], r["place"], r["wins"], r["losses"]) for r in rows],
                          [("E4", 1, 2, 0), ("E2", 2, 1, 1), ("E3", 3, 1, 1), ("E1", 4, 0, 2)])
 
-    def test_ties_in_the_table_are_ordered_by_kniffel_points_then_seed(self):
+    def test_ties_in_the_table_are_ordered_by_pasch_points_then_seed(self):
         b = knockout.build([1, 2, 3, 4])
         self.play(b, "sf1", 1, (200, 150))
         self.play(b, "sf2", 3, (180, 220))
-        rows = kniffelroutes.standings(b, self.entrants(4))
-        # all four can still reach a place; same points: Kniffel points decide the order
+        rows = paschroutes.standings(b, self.entrants(4))
+        # all four can still reach a place; same points: game points decide the order
         self.assertEqual([r["entrant"] for r in rows], [3, 1, 2, 4])
 
 
 class StoreTest(unittest.TestCase):
     def tearDown(self):
-        db._run("DELETE FROM kniffel_games")
+        db._run("DELETE FROM pasch_games")
 
     def finished(self) -> Game:
         g = Game("S1", "casual", players("Anna", "Ben"), 1)
-        kniffeldb.insert_game(g)
+        paschdb.insert_game(g)
         for p in g.players:
             p.sheet = full_sheet(chance=20)
         g.players[1].sheet["sixes"] = 30
@@ -380,15 +380,15 @@ class StoreTest(unittest.TestCase):
 
     def test_stored_once(self):
         g = self.finished()
-        self.assertTrue(kniffeldb.finish(g))
-        self.assertFalse(kniffeldb.finish(g))
-        seats = kniffeldb.seats("S1")
+        self.assertTrue(paschdb.finish(g))
+        self.assertFalse(paschdb.finish(g))
+        seats = paschdb.seats("S1")
         self.assertEqual([(s["name"], s["total"], s["place"], s["filled"]) for s in seats], [("Anna", 20, 2, 13), ("Ben", 50, 1, 13)])
 
     def test_simultaneous_finishes(self):
         g = self.finished()
         results = []
-        threads = [threading.Thread(target=lambda: results.append(kniffeldb.finish(g))) for _ in range(8)]
+        threads = [threading.Thread(target=lambda: results.append(paschdb.finish(g))) for _ in range(8)]
         for t in threads:
             t.start()
         for t in threads:
@@ -397,18 +397,18 @@ class StoreTest(unittest.TestCase):
 
     def test_finished_games_are_not_overwritten(self):
         g = self.finished()
-        kniffeldb.finish(g)
+        paschdb.finish(g)
         g.players[0].sheet["chance"] = 99
-        kniffeldb.save(g)  # a late save of an old copy changes nothing
-        self.assertEqual(kniffeldb.load(kniffeldb.game("S1"), 10).players[0].sheet["chance"], 20)
+        paschdb.save(g)  # a late save of an old copy changes nothing
+        self.assertEqual(paschdb.load(paschdb.game("S1"), 10).players[0].sheet["chance"], 20)
 
     def test_load_after_restart(self):
         g = Game("S2", "casual", players("Anna", "Ben"), 1)
         g.rng = Dice(4, 4, 4, 1, 2)
-        kniffeldb.insert_game(g)
+        paschdb.insert_game(g)
         g.roll(0, NONE_HELD, 0, 5)
-        kniffeldb.save(g)
-        back = kniffeldb.load(kniffeldb.game("S2"), 1000)
+        paschdb.save(g)
+        back = paschdb.load(paschdb.game("S2"), 1000)
         self.assertEqual((back.dice, back.rolls, back.version, back.turn_ms), ([4, 4, 4, 1, 2], 1, 1, 1000))
         self.assertTrue(all(p.gone_ms == 1000 for p in back.players))
 
@@ -437,20 +437,20 @@ def at(version: int):
     return lambda m: m["game"]["version"] == version
 
 
-class KniffelApiTest(unittest.TestCase):
+class PaschApiTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(mock.patch.object(db, "close"))
-        for limiter in [*main.limits.values(), *kniffelroutes.limits.values()]:
+        for limiter in [*main.limits.values(), *paschroutes.limits.values()]:
             limiter._hits.clear()
-        kniffelroutes.lobbies.clear()
-        kniffelroutes.games.clear()
-        kniffelroutes.watchers.clear()
+        paschroutes.lobbies.clear()
+        paschroutes.games.clear()
+        paschroutes.watchers.clear()
         daily.offset_ms = 0
 
     def tearDown(self):
         daily.offset_ms = 0
-        db._run("DELETE FROM kniffel_games")
-        db._run("DELETE FROM kniffel_tournaments")
+        db._run("DELETE FROM pasch_games")
+        db._run("DELETE FROM pasch_tournaments")
         for user in db.list_users():
             db.delete_user(user["id"])
 
@@ -465,12 +465,12 @@ class KniffelApiTest(unittest.TestCase):
         return {"cookie": f"session={client.cookies.get('session')}"}
 
     def lobby(self, host: TestClient, public=False) -> str:
-        res = host.post("/api/kniffel/lobbies", json={"public": public})
+        res = host.post("/api/pasch/lobbies", json={"public": public})
         self.assertEqual(res.status_code, 200, res.text)
         return res.json()["id"]
 
     def join(self, gid: str, name: str) -> str:
-        res = TestClient(main.app).post(f"/api/kniffel/lobbies/{gid}/join", json={"name": name})
+        res = TestClient(main.app).post(f"/api/pasch/lobbies/{gid}/join", json={"name": name})
         self.assertEqual(res.status_code, 200, res.text)
         return res.json()["token"]
 
@@ -485,20 +485,20 @@ class KniffelApiTest(unittest.TestCase):
 
     def test_lobby_rules(self):
         anna = self.account("Anna")
-        self.assertEqual(TestClient(main.app).post("/api/kniffel/lobbies", json={}).status_code, 401)
+        self.assertEqual(TestClient(main.app).post("/api/pasch/lobbies", json={}).status_code, 401)
         gid = self.lobby(anna, public=True)
         guest = TestClient(main.app)
-        listed = guest.get("/api/kniffel/lobbies").json()["lobbies"]
+        listed = guest.get("/api/pasch/lobbies").json()["lobbies"]
         self.assertEqual([(l["id"], l["host"], l["count"]) for l in listed], [(gid, "Anna", 1)])
-        self.assertEqual(guest.post(f"/api/kniffel/lobbies/{gid}/join", json={"name": "anna"}).status_code, 409)  # the host's name
-        self.assertEqual(guest.post(f"/api/kniffel/lobbies/{gid}/join", json={"name": "!"}).status_code, 400)
-        self.assertEqual(anna.post(f"/api/kniffel/lobbies/{gid}/join", json={}).status_code, 409)  # own lobby
+        self.assertEqual(guest.post(f"/api/pasch/lobbies/{gid}/join", json={"name": "anna"}).status_code, 409)  # the host's name
+        self.assertEqual(guest.post(f"/api/pasch/lobbies/{gid}/join", json={"name": "!"}).status_code, 400)
+        self.assertEqual(anna.post(f"/api/pasch/lobbies/{gid}/join", json={}).status_code, 409)  # own lobby
         tokens = {name: self.join(gid, name) for name in ("Ben", "Cleo", "Dora")}
-        self.assertEqual(guest.post(f"/api/kniffel/lobbies/{gid}/join", json={"name": "Emil"}).status_code, 409)  # four at most
-        self.assertEqual(guest.get(f"/api/kniffel/lobbies/{gid}").json()["status"], "full")
+        self.assertEqual(guest.post(f"/api/pasch/lobbies/{gid}/join", json={"name": "Emil"}).status_code, 409)  # four at most
+        self.assertEqual(guest.get(f"/api/pasch/lobbies/{gid}").json()["status"], "full")
 
         with TestClient(main.app) as client:
-            url = f"/api/kniffel/ws/game/{gid}"
+            url = f"/api/pasch/ws/game/{gid}"
             with client.websocket_connect(url, headers=self.cookie(anna)) as h, client.websocket_connect(url) as b, \
                     client.websocket_connect(url) as c:
                 h.send_json({})
@@ -521,19 +521,19 @@ class KniffelApiTest(unittest.TestCase):
                 receive(h, "lobby", lambda m: len(m["players"]) == 2)
                 h.send_json({"type": "public", "public": False})
                 receive(h, "lobby", lambda m: not m["public"])
-                self.assertEqual(guest.get("/api/kniffel/lobbies").json()["lobbies"], [])
+                self.assertEqual(guest.get("/api/pasch/lobbies").json()["lobbies"], [])
                 h.send_json({"type": "start"})
                 state = receive(b, "state")["game"]
                 self.assertEqual(({p["name"] for p in state["players"]}, state["mode"]), ({"Anna", "Ben"}, "casual"))
-        self.assertEqual(guest.post(f"/api/kniffel/lobbies/{gid}/join", json={"name": "Emil"}).status_code, 409)  # started
-        self.assertEqual(guest.get(f"/api/kniffel/lobbies/{gid}").json()["status"], "started")
+        self.assertEqual(guest.post(f"/api/pasch/lobbies/{gid}/join", json={"name": "Emil"}).status_code, 409)  # started
+        self.assertEqual(guest.get(f"/api/pasch/lobbies/{gid}").json()["status"], "started")
 
     def test_a_game_with_three_players(self):
         anna = self.account("Anna")
         gid = self.lobby(anna)
         tokens = {name: self.join(gid, name) for name in ("Ben", "Cleo")}
         with TestClient(main.app) as client:
-            url = f"/api/kniffel/ws/game/{gid}"
+            url = f"/api/pasch/ws/game/{gid}"
             with client.websocket_connect(url, headers=self.cookie(anna)) as h, client.websocket_connect(url) as b, \
                     client.websocket_connect(url) as c:
                 h.send_json({})
@@ -574,25 +574,25 @@ class KniffelApiTest(unittest.TestCase):
                 receive(b, "error")
                 h.send_json({"type": "rematch"})
                 new = receive(c, "rematch")["game"]
-            with client.websocket_connect(f"/api/kniffel/ws/game/{new}") as c:
+            with client.websocket_connect(f"/api/pasch/ws/game/{new}") as c:
                 c.send_json({"token": tokens["Cleo"]})
                 self.assertEqual(len(receive(c, "lobby")["players"]), 3)
 
-        seats = kniffeldb.seats(gid)
+        seats = paschdb.seats(gid)
         self.assertEqual(sorted(s["place"] for s in seats)[0], 1)
-        me = anna.get("/api/kniffel/me").json()["me"]
+        me = anna.get("/api/pasch/me").json()["me"]
         self.assertEqual((me["games"], len(me["recent"]), len(me["recent"][0]["players"])), (1, 1, 3))
-        self.assertEqual(anna.get("/api/kniffel/leaderboard").json()["players"][0]["name"], "Anna")
-        self.assertEqual(len(anna.get("/api/export").json()["kniffel"]["partien"][0]["spielzettel"]), 13)
-        res = TestClient(main.app).get(f"/api/kniffel/games/{gid}", headers={"x-kniffel-token": tokens["Ben"]})
+        self.assertEqual(anna.get("/api/pasch/leaderboard").json()["players"][0]["name"], "Anna")
+        self.assertEqual(len(anna.get("/api/export").json()["pixelPasch"]["partien"][0]["spielzettel"]), 13)
+        res = TestClient(main.app).get(f"/api/pasch/games/{gid}", headers={"x-pasch-token": tokens["Ben"]})
         self.assertEqual(res.json()["game"]["players"][res.json()["game"]["you"]]["name"], "Ben")
-        self.assertEqual(TestClient(main.app).get(f"/api/kniffel/games/{gid}").status_code, 403)
+        self.assertEqual(TestClient(main.app).get(f"/api/pasch/games/{gid}").status_code, 403)
 
     def test_reconnect_disconnect_and_restart(self):
         anna = self.account("Anna")
         gid = self.lobby(anna)
         ben, cleo = self.join(gid, "Ben"), self.join(gid, "Cleo")
-        url = f"/api/kniffel/ws/game/{gid}"
+        url = f"/api/pasch/ws/game/{gid}"
         with TestClient(main.app) as client:
             with client.websocket_connect(url) as ws:
                 ws.send_json({"token": "falsch"})
@@ -614,7 +614,7 @@ class KniffelApiTest(unittest.TestCase):
                     receive(h, "lobby", lambda m: m["startable"])
                     h.send_json({"type": "start"})
                     receive(b, "state")
-                game = kniffelroutes.games[gid]
+                game = paschroutes.games[gid]
                 seat = next(i for i, p in enumerate(game.players) if p.name == "Ben")
                 gone(game.players[seat])
                 # Ben dropped; a refresh brings the same seat back, and the others see him again
@@ -632,7 +632,7 @@ class KniffelApiTest(unittest.TestCase):
                 # play until it is Ben's turn, then he is away too long
                 while state["players"][state["turn"]]["name"] != "Ben":
                     state = self.turn(sockets, state)
-                kniffelroutes.games[gid].turn_ms = daily.now_ms()
+                paschroutes.games[gid].turn_ms = daily.now_ms()
                 daily.offset_ms = GRACE_MS + 1000
                 out = receive(h, "state", lambda m: next(p for p in m["game"]["players"] if p["name"] == "Ben")["out"])["game"]
                 self.assertEqual(out["status"], "active")  # two are left: the game goes on
@@ -640,9 +640,9 @@ class KniffelApiTest(unittest.TestCase):
                 daily.offset_ms = 0
                 state = self.turn(sockets, out)
 
-        kniffelroutes.games.clear()  # the api restarts
+        paschroutes.games.clear()  # the api restarts
         with TestClient(main.app) as client:
-            restored = kniffelroutes.games[gid]
+            restored = paschroutes.games[gid]
             self.assertEqual(restored.version, state["version"])
             with client.websocket_connect(url) as c:
                 c.send_json({"token": cleo})
@@ -652,10 +652,10 @@ class KniffelApiTest(unittest.TestCase):
 
     def play_match(self, game_id: str, clients: dict, loser: str | None = None) -> dict:
         """Plays a tournament game to its end (or `loser` leaves at once)."""
-        game = kniffelroutes.games[game_id]
+        game = paschroutes.games[game_id]
         names = [p.name for p in game.players]
         with TestClient(main.app) as client:
-            url = f"/api/kniffel/ws/game/{game_id}"
+            url = f"/api/pasch/ws/game/{game_id}"
             with client.websocket_connect(url, headers=self.cookie(clients[names[0]])) as a, \
                     client.websocket_connect(url, headers=self.cookie(clients[names[1]])) as b:
                 a.send_json({})
@@ -677,18 +677,18 @@ class KniffelApiTest(unittest.TestCase):
     def test_tournament_with_three_players(self):
         clients = {name: self.account(name) for name in ("Anna", "Ben", "Cleo", "Dora")}
         anna = clients["Anna"]
-        self.assertEqual(TestClient(main.app).post("/api/kniffel/tournaments", json={"name": "Cup"}).status_code, 401)
-        self.assertEqual(anna.post("/api/kniffel/tournaments", json={"name": "x"}).status_code, 400)
-        tid = anna.post("/api/kniffel/tournaments", json={"name": "Würfel-Cup"}).json()["id"]
-        self.assertEqual(anna.post("/api/kniffel/tournaments", json={"name": "Noch einer"}).status_code, 409)
-        self.assertEqual(anna.post(f"/api/kniffel/tournaments/{tid}/start").status_code, 409)  # alone
+        self.assertEqual(TestClient(main.app).post("/api/pasch/tournaments", json={"name": "Cup"}).status_code, 401)
+        self.assertEqual(anna.post("/api/pasch/tournaments", json={"name": "x"}).status_code, 400)
+        tid = anna.post("/api/pasch/tournaments", json={"name": "Würfel-Cup"}).json()["id"]
+        self.assertEqual(anna.post("/api/pasch/tournaments", json={"name": "Noch einer"}).status_code, 409)
+        self.assertEqual(anna.post(f"/api/pasch/tournaments/{tid}/start").status_code, 409)  # alone
         for name in ("Ben", "Cleo"):
-            self.assertEqual(clients[name].post(f"/api/kniffel/tournaments/{tid}/join").status_code, 200)
-        self.assertEqual(clients["Ben"].post(f"/api/kniffel/tournaments/{tid}/join").status_code, 409)  # twice
-        self.assertEqual(clients["Ben"].post(f"/api/kniffel/tournaments/{tid}/start").status_code, 403)  # not the host
-        view = anna.post(f"/api/kniffel/tournaments/{tid}/start").json()
-        self.assertEqual(clients["Dora"].post(f"/api/kniffel/tournaments/{tid}/join").status_code, 409)  # running
-        self.assertEqual(clients["Ben"].post(f"/api/kniffel/tournaments/{tid}/leave").status_code, 409)
+            self.assertEqual(clients[name].post(f"/api/pasch/tournaments/{tid}/join").status_code, 200)
+        self.assertEqual(clients["Ben"].post(f"/api/pasch/tournaments/{tid}/join").status_code, 409)  # twice
+        self.assertEqual(clients["Ben"].post(f"/api/pasch/tournaments/{tid}/start").status_code, 403)  # not the host
+        view = anna.post(f"/api/pasch/tournaments/{tid}/start").json()
+        self.assertEqual(clients["Dora"].post(f"/api/pasch/tournaments/{tid}/join").status_code, 409)  # running
+        self.assertEqual(clients["Ben"].post(f"/api/pasch/tournaments/{tid}/leave").status_code, 409)
         names = {e["id"]: e["name"] for e in view["entrants"]}
         bye = names[view["bracket"]["bye"]]
         sf = knockout.match(view["bracket"], "sf")
@@ -698,7 +698,7 @@ class KniffelApiTest(unittest.TestCase):
 
         # the player with the bye may watch the semifinal, others may not
         with TestClient(main.app) as client:
-            url = f"/api/kniffel/ws/game/{sf['playing']['id']}"
+            url = f"/api/pasch/ws/game/{sf['playing']['id']}"
             with client.websocket_connect(url, headers=self.cookie(clients["Dora"])) as ws:
                 ws.send_json({})
                 self.assertEqual(ws.receive_json()["type"], "closed")
@@ -710,28 +710,28 @@ class KniffelApiTest(unittest.TestCase):
 
         semi = self.play_match(sf["playing"]["id"], clients)
         self.assertEqual(semi["reason"], "complete")
-        view = anna.get(f"/api/kniffel/tournaments/{tid}").json()
+        view = anna.get(f"/api/pasch/tournaments/{tid}").json()
         final = knockout.match(view["bracket"], "final")
         third = next(r for r in view["standings"] if r["place"] == 3)
         self.assertEqual(third["losses"], 1)
         self.play_match(final["playing"]["id"], clients)
-        view = clients["Ben"].get(f"/api/kniffel/tournaments/{tid}").json()
+        view = clients["Ben"].get(f"/api/pasch/tournaments/{tid}").json()
         self.assertEqual(view["status"], "finished")
         self.assertEqual(sorted(e["place"] for e in view["entrants"]), [1, 2, 3])
         champion = next(e["name"] for e in view["entrants"] if e["place"] == 1)
         self.assertEqual([r["place"] for r in view["standings"]], [1, 2, 3])
         # the results are kept: a reload shows the same, nothing can change them any more
-        self.assertEqual(anna.get(f"/api/kniffel/tournaments/{tid}").json()["standings"], view["standings"])
-        self.assertEqual(anna.post(f"/api/kniffel/tournaments/{tid}/start").status_code, 409)
-        self.assertEqual(clients[champion].get("/api/kniffel/me").json()["me"]["medals"], {"1": 1})
-        self.assertEqual(len(anna.get("/api/export").json()["kniffel"]["turniere"]), 1)
+        self.assertEqual(anna.get(f"/api/pasch/tournaments/{tid}").json()["standings"], view["standings"])
+        self.assertEqual(anna.post(f"/api/pasch/tournaments/{tid}/start").status_code, 409)
+        self.assertEqual(clients[champion].get("/api/pasch/me").json()["me"]["medals"], {"1": 1})
+        self.assertEqual(len(anna.get("/api/export").json()["pixelPasch"]["turniere"]), 1)
 
     def test_tournament_with_four_players_and_a_forfeit(self):
         clients = {name: self.account(name) for name in ("Anna", "Ben", "Cleo", "Dora")}
-        tid = clients["Anna"].post("/api/kniffel/tournaments", json={"name": "Vierer"}).json()["id"]
+        tid = clients["Anna"].post("/api/pasch/tournaments", json={"name": "Vierer"}).json()["id"]
         for name in ("Ben", "Cleo", "Dora"):
-            clients[name].post(f"/api/kniffel/tournaments/{tid}/join")
-        view = clients["Anna"].post(f"/api/kniffel/tournaments/{tid}/start").json()
+            clients[name].post(f"/api/pasch/tournaments/{tid}/join")
+        view = clients["Anna"].post(f"/api/pasch/tournaments/{tid}/start").json()
         self.assertIsNone(view["bracket"]["bye"])
         playing = [m for m in view["bracket"]["matches"] if m["playing"]]
         self.assertEqual([m["id"] for m in playing], ["sf1", "sf2"])
@@ -740,52 +740,52 @@ class KniffelApiTest(unittest.TestCase):
             leaver = names[m["playing"]["seats"][0]]
             end = self.play_match(m["playing"]["id"], clients, loser=leaver)
             self.assertEqual((end["reason"], next(p for p in end["players"] if p["name"] == leaver)["out"]), ("forfeit", "left"))
-        view = clients["Anna"].get(f"/api/kniffel/tournaments/{tid}").json()
+        view = clients["Anna"].get(f"/api/pasch/tournaments/{tid}").json()
         self.assertEqual(sorted(m["id"] for m in view["bracket"]["matches"] if m["playing"]), ["final", "third"])
         for m in view["bracket"]["matches"]:
             if m["playing"]:
                 self.play_match(m["playing"]["id"], clients)
-        view = clients["Anna"].get(f"/api/kniffel/tournaments/{tid}").json()
+        view = clients["Anna"].get(f"/api/pasch/tournaments/{tid}").json()
         self.assertEqual([r["place"] for r in view["standings"]], [1, 2, 3, 4])
         self.assertEqual(sum(r["points"] for r in view["standings"]), 4)  # one per match won
         self.assertEqual([r["played"] for r in view["standings"]], [2, 2, 2, 2])
 
     def test_tied_tournament_game_goes_to_a_tiebreak(self):
         clients = {name: self.account(name) for name in ("Anna", "Ben")}
-        tid = clients["Anna"].post("/api/kniffel/tournaments", json={"name": "Duell"}).json()["id"]
-        clients["Ben"].post(f"/api/kniffel/tournaments/{tid}/join")
-        view = clients["Anna"].post(f"/api/kniffel/tournaments/{tid}/start").json()
+        tid = clients["Anna"].post("/api/pasch/tournaments", json={"name": "Duell"}).json()["id"]
+        clients["Ben"].post(f"/api/pasch/tournaments/{tid}/join")
+        view = clients["Anna"].post(f"/api/pasch/tournaments/{tid}/start").json()
         gid = knockout.match(view["bracket"], "final")["playing"]["id"]
-        game = kniffelroutes.games[gid]
+        game = paschroutes.games[gid]
         for p in game.players:  # one box left each; both will roll the same
             p.sheet = {box: 0 for box in BOXES if box != "chance"}
         game.rng = Dice(*([2] * 10 + [3] * 5 + [1] * 5))
         end = self.play_match(gid, clients)
         self.assertEqual((end["status"], end["phase"], len(end["tiebreak"])), ("finished", "tiebreak", 1))
-        view = clients["Ben"].get(f"/api/kniffel/tournaments/{tid}").json()
+        view = clients["Ben"].get(f"/api/pasch/tournaments/{tid}").json()
         final = knockout.match(view["bracket"], "final")
         self.assertEqual(final["games"][0]["tiebreak"], [[15, 5]])
-        self.assertEqual(final["games"][0]["totals"], [10, 10])  # the Kniffel points stay as played
+        self.assertEqual(final["games"][0]["totals"], [10, 10])  # the game points stay as played
         self.assertEqual(final["winner"], final["games"][0]["seats"][0])
 
     def test_tournament_lobby_rules(self):
         anna, ben = self.account("Anna"), self.account("Ben")
-        tid = anna.post("/api/kniffel/tournaments", json={"name": "Cup"}).json()["id"]
-        ben.post(f"/api/kniffel/tournaments/{tid}/join")
+        tid = anna.post("/api/pasch/tournaments", json={"name": "Cup"}).json()["id"]
+        ben.post(f"/api/pasch/tournaments/{tid}/join")
         with TestClient(main.app) as client:
-            with client.websocket_connect(f"/api/kniffel/ws/tournament/{tid}", headers=self.cookie(ben)) as b:
+            with client.websocket_connect(f"/api/pasch/ws/tournament/{tid}", headers=self.cookie(ben)) as b:
                 seen = receive(b, "tournament")
                 self.assertTrue(next(e for e in seen["entrants"] if e["name"] == "Ben")["online"])
-                self.assertEqual(ben.post(f"/api/kniffel/tournaments/{tid}/leave").status_code, 200)
+                self.assertEqual(ben.post(f"/api/pasch/tournaments/{tid}/leave").status_code, 200)
                 self.assertIsNone(receive(b, "tournament", lambda m: len(m["entrants"]) == 1)["you"]["entrant"])
-                ben.post(f"/api/kniffel/tournaments/{tid}/join")
+                ben.post(f"/api/pasch/tournaments/{tid}/join")
                 entrant = next(e["id"] for e in receive(b, "tournament", lambda m: len(m["entrants"]) == 2)["entrants"] if e["name"] == "Ben")
-                self.assertEqual(ben.post(f"/api/kniffel/tournaments/{tid}/kick", json={"entrant": entrant}).status_code, 403)
-                self.assertEqual(anna.post(f"/api/kniffel/tournaments/{tid}/kick", json={"entrant": entrant}).status_code, 200)
+                self.assertEqual(ben.post(f"/api/pasch/tournaments/{tid}/kick", json={"entrant": entrant}).status_code, 403)
+                self.assertEqual(anna.post(f"/api/pasch/tournaments/{tid}/kick", json={"entrant": entrant}).status_code, 200)
                 receive(b, "tournament", lambda m: len(m["entrants"]) == 1)
-                self.assertEqual(anna.post(f"/api/kniffel/tournaments/{tid}/cancel").status_code, 200)
+                self.assertEqual(anna.post(f"/api/pasch/tournaments/{tid}/cancel").status_code, 200)
                 self.assertIn("abgesagt", receive(b, "closed")["reason"])
-        self.assertEqual(anna.get(f"/api/kniffel/tournaments/{tid}").status_code, 404)
+        self.assertEqual(anna.get(f"/api/pasch/tournaments/{tid}").status_code, 404)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Piece from '$lib/games/chess/Piece.svelte';
-	import Die from '$lib/games/kniffel/Die.svelte';
+	import Die from '$lib/games/pasch/Die.svelte';
 
 	/** Static pixel picture of a game for its card and its page (decoration, no game logic). */
 	let { id, large = false }: { id: string; large?: boolean } = $props();
@@ -28,7 +28,7 @@
 	const CHESS = ['', 'p', '', 'k', 'p', '', 'p', '', '', 'P', '', '', 'N', '', 'P', 'K'];
 	const CHESS_LAST = [12];
 
-	// Kniffel: four fives held, the last die still rolling for the Kniffel
+	// Pixel-Pasch: four fives held, the last die still rolling for the Fünferpasch
 	const DICE = [5, 5, 2, 5, 5];
 	const DICE_HELD = [true, true, false, true, true];
 
@@ -80,7 +80,7 @@
 				</span>
 			{/each}
 		</div>
-	{:else if id === 'kniffel'}
+	{:else if id === 'pixel-pasch'}
 		<div class="dice">
 			{#each DICE as value, i (i)}<Die {value} held={DICE_HELD[i]} index={i} small={!large} />{/each}
 		</div>
@@ -276,7 +276,7 @@
 		height: 100%;
 	}
 
-	/* ----- kniffel ----- */
+	/* ----- pixel-pasch ----- */
 	.dice {
 		display: flex;
 		align-items: flex-end;

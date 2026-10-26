@@ -81,8 +81,8 @@
 			</tr>
 			{#each LOWER as box (box)}{@render row(box)}{/each}
 			<tr class="sum">
-				<th scope="row">Kniffel-Bonus <span class="hint">je weiterer Kniffel +50</span></th>
-				{#each players as p (p.seat)}<td class="num" class:turn={p.seat === turn}>{p.kniffelBonus ? `+${p.kniffelBonus}` : '–'}</td>{/each}
+				<th scope="row">Fünferpasch-Bonus <span class="hint">je weiterer +50</span></th>
+				{#each players as p (p.seat)}<td class="num" class:turn={p.seat === turn}>{p.fiveKindBonus ? `+${p.fiveKindBonus}` : '–'}</td>{/each}
 			</tr>
 			<tr class="total">
 				<th scope="row">Gesamt</th>

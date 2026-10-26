@@ -14,7 +14,7 @@ COPY api/main.py api/web.py api/errors.py api/db.py api/gamedb.py api/security.p
      api/wordle.py api/sudoku.py api/zipgame.py api/snake.py \
      api/rooms.py api/quizboard.py api/quizgame.py api/quizroutes.py \
      api/knockout.py api/chessrules.py api/chessgame.py api/chessqueue.py api/chesstournament.py api/elo.py api/chessdb.py api/chessroutes.py \
-     api/kniffelrules.py api/kniffelgame.py api/kniffeldb.py api/kniffelroutes.py ./
+     api/paschrules.py api/paschgame.py api/paschdb.py api/paschroutes.py ./
 COPY api/words ./words
 COPY api/quiz-presets ./quiz-presets
 

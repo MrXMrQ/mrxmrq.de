@@ -45,15 +45,15 @@ test('holding dice or a reconnect changes nothing', () => {
 	assert.deepEqual(compare(before, before), { thrown: [], changes: [] });
 });
 
-test('an entry, a Kniffel and the next turn', () => {
+test('an entry, a Fünferpasch and the next turn', () => {
 	const rolled = view({ version: 1, rolls: 1, you: 1 });
 	const scored = view({ version: 2, turn: 1, you: 1, last: { seat: 0, box: 'chance', points: 17, bonus: false, dice: [1, 2, 3, 5, 6] } });
 	assert.deepEqual(compare(rolled, scored).changes, ['score', 'yourTurn']);
-	const kniffel = view({ version: 2, turn: 1, last: { seat: 0, box: 'kniffel', points: 50, bonus: false, dice: [4, 4, 4, 4, 4] } });
-	assert.deepEqual(compare(rolled, kniffel).changes, ['kniffel']);
+	const fiveKind = view({ version: 2, turn: 1, last: { seat: 0, box: 'five_kind', points: 50, bonus: false, dice: [4, 4, 4, 4, 4] } });
+	assert.deepEqual(compare(rolled, fiveKind).changes, ['fiveKind']);
 	const bonus = view({ version: 2, turn: 1, last: { seat: 0, box: 'fours', points: 20, bonus: true, dice: [4, 4, 4, 4, 4] } });
-	assert.deepEqual(compare(rolled, bonus).changes, ['kniffel']);
-	const struck = view({ version: 2, turn: 1, last: { seat: 0, box: 'kniffel', points: 0, bonus: false, dice: [1, 2, 3, 4, 4] } });
+	assert.deepEqual(compare(rolled, bonus).changes, ['fiveKind']);
+	const struck = view({ version: 2, turn: 1, last: { seat: 0, box: 'five_kind', points: 0, bonus: false, dice: [1, 2, 3, 4, 4] } });
 	assert.deepEqual(compare(rolled, struck).changes, ['score']);
 });
 

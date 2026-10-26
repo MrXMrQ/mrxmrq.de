@@ -1,22 +1,23 @@
+import './legacy';
 import { SeatStore } from '../seats';
 import { GameSocket } from '../socket.svelte';
 import type { GameView, LobbyView } from './types';
 
 /** Seat tokens of lobbies and their games (guests and hosts); accounts also sit down by their session. */
-export const kniffelSeats = new SeatStore<string>('kniffel:seats');
+export const paschSeats = new SeatStore<string>('pasch:seats');
 
-export const playHref = (game: string) => `/games/kniffel/play/?game=${encodeURIComponent(game)}`;
-export const tournamentHref = (id: string) => `/games/kniffel/tournament/?t=${encodeURIComponent(id)}`;
+export const playHref = (game: string) => `/games/pixel-pasch/play/?game=${encodeURIComponent(game)}`;
+export const tournamentHref = (id: string) => `/games/pixel-pasch/tournament/?t=${encodeURIComponent(id)}`;
 
 /**
- * The WebSocket of one Kniffel seat (or a tournament watcher): the lobby before the start, then
+ * The WebSocket of one Pixel-Pasch seat (or a tournament watcher): the lobby before the start, then
  * the game. `at` is when the last game state arrived, so countdowns can run from there.
  */
-export class KniffelConnection extends GameSocket {
+export class PaschConnection extends GameSocket {
 	game = $state<GameView | null>(null);
 	lobby = $state<LobbyView | null>(null);
 	at = $state(0);
-	/** the game is over and no longer kept live: it is shown from /api/kniffel/games/<id> */
+	/** the game is over and no longer kept live: it is shown from /api/pasch/games/<id> */
 	finished = $state(false);
 
 	onGame: (game: GameView, previous: GameView | null) => void = () => {};
@@ -26,7 +27,7 @@ export class KniffelConnection extends GameSocket {
 		readonly id: string,
 		token: string | null
 	) {
-		super(`/api/kniffel/ws/game/${encodeURIComponent(id)}`, () => (token ? { token } : {}));
+		super(`/api/pasch/ws/game/${encodeURIComponent(id)}`, () => (token ? { token } : {}));
 		this.onMessage = (msg) => {
 			if (msg.type === 'lobby') {
 				this.lobby = msg as unknown as LobbyView;

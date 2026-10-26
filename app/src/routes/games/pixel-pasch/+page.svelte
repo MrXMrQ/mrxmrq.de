@@ -3,13 +3,13 @@
 	import { account, api, errorText } from '$lib/account.svelte';
 	import { getGame } from '$lib/games';
 	import GameShell from '$lib/games/GameShell.svelte';
-	import { kniffelSeats, playHref, tournamentHref } from '$lib/games/kniffel/connection.svelte';
-	import type { BestRow, Overview, PublicLobby } from '$lib/games/kniffel/types';
+	import { paschSeats, playHref, tournamentHref } from '$lib/games/pasch/connection.svelte';
+	import type { BestRow, Overview, PublicLobby } from '$lib/games/pasch/types';
 	import Stat from '$lib/games/Stat.svelte';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 
-	const game = getGame('kniffel')!;
+	const game = getGame('pixel-pasch')!;
 
 	let overview = $state<Overview | null>(null);
 	let loadError = $state<string | null>(null);
@@ -27,7 +27,7 @@
 
 	async function load() {
 		try {
-			overview = await api<Overview>('kniffel/me');
+			overview = await api<Overview>('pasch/me');
 			loadError = null;
 		} catch (err) {
 			loadError = errorText(err);
@@ -38,7 +38,7 @@
 		void account.user;
 		if (!account.ready) return;
 		load();
-		api<{ players: BestRow[] }>('kniffel/leaderboard')
+		api<{ players: BestRow[] }>('pasch/leaderboard')
 			.then((res) => (board = res.players))
 			.catch(() => (board = []));
 	});
@@ -50,7 +50,7 @@
 		async function poll() {
 			if (document.visibilityState === 'visible') {
 				try {
-					lobbies = (await api<{ lobbies: PublicLobby[] }>('kniffel/lobbies')).lobbies;
+					lobbies = (await api<{ lobbies: PublicLobby[] }>('pasch/lobbies')).lobbies;
 				} catch {
 					lobbies ??= [];
 				}
@@ -69,8 +69,8 @@
 		busy = 'lobby';
 		formError.lobby = null;
 		try {
-			const lobby = await api<{ id: string; token: string }>('kniffel/lobbies', { public: listed });
-			kniffelSeats.keep(lobby.id, lobby.token);
+			const lobby = await api<{ id: string; token: string }>('pasch/lobbies', { public: listed });
+			paschSeats.keep(lobby.id, lobby.token);
 			await goto(playHref(lobby.id));
 		} catch (err) {
 			formError.lobby = errorText(err);
@@ -90,7 +90,7 @@
 		busy = 'cup';
 		formError.cup = null;
 		try {
-			const cup = await api<{ id: string }>('kniffel/tournaments', { name: cupName });
+			const cup = await api<{ id: string }>('pasch/tournaments', { name: cupName });
 			await goto(tournamentHref(cup.id));
 		} catch (err) {
 			formError.cup = errorText(err);
@@ -108,8 +108,8 @@
 </script>
 
 <svelte:head>
-	<title>Kniffel · Games · mrxmrq</title>
-	<meta name="description" content="Kniffel mit Freunden: Lobbys für bis zu vier Spieler, Gäste ohne Konto, K.-o.-Turniere mit Siegertreppchen. Der Server würfelt und rechnet." />
+	<title>Pixel-Pasch · Games · mrxmrq</title>
+	<meta name="description" content="Pixel-Pasch, Würfeln mit Freunden: Lobbys für bis zu vier Spieler, Gäste ohne Konto, K.-o.-Turniere mit Siegertreppchen. Der Server würfelt und rechnet." />
 </svelte:head>
 
 <GameShell {game} eyebrow="Würfeln mit Freunden" jumps={false}>
@@ -125,7 +125,7 @@
 			<ul>
 				<li>Bis zu dreimal würfeln, dazwischen beliebige Würfel halten. Dann ein freies Feld eintragen, notfalls mit 0.</li>
 				<li>Oben zählen die passenden Augen. Ab 63 Punkten oben gibt es 35 dazu.</li>
-				<li>Jeder weitere Kniffel bringt 50 extra und ist ein Joker: zuerst in sein Feld oben, sonst in ein freies Feld unten (volle Punkte).</li>
+				<li>Jeder weitere Fünferpasch bringt 50 extra und ist ein Joker: zuerst in sein Feld oben, sonst in ein freies Feld unten (volle Punkte).</li>
 				<li>Nach 13 Runden gewinnt die höchste Summe; Gleichstand teilt sich den Platz.</li>
 			</ul>
 			<h2 class="eyebrow">Fair Play</h2>
@@ -196,7 +196,7 @@
 						<li>
 							<span class="lhost"><strong>{l.host}</strong> <span class="soft">lädt ein</span></span>
 							<span class="num count" title="Spieler">{l.count}/{l.max}</span>
-							{#if kniffelSeats.get(l.id)}
+							{#if paschSeats.get(l.id)}
 								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>Zurück</a>
 							{:else if l.status === 'full'}
 								<span class="chip">voll</span>
@@ -258,7 +258,7 @@
 			{:else}
 				<table>
 					<thead>
-						<tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Punkte</th><th scope="col" class="wide-only">Kniffel</th><th scope="col" class="wide-only">Am</th></tr>
+						<tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Punkte</th><th scope="col" class="wide-only">Fünferpasch</th><th scope="col" class="wide-only">Am</th></tr>
 					</thead>
 					<tbody>
 						{#each board as row, i (row.name)}
@@ -266,7 +266,7 @@
 								<td class="num rank" class:top={i === 0}>{i + 1}</td>
 								<td>{row.name}</td>
 								<td class="num">{row.total}</td>
-								<td class="num wide-only">{row.kniffels}</td>
+								<td class="num wide-only">{row.fiveKinds}</td>
 								<td class="wide-only">{date(row.finished_ms)}</td>
 							</tr>
 						{/each}
@@ -305,8 +305,8 @@
 						<span class="hint">{me.wins} gewonnen{me.forfeits ? `, ${me.forfeits} verlassen` : ''}</span>
 					</div>
 					<div class="box tile" use:reveal style:--i="3">
-						<span class="label">Kniffel</span>
-						<span class="value num">{me.kniffels}</span>
+						<span class="label">Fünferpasch</span>
+						<span class="value num">{me.fiveKinds}</span>
 						<span class="hint">fünf gleiche gewürfelt</span>
 					</div>
 				</div>
@@ -349,7 +349,7 @@
 			</div>
 		{:else if account.ready && !account.user}
 			<div class="box flat" use:reveal>
-				<p>Mit einem Konto siehst du hier deine besten Spiele, deinen Schnitt, deine Kniffel und Turnierplätze.</p>
+				<p>Mit einem Konto siehst du hier deine besten Spiele, deinen Schnitt, deine Fünferpasche und Turnierplätze.</p>
 				<a class="btn small" href="/account/">Zum Konto</a>
 			</div>
 		{:else}

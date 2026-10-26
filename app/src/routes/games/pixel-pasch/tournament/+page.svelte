@@ -6,17 +6,17 @@
 	import { getGame } from '$lib/games';
 	import Bracket from '$lib/games/Bracket.svelte';
 	import GameShell from '$lib/games/GameShell.svelte';
-	import { playHref, tournamentHref } from '$lib/games/kniffel/connection.svelte';
-	import Die from '$lib/games/kniffel/Die.svelte';
-	import { OUT_TEXT } from '$lib/games/kniffel/sheet';
-	import { sounds } from '$lib/games/kniffel/sounds';
-	import Standings from '$lib/games/kniffel/Standings.svelte';
-	import type { KniffelMatch, TournamentView } from '$lib/games/kniffel/types';
+	import { playHref, tournamentHref } from '$lib/games/pasch/connection.svelte';
+	import Die from '$lib/games/pasch/Die.svelte';
+	import { OUT_TEXT } from '$lib/games/pasch/sheet';
+	import { sounds } from '$lib/games/pasch/sounds';
+	import Standings from '$lib/games/pasch/Standings.svelte';
+	import type { PaschMatch, TournamentView } from '$lib/games/pasch/types';
 	import Podium from '$lib/games/Podium.svelte';
 	import { GameSocket } from '$lib/games/socket.svelte';
 	import Stat from '$lib/games/Stat.svelte';
 
-	const game = getGame('kniffel')!;
+	const game = getGame('pixel-pasch')!;
 
 	let id = $state<string | null>(null);
 	let view = $state<TournamentView | null>(null);
@@ -49,7 +49,7 @@
 			problem = 'Hier fehlt der Code des Turniers.';
 			return;
 		}
-		const s = new GameSocket(`/api/kniffel/ws/tournament/${encodeURIComponent(tid)}`);
+		const s = new GameSocket(`/api/pasch/ws/tournament/${encodeURIComponent(tid)}`);
 		s.onMessage = (msg) => {
 			if (msg.type !== 'tournament') return;
 			update(msg as unknown as TournamentView);
@@ -75,9 +75,9 @@
 		busy = true;
 		actionError = null;
 		try {
-			const res = await api<TournamentView | { ok: boolean }>(`kniffel/tournaments/${encodeURIComponent(id)}/${path}`, body);
+			const res = await api<TournamentView | { ok: boolean }>(`pasch/tournaments/${encodeURIComponent(id)}/${path}`, body);
 			if ('type' in res) update(res);
-			if (path === 'cancel') await goto('/games/kniffel/');
+			if (path === 'cancel') await goto('/games/pixel-pasch/');
 		} catch (err) {
 			actionError = errorText(err);
 		} finally {
@@ -96,8 +96,8 @@
 		}
 	}
 
-	/** what a player has in a match: their Kniffel points of its game */
-	function score(m: KniffelMatch, entrant: number | null): string | null {
+	/** what a player has in a match: their points of its game */
+	function score(m: PaschMatch, entrant: number | null): string | null {
 		const g = m.games.at(-1);
 		if (!g || entrant === null) return null;
 		const i = g.seats.indexOf(entrant);
@@ -108,11 +108,11 @@
 </script>
 
 <svelte:head>
-	<title>{view ? `${view.name} · ` : ''}Kniffel-Turnier · mrxmrq</title>
+	<title>{view ? `${view.name} · ` : ''}Pixel-Pasch-Turnier · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<GameShell {game} eyebrow={view ? `Turnier ${view.id} · ${STATUS[view.status]}` : 'Kniffel-Turnier'} jumps={false}>
+<GameShell {game} eyebrow={view ? `Turnier ${view.id} · ${STATUS[view.status]}` : 'Pixel-Pasch-Turnier'} jumps={false}>
 	{#snippet status()}
 		{#if view}
 			<Stat label="Spieler" value="{view.entrants.length}/{view.max}" />
@@ -124,12 +124,12 @@
 		{#if problem || (socket?.closed && !view)}
 			<div class="box flat note" role="alert">
 				<p class="strong">{problem ?? socket?.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/kniffel/">Zur Kniffel-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">Zur Pixel-Pasch-Übersicht</a>
 			</div>
 		{:else if socket?.closed && view}
 			<div class="box flat note" role="alert">
 				<p class="strong">{socket.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/kniffel/">Zur Kniffel-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">Zur Pixel-Pasch-Übersicht</a>
 			</div>
 		{:else if !view}
 			<div class="loading" aria-busy="true" aria-label="Wird geladen"><span class="skeleton"></span></div>
@@ -180,7 +180,7 @@
 								: view.entrants.length === 2
 									? 'Zwei Spieler: direkt das Finale.'
 									: 'Es braucht mindestens zwei Spieler.'}
-						Jedes Match ist ein ganzes Kniffel-Spiel. Bei Punktgleichstand entscheidet ein Stechen: beide würfeln einmal alle fünf
+						Jedes Match ist ein ganzes Pixel-Pasch-Spiel. Bei Punktgleichstand entscheidet ein Stechen: beide würfeln einmal alle fünf
 						Würfel, die höhere Augensumme gewinnt.
 					</p>
 					<div class="actions">
@@ -220,7 +220,7 @@
 				<section class="tree" aria-labelledby="bracket-h">
 					<h3 id="bracket-h" class="eyebrow">Turnierbaum</h3>
 					<Bracket bracket={view.bracket} entrants={view.entrants} me={you?.entrant ?? null} {score}>
-						{#snippet details(m: KniffelMatch)}
+						{#snippet details(m: PaschMatch)}
 							{#if m.games.length || m.playing}
 								<ul class="games">
 									{#each m.games as g (g.id)}

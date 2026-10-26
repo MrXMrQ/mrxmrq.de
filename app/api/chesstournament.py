@@ -1,7 +1,7 @@
 """Knockout bracket of a chess tournament with 2 to 4 entrants (see docs/games.md#turniere).
 
 The bracket itself (sizes, byes, the match for third place, places) is knockout.py, shared with
-Kniffel; this module adds how chess plays one match. Seeds follow the rating (equal ratings by
+Pixel-Pasch; this module adds how chess plays one match. Seeds follow the rating (equal ratings by
 lot) or are drawn by lot. Colours of a first game are drawn. A drawn game is followed by one
 Armageddon game with the colours swapped: White gets the full time, Black 4/5 of it, and a draw
 sends Black through. Every match therefore ends with a played, decisive result.

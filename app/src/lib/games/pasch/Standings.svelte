@@ -3,7 +3,7 @@
 
 	/**
 	 * The tournament table. Tournament points (one per match won) decide nothing on their own: the
-	 * places come from the bracket. Kniffel points are the sum of the games, shown apart.
+	 * places come from the bracket. Game points are the sum of the sheets, shown apart.
 	 */
 	let { rows, me = null, finished = false }: { rows: StandingRow[]; me?: number | null; finished?: boolean } = $props();
 </script>
@@ -17,7 +17,7 @@
 				<th scope="col" title="gespielte Matches">Sp.</th>
 				<th scope="col" title="Siege und Niederlagen">S / N</th>
 				<th scope="col" title="ein Punkt pro gewonnenem Match">Turnier&shy;punkte</th>
-				<th scope="col" class="wide-only" title="Summe der Punkte auf den Spielzetteln">Kniffel&shy;punkte</th>
+				<th scope="col" class="wide-only" title="Summe der Punkte auf den Spielzetteln">Spiel&shy;punkte</th>
 				<th scope="col" class="wide-only">Bestes Spiel</th>
 			</tr>
 		</thead>
@@ -34,7 +34,7 @@
 					<td class="num">{r.played}</td>
 					<td class="num">{r.wins} / {r.losses}</td>
 					<td class="num strong">{r.points}</td>
-					<td class="num wide-only">{r.kniffelPoints}</td>
+					<td class="num wide-only">{r.gamePoints}</td>
 					<td class="num wide-only">{r.best ?? '–'}</td>
 				</tr>
 			{/each}
@@ -42,9 +42,9 @@
 	</table>
 </div>
 <p class="soft legend">
-	Die Plätze ergibt der Turnierbaum. Turnierpunkte: 1 pro gewonnenem Match, ein Freilos zählt nicht. Kniffelpunkte sind die
+	Die Plätze ergibt der Turnierbaum. Turnierpunkte: 1 pro gewonnenem Match, ein Freilos zählt nicht. Spielpunkte sind die
 	Summe der Spielzettel und zählen getrennt. Reihenfolge der Tabelle: Platz (sonst der beste noch mögliche), dann Turnierpunkte,
-	dann Kniffelpunkte, dann Setzplatz.
+	dann Spielpunkte, dann Setzplatz.
 </p>
 
 <style>

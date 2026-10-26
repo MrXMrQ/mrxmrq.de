@@ -80,10 +80,10 @@ export const GAMES: Game[] = [
 		planned: false
 	},
 	{
-		id: 'kniffel',
-		name: 'Kniffel',
+		id: 'pixel-pasch',
+		name: 'Pixel-Pasch',
 		tagline: 'Würfeln mit bis zu vier',
-		description: 'Fünf Würfel, drei Würfe, dreizehn Felder: Kniffel mit Freunden in einer Lobby oder im K.-o.-Turnier mit Siegertreppchen.',
+		description: 'Fünf Würfel, drei Würfe, dreizehn Felder: Würfeln mit Freunden in einer Lobby oder im K.-o.-Turnier mit Siegertreppchen.',
 		plans: ['Lobbys für bis zu vier, Gäste willkommen', 'K.-o.-Turniere mit Spiel um Platz 3', 'der Server würfelt und rechnet'],
 		tone: 'redstone',
 		icon: 'dice',

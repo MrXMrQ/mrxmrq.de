@@ -1,4 +1,4 @@
-"""Knockout bracket for 2 to 4 entrants, shared by the tournaments of Schach and Kniffel (see
+"""Knockout bracket for 2 to 4 entrants, shared by the tournaments of Schach and Pixel-Pasch (see
 docs/games.md). Pure logic over a JSON-friendly dict, stored as it is in the tournament's
 `bracket` column; each game decides how one game of a match is played and who won it.
 

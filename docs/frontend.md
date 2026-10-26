@@ -11,7 +11,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/games/wordle/`, `/games/sudoku/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
 | `/games/pixel-quiz/`, `host/`, `play/?lobby=…` | `src/routes/games/pixel-quiz/` | Pixel-Quiz: lobby list, hosting, the game (`src/lib/games/quiz/`, see [games.md](games.md#pixel-quiz)) |
 | `/games/chess/`, `play/?game=…`, `tournament/?t=…`, `player/?name=…` | `src/routes/games/chess/` | Schach: modes, ranking and own statistics; lobby and game; tournament; profile (`src/lib/games/chess/`, see [games.md](games.md#schach)) |
-| `/games/kniffel/`, `play/?game=…`, `tournament/?t=…` | `src/routes/games/kniffel/` | Kniffel: lobbies, tournaments, best games, own statistics; lobby and game; tournament (`src/lib/games/kniffel/`, see [games.md](games.md#kniffel)) |
+| `/games/pixel-pasch/`, `play/?game=…`, `tournament/?t=…` | `src/routes/games/pixel-pasch/` | Pixel-Pasch: lobbies, tournaments, best games, own statistics; lobby and game; tournament (`src/lib/games/pasch/`, see [games.md](games.md#pixel-pasch)) |
 | `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game in `GAMES` (none right now; `handleUnseenRoutes` in `vite.config.ts` allows it to be empty) |
 | `/games/downloads/` | `src/routes/games/downloads/+page.svelte` | my own games to download (placeholder until the first one is finished) |
 | `/account/` | `src/routes/account/+page.svelte` | login, sign-up, recovery; logged in: settings, export, deletion (`src/lib/account/`, see [accounts.md](accounts.md)) |

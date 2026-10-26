@@ -1,12 +1,12 @@
 /**
- * Texts of the Kniffel score sheet and what changed between two states of a game (for the dice
+ * Texts of the Pixel-Pasch score sheet and what changed between two states of a game (for the dice
  * animation and the sounds). No rules here: the server sends every point and every allowed box.
  */
 
 import type { Box, GameView, OutReason } from './types';
 
 export const UPPER: Box[] = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
-export const LOWER: Box[] = ['three_kind', 'four_kind', 'full_house', 'small_straight', 'large_straight', 'kniffel', 'chance'];
+export const LOWER: Box[] = ['three_kind', 'four_kind', 'full_house', 'small_straight', 'large_straight', 'five_kind', 'chance'];
 export const BOX_COUNT = UPPER.length + LOWER.length;
 
 /** names and, for the lower section, what counts (the upper boxes say it themselves) */
@@ -22,7 +22,7 @@ export const BOXES: Record<Box, { name: string; hint: string }> = {
 	full_house: { name: 'Full House', hint: '3 + 2 gleiche · 25' },
 	small_straight: { name: 'Kleine Straße', hint: '4 in Folge · 30' },
 	large_straight: { name: 'Große Straße', hint: '5 in Folge · 40' },
-	kniffel: { name: 'Kniffel', hint: '5 gleiche · 50' },
+	five_kind: { name: 'Fünferpasch', hint: '5 gleiche · 50' },
 	chance: { name: 'Chance', hint: 'Summe' }
 };
 
@@ -56,7 +56,7 @@ export const PIPS: Record<number, number[]> = {
 
 export const FACE_NAMES = ['', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs'];
 
-export type Change = 'start' | 'roll' | 'score' | 'kniffel' | 'yourTurn' | 'out' | 'tiebreak' | 'end';
+export type Change = 'start' | 'roll' | 'score' | 'fiveKind' | 'yourTurn' | 'out' | 'tiebreak' | 'end';
 
 /**
  * What happened between two states (`prev` null: the first one): `thrown` are the dice that were
@@ -82,8 +82,8 @@ export function compare(prev: GameView | null, next: GameView): { thrown: number
 			thrown = [0, 1, 2, 3, 4];
 			changes.push('tiebreak');
 		} else if (last.box) {
-			const kniffel = !!last.dice && new Set(last.dice).size === 1 && (last.bonus || (last.box === 'kniffel' && last.points === 50));
-			changes.push(kniffel ? 'kniffel' : 'score');
+			const fiveKind = !!last.dice && new Set(last.dice).size === 1 && (last.bonus || (last.box === 'five_kind' && last.points === 50));
+			changes.push(fiveKind ? 'fiveKind' : 'score');
 		}
 	}
 	if (prev.status === 'active' && next.status !== 'active') changes.push('end');

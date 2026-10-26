@@ -1,4 +1,4 @@
-"""Realtime building blocks shared by the multiplayer games (Pixel-Quiz, Schach, Kniffel): room
+"""Realtime building blocks shared by the multiplayer games (Pixel-Quiz, Schach, Pixel-Pasch): room
 codes, guest names, finding a seat, the WebSocket's origin check, sending and closing, and the
 receive loop with its limits.
 
