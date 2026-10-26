@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { getGame } from '$lib/games';
 	import GameShell from '$lib/games/GameShell.svelte';
+	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import Board from '$lib/games/quiz/Board.svelte';
 	import { QuizConnection } from '$lib/games/quiz/connection.svelte';
 	import Contestants from '$lib/games/quiz/Contestants.svelte';
@@ -142,9 +143,9 @@
 			{#if picker && play.phase === 'board'}<Stat label="Wählt" value={picker} tone="diamond" />{/if}
 		{/if}
 		{#if info}
-			<button class="sound" onclick={toggleCamera} aria-pressed={cameras?.on ?? false}>{cameras?.on ? 'Kamera aus' : 'Kamera an'}</button>
+			<MediaToggle kind="camera" on={cameras?.on ?? false} onclick={toggleCamera} />
 		{/if}
-		<button class="sound" onclick={toggleSound} aria-pressed={!muted}>{muted ? 'Ton aus' : 'Ton an'}</button>
+		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
 
 	<div class="play">
@@ -329,19 +330,6 @@
 		color: var(--redstone);
 	}
 
-	.sound {
-		align-self: stretch;
-		padding: 6px 12px;
-		border: 0;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
-		font-size: 0.8rem;
-		font-weight: 800;
-		text-transform: uppercase;
-		cursor: pointer;
-	}
 
 	.note {
 		width: min(100%, 520px);

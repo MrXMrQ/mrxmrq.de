@@ -25,6 +25,7 @@
 	import { isMuted, setMuted, sounds } from '$lib/games/chess/sounds';
 	import type { Color, GameView, LobbyInfo } from '$lib/games/chess/types';
 	import GameShell from '$lib/games/GameShell.svelte';
+	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import Stat from '$lib/games/Stat.svelte';
 
 	const game = getGame('chess')!;
@@ -262,7 +263,7 @@
 			<Stat label="Bedenkzeit" value={`${view.timeControl.base.white / 60000}+${view.timeControl.inc / 1000}`} />
 		{/if}
 		{#if view}<Stat label="Zug" value={Math.floor(view.position.ply / 2) + 1} />{/if}
-		<button class="sound" onclick={toggleSound} aria-pressed={!muted}>{muted ? 'Ton aus' : 'Ton an'}</button>
+		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
 
 	<div class="play">
@@ -869,19 +870,6 @@
 		transform: none;
 	}
 
-	.sound {
-		align-self: stretch;
-		padding: 6px 12px;
-		border: 0;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
-		font-size: 0.8rem;
-		font-weight: 800;
-		text-transform: uppercase;
-		cursor: pointer;
-	}
 
 	.loading .skeleton {
 		display: block;
