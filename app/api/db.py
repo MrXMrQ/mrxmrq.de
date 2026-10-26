@@ -157,6 +157,60 @@ MIGRATIONS = [
     CREATE INDEX chess_games_status ON chess_games(status, finished_ms);
     CREATE INDEX chess_games_tournament ON chess_games(tournament_id);
     """,
+    # Kniffel: games (casual lobbies, tournament matches) with their seats, tournaments; queries in
+    # kniffeldb.py. A running game's state (dice, sheets, turn) is a JSON column without names;
+    # like chess, games and tournaments outlive a deleted account (SET NULL).
+    """
+    CREATE TABLE kniffel_tournaments (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        host_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        status TEXT NOT NULL DEFAULT 'lobby',
+        bracket TEXT,
+        created_ms INTEGER NOT NULL,
+        started_ms INTEGER,
+        finished_ms INTEGER
+    );
+    CREATE INDEX kniffel_tournaments_open ON kniffel_tournaments(status);
+    CREATE TABLE kniffel_entrants (
+        id INTEGER PRIMARY KEY,
+        tournament_id TEXT NOT NULL REFERENCES kniffel_tournaments(id) ON DELETE CASCADE,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        seed INTEGER,
+        place INTEGER,
+        joined_ms INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX kniffel_entrants_once ON kniffel_entrants(tournament_id, user_id);
+    CREATE INDEX kniffel_entrants_user ON kniffel_entrants(user_id);
+    CREATE TABLE kniffel_games (
+        id TEXT PRIMARY KEY,
+        mode TEXT NOT NULL,
+        status TEXT NOT NULL,
+        reason TEXT,
+        state TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 0,
+        tournament_id TEXT REFERENCES kniffel_tournaments(id) ON DELETE CASCADE,
+        slot TEXT,
+        created_ms INTEGER NOT NULL,
+        finished_ms INTEGER
+    );
+    CREATE INDEX kniffel_games_status ON kniffel_games(status, finished_ms);
+    CREATE INDEX kniffel_games_tournament ON kniffel_games(tournament_id);
+    CREATE TABLE kniffel_players (
+        game_id TEXT NOT NULL REFERENCES kniffel_games(id) ON DELETE CASCADE,
+        seat INTEGER NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        guest_name TEXT,
+        token_hash TEXT,
+        total INTEGER,
+        place INTEGER,
+        out TEXT,
+        filled INTEGER NOT NULL DEFAULT 0,
+        kniffels INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (game_id, seat)
+    );
+    CREATE INDEX kniffel_players_user ON kniffel_players(user_id, game_id);
+    """,
 ]
 
 
