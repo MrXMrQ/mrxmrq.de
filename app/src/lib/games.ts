@@ -88,6 +88,16 @@ export const GAMES: Game[] = [
 		tone: 'redstone',
 		icon: 'dice',
 		planned: false
+	},
+	{
+		id: 'pixel-kino',
+		name: 'Pixel-Kino',
+		tagline: 'Videos zusammen schauen',
+		description: 'Watch Together: Raum eröffnen, Link teilen und YouTube-Videos gleichzeitig schauen, mit Chat. Der Host steuert für alle.',
+		plans: ['YouTube-Videos für alle gleichzeitig', 'Einladungslink, Gäste ohne Konto', 'Chat neben dem Video'],
+		tone: 'lava',
+		icon: 'screen',
+		planned: false
 	}
 ];
 
