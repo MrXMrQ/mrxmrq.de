@@ -140,6 +140,10 @@ services:
 
     environment:
       ACCOUNTS_PEPPER: ${ACCOUNTS_PEPPER:?ACCOUNTS_PEPPER fehlt in .env (openssl rand -hex 32)}
+      # Pixel-Link (short links), see docs/links.md
+      LINKS_PER_DAY: ${LINKS_PER_DAY:-30}
+      LINKS_MAX: ${LINKS_MAX:-500}
+      LINKS_CREATORS: ${LINKS_CREATORS:-}
 
     volumes:
       - accounts-data:/data
