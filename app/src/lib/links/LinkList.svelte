@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { reveal } from '$lib/minecraft/reveal';
 	import LinkItem from './LinkItem.svelte';
 	import { countStates, filterLinks, FILTERS, type Filter, type Link, type Quota, type Sort } from './logic';
 
@@ -23,7 +24,7 @@
 	const shown = $derived(filterLinks(links, query, filter, sort));
 </script>
 
-<div class="tools">
+<div class="tools" use:reveal>
 	<label class="search">
 		<span class="visually-hidden">Links durchsuchen</span>
 		<input class="input" type="search" placeholder="Suchen: Code oder Ziel" bind:value={query} />
@@ -54,7 +55,7 @@
 		{/each}
 	</ul>
 {:else}
-	<div class="box flat none">
+	<div class="box flat none" use:reveal>
 		<p>Kein Link passt zu {query.trim() ? `„${query.trim()}“` : 'diesem Filter'}.</p>
 		<button
 			class="btn small"

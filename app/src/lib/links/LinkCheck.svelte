@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { errorText } from '$lib/account.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
 	import { checkLink, reportLink } from './api';
 	import { codeFrom, displayUrl, STATES, type CheckResult } from './logic';
 
@@ -54,7 +55,7 @@
 	});
 </script>
 
-<div class="check box">
+<div class="check box" use:reveal>
 	<form onsubmit={check}>
 		<label class="field">
 			<span>Kurzlink oder Code</span>
