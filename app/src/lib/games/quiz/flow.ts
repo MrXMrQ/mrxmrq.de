@@ -21,14 +21,14 @@ export function modeLabel(q: QuizQuestion, players: QuizPlayer[]): string {
 export function statusLine(q: QuizQuestion, players: QuizPlayer[], you: string, host: boolean): { text: string; hot: boolean } {
 	const name = nameIn(players);
 	if (!q.revealed) return { text: 'Die Frage wird gleich aufgedeckt.', hot: false };
-	if (q.solved) return { text: 'Aufgelöst.', hot: false };
+	if (q.solved) return { text: 'Frage geschlossen: die Lösung.', hot: false };
 	if (exclusive(q)) {
-		if (q.answering === you) return { text: 'Du bist zuerst dran: sag deine Antwort an oder gib den Buzzer für alle frei.', hot: false };
+		if (q.answering === you) return { text: 'Du bist zuerst dran: sag deine Antwort an!', hot: false };
 		return { text: `${name(q.answering)} ist zuerst dran …`, hot: false };
 	}
 	if (q.answering) return { text: q.answering === you ? 'Du antwortest!' : `${name(q.answering)} antwortet …`, hot: false };
 	if (q.armed) return { text: 'Buzzer frei!', hot: true };
-	return { text: host ? 'Keiner mehr übrig: Lösung zeigen oder weiter.' : 'Keiner mehr übrig.', hot: false };
+	return { text: host ? 'Keiner mehr übrig: Frage schließen, dann ist die Lösung zu sehen.' : 'Keiner mehr übrig.', hot: false };
 }
 
 /** The small line on the buzzer: why it is (not) pressable. */

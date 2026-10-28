@@ -127,7 +127,7 @@
 				<li>Du moderierst: nur du siehst die Antworten.</li>
 				<li>Du klickst die Frage an, die der Spieler ansagt, und deckst sie auf. Vorher wählst du, ob er zuerst antwortet oder gleich alle buzzern dürfen.</li>
 				<li>Wer antworten darf, bekommt einen Countdown: der Wähler beim Aufdecken, die anderen beim Buzzern. Er zeigt nur die Zeit; du kannst ihn anhalten, zurücksetzen oder abbrechen.</li>
-				<li>Danach bewertest du: richtig oder falsch. Lösung und Start-Jingle steuerst du auch.</li>
+				<li>Danach bewertest du: richtig oder falsch. Nur du gibst den Buzzer für alle frei. „Frage schließen“ schaltet den Buzzer ab und zeigt allen die Lösung, danach schließt du sie endgültig.</li>
 			</ul>
 			<p class="soft small">Die Lobby schließt, wenn du sie 2 Minuten verlässt. Hochgeladene Boards und Bilder werden dann gelöscht.</p>
 			<a class="back" href="/games/pixel-quiz/">← Zu den Lobbys</a>

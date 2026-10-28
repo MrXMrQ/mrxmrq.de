@@ -1,11 +1,11 @@
 <script lang="ts">
 	import Countdown from './Countdown.svelte';
-	import { buzzerLabel, exclusive, modeLabel, statusLine } from './flow';
+	import { buzzerLabel, modeLabel, statusLine } from './flow';
 	import type { QuizPlayer, QuizQuestion } from './types';
 
 	/**
 	 * The open question. Players see it blurred until the host reveals it (the text isn't even
-	 * sent before). Then the picker answers first (or passes it on), or the buzzer is free for
+	 * sent before). Then the picker answers first (until the host opens the buzzer), or it is free for
 	 * everyone at once. The host sees the answer here; the buttons are in ModeratorPanel.
 	 */
 	let {
@@ -13,7 +13,6 @@
 		players,
 		host,
 		you,
-		onaction,
 		onbuzz,
 		ontick
 	}: {
@@ -21,8 +20,6 @@
 		players: QuizPlayer[];
 		host: boolean;
 		you: string;
-		/** "release" for the picker */
-		onaction: (action: string, extra?: Record<string, unknown>) => void;
 		onbuzz: () => void;
 		ontick?: () => void;
 	} = $props();
@@ -32,7 +29,6 @@
 	const canBuzz = $derived(!host && question.armed && !locked);
 	const status = $derived(statusLine(question, players, you, host));
 	const wrong = $derived(question.locked.map(nameOf).filter(Boolean));
-	const first = $derived(exclusive(question));
 </script>
 
 <section class="box question" class:blurred={!question.revealed && !host} aria-labelledby="q-h">
@@ -74,9 +70,6 @@
 	{#if host}
 		{#if !question.solved}<p class="answer"><span>Antwort</span> {question.answer}</p>{/if}
 	{:else}
-		{#if first && question.answering === you}
-			<button class="btn release" data-tone="gold" onclick={() => onaction('release')}>Buzzer für alle freigeben</button>
-		{/if}
 		<button class="buzzer" disabled={!canBuzz} onclick={onbuzz} aria-keyshortcuts="Space">
 			<span class="label">Buzz</span>
 			<span class="key">{buzzerLabel(question, players, you)}</span>
@@ -227,10 +220,6 @@
 		border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
 		font-size: 1.15rem;
 		font-weight: 800;
-	}
-
-	.release {
-		justify-self: center;
 	}
 
 	.buzzer {

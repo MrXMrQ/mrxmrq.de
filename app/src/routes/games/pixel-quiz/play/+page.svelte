@@ -242,7 +242,6 @@
 							players={play.players}
 							{host}
 							you={info.you}
-							onaction={(action, extra) => conn?.action(action, extra)}
 							onbuzz={() => conn?.send({ type: 'buzz' })}
 							ontick={sounds.tick}
 						/>
