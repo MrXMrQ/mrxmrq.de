@@ -50,3 +50,24 @@ export class Beeper {
 		osc.stop(start + duration + 0.02);
 	}
 }
+
+/**
+ * Browsers only allow sound after a tap, click or key press on the page. Call this from one, so
+ * sounds that arrive later (from the other players) play too.
+ */
+export function unlockAudio() {
+	if (typeof AudioContext === 'undefined') return;
+	context ??= new AudioContext();
+	if (context.state !== 'running') context.resume().catch(() => {});
+}
+
+/** Whether sound can play right now; false while the browser holds it back (no tap yet). */
+export async function audioAllowed(): Promise<boolean> {
+	if (typeof AudioContext === 'undefined') return false;
+	context ??= new AudioContext();
+	if (context.state === 'running') return true;
+	// resume() only succeeds after a tap; without one it waits forever, so don't wait long
+	await Promise.race([context.resume().catch(() => {}), new Promise((done) => setTimeout(done, 300))]);
+	// the await may have changed it (TypeScript still assumes the state from before)
+	return (context.state as AudioContextState) === 'running';
+}
