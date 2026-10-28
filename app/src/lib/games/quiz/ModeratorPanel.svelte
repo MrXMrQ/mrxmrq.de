@@ -118,34 +118,32 @@
 				</div>
 			{/if}
 		{:else if question.solved}
+			<p class="note">Geschlossen: der Buzzer ist aus, alle sehen die Lösung.</p>
 			<div class="controls">
-				<button class="btn" data-tone="grass" disabled={pending} onclick={() => onaction('close')}>Weiter</button>
+				<button class="btn" data-tone="grass" disabled={pending} onclick={() => onaction('close')}>Endgültig schließen</button>
 			</div>
 		{:else if question.armed}
 			<p class="waiting">Warte auf einen Buzz …</p>
 		{:else}
 			<div class="controls">
-				<button class="btn" data-tone="amethyst" disabled={pending} onclick={() => onaction('solve')}>Lösung anzeigen</button>
+				<button class="btn" data-tone="amethyst" disabled={pending} onclick={() => onaction('solve')}>Frage schließen, Lösung zeigen</button>
 			</div>
 		{/if}
 	</div>
 
 	{#if !question.solved}
 		<div class="more" role="group" aria-label="Weitere Aktionen">
-			{#if question.revealed && !nobodyLeft}
-				<button
-					class="btn small"
-					data-tone="amethyst"
-					disabled={pending || !!question.answering}
-					title={question.answering ? 'Erst die Antwort bewerten' : undefined}
-					onclick={() => onaction('solve')}>Lösung anzeigen</button
-				>
-			{/if}
 			{#if question.revealed && question.hintsShown < question.hintsTotal}
 				<button class="btn small" disabled={pending} onclick={() => onaction('hint')}>Hinweis {question.hintsShown + 1} zeigen</button>
 			{/if}
 			<span class="spacer"></span>
-			<ConfirmButton label="Schließen, keine Punkte" confirm="Wirklich schließen?" disabled={pending} onconfirm={() => onaction('close')} />
+			{#if !question.revealed}
+				<!-- nobody saw it yet: away at once, no points -->
+				<ConfirmButton label="Schließen, keine Punkte" confirm="Wirklich schließen?" disabled={pending} onconfirm={() => onaction('close')} />
+			{:else if !nobodyLeft}
+				<!-- step 1 of 2: buzzer off, a running answer ends without points, everyone sees the solution -->
+				<ConfirmButton label="Frage schließen" confirm="Wirklich schließen?" disabled={pending} onconfirm={() => onaction('solve')} />
+			{/if}
 		</div>
 	{/if}
 </section>

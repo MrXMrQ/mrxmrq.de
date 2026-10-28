@@ -54,8 +54,8 @@ test('everyone sees who may answer', () => {
 	assert.ok(exclusive(first));
 	assert.equal(modeLabel(first, players), 'Antwortrecht: Anna');
 	assert.equal(modeLabel(question({ mode: 'open' }), players), 'Buzzer für alle');
-	// the picker answers: they are asked to answer or pass it on, the others wait
-	assert.match(statusLine(first, players, 'p0', false).text, /gib den Buzzer für alle frei/);
+	// the picker answers (only the host can open the buzzer for the others), the others wait
+	assert.equal(statusLine(first, players, 'p0', false).text, 'Du bist zuerst dran: sag deine Antwort an!');
 	assert.equal(statusLine(first, players, 'p1', false).text, 'Anna ist zuerst dran …');
 	assert.equal(buzzerLabel(first, players, 'p1'), 'Anna ist zuerst dran');
 	assert.equal(buzzerLabel(first, players, 'p0'), 'Du antwortest!');
@@ -74,8 +74,8 @@ test('the buzzer for all, a buzz, the time and the solution', () => {
 	assert.equal(statusLine(late, players, 'p1', false).text, 'Cleo antwortet …');
 	assert.equal(buzzerLabel(late, players, 'p1'), 'Noch nicht');
 	const nobody = question({ revealed: true, mode: 'open', locked: ['p0', 'p1', 'p2'] });
-	assert.match(statusLine(nobody, players, 'host', true).text, /Lösung zeigen/);
-	assert.equal(statusLine(question({ revealed: true, solved: true }), players, 'p1', false).text, 'Aufgelöst.');
+	assert.match(statusLine(nobody, players, 'host', true).text, /Frage schließen/);
+	assert.equal(statusLine(question({ revealed: true, solved: true }), players, 'p1', false).text, 'Frage geschlossen: die Lösung.');
 });
 
 test('ties stand together on the podium, without a made-up place', () => {

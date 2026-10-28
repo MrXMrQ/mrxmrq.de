@@ -467,15 +467,6 @@ async def _handle(lobby: Lobby, seat: Seat, msg: dict) -> None:
         if event is not UNCHANGED:
             await broadcast(lobby, event)
         return
-    if kind == "action" and msg.get("action") == "release":
-        # the player who picked may pass the first right to answer on
-        q = lobby.game.question
-        if not q or q.picker != seat.id:
-            raise ApiError(403, "Das darf nur, wer die Frage gewählt hat.")
-        lobby.game.release()
-        _sync_timer(lobby)
-        await broadcast(lobby, {"event": "release", "player": seat.id})
-        return
     raise ApiError(400, "Das darfst du hier nicht.")
 
 

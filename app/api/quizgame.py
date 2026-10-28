@@ -2,10 +2,10 @@
 
 The host moderates: picks the question the current player names and reveals it (players see it
 blurred until then). Then the answer mode decides who may answer: in "picker" mode the player
-who picked has the right first and may pass it on to everyone; in "open" mode the buzzer is
-free for everyone right away. The first buzz wins. A right answer adds the value, a wrong one
-takes half of it and the others may buzz. The host can show the solution to everyone and close
-the question. The player who picks moves on clockwise (in joining order) after every question.
+who picked has the right first, until the host opens the buzzer for everyone; in "open" mode the
+buzzer is free for everyone right away. The first buzz wins. A right answer adds the value, a
+wrong one takes half of it and the others may buzz. The host closes a question in two steps:
+first the buzzer goes off and everyone sees the solution, then it is closed for good. The player who picks moves on clockwise (in joining order) after every question.
 Round 2 counts double.
 
 Whoever gets the right to answer gets a countdown with it (the picker on the reveal, everyone else
@@ -286,7 +286,7 @@ class Game:
         q.hints += 1
 
     def release(self) -> None:
-        """The picker (or the host) passes the first right to answer on: the buzzer for all."""
+        """The host passes the picker's first right to answer on: the buzzer for all."""
         q = self._open_question()
         if not q.revealed:
             raise ApiError(409, "Erst die Frage aufdecken.")
@@ -320,15 +320,15 @@ class Game:
         return {"result": "wrong", "player": player.id, "delta": -penalty}
 
     def solve(self) -> bool:
-        """Shows the answer to everyone; nobody answers or scores on this question any more.
-        False if it is shown already."""
+        """The host closes the question (step 1 of 2): the buzzer goes off, whoever answers right
+        now stops (no points either way, their countdown ends) and everyone sees the solution.
+        `close` then ends it for good. False if it is shown already."""
         q = self._open_question()
         if not q.revealed:
             raise ApiError(409, "Erst die Frage aufdecken.")
-        if q.answering:
-            raise ApiError(409, "Erst die Antwort bewerten.")
         if q.solved:
             return False
+        self._take(q)
         q.solved = True
         return True
 
