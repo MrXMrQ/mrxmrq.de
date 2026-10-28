@@ -1,44 +1,58 @@
 <script lang="ts">
-	import type { QuizPlayer, QuizQuestion } from './types';
+	import Countdown from './Countdown.svelte';
+	import { buzzerLabel, exclusive, modeLabel, statusLine } from './flow';
+	import { COUNTDOWNS, type QuizMode, type QuizPlayer, type QuizQuestion } from './types';
 
 	/**
 	 * The open question. Players see it blurred until the host reveals it (the text isn't even
-	 * sent before), then the buzzer; the host sees the answer and steers.
+	 * sent before). Then the picker answers first (or passes it on), or the buzzer is free for
+	 * everyone at once; the host sees the answer, judges and steers (solution, countdown).
 	 */
 	let {
 		question,
 		players,
 		host,
 		you,
+		countdown,
 		onaction,
-		onbuzz
+		onbuzz,
+		ontick
 	}: {
 		question: QuizQuestion;
 		players: QuizPlayer[];
 		host: boolean;
 		you: string;
+		/** the host's last countdown length */
+		countdown: number;
+		/** host actions, and "release" for the picker */
 		onaction: (action: string, extra?: Record<string, unknown>) => void;
 		onbuzz: () => void;
+		ontick?: () => void;
 	} = $props();
 
 	const nameOf = (id: string | null) => players.find((p) => p.id === id)?.name ?? '';
 	const locked = $derived(question.locked.includes(you));
-	const canBuzz = $derived(!host && question.armed && !locked && !question.answering);
-	const status = $derived(
-		question.answering
-			? `${nameOf(question.answering)} antwortet …`
-			: question.armed
-				? 'Buzzer frei!'
-				: question.revealed
-					? 'Gleich geht der Buzzer auf.'
-					: 'Die Frage wird gleich aufgedeckt.'
-	);
+	const canBuzz = $derived(!host && question.armed && !locked);
+	const status = $derived(statusLine(question, players, you, host));
 	const wrong = $derived(question.locked.map(nameOf).filter(Boolean));
+	const first = $derived(exclusive(question));
+	const live = $derived(question.revealed && !question.solved);
+	// the host's choice for the next countdown, starting from the last one
+	let seconds = $state(10);
+	$effect.pre(() => {
+		seconds = countdown;
+	});
+
+	const modes: { mode: QuizMode; label: string }[] = $derived([
+		{ mode: 'picker', label: question.picker ? `${nameOf(question.picker)} zuerst` : 'Wähler zuerst' },
+		{ mode: 'open', label: 'Alle buzzern' }
+	]);
 </script>
 
-<section class="box question" class:blurred={!question.revealed && !host} aria-labelledby="q-h" aria-live="polite">
+<section class="box question" class:blurred={!question.revealed && !host} aria-labelledby="q-h">
 	<header>
 		<span class="cat">{question.category}</span>
+		<span class="mode" class:open={question.mode === 'open'}>{modeLabel(question, players)}</span>
 		<span class="value num">{question.value}</span>
 	</header>
 
@@ -56,37 +70,84 @@
 		{#if question.hints.length}
 			<div class="hints">
 				{#each question.hints as hint, i (hint)}
-					<img src={hint} alt="Hinweis {i + 1}" class:veiled={host && i >= question.hintsShown} />
+					<img src={hint} alt="Hinweis {i + 1}" class:veiled={host && !question.solved && i >= question.hintsShown} />
 				{/each}
 			</div>
 		{/if}
 	</div>
 
-	<p class="status" class:hot={question.armed}>{status}</p>
+	{#if question.countdown}
+		<Countdown seconds={question.countdown.seconds} remaining={question.countdown.remaining} {ontick} />
+	{/if}
+	<p class="status" class:hot={status.hot} aria-live="polite">{status.text}</p>
 	{#if wrong.length}<p class="wrong">Falsch: {wrong.join(', ')}</p>{/if}
+	{#if question.solved}
+		<p class="solution" aria-live="polite"><span>Lösung</span> {question.answer}</p>
+	{/if}
 
 	{#if host}
 		<div class="host">
-			<p class="answer"><span>Antwort</span> {question.answer}</p>
-			<div class="controls">
-				{#if !question.revealed}
+			{#if !question.solved}<p class="answer"><span>Antwort</span> {question.answer}</p>{/if}
+
+			{#if !question.revealed}
+				<div class="group" role="group" aria-label="Antwortrecht">
+					<span class="group-label">Antwortrecht</span>
+					<div class="segmented">
+						{#each modes as m (m.mode)}
+							<button class="seg" aria-pressed={question.mode === m.mode} onclick={() => onaction('mode', { mode: m.mode })}>{m.label}</button>
+						{/each}
+					</div>
+				</div>
+				<div class="controls">
 					<button class="btn" data-tone="diamond" onclick={() => onaction('reveal')}>Aufdecken</button>
-				{:else if question.answering}
-					<button class="btn" data-tone="grass" onclick={() => onaction('judge', { correct: true })}>Richtig +{question.value}</button>
-					<button class="btn" data-tone="redstone" onclick={() => onaction('judge', { correct: false })}>Falsch −{Math.floor(question.value / 2)}</button>
-				{:else if !question.armed}
-					<button class="btn" data-tone="gold" onclick={() => onaction('release')}>Buzzer freigeben</button>
+					<button class="btn small" onclick={() => onaction('close')}>Schließen, keine Punkte</button>
+				</div>
+			{:else}
+				{#if question.answering}
+					<div class="controls" role="group" aria-label="Bewerten">
+						<button class="btn" data-tone="grass" onclick={() => onaction('judge', { correct: true })}>Richtig +{question.value}</button>
+						<button class="btn" data-tone="redstone" onclick={() => onaction('judge', { correct: false })}>Falsch −{Math.floor(question.value / 2)}</button>
+						{#if first}<button class="btn small" data-tone="gold" onclick={() => onaction('release')}>Buzzer für alle freigeben</button>{/if}
+					</div>
 				{/if}
-				{#if question.revealed && question.hintsShown < question.hintsTotal}
-					<button class="btn small" onclick={() => onaction('hint')}>Hinweis {question.hintsShown + 1} zeigen</button>
-				{/if}
-				<button class="btn small" onclick={() => onaction('close')}>Schließen, keine Punkte</button>
-			</div>
+				<div class="group" role="group" aria-label="Countdown">
+					<span class="group-label">Countdown</span>
+					<div class="controls">
+						<select class="input seconds" bind:value={seconds} disabled={!live} aria-label="Sekunden">
+							{#each COUNTDOWNS as s (s)}<option value={s}>{s} s</option>{/each}
+						</select>
+						<button class="btn small" data-tone="sky" disabled={!live} onclick={() => onaction('countdown', { seconds })}>
+							{question.countdown ? 'Neu starten' : 'Countdown starten'}
+						</button>
+						{#if question.countdown}<button class="btn small" onclick={() => onaction('countdown-stop')}>Stoppen</button>{/if}
+					</div>
+				</div>
+				<div class="controls">
+					{#if !question.solved}
+						<button
+							class="btn small"
+							data-tone="amethyst"
+							disabled={!!question.answering}
+							title={question.answering ? 'Erst die Antwort bewerten' : undefined}
+							onclick={() => onaction('solve')}>Lösung anzeigen</button
+						>
+					{/if}
+					{#if question.hintsShown < question.hintsTotal && !question.solved}
+						<button class="btn small" onclick={() => onaction('hint')}>Hinweis {question.hintsShown + 1} zeigen</button>
+					{/if}
+					<button class="btn small" data-tone={question.solved ? 'grass' : undefined} onclick={() => onaction('close')}>
+						{question.solved ? 'Weiter' : 'Schließen, keine Punkte'}
+					</button>
+				</div>
+			{/if}
 		</div>
 	{:else}
+		{#if first && question.answering === you}
+			<button class="btn release" data-tone="gold" onclick={() => onaction('release')}>Buzzer für alle freigeben</button>
+		{/if}
 		<button class="buzzer" disabled={!canBuzz} onclick={onbuzz} aria-keyshortcuts="Space">
 			<span class="label">Buzz</span>
-			<span class="key">{locked ? 'Für diese Frage gesperrt' : canBuzz ? 'oder Leertaste' : question.answering === you ? 'Du antwortest!' : 'Noch nicht'}</span>
+			<span class="key">{buzzerLabel(question, players, you)}</span>
 		</button>
 	{/if}
 </section>
@@ -112,6 +173,19 @@
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 		color: var(--ink-soft);
+	}
+
+	.mode {
+		padding: 2px 8px;
+		background: color-mix(in srgb, var(--gold) 55%, var(--white));
+		box-shadow: var(--outline-thin);
+		font-size: 0.8rem;
+		font-weight: 800;
+		text-align: center;
+	}
+
+	.mode.open {
+		background: color-mix(in srgb, var(--grass) 45%, var(--white));
 	}
 
 	.value {
@@ -193,6 +267,28 @@
 		color: var(--redstone);
 	}
 
+	.solution {
+		justify-self: center;
+		margin: 0;
+		padding: 8px 14px;
+		background: color-mix(in srgb, var(--amethyst) 35%, var(--white));
+		box-shadow: var(--outline-thin);
+		font-size: 1.15rem;
+		font-weight: 800;
+		text-align: center;
+		animation: pop var(--slow) var(--ease) both;
+	}
+
+	.solution span,
+	.answer span {
+		margin-right: 8px;
+		padding: 2px 8px;
+		background: var(--gold);
+		color: var(--on-tone);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+	}
+
 	.host {
 		display: grid;
 		gap: 10px;
@@ -206,20 +302,71 @@
 		font-weight: 800;
 	}
 
-	.answer span {
-		margin-right: 8px;
-		padding: 2px 8px;
-		background: var(--gold);
-		color: var(--on-tone);
-		font-size: 0.75rem;
-		text-transform: uppercase;
-	}
-
 	.controls {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0 4px;
+	}
+
+	.group {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 10px;
+	}
+
+	.group-label {
+		min-width: 7.5rem;
+		font-size: 0.8rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--ink-soft);
+	}
+
+	.segmented {
+		display: flex;
+		flex-wrap: wrap;
+		margin: 2px;
+		box-shadow: var(--outline-thin);
+	}
+
+	.seg {
+		padding: 8px 12px;
+		border: 0;
+		background: var(--white);
+		color: var(--ink);
+		font: inherit;
+		font-weight: 800;
+		cursor: pointer;
+	}
+
+	.seg + .seg {
+		box-shadow: inset 2px 0 0 var(--line);
+	}
+
+	.seg[aria-pressed='true'] {
+		background: var(--gold);
+		color: var(--on-tone);
+	}
+
+	.seconds {
+		width: auto;
+		height: 40px;
+		padding-block: 0;
+	}
+
+	.release {
+		justify-self: center;
+	}
+
+	.btn:disabled,
+	.seconds:disabled {
+		cursor: default;
+		filter: grayscale(1);
+		opacity: 0.55;
+		transform: none;
 	}
 
 	.buzzer {

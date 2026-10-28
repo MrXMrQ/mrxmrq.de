@@ -18,7 +18,15 @@ export interface QuizPlayer {
 	score: number;
 	connected: boolean;
 	camera: boolean;
+	/** points per round so far */
+	rounds: number[];
 }
+
+/** picker: who picked answers first and may pass it on; open: the buzzer for everyone */
+export type QuizMode = 'picker' | 'open';
+
+/** The countdown lengths the host can choose from (as on the server). */
+export const COUNTDOWNS = [5, 10, 20, 30] as const;
 
 export interface QuizQuestion {
 	cat: number;
@@ -26,17 +34,27 @@ export interface QuizQuestion {
 	category: string;
 	value: number;
 	type: 'text' | 'image' | 'mix';
+	/** the player who picked it */
+	picker: string | null;
+	mode: QuizMode;
 	revealed: boolean;
+	/** the buzzer is free for everyone who isn't locked out */
 	armed: boolean;
 	answering: string | null;
 	locked: string[];
+	/** the solution is shown to everyone */
+	solved: boolean;
+	/** the countdown ran out: nobody buzzes any more */
+	expired: boolean;
+	/** the running countdown: its length and the milliseconds left when the state was sent */
+	countdown: { seconds: number; remaining: number } | null;
 	/** null while the question is still blurred for players */
 	text: string | null;
 	image: string | null;
 	hints: string[];
 	hintsShown: number;
 	hintsTotal: number;
-	/** only for the host */
+	/** for the host, and for everyone once it is solved */
 	answer: string | null;
 }
 
@@ -49,7 +67,23 @@ export interface QuizGame {
 	players: QuizPlayer[];
 	/** id of the player who picks the next question */
 	turn: string | null;
+	/** the host's choices for the next question */
+	mode: QuizMode;
+	countdown: number;
 	question: QuizQuestion | null;
+	/** the final places, fixed when the game ended (null before) */
+	results: QuizResult[] | null;
+}
+
+export interface QuizResult {
+	id: string;
+	name: string;
+	score: number;
+	/** points per round played */
+	rounds: number[];
+	/** equal points share a place: 1, 1, 3 */
+	place: number;
+	tied: boolean;
 }
 
 export interface QuizState {
@@ -62,10 +96,33 @@ export interface QuizState {
 
 export interface QuizEvent {
 	type: 'event';
-	event: 'start' | 'open' | 'reveal' | 'hint' | 'release' | 'buzz' | 'judge' | 'close' | 'round' | 'end' | 'leave' | 'gone';
+	event:
+		| 'start'
+		| 'open'
+		| 'mode'
+		| 'reveal'
+		| 'hint'
+		| 'release'
+		| 'buzz'
+		| 'judge'
+		| 'solve'
+		| 'countdown'
+		| 'countdown-stop'
+		| 'timeout'
+		| 'close'
+		| 'round'
+		| 'end'
+		| 'again'
+		| 'jingle'
+		| 'leave'
+		| 'gone';
 	player?: string;
 	result?: 'correct' | 'wrong';
 	delta?: number;
+	/** release: why it opened without a click (the picker's time ran out, or they dropped) */
+	reason?: 'time' | 'gone';
+	/** jingle: counts up per lobby */
+	id?: number;
 }
 
 export interface BoardSummary {
