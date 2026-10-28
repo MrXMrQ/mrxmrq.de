@@ -43,7 +43,7 @@ export const MODES = {
 } as const;
 export type Mode = keyof typeof MODES;
 
-export const ENERGY = { turn: 1, hit: 2, max: 10 };
+export const ENERGY = { action: 1, max: 10 };
 
 // ---------- the fleet ----------
 
@@ -123,7 +123,7 @@ export interface Ability {
 	tier: Tier;
 	cost: number;
 	name: string;
-	/** attacks shoot (hits, sinking, the hit bonus), scans only show */
+	/** attacks shoot (hits, sinking), scans only show */
 	attack: boolean;
 	/** what the player chooses: an area around a cell, two cells, a line (with direction), nothing */
 	target: 'cell' | 'pair' | 'line' | 'none';

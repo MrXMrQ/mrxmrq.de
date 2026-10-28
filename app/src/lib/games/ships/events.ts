@@ -50,7 +50,7 @@ export interface Changes {
 	own: number[];
 	/** sounds to play, in this order */
 	sounds: ('fire' | 'hit' | 'miss' | 'sunk' | 'scan' | 'energy')[];
-	/** energy the own last turn brought */
+	/** energy the own new actions brought */
 	energy: number;
 	yourTurn: boolean;
 	end: boolean;

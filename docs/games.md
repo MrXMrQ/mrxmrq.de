@@ -529,16 +529,18 @@ The server is the referee and the only one who knows both fleets. The browser se
 
 ### Energy (Pixel-Ships only)
 
-A *turn* lasts from a player's first action to their miss (or scan); a *round* is not used anywhere. Energy is paid when the turn ends, so a chain of hits pays once.
+A *turn* lasts from a player's first action to their miss (or scan); a *round* is not used anywhere. Energy is earned per action, with the action itself (changed 2026-10-28: before, a turn earned +1 and +2 once if it hit, paid when it ended).
 
 | Event | Energy |
 |---|---:|
-| every own turn (however many actions) | +1 |
-| the turn hit at least one ship segment (once per turn, however many actions or cells hit) | +2 |
+| every action: a shot (hit or miss) or an ability in its place, however many cells it covers | +1, at once |
+| the turn ends, a hit | nothing extra |
 | maximum | 10 |
 | start | 0 |
 
-Abilities cost 2 (Leicht), 4 (Mittel) and 8 (Ultimativ). Only the server changes energy; it is public (both see it). Scans never hit, so they never earn the hit bonus.
+So two hits and a miss earn 3, a hit and a miss 2, a single miss 1. Every action names the game's `version`, so a repeated or outdated one is refused and never earns twice; every log event carries the energy it earned.
+
+Abilities cost 2 (Leicht), 4 (Mittel) and 8 (Ultimativ). An ability's cost is paid before its +1. Only the server changes energy; it is public (both see it).
 
 ### Commanders
 
@@ -551,11 +553,11 @@ Chosen secretly in the lobby (the opponent only sees "Bereit"), revealed at the 
 | **Kompass**, Navigation: bearings and numbers | *Peilung*: a row or column from both edges: water up to the first segment, and that segment | *Kreuzpeilung*: row and column of a cell from all four edges | *Lagekarte*: segments per row and per column of the whole sea; empty lines become water; once per game |
 
 - Areas are clipped at the edge of the sea. Scans (Möwe, Kompass) mark cells as *gesichtet* (a segment, not which ship) or *kein Schiff*; they never damage. Cells already shot keep their result. Sightings stay valid for the whole game (ships never move).
-- Attacks (Donner) shoot every covered cell that wasn't shot yet with the normal rules (hits, sinking, hit bonus once). Doppelschuss needs two different cells that weren't shot; areas need at least one new cell.
+- Attacks (Donner) shoot every covered cell that wasn't shot yet with the normal rules (hits, sinking); the whole ability is one action (+1). Doppelschuss needs two different cells that weren't shot; areas need at least one new cell.
 - Refused without paying: not enough energy, an ability of another commander, the Lagekarte twice, a scan over cells whose state is all known, an attack with nothing new to shoot, a bad target. Classic mode refuses every ability.
 - The defender sees where the opponent's scans looked (a violet corner mark on the own sea) and whether the Lagekarte was used.
 
-**Balance.** Checked with a simulation (a probability-density bot playing each commander with several spending policies, 200 random fleets each, energy and abilities through the real `Game`): Classic takes 44 own turns on average; with the best policy Möwe 25.2, Donner 25.2, Kompass 23.9; using only the light ability Möwe 30.5, Donner 25.8, Kompass 28.1. So every commander helps clearly, none dominates, and shots stay most of a game's actions. The bot reasons perfectly about the Lagekarte; humans will get less out of it. The script is not part of the repo; the numbers are the starting point for tuning.
+**Balance.** Checked with a simulation (a probability-density bot playing each commander with several spending policies, 200 random fleets each, energy and abilities through the real `Game`): Classic takes 44 own turns on average; with the best policy Möwe 25.2, Donner 25.2, Kompass 23.9; using only the light ability Möwe 30.5, Donner 25.8, Kompass 28.1. So every commander helps clearly, none dominates, and shots stay most of a game's actions. The bot reasons perfectly about the Lagekarte; humans will get less out of it. The script is not part of the repo; the numbers are the starting point for tuning. They were measured with the old energy rule (+1 per turn, +2 per turn that hit); the per-action rule wasn't simulated again.
 
 ### Turns, leaving and time
 

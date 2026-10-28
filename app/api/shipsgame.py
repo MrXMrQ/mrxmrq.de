@@ -8,9 +8,9 @@ Rules (shipsrules.py has the fleet and the abilities):
   for. An action that hits a ship keeps the turn: the same seat acts again (in both modes, also
   after an ability that hit and after a sunk ship). A miss or a scan ends the turn.
 - Every action names the `version` of the game it was made on: a repeated or outdated one is
-  refused instead of shooting twice. Only the seat to move may act; energy is only ever changed
-  here, when a turn ends (+1 for the turn, +2 once if it hit at all, at most ENERGY_MAX): a
-  chain of hits is one turn and pays once.
+  refused instead of shooting twice, so every action is counted once. Only the seat to move may
+  act; energy is only ever earned here, with the action itself (+1 per action, hit or miss, at
+  most ENERGY_MAX): a turn of two hits and a miss earns 3, ending the turn earns nothing.
 - A ship sinks once all its cells are hit; then the attacker sees the whole ship. Whoever sinks
   the last ship wins at once, also in the middle of an ability's cells.
 - A player who leaves is out and loses. The player to move who is disconnected for more than
@@ -27,7 +27,7 @@ from typing import Any
 
 from errors import ApiError
 from shipsrules import (
-    ABILITIES, CELLS, CHARACTERS, ENERGY_HIT, ENERGY_MAX, ENERGY_TURN, FLEET, SIZE, chart, cells_of, rays,
+    ABILITIES, CELLS, CHARACTERS, ENERGY_ACTION, ENERGY_MAX, FLEET, SIZE, chart, cells_of, rays,
 )
 
 GRACE_MS = 90_000
@@ -91,7 +91,6 @@ class Game:
     turn: int = 0
     version: int = 0
     turns: int = 0  # actions played (both seats together); log events count with it
-    turn_hit: bool = False  # the running turn hit a ship already (for its energy)
     turn_ms: int = 0
     status: str = "active"  # active, finished, aborted
     reason: str | None = None
@@ -217,29 +216,24 @@ class Game:
             event["chart"] = me.chart
 
     def _done(self, me: Player, event: dict, now: int) -> dict:
-        """After an action: the end if the fleet is gone; after a hit the same seat again
-        (`again`); else the turn's energy and the opponent's turn."""
+        """After an action: its energy (mode tactics), then the end if the fleet is gone; after a
+        hit the same seat again (`again`); else the opponent's turn (which earns nothing)."""
         seat = self.seat_of(me)
         them = self.players[1 - seat]
         hit = bool(event.get("hits"))
         self.turns += 1
         self.version += 1
         event["turn"] = self.turns
+        if self.mode == "tactics":
+            event["energy"] = min(ENERGY_MAX, me.energy + ENERGY_ACTION) - me.energy
+            me.energy += event["energy"]
+        self.log = [*self.log, event][-LOG_MAX:]
         if len(self.sunk(them.fleet, me.shots)) == len(FLEET):
-            self.log = [*self.log, event][-LOG_MAX:]
             self.finish(seat, "complete", now)
         elif hit:
-            self.turn_hit = True
             event["again"] = True
-            self.log = [*self.log, event][-LOG_MAX:]
             self.turn_ms = now
         else:
-            if self.mode == "tactics":
-                gained = ENERGY_TURN + (ENERGY_HIT if self.turn_hit else 0)
-                event["energy"] = min(ENERGY_MAX, me.energy + gained) - me.energy
-                me.energy += event["energy"]
-            self.turn_hit = False
-            self.log = [*self.log, event][-LOG_MAX:]
             self.turn, self.turn_ms = 1 - seat, now
         return event
 
@@ -353,7 +347,6 @@ class Game:
         """What shipsdb.py stores besides the seats' identities (names and tokens are columns)."""
         return {
             "turn": self.turn, "version": self.version, "turns": self.turns, "host": self.host, "log": self.log,
-            "turnHit": self.turn_hit,
             "players": [
                 {
                     "character": p.character, "fleet": p.fleet, "energy": p.energy,
@@ -367,7 +360,6 @@ class Game:
     def load(self, state: dict) -> None:
         for key in ("turn", "version", "turns", "host", "log"):
             setattr(self, key, state[key])
-        self.turn_hit = state.get("turnHit", False)  # games stored before hits kept the turn
         for p, saved in zip(self.players, state["players"]):
             p.character, p.fleet, p.energy = saved["character"], saved["fleet"], saved["energy"]
             p.shots = {c: hit for c, hit in saved["shots"]}

@@ -42,7 +42,7 @@ export interface LogEvent {
 	/** ship segments a scan found */
 	found?: number[];
 	chart?: Chart;
-	/** energy gained by the turn (on the action that ended it) */
+	/** energy this action earned (mode tactics: +1, 0 at the maximum) */
 	energy?: number;
 	/** it hit: the same player acts again */
 	again?: boolean;
