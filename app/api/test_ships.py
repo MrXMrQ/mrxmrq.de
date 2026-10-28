@@ -129,16 +129,42 @@ class GameTest(unittest.TestCase):
     def test_hits_misses_and_turns(self):
         g = game()
         event = g.fire(0, 9, 0, 5)  # Ben's carrier
-        self.assertEqual((event["hits"], event["sunk"], g.turn, g.version, g.turns), ([9], [], 1, 1, 1))
-        g.fire(1, 99, 1, 6)  # a miss
-        self.assertEqual(g.players[1].shots, {99: False})
-        self.assertEqual(g.turn, 0)  # a hit doesn't give another shot, a miss neither
+        self.assertEqual((event["hits"], event["sunk"], event["again"], g.turn, g.version, g.turns), ([9], [], True, 0, 1, 1))
+        with self.assertRaisesRegex(ApiError, "Anna ist am Zug"):  # a hit keeps the turn
+            g.fire(1, 99, 1, 6)
+        g.fire(0, 19, 1, 6)  # hit again: still Anna
+        self.assertEqual(g.turn, 0)
+        event = g.fire(0, 50, 2, 7)  # a miss ends the turn
+        self.assertEqual((event["hits"], g.turn), ([], 1))
+        self.assertNotIn("again", event)
+        g.fire(1, 99, 3, 8)  # Ben misses: Anna again
+        self.assertEqual((g.players[1].shots, g.turn), ({99: False}, 0))
         with self.assertRaisesRegex(ApiError, "schon geschossen"):
-            g.fire(0, 9, 2, 7)
+            g.fire(0, 9, 4, 9)
         for bad in (-1, 100, "3", None, 2.0):
             with self.subTest(cell=bad), self.assertRaises(ApiError):
-                g.fire(0, bad, 2, 7)
-        self.assertEqual(g.version, 2)  # nothing refused changed the game
+                g.fire(0, bad, 4, 9)
+        self.assertEqual(g.version, 4)  # nothing refused changed the game
+        self.assertEqual([e["seat"] for e in g.log], [0, 0, 0, 1])
+
+    def test_a_hit_keeps_the_turn_in_both_modes(self):
+        for mode in ("classic", "tactics"):
+            with self.subTest(mode=mode):
+                g = game(mode, characters=("gunner", "gunner") if mode == "tactics" else (None, None))
+                for v, cell in enumerate((88, 89)):  # Ben's destroyer: hit, hit and sunk
+                    event = g.fire(0, cell, v, v)
+                    self.assertEqual((g.turn, event["again"]), (0, True))
+                self.assertEqual(event["sunk"], ["destroyer"])
+                with self.assertRaisesRegex(ApiError, "geändert"):  # the same shot sent twice counts once
+                    g.fire(0, 3, 1, 2)
+                g.fire(0, 3, 2, 2)  # another ship: still Anna
+                self.assertEqual(g.turn, 0)
+                g.fire(0, 50, 3, 3)  # the miss hands over
+                self.assertEqual((g.turn, g.turns, g.version), (1, 4, 4))
+                self.assertEqual([(e["seat"], bool(e.get("again"))) for e in g.log], [(0, True), (0, True), (0, True), (0, False)])
+                self.assertEqual(g.players[0].energy, 3 if mode == "tactics" else 0)
+                view = g.view(1, 4)
+                self.assertEqual((view["turn"], view["you"]), (1, 1))  # Ben's screen: his turn now
 
     def test_out_of_turn_and_stale_versions(self):
         g = game()
@@ -153,16 +179,12 @@ class GameTest(unittest.TestCase):
 
     def test_sinking_and_victory(self):
         g = game()
-        v = 0
-        for i, cell in enumerate(COLUMN_CELLS):
-            event = g.fire(0, cell, v, i)
-            v += 1
-            if g.status != "active":
-                break
-            g.fire(1, water(ROW_CELLS)[i], v, i)
-            v += 1
+        for i, cell in enumerate(COLUMN_CELLS):  # 17 hits in a row: one turn
+            self.assertEqual(g.turn, 0)
+            event = g.fire(0, cell, i, i)
             if cell == 49:
-                self.assertEqual(event["sunk"], ["carrier"])
+                self.assertEqual((event["sunk"], event["again"]), (["carrier"], True))  # sinking keeps the turn too
+        self.assertNotIn("again", event)  # the last ship: the game is over at once
         self.assertEqual((g.status, g.reason, g.winner()), ("finished", "complete", 0))
         self.assertEqual([p.place for p in g.players], [1, 2])
         self.assertEqual(len(Game.sunk(g.players[1].fleet, g.players[0].shots)), 5)
@@ -175,10 +197,11 @@ class GameTest(unittest.TestCase):
     def test_classic_has_no_energy_or_abilities(self):
         g = game()
         g.fire(0, 9, 0, 1)
+        g.fire(0, 50, 1, 1)
         self.assertEqual(g.players[0].energy, 0)
         g.players[1].energy = 8
         with self.assertRaisesRegex(ApiError, "klassischen"):
-            g.use(1, "spyglass", {"cell": 0}, 1, 2)
+            g.use(1, "spyglass", {"cell": 0}, 2, 2)
         view = g.view(0, 3)
         self.assertTrue(all(p["energy"] is None and p["character"] is None for p in view["players"]))
 
@@ -186,15 +209,22 @@ class GameTest(unittest.TestCase):
         g = game("tactics", characters=("scout", "gunner"))
         g.fire(0, 50, 0, 1)  # miss: +1
         self.assertEqual(g.players[0].energy, 1)
-        g.fire(1, 0, 1, 2)  # hit: +1 +2
-        self.assertEqual(g.players[1].energy, 3)
+        ben = g.players[1]
+        for v, cell in enumerate((0, 1), 1):  # two hits: the turn goes on, the energy comes at its end
+            event = g.fire(1, cell, v, 2)
+            self.assertEqual((ben.energy, g.turn), (0, 1))
+            self.assertNotIn("energy", event)
+        event = g.fire(1, 99, 3, 4)  # the miss ends it: +1 and the hit bonus once
+        self.assertEqual((ben.energy, event["energy"]), (3, 3))
         g.players[0].energy = 9
-        event = g.fire(0, 9, 2, 3)  # the cap
+        event = g.fire(0, 51, 4, 5)  # the cap
         self.assertEqual((g.players[0].energy, event["energy"]), (ENERGY_MAX, 1))
-        # several hits in one turn pay the hit bonus once
-        g.players[1].energy = 4
-        event = g.use(1, "salvo", {"cell": 0, "dir": "h"}, 3, 4)
-        self.assertEqual((event["hits"], event["energy"], g.players[1].energy), ([1, 2, 3], 3, 3))
+        # an ability that hits keeps the turn too; several hits pay the bonus once
+        ben.energy = 4
+        event = g.use(1, "salvo", {"cell": 2, "dir": "h"}, 5, 6)
+        self.assertEqual((event["hits"], event["again"], ben.energy, g.turn), ([2, 3, 4], True, 0, 1))
+        event = g.fire(1, 98, 6, 7)
+        self.assertEqual((event["energy"], ben.energy, g.turn), (3, 3, 0))
 
     def test_abilities_cost_and_refusals(self):
         g = game("tactics", characters=("navigator", "gunner"))
@@ -210,7 +240,7 @@ class GameTest(unittest.TestCase):
         self.assertEqual(g.players[0].energy, 10)
         g.use(0, "chart", {}, 0, 1)
         self.assertEqual(g.players[0].energy, 10 - 8 + 1)
-        g.fire(1, 0, 1, 2)
+        g.fire(1, 99, 1, 2)
         g.players[0].energy = 10
         with self.assertRaisesRegex(ApiError, "einmal"):
             g.use(0, "chart", {}, 2, 3)
@@ -227,18 +257,20 @@ class GameTest(unittest.TestCase):
         self.assertEqual(me.energy, 10 - 2 + 1)  # the turn's energy, no hit bonus
         self.assertNotIn("hits", event)
         g.fire(1, 50, 1, 2)
-        # shooting a sighted cell is a normal hit with its bonus
+        # shooting a sighted cell is a normal hit with its bonus (at the end of the turn)
         me.energy = 0
         g.fire(0, 9, 2, 3)
-        self.assertEqual((me.shots[9], me.energy), (True, 3))
+        self.assertEqual((me.shots[9], me.energy, g.turn), (True, 0, 0))
         view = g.view(0, 4)
         self.assertEqual((view["sea"]["seenShips"], view["sea"]["seenWater"], view["sea"]["hits"]), ([19, 29], [18], [9]))
-        g.fire(1, 51, 3, 4)
+        g.fire(0, 50, 3, 4)
+        self.assertEqual(me.energy, 3)
+        g.fire(1, 51, 4, 5)
         # a scan of cells that are all known is refused (no energy for nothing), a scan over a shot cell keeps the shot
         me.energy = 10
         with self.assertRaisesRegex(ApiError, "schon alles"):
-            g.use(0, "spyglass", {"cell": 19}, 4, 5)
-        g.use(0, "sector", {"cell": 19}, 4, 5)
+            g.use(0, "spyglass", {"cell": 19}, 5, 6)
+        g.use(0, "sector", {"cell": 19}, 5, 6)
         sea = g.view(0, 6)["sea"]
         self.assertEqual((sea["hits"], sea["seenShips"], sea["seenWater"]), ([9], [19, 29], [8, 18, 28]))
 
@@ -255,16 +287,16 @@ class GameTest(unittest.TestCase):
         me = g.players[0]
         me.energy = 10
         event = g.use(0, "double", {"cells": [9, 50]}, 0, 1)
-        self.assertEqual((me.shots, event["hits"]), ({9: True, 50: False}, [9]))
-        g.fire(1, 99, 1, 2)
+        self.assertEqual((me.shots, event["hits"], g.turn), ({9: True, 50: False}, [9], 0))  # one of two hit: again
+        g.fire(0, 51, 1, 2)
+        g.fire(1, 99, 2, 3)
         with self.assertRaisesRegex(ApiError, "schon geschossen"):  # both cells must be new
-            g.use(0, "double", {"cells": [9, 60]}, 2, 3)
-        event = g.use(0, "barrage", {"cell": 18}, 2, 3)  # 3 × 3 around I2: 9 was shot already, only the new cells
+            g.use(0, "double", {"cells": [9, 60]}, 3, 4)
+        event = g.use(0, "barrage", {"cell": 18}, 3, 4)  # 3 × 3 around I2: 9 was shot already, only the new cells
         self.assertEqual(sorted(event["cells"]), [7, 8, 9, 17, 18, 19, 27, 28, 29])
         self.assertEqual(event["hits"], [7, 17, 19, 27, 29])
         self.assertEqual(sorted(c for c in me.shots if c in (7, 8, 17, 18, 19, 27, 28, 29)), [7, 8, 17, 18, 19, 27, 28, 29])
-        g.fire(1, 98, 3, 4)
-        me.energy = 10
+        me.energy = 10  # the barrage hit: Anna again
         with self.assertRaisesRegex(ApiError, "überall"):
             g.use(0, "barrage", {"cell": 18}, 4, 5)
         event = g.use(0, "salvo", {"cell": 39, "dir": "v"}, 4, 5)  # finishes the carrier
@@ -402,7 +434,10 @@ class StoreTest(unittest.TestCase):
         g.fire(0, 9, 0, 5)
         shipsdb.save(g)
         back = shipsdb.load(shipsdb.game("S2"), 1000)
-        self.assertEqual((back.players[0].shots, back.turn, back.version, back.turn_ms), ({9: True}, 1, 1, 1000))
+        self.assertEqual((back.players[0].shots, back.turn, back.version, back.turn_ms), ({9: True}, 0, 1, 1000))
+        self.assertTrue(back.turn_hit)  # the hit bonus of the running turn survives a restart
+        back.fire(0, 50, 1, 1001)
+        self.assertEqual(back.players[0].energy, 3)
         self.assertEqual((back.players[0].character, back.players[1].fleet), ("scout", parse_fleet(COLUMNS)))
         self.assertTrue(all(p.gone_ms == 1000 for p in back.players))
 
@@ -573,17 +608,26 @@ class ShipsApiTest(unittest.TestCase):
                 state = receive(sockets[mover], "state", at(1))["game"]
                 self.assertIn("geändert", receive(sockets[mover], "error")["error"])
                 me = state["players"][state["you"]]
-                self.assertEqual((me["shots"], me["hits"], me["energy"]), (1, 1, 3))
+                # a hit: the same player again, the energy comes when the turn ends
+                self.assertEqual((me["shots"], me["hits"], me["energy"], state["turn"]), (1, 1, 0, state["you"]))
+                self.assertTrue(state["log"][-1]["again"])
+                sockets[other].send_json({"type": "fire", "v": 1, "cell": 0})
+                self.assertIn("am Zug", receive(sockets[other], "error")["error"])
+                sockets[mover].send_json({"type": "fire", "v": 1, "cell": 66})  # water: the turn ends
+                state = receive(sockets[mover], "state", at(2))["game"]
+                self.assertEqual((state["players"][state["you"]]["energy"], state["turn"]), (3, 1 - state["you"]))
                 # an ability the energy can't pay, and one it can
                 ultimate = {"Anna": "recon", "Ben": "barrage"}[other]
-                sockets[other].send_json({"type": "ability", "v": 1, "ability": ultimate, "target": {"cell": 44}})
+                sockets[other].send_json({"type": "ability", "v": 2, "ability": ultimate, "target": {"cell": 44}})
                 self.assertIn("8 Energie", receive(sockets[other], "error")["error"])
-                sockets[other].send_json({"type": "fire", "v": 1, "cell": 99 if other == "Anna" else 50})
-                state = receive(sockets[mover], "state", at(2))["game"]
-                ability = {"Anna": ("spyglass", {"cell": 55}), "Ben": ("double", {"cells": [60, 61]})}[mover]
-                sockets[mover].send_json({"type": "ability", "v": 2, "ability": ability[0], "target": ability[1]})
+                sockets[other].send_json({"type": "fire", "v": 2, "cell": 99 if other == "Anna" else 50})
                 state = receive(sockets[mover], "state", at(3))["game"]
-                self.assertEqual(state["players"][state["you"]]["energy"], 3 - 2 + 1 + (2 if mover == "Ben" else 0))
+                ability = {"Anna": ("spyglass", {"cell": 55}), "Ben": ("double", {"cells": [60, 61]})}[mover]
+                sockets[mover].send_json({"type": "ability", "v": 3, "ability": ability[0], "target": ability[1]})
+                state = receive(sockets[mover], "state", at(4))["game"]
+                # Anna's scan ends her turn (+1); Ben's double shot hits: he stays, the energy comes later
+                self.assertEqual(state["players"][state["you"]]["energy"], 3 - 2 + (1 if mover == "Anna" else 0))
+                self.assertEqual(state["turn"], state["you"] if mover == "Ben" else 1 - state["you"])
                 self.assertEqual(state["log"][-1]["ability"], ability[0])
                 # leaving gives the opponent the win
                 sockets[other].send_json({"type": "leave"})

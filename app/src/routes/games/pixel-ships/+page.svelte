@@ -112,12 +112,12 @@
 			<h2 id="rules-h" class="eyebrow">So wird gespielt</h2>
 			<ul>
 				<li>Jeder stellt fünf Schiffe auf ein Meer aus 10 × 10 Feldern: 5, 4, 3, 3 und 2 Felder lang. Sie dürfen sich berühren, nicht überlappen.</li>
-				<li>Abwechselnd ein Schuss pro Zug, Treffer oder Wasser. Ein Schiff sinkt, wenn alle seine Felder getroffen sind.</li>
+				<li>Abwechselnd wird geschossen. Nach einem Treffer bist du nochmal dran, nach Wasser ist der andere am Zug. Ein Schiff sinkt, wenn alle seine Felder getroffen sind.</li>
 				<li>Wer zuerst die ganze Flotte versenkt, gewinnt. Wer beginnt, wird ausgelost.</li>
 			</ul>
 			<h2 class="eyebrow">Modus Pixel-Ships</h2>
 			<p class="soft">
-				Ein Zug ist ein Schuss oder eine Fähigkeit deines Kommandanten. Energie: +{ENERGY.turn} nach jedem Zug, +{ENERGY.hit} wenn der Zug trifft, höchstens {ENERGY.max}.
+				Jede Aktion ist ein Schuss oder eine Fähigkeit deines Kommandanten; trifft sie, bist du nochmal dran. Energie: +{ENERGY.turn} nach jedem Zug, +{ENERGY.hit} wenn der Zug trifft, höchstens {ENERGY.max}.
 				Aufklärung schießt nie und bringt keinen Treffer-Bonus.
 			</p>
 			<h2 class="eyebrow">Fair Play</h2>
@@ -229,7 +229,7 @@
 			<h3 class="eyebrow">Energie</h3>
 			<ul>
 				<li><span class="num">+{ENERGY.turn}</span> nach jedem eigenen Zug, egal ob Schuss oder Fähigkeit</li>
-				<li><span class="num">+{ENERGY.hit}</span> wenn dein Zug mindestens ein Schiffsteil trifft (einmal pro Zug, auch bei mehreren Treffern)</li>
+				<li><span class="num">+{ENERGY.hit}</span> wenn dein Zug mindestens ein Schiffsteil trifft (einmal pro Zug, auch bei mehreren Treffern; gutgeschrieben, wenn der Zug endet)</li>
 				<li><span class="num">{ENERGY.max}</span> höchstens; Leicht kostet 2, Mittel 4, Ultimativ 8. Eine Fähigkeit ersetzt den Schuss dieses Zugs.</li>
 			</ul>
 		</div>

@@ -1,6 +1,7 @@
 /** The quiz show's sounds (Web Audio through Beeper); muting is remembered per game. */
 
 import { audioAllowed, Beeper } from '../beep';
+import { JINGLE, JINGLE_MS, LAST } from './jingle';
 
 const beeper = new Beeper('quiz:muted');
 const tone = beeper.tone.bind(beeper);
@@ -14,23 +15,6 @@ export async function canHear(): Promise<'ok' | 'muted' | 'blocked'> {
 	if (beeper.muted) return 'muted';
 	return (await audioAllowed()) ? 'ok' : 'blocked';
 }
-
-// the start jingle (about 2 s): a rising fanfare over a bass, then a bright chord
-const JINGLE: [number, number, number, OscillatorType?, number?][] = [
-	[392, 0.12, 0],
-	[523, 0.12, 0.14],
-	[659, 0.12, 0.28],
-	[784, 0.24, 0.42],
-	[659, 0.12, 0.72],
-	[784, 0.42, 0.86],
-	[131, 0.38, 0, 'triangle', 0.12],
-	[196, 0.38, 0.42, 'triangle', 0.12],
-	[262, 0.5, 0.86, 'triangle', 0.12],
-	[523, 0.7, 1.4, 'triangle', 0.08],
-	[659, 0.7, 1.4, 'triangle', 0.08],
-	[784, 0.7, 1.4, 'triangle', 0.08],
-	[1047, 0.5, 1.4]
-];
 
 export const sounds = {
 	/** a question opens */
@@ -49,6 +33,22 @@ export const sounds = {
 	tick: () => tone(1200, 0.03, 0, 'square', 0.04),
 	/** time is up */
 	timeout: () => [440, 330, 220].forEach((f, i) => tone(f, 0.16, i * 0.14, 'sawtooth', 0.07)),
-	jingle: () => JINGLE.forEach(([f, d, at, type, volume]) => tone(f, d, at, type, volume)),
+	/**
+	 * The start jingle; resolves when it is over: when its last note ended, or after its length if
+	 * nothing could sound here (muted, no audio; the others still hear it that long). If the browser
+	 * holds sound back, the notes never end: then a second after its length at the latest.
+	 */
+	jingle: () =>
+		new Promise<void>((done) => {
+			let last: OscillatorNode | null = null;
+			try {
+				const notes = JINGLE.map(([f, d, at, type, volume]) => tone(f, d, at, type, volume));
+				last = notes[LAST];
+			} catch {
+				last = null; // no audio here
+			}
+			const fallback = setTimeout(done, JINGLE_MS + (last ? 1000 : 0));
+			last?.addEventListener('ended', () => (clearTimeout(fallback), done()), { once: true });
+		}),
 	end: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, i * 0.12))
 };

@@ -13,12 +13,18 @@ const list = (cells: number[]) => cells.map(label).join(', ');
 
 const segments = (n: number) => (n === 1 ? '1 Schiffsteil' : `${n} Schiffsteile`);
 
+/** The own last action hit: the turn goes on (the server keeps it after every hit). */
+export const again = (view: Pick<GameView, 'you' | 'turn' | 'log'>) => {
+	const last = view.log.at(-1);
+	return view.turn === view.you && !!last && last.seat === view.you && !!last.again;
+};
+
 /** The log line of an event, from the point of view of `you`. */
 export function describe(e: LogEvent, view: Pick<GameView, 'you' | 'players'>): string {
 	const mine = e.seat === view.you;
 	const who = mine ? 'Du' : (view.players[e.seat]?.name ?? '?');
 	if (e.kind === 'out') return `${view.players[e.seat]?.name ?? '?'} ${OUT_TEXT[e.out ?? 'left']}.`;
-	const sunk = e.sunk?.length ? ` ${e.sunk.map(shipName).join(' und ')} versenkt!` : '';
+	const sunk = (e.sunk?.length ? ` ${e.sunk.map(shipName).join(' und ')} versenkt!` : '') + (e.again ? ' Noch ein Zug.' : '');
 	if (e.kind === 'shot') {
 		const cell = e.cells?.[0] ?? 0;
 		const result = e.hits?.length ? 'Treffer!' : 'Wasser.';

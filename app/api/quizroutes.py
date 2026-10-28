@@ -40,7 +40,9 @@ PLAYERS = (2, 6)
 HOST_GRACE = 120  # seconds the host may be gone before the lobby closes
 IDLE = 30 * 60
 AFTER_END = 10 * 60
-JINGLE_GAP = 4  # seconds: the start jingle doesn't play over itself
+# seconds: the start jingle doesn't play over itself. A little less than it lasts (JINGLE_MS in
+# src/lib/games/quiz/jingle.ts: 2.1 s), so a click as soon as the button is back always plays
+JINGLE_GAP = 2.0
 TOKEN_HEADER = "x-quiz-token"
 
 MINUTE = 60

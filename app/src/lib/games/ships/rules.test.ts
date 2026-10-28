@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compare, describe } from './events.ts';
+import { again, compare, describe } from './events.ts';
 import {
 	ABILITIES, area, CHARACTER_IDS, COMMANDERS, complete, coverage, fits, FLEET, label, randomLayout, shipCells, TIERS, validLayout
 } from './rules.ts';
@@ -103,6 +103,7 @@ test('log lines say what happened', () => {
 	assert.equal(describe({ ...scan, seat: 1 }, v), 'Ben setzt Fernglas ein: 2 Schiffsteile gesichtet.');
 	assert.equal(describe({ seat: 1, kind: 'ability', ability: 'barrage', turn: 3, hits: [] }, v), 'Ben setzt Sperrfeuer ein: nur Wasser.');
 	assert.equal(describe({ seat: 1, kind: 'out', out: 'left', turn: 3 }, v), 'Ben hat aufgegeben.');
+	assert.equal(describe({ ...shot, again: true }, v), 'Du schießt auf J1: Treffer! Zerstörer versenkt! Noch ein Zug.');
 });
 
 test('what changed between two states: fresh cells, sounds, energy, the own turn', () => {
@@ -118,4 +119,13 @@ test('what changed between two states: fresh cells, sounds, energy, the own turn
 	assert.deepEqual([after.sea, after.sounds, after.energy, after.yourTurn], [[1, 2, 3], ['scan', 'energy'], 1, false]);
 	const end = compare(view({ turns: 2 }), view({ turns: 2, status: 'finished', turn: null, log: [{ seat: 1, kind: 'out', out: 'left', turn: 2 }] }));
 	assert.equal(end.end, true);
+});
+
+test('a hit keeps the turn: the own screen says so, an older hit or the other seat does not count', () => {
+	const hit = { seat: 0, kind: 'shot' as const, turn: 4, cells: [9], hits: [9], again: true };
+	const miss = { seat: 1, kind: 'shot' as const, turn: 5, cells: [50], hits: [] };
+	assert.ok(again({ you: 0, turn: 0, log: [hit] }));
+	assert.ok(!again({ you: 1, turn: 0, log: [hit] }));
+	assert.ok(!again({ you: 0, turn: 0, log: [hit, miss] }));
+	assert.ok(!again({ you: 0, turn: 0, log: [] }));
 });

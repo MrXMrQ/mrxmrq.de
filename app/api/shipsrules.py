@@ -8,12 +8,12 @@ left end), "dir": "h" (to the right) or "v" (downwards)}. Ships may touch, never
 out of the sea.
 
 Modes:
-- **classic**: one shot per turn, nothing else.
-- **tactics** (shown as "Pixel-Ships"): each player commands one of three commanders. A turn is
-  one action, either a shot or one ability of the own commander. Energy pays for abilities:
-  +1 after every own turn, +2 for a turn that hit at least one ship segment (once per turn, also
-  when an ability hits several), at most ENERGY_MAX. Light abilities cost 2, mid ones 4,
-  ultimates 8.
+- **classic**: shots only. A hit keeps the turn, a miss ends it.
+- **tactics** (shown as "Pixel-Ships"): each player commands one of three commanders. An action
+  is a shot or one ability of the own commander; an action that hits keeps the turn, a miss or a
+  scan ends it. Energy pays for abilities: +1 for every own turn, +2 for a turn that hit at least
+  one ship segment (once per turn, however many actions hit), at most ENERGY_MAX, paid when the
+  turn ends. Light abilities cost 2, mid ones 4, ultimates 8.
 
 Abilities either attack (cells are shot like normal shots: hits, sinking, the hit bonus) or
 scout (never damage, never a hit bonus). Scans show what the attacker may know: whether cells

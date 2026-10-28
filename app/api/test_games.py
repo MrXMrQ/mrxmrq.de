@@ -116,6 +116,28 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(res["puzzle"]["marks"], [wordle.feedback("crane", wordle.answer(daily.today()))])
         self.assertEqual(res["run"]["attempts"], 1)
 
+    def test_which_words_count_as_guesses(self):
+        """Guesses come from the whole dictionary (answers included), the answers from a smaller list;
+        anything else is refused without using a try."""
+        self.assertTrue(set(wordle.ANSWERS) <= wordle.ALLOWED)  # every possible answer can be guessed
+        self.assertGreater(len(wordle.ALLOWED), 4 * len(wordle.ANSWERS))
+        a = self.user("Alpha")
+        run = self.start(a, "wordle")
+        answer = wordle.answer(daily.today())
+        rare = next(w for w in sorted(wordle.ALLOWED - set(wordle.ANSWERS)) if wordle.feedback(w, answer) != "g" * 5)
+        common = next(w for w in sorted(wordle.ANSWERS) if w != answer)
+        for word in ("abcde", "qwert", "aaaaa", "xyzzy", "ab1de", "abcd", "abcdef", "äpfel", ""):
+            with self.subTest(word=word):
+                self.assertIn(self.guess(a, run, word).status_code, (400, 422))
+        again = a.get(f"/api/games/runs/{run['run']['id']}").json()
+        self.assertEqual(again["puzzle"]["guesses"], [])  # nothing used up
+        self.assertFalse(again["run"]["attempts"])
+        self.assertEqual(self.guess(a, run, rare).json()["run"]["attempts"], 1)  # a real word that is never an answer
+        res = self.guess(a, run, common.upper()).json()  # a possible answer, in any case
+        self.assertEqual((res["puzzle"]["guesses"], res["run"]["attempts"]), ([rare, common], 2))
+        self.assertEqual(self.guess(a, run, "qqqqq").status_code, 422)
+        self.assertEqual(a.get(f"/api/games/runs/{run['run']['id']}").json()["run"]["attempts"], 2)
+
     def test_win_counts_once_and_continues_the_streak(self):
         a = self.user("Alpha")
         res = self.solve_wordle(a, misses=2)

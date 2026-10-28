@@ -34,8 +34,9 @@ export class Beeper {
 		this.mutedNow = muted;
 	}
 
-	tone(frequency: number, duration: number, at = 0, type: OscillatorType = 'square', volume = 0.06) {
-		if (this.mutedNow || typeof AudioContext === 'undefined') return;
+	/** Plays one tone; returns its oscillator (its `ended` event is the end), null if silent. */
+	tone(frequency: number, duration: number, at = 0, type: OscillatorType = 'square', volume = 0.06): OscillatorNode | null {
+		if (this.mutedNow || typeof AudioContext === 'undefined') return null;
 		context ??= new AudioContext();
 		if (context.state === 'suspended') context.resume().catch(() => {});
 		const start = context.currentTime + at;
@@ -48,6 +49,7 @@ export class Beeper {
 		osc.connect(gain).connect(context.destination);
 		osc.start(start);
 		osc.stop(start + duration + 0.02);
+		return osc;
 	}
 }
 

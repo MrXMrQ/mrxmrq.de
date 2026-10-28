@@ -543,6 +543,38 @@ class PaschApiTest(unittest.TestCase):
         self.assertEqual(guest.post(f"/api/pasch/lobbies/{gid}/join", json={"name": "Emil"}).status_code, 409)  # started
         self.assertEqual(guest.get(f"/api/pasch/lobbies/{gid}").json()["status"], "started")
 
+    def test_closing_a_lobby(self):
+        anna = self.account("Anna")
+        gid = self.lobby(anna, public=True)
+        ben, cleo = self.join(gid, "Ben"), self.join(gid, "Cleo")
+        guest = TestClient(main.app)
+        with TestClient(main.app) as client:
+            url = f"/api/pasch/ws/game/{gid}"
+            with client.websocket_connect(url, headers=self.cookie(anna)) as h, client.websocket_connect(url) as b, \
+                    client.websocket_connect(url) as c:
+                h.send_json({})
+                b.send_json({"token": ben})
+                c.send_json({"token": cleo})
+                receive(h, "lobby", lambda m: sum(p["connected"] for p in m["players"]) == 3)
+                b.send_json({"type": "close"})  # only the host closes
+                self.assertEqual(receive(b, "error")["error"], "Das darfst du hier nicht.")
+                self.assertIn(gid, paschroutes.lobbies)
+                h.send_json({"type": "close"})
+                self.assertEqual(receive(h, "closed"), {"type": "closed", "gone": True, "reason": "Du hast die Lobby geschlossen."})
+                for ws in (b, c):
+                    self.assertEqual(receive(ws, "closed"), {"type": "closed", "gone": True, "reason": "Der Host hat die Lobby geschlossen."})
+            self.assertNotIn(gid, paschroutes.lobbies)
+            self.assertEqual(guest.get("/api/pasch/lobbies").json()["lobbies"], [])
+            self.assertEqual(guest.get(f"/api/pasch/lobbies/{gid}").status_code, 404)
+            self.assertEqual(guest.post(f"/api/pasch/lobbies/{gid}/join", json={"name": "Dora"}).status_code, 404)
+            # an old link or a reload with the old seat: nothing comes back
+            for hello, headers in (({"token": ben}, {}), ({}, self.cookie(anna))):
+                with client.websocket_connect(url, headers=headers) as ws:
+                    ws.send_json(hello)
+                    closed = receive(ws, "closed")
+                    self.assertNotIn("gone", closed)
+                    self.assertIn("gibt es nicht", closed["reason"])
+
     def test_a_game_with_three_players(self):
         anna = self.account("Anna")
         gid = self.lobby(anna)

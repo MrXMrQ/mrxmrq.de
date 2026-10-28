@@ -9,7 +9,7 @@
 	import Commander from '$lib/games/ships/Commander.svelte';
 	import { playHref, ShipsConnection, shipsSeats } from '$lib/games/ships/connection.svelte';
 	import Energy from '$lib/games/ships/Energy.svelte';
-	import { compare, describe, OUT_TEXT } from '$lib/games/ships/events';
+	import { again, compare, describe, OUT_TEXT } from '$lib/games/ships/events';
 	import Placement from '$lib/games/ships/Placement.svelte';
 	import {
 		ABILITIES, CHARACTER_IDS, COMMANDERS, complete, coverage, FLEET, label, MODES, TIERS, validLayout,
@@ -616,11 +616,11 @@
 						<p class="strong warn">Verbindung weg, verbinde neu …</p>
 						<p class="soft">Dein Platz bleibt, solange du schnell zurück bist.</p>
 					{:else if myTurn}
-						<p class="strong">{selected ? `${selected.name}: ${selected.target === 'none' ? 'bestätigen' : selected.target === 'pair' && first === null ? 'erstes Feld wählen' : selected.target === 'pair' && !target ? 'zweites Feld wählen' : target ? 'bestätigen' : 'Ziel wählen'}` : 'Du bist dran: schieß auf ein Feld'}</p>
+						<p class="strong">{selected ? `${selected.name}: ${selected.target === 'none' ? 'bestätigen' : selected.target === 'pair' && first === null ? 'erstes Feld wählen' : selected.target === 'pair' && !target ? 'zweites Feld wählen' : target ? 'bestätigen' : 'Ziel wählen'}` : again(v) ? 'Treffer! Du bist nochmal dran' : 'Du bist dran: schieß auf ein Feld'}</p>
 						<p class="soft">{selected ? selected.rule : tactics ? 'Oder setz statt des Schusses eine Fähigkeit ein.' : `Das Meer von ${opponent.name}, Feld für Feld.`}</p>
 					{:else}
 						<p class="strong">{opponent.name} ist am Zug</p>
-						<p class="soft">{tactics ? 'Ein Schuss oder eine Fähigkeit …' : 'zielt …'}</p>
+						<p class="soft">{v.log.at(-1)?.again ? `Treffer, ${opponent.name} ist nochmal dran …` : tactics ? 'Ein Schuss oder eine Fähigkeit …' : 'zielt …'}</p>
 					{/if}
 					{#if grace !== null && !myTurn}
 						<p class="warn small">{opponent.name} ist nicht verbunden. Ohne Rückkehr verliert {opponent.name} in {seconds(grace)}.</p>
