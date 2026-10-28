@@ -122,6 +122,48 @@ class AccountsTest(unittest.TestCase):
         self.assertIsNotNone(self.client.get("/api/me").json()["user"])
         self.assertIsNone(other.get("/api/me").json()["user"])
 
+    def test_admin_sets_a_password(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        import admin
+
+        self.register()
+        recovery = db.user_by_name("DunkleMelone")["recovery_hash"]
+        out = io.StringIO()
+        # from the shell script: the password on stdin with its newline; any password, the site's rules only warn
+        with mock.patch("sys.stdin", io.StringIO("1234\n")), contextlib.redirect_stdout(out):
+            admin.main(["password", "dunklemelone"])
+        self.assertIn("Neues Passwort für DunkleMelone gesetzt", out.getvalue())
+        self.assertIn("Hinweis", out.getvalue())
+        self.assertIsNone(self.client.get("/api/me").json()["user"])  # every device logged out
+        self.assertEqual(self.client.post("/api/login", json={"name": "DunkleMelone", "password": PASSWORD}).status_code, 401)
+        self.assertEqual(self.client.post("/api/login", json={"name": "DunkleMelone", "password": "1234"}).status_code, 200)
+        self.assertEqual(db.user_by_name("DunkleMelone")["recovery_hash"], recovery)  # the recovery code stays
+        for args, stdin in ((["password", "Niemand"], "x"), (["password", "DunkleMelone"], "\n"), (["password", "DunkleMelone"], "a" * 129)):
+            with self.subTest(args=args, stdin=stdin[:5]), mock.patch("sys.stdin", io.StringIO(stdin)), self.assertRaises(SystemExit):
+                admin.main(args)
+        self.assertEqual(self.client.post("/api/login", json={"name": "DunkleMelone", "password": "1234"}).status_code, 200)
+
+    def test_admin_names_and_delete(self):
+        import contextlib
+        import io
+
+        import admin
+
+        self.register()
+        self.register(name="anna_b", client=TestClient(main.app))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            admin.main(["names"])
+        lines = out.getvalue().splitlines()
+        self.assertEqual([line.split("\t")[0] for line in lines], ["anna_b", "DunkleMelone"])  # by name, no hashes
+        self.assertNotIn("argon", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            admin.main(["delete", "anna_b"])
+        self.assertEqual([u["name"] for u in db.list_users()], ["DunkleMelone"])
+
     # ----- settings, export, deletion -----
 
     def test_settings_and_export(self):
