@@ -198,8 +198,14 @@ browser (host / players) ──HTTP /api/quiz/…──▶ api (quizroutes.py)  
 ### Flow
 
 - **Lobbies** (`/games/pixel-quiz/`): the open ones with host, board, players and a lock for passwords. Hosting needs an account (`/games/pixel-quiz/host/`); joining works as a guest with a name (2–16 characters). One lobby per account; at most 20 at a time.
-- **Game** (`/games/pixel-quiz/play/?lobby=…`): the host starts. Players pick clockwise (joining order); the host clicks the question the current player names. It opens blurred for the players (its text isn't sent yet), the host reveals it, then releases the buzzer. The first buzz that reaches the server answers; the host judges: right +value, wrong −half the value, that player is locked out and the buzzer opens for the others. If everybody was wrong or the host closes the question, nobody scores. `mix` questions show their hint pictures one by one on the host's click.
-- **Rounds**: when a board is empty the host starts round 2 (values ×2) or the ranking.
+- **Game** (`/games/pixel-quiz/play/?lobby=…`): the host starts. Players pick clockwise (joining order); the host clicks the question the current player names. It opens blurred for the players (its text isn't sent yet) and the host reveals it. `mix` questions show their hint pictures one by one on the host's click.
+- **Answer mode** (the host chooses before the reveal; kept for the next questions, shown to everyone):
+  - `picker` (default): on the reveal the player who picked answers first. They (or the host) can press *Buzzer für alle freigeben* instead, and may then buzz like everyone else. The buzzer also opens for all when they answer wrong, when their connection drops, or when a countdown runs out on them (no penalty). If the picker is offline at the reveal, the buzzer is free at once.
+  - `open`: the buzzer is free for everyone right on the reveal, no extra click.
+  - The first buzz that reaches the server answers (messages are handled one after the other, so two buzzes at once can't both count). The host judges: right +value, wrong −half the value, that player is locked out and the others may buzz. If everybody was wrong the question stays open (no more buzzing) until the host shows the solution or moves on; closing it gives nobody points.
+- **Moderation** (host only, checked on the server): *Lösung anzeigen* shows the answer (and all hints) to everyone after the reveal, once nobody is answering; it ends the buzzing and gives no points, a second click does nothing. *Countdown starten* (5/10/20/30 s, the last length is kept) runs on the server (one timer per lobby): starting it again replaces it, *Stoppen* ends it. When it runs out the picker's first right passes to everyone, otherwise nobody buzzes any more (someone already answering is still judged). Every state carries the milliseconds left, so a reload shows the same countdown. *Start-Jingle abspielen* is only a sound for everyone (at most every 4 s, nothing in the game changes); the browser may hold sound back until the page was tapped once, the page then says so.
+- **Rounds**: when a board is empty the host starts round 2 (values ×2) or the results; the round end shows an interim ranking.
+- **Results**: when the game ends the server fixes the places once (`results` in the state): by points, equal points share a place (1, 1, 3: no place is made up), within a place by name, with the points per round. Who left the game isn't in it; who is only offline keeps their place. A reload within the 10 minutes after the end shows them again, and they stay on screen when the lobby closes. *Nochmal spielen* starts the same board with the same players at 0 (back in the lobby, others may join).
 - **Lobby end**: 2 minutes after the host left, after 30 minutes without action, 10 minutes after the end, or on a restart of the api. Uploaded boards and images are deleted with the lobby.
 - **Seats**: creating or joining returns a seat token (local storage `quiz:seats`), sent as the first WebSocket message; with it a refresh keeps the place. Only its HMAC is kept.
 
@@ -234,10 +240,10 @@ WebSocket `/api/quiz/ws/<lobby>` (receive loop, limits and room codes from `app/
 
 | From | Message | Meaning |
 |---|---|---|
-| host | `{"type":"action","action":"start"\|"pick"\|"reveal"\|"hint"\|"release"\|"judge"\|"close"\|"next-round"\|"end"\|"kick", …}` | `pick` with `cat`, `q`; `judge` with `correct`; `kick` with `player` |
-| player | `{"type":"buzz"}`, `{"type":"leave"}` | |
+| host | `{"type":"action","action":"start"\|"pick"\|"mode"\|"reveal"\|"hint"\|"release"\|"judge"\|"solve"\|"countdown"\|"countdown-stop"\|"close"\|"next-round"\|"end"\|"again"\|"jingle"\|"kick", …}` | `pick` with `cat`, `q`; `mode` with `mode` (`picker`/`open`); `judge` with `correct`; `countdown` with `seconds`; `kick` with `player` |
+| player | `{"type":"buzz"}`, `{"type":"leave"}`, `{"type":"action","action":"release"}` | `release` only for the player who picked |
 | everyone | `{"type":"camera","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; WebRTC handshake relayed to one seat |
-| server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, reveal, release, buzz, judge, close, round, end, leave, gone), `signal`, `error`, `closed`, `kicked` | |
+| server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, mode, reveal, release (`reason` time/gone when it opened by itself), buzz, judge, solve, countdown, countdown-stop, timeout, close, round, end, again, jingle (with a counting `id`), leave, gone; a click that changed nothing sends none), `signal`, `error`, `closed`, `kicked` | |
 
 The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/pasch/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
 
@@ -254,7 +260,7 @@ The WebSocket refuses other origins, ignores more than 30 messages per second an
 | `app/api/quizroutes.py` | lobbies (HTTP), WebSocket, limits, janitor |
 | `app/api/test_quiz.py` | import, rules, lobbies and a full game over WebSockets |
 | `src/routes/games/pixel-quiz/` | lobby list, `host/`, `play/` |
-| `src/lib/games/quiz/` | `connection.svelte.ts` (WebSocket, on `GameSocket`), `rtc.svelte.ts` (cameras), `sounds.ts` (Web Audio through `Beeper`), `seats.ts` (on `SeatStore`), `board.ts` (check and template), `Board`, `QuestionView`, `Contestants` |
+| `src/lib/games/quiz/` | `connection.svelte.ts` (WebSocket, on `GameSocket`), `rtc.svelte.ts` (cameras), `sounds.ts` (Web Audio through `Beeper`, also the jingle), `seats.ts` (on `SeatStore`), `board.ts` (check and template), `flow.ts` (status texts, podium; tested in `flow.test.ts`), `Board`, `QuestionView`, `Countdown`, `Results` (on the shared `Podium`, which handles ties), `Contestants` |
 
 
 ## Schach
