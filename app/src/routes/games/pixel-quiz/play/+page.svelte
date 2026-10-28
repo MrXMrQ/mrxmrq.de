@@ -5,8 +5,10 @@
 	import GameShell from '$lib/games/GameShell.svelte';
 	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import Board from '$lib/games/quiz/Board.svelte';
+	import ConfirmButton from '$lib/games/quiz/ConfirmButton.svelte';
 	import { QuizConnection } from '$lib/games/quiz/connection.svelte';
 	import Contestants from '$lib/games/quiz/Contestants.svelte';
+	import ModeratorPanel from '$lib/games/quiz/ModeratorPanel.svelte';
 	import QuestionView from '$lib/games/quiz/QuestionView.svelte';
 	import { JinglePlayback } from '$lib/games/quiz/jingle';
 	import Results from '$lib/games/quiz/Results.svelte';
@@ -37,6 +39,7 @@
 	const host = $derived(info?.role === 'host');
 	const picker = $derived(play?.players.find((p) => p.id === play.turn)?.name ?? null);
 	const ranking = $derived(play ? [...play.players].sort((a, b) => b.score - a.score) : []);
+	const timesLine = $derived(play ? `Countdown: ${play.times.answer} s Antwortzeit · ${play.times.buzzer} s nach dem Buzzern` : '');
 
 	$effect(() => {
 		if (play?.results) finalResults = play.results;
@@ -57,7 +60,6 @@
 		release: sounds.release,
 		buzz: sounds.buzz,
 		solve: sounds.solve,
-		countdown: sounds.countdown,
 		timeout: sounds.timeout,
 		close: sounds.close,
 		end: sounds.end
@@ -97,7 +99,9 @@
 		connection.onEvent = (event) => {
 			if (event.event === 'judge') (event.result === 'correct' ? sounds.correct : sounds.wrong)();
 			else if (event.event === 'jingle') playJingle(event.id ?? 0);
-			else EVENT_SOUNDS[event.event]?.();
+			else if (event.event === 'countdown') {
+				if (event.op === 'start' || event.op === 'reset') sounds.countdown();
+			} else EVENT_SOUNDS[event.event]?.();
 			// someone left or dropped: a fresh camera connection when they are back
 			if ((event.event === 'gone' || event.event === 'leave') && event.player) cameras?.drop(event.player);
 		};
@@ -211,6 +215,7 @@
 							Board: <strong>{info.lobby.board}</strong> · {play.players.length}/{info.lobby.maxPlayers} Spieler
 							{#if info.lobby.locked}· mit Passwort{/if}
 						</p>
+						<p class="soft small">{timesLine}</p>
 						{#if host}
 							<p>Deine Freunde finden die Lobby unter Games → Pixel-Quiz. Sobald alle da sind, startest du.</p>
 							<div class="actions">
@@ -231,16 +236,27 @@
 					</p>
 					<Board board={play.board} {host} onpick={(cat, q) => conn?.action('pick', { cat, q })} />
 				{:else if play.phase === 'question' && play.question}
-					<QuestionView
-						question={play.question}
-						players={play.players}
-						{host}
-						you={info.you}
-						countdown={play.countdown}
-						onaction={(action, extra) => conn?.action(action, extra)}
-						onbuzz={() => conn?.send({ type: 'buzz' })}
-						ontick={sounds.tick}
-					/>
+					<div class="question-stage" class:console={host}>
+						<QuestionView
+							question={play.question}
+							players={play.players}
+							{host}
+							you={info.you}
+							onaction={(action, extra) => conn?.action(action, extra)}
+							onbuzz={() => conn?.send({ type: 'buzz' })}
+							ontick={sounds.tick}
+						/>
+						{#if host}
+							<ModeratorPanel
+								question={play.question}
+								players={play.players}
+								times={play.times}
+								pending={conn?.pending ?? false}
+								onaction={(action, extra) => conn?.action(action, extra)}
+								ontick={sounds.tick}
+							/>
+						{/if}
+					</div>
 				{:else if play.phase === 'round-end'}
 					<section class="box waiting">
 						<p class="eyebrow">Zwischenstand</p>
@@ -270,12 +286,13 @@
 			</div>
 
 			{#if host && play.phase !== 'end'}
-				<div class="host-bar" role="group" aria-label="Moderation">
+				<div class="host-bar" role="group" aria-label="Spiel">
+					{#if play.phase !== 'lobby'}<span class="times soft small">{timesLine}</span>{/if}
 					<button class="btn small" data-tone="amethyst" disabled={jinglePlaying} onclick={sendJingle}>
 						{jinglePlaying ? 'Jingle läuft ♪' : 'Start-Jingle abspielen'}
 					</button>
 					{#if play.phase === 'board' || play.phase === 'question'}
-						<button class="btn small" onclick={() => conn?.action('end')}>Spiel beenden</button>
+						<ConfirmButton label="Spiel beenden" confirm="Wirklich beenden?" onconfirm={() => conn?.action('end')} />
 					{/if}
 				</div>
 			{/if}
@@ -346,6 +363,21 @@
 		gap: 0 6px;
 	}
 
+	.question-stage {
+		display: grid;
+		justify-items: center;
+		gap: 12px;
+		width: 100%;
+	}
+
+	/* the host: question and console side by side where there is room, else one below the other */
+	@media (min-width: 1100px) {
+		.question-stage.console {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 430px);
+			align-items: start;
+		}
+	}
+
 	.host-bar {
 		display: flex;
 		flex-wrap: wrap;
@@ -353,6 +385,11 @@
 		align-items: center;
 		gap: 0 4px;
 		width: min(100%, 860px);
+	}
+
+	.times {
+		margin-right: auto;
+		font-weight: 700;
 	}
 
 	.host-bar .btn:disabled {

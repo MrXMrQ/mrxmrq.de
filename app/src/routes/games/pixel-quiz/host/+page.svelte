@@ -5,7 +5,7 @@
 	import GameShell from '$lib/games/GameShell.svelte';
 	import { check, type Checked } from '$lib/games/quiz/board';
 	import { keepSeat, playHref } from '$lib/games/quiz/seats';
-	import type { BoardSummary, Preset } from '$lib/games/quiz/types';
+	import { ANSWER_TIMES, BUZZER_TIMES, TIMES_DEFAULT, type BoardSummary, type Preset } from '$lib/games/quiz/types';
 
 	const game = getGame('pixel-quiz')!;
 	const UPLOAD_MAX = 20 * 1024 * 1024;
@@ -15,6 +15,9 @@
 	let name = $state('');
 	let password = $state('');
 	let maxPlayers = $state(6);
+	// the countdown lengths: fixed for the whole lobby
+	let answerTime = $state<number>(TIMES_DEFAULT.answer);
+	let buzzerTime = $state<number>(TIMES_DEFAULT.buzzer);
 	// a preset id, or "own" for an uploaded board
 	let choice = $state<string>('');
 	let file = $state<File | null>(null);
@@ -94,6 +97,8 @@
 				name,
 				password: password || null,
 				maxPlayers,
+				answerTime,
+				buzzerTime,
 				preset: choice === 'own' ? presets[0].id : choice
 			});
 			keepSeat(lobby.id, { id: 'host', token: lobby.token });
@@ -121,7 +126,8 @@
 			<ul>
 				<li>Du moderierst: nur du siehst die Antworten.</li>
 				<li>Du klickst die Frage an, die der Spieler ansagt, und deckst sie auf. Vorher wählst du, ob er zuerst antwortet oder gleich alle buzzern dürfen.</li>
-				<li>Danach bewertest du: richtig oder falsch. Countdown, Lösung und Start-Jingle steuerst du auch.</li>
+				<li>Wer antworten darf, bekommt einen Countdown: der Wähler beim Aufdecken, die anderen beim Buzzern. Er zeigt nur die Zeit; du kannst ihn anhalten, zurücksetzen oder abbrechen.</li>
+				<li>Danach bewertest du: richtig oder falsch. Lösung und Start-Jingle steuerst du auch.</li>
 			</ul>
 			<p class="soft small">Die Lobby schließt, wenn du sie 2 Minuten verlässt. Hochgeladene Boards und Bilder werden dann gelöscht.</p>
 			<a class="back" href="/games/pixel-quiz/">← Zu den Lobbys</a>
@@ -155,6 +161,13 @@
 						</select>
 					</label>
 				</div>
+
+				<fieldset class="times">
+					<legend>Countdown <small>(gilt für das ganze Spiel)</small></legend>
+					{@render presets_('Antwortzeit', 'wenn der Wähler zuerst antwortet', ANSWER_TIMES, answerTime, (s) => (answerTime = s))}
+					{@render presets_('Nach dem Buzzern', 'wenn jemand anderes gebuzzert hat', BUZZER_TIMES, buzzerTime, (s) => (buzzerTime = s))}
+					<p class="soft small">Läuft die Zeit ab, passiert nichts von selbst: du entscheidest. Ändern geht nur mit einer neuen Lobby.</p>
+				</fieldset>
 
 				<fieldset class="boards">
 					<legend>Board</legend>
@@ -209,6 +222,17 @@
 	</div>
 </GameShell>
 
+{#snippet presets_(label: string, hint: string, values: readonly number[], value: number, set: (s: number) => void)}
+	<div class="time-row" role="radiogroup" aria-label={label}>
+		<span class="time-label">{label} <small>{hint}</small></span>
+		<div class="segmented">
+			{#each values as s (s)}
+				<button type="button" class="seg" role="radio" aria-checked={value === s} onclick={() => set(s)}>{s} s</button>
+			{/each}
+		</div>
+	</div>
+{/snippet}
+
 <style>
 	.setup {
 		width: min(100%, 720px);
@@ -237,6 +261,62 @@
 		width: calc(100% - 2 * var(--px));
 		height: 48px;
 		min-width: 0;
+	}
+
+	.times {
+		display: grid;
+		gap: 10px;
+		margin: 0 0 18px;
+		padding: 0;
+		border: 0;
+	}
+
+	.times p {
+		margin: 0;
+	}
+
+	.time-row {
+		display: grid;
+		gap: 4px;
+	}
+
+	.time-label {
+		font-size: 0.85rem;
+		font-weight: 700;
+	}
+
+	.time-label small,
+	legend small {
+		font-weight: 600;
+		color: var(--ink-soft);
+	}
+
+	.segmented {
+		display: flex;
+		flex-wrap: wrap;
+		justify-self: start;
+		margin: 2px;
+		box-shadow: var(--outline-thin);
+	}
+
+	.seg {
+		min-width: 3.6rem;
+		padding: 8px 10px;
+		border: 0;
+		background: var(--white);
+		color: var(--ink);
+		font: inherit;
+		font-weight: 800;
+		cursor: pointer;
+	}
+
+	.seg + .seg {
+		box-shadow: inset 2px 0 0 var(--line);
+	}
+
+	.seg[aria-checked='true'] {
+		background: var(--gold);
+		color: var(--on-tone);
 	}
 
 	.boards {

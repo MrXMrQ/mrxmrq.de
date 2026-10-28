@@ -3,8 +3,9 @@
 Lobbies live in memory only: a party game, nothing is kept. Everything here is `async`, so the
 state is only ever touched from the event loop (HTTP and WebSocket never race).
 
-The host's countdown runs out on the server: one timer task per lobby (`_sync_timer`), so every
-seat sees the same end, also after a reconnect (the state carries the time left).
+The countdown of the current right to answer runs out on the server: one timer task per lobby
+(`_sync_timer`), so every seat sees the same end, also after a reconnect (the state carries the
+time left). Running out only shows 0 and plays a sound; the game itself doesn't change.
 
 Every seat (the host and each player) has a token, given when the lobby is created or joined
 and sent as the first WebSocket message; only its HMAC is kept. The host needs an account,
@@ -28,7 +29,7 @@ import rooms
 import security
 from errors import ApiError
 from limits import Limiter
-from quizgame import Game, Player
+from quizgame import TIMES_DEFAULT, Game, Player, check_times
 from web import client_ip, current_session, too_many
 
 log = logging.getLogger("uvicorn.error")
@@ -164,9 +165,11 @@ async def notify(lobby: Lobby, event: dict) -> None:
 
 
 def _sync_timer(lobby: Lobby) -> None:
-    """Keeps exactly one timer task for the running countdown (none without one)."""
+    """Keeps exactly one timer task for the running countdown (none without one: paused,
+    cancelled, or the question is over)."""
     q = lobby.game.question
-    deadline = q.deadline if q else None
+    timer = q.timer if q else None
+    deadline = timer.deadline if timer and timer.status == "running" else None
     if deadline == lobby.timer_deadline:
         return
     if lobby.timer is not None and lobby.timer is not asyncio.current_task():
@@ -183,10 +186,10 @@ async def _countdown(lobby: Lobby, deadline: float) -> None:
         await asyncio.sleep(left)
     if lobbies.get(lobby.id) is not lobby:
         return
-    result = lobby.game.expire()
+    expired = lobby.game.expire()
     _sync_timer(lobby)
-    if result:
-        await broadcast(lobby, {"event": result, **({"reason": "time"} if result == "release" else {})})
+    if expired:
+        await broadcast(lobby, {"event": "timeout"})
 
 
 async def close_lobby(lobby: Lobby, reason: str) -> None:
@@ -229,6 +232,9 @@ class Create(BaseModel):
     password: str | None = Field(default=None, max_length=64)
     maxPlayers: int = 6
     preset: str = Field(max_length=40)
+    # the countdown lengths for the whole lobby (an older page sends none: the defaults)
+    answerTime: int = TIMES_DEFAULT["answer"]
+    buzzerTime: int = TIMES_DEFAULT["buzzer"]
 
 
 class Join(BaseModel):
@@ -261,6 +267,7 @@ async def create_lobby(body: Create, request: Request):
         raise ApiError(400, "Der Lobby-Name braucht 2 bis 40 Zeichen.", field="name")
     if not PLAYERS[0] <= body.maxPlayers <= PLAYERS[1]:
         raise ApiError(400, f"{PLAYERS[0]} bis {PLAYERS[1]} Spieler.", field="maxPlayers")
+    times = check_times(body.answerTime, body.buzzerTime)
     board = quizboard.preset(body.preset)
     # one lobby per account: a new one replaces the old
     for old in [l for l in lobbies.values() if l.user_id == session["id"]]:
@@ -278,7 +285,7 @@ async def create_lobby(body: Create, request: Request):
         password_hash=security.hash_secret(password) if password else None,
         max_players=body.maxPlayers,
         board_label=board["name"],
-        game=Game(board),
+        game=Game(board, times=times),
     )
     lobbies[lobby.id] = lobby
     return {"id": lobby.id, "token": token, "board": quizboard.summary(board)}
@@ -298,7 +305,7 @@ async def set_board(lobby_id: str, request: Request, preset: str | None = None):
         board, media = quizboard.read_upload(body, request.headers.get("content-type", ""))
     quizboard.store(lobby.id, media)
     players = lobby.game.players
-    lobby.game = Game(board)
+    lobby.game = Game(board, times=lobby.game.times)  # the countdowns stay as chosen
     lobby.game.players = players
     lobby.board_label = board["name"]
     lobby.last_action = time.monotonic()
@@ -353,8 +360,7 @@ async def media(lobby_id: str, name: str):
 # ---------- WebSocket ----------
 
 HOST_ACTIONS = {
-    "start", "pick", "mode", "reveal", "hint", "release", "judge", "solve", "countdown", "countdown-stop",
-    "close", "next-round", "end", "again", "jingle", "kick",
+    "start", "pick", "mode", "reveal", "hint", "release", "judge", "solve", "countdown", "close", "next-round", "end", "again", "jingle", "kick",
 }
 UNCHANGED = {}  # an action that changed nothing (a second click): no new state, no sound
 
@@ -383,14 +389,13 @@ async def _host_action(lobby: Lobby, msg: dict) -> dict:
     if action == "judge":
         if not isinstance(msg.get("correct"), bool):
             raise ApiError(400, "Richtig oder falsch?")
-        return {"event": "judge", **game.judge(msg["correct"])}
+        expected = msg.get("player")
+        return {"event": "judge", **game.judge(msg["correct"], expected if isinstance(expected, str) else None)}
     if action == "solve":
         return {"event": "solve"} if game.solve() else UNCHANGED
     if action == "countdown":
-        game.start_countdown(msg.get("seconds"))
-        return {"event": "countdown"}
-    if action == "countdown-stop":
-        return {"event": "countdown-stop"} if game.stop_countdown() else UNCHANGED
+        op = msg.get("op")
+        return {"event": "countdown", "op": op} if game.countdown(op, msg.get("timer")) else UNCHANGED
     if action == "close":
         game.close()
         return {"event": "close"}
@@ -447,6 +452,7 @@ async def _handle(lobby: Lobby, seat: Seat, msg: dict) -> None:
     lobby.last_action = time.monotonic()
     if kind == "buzz" and not host:
         if lobby.game.buzz(seat.id):
+            _sync_timer(lobby)
             await broadcast(lobby, {"event": "buzz", "player": seat.id})
         return
     if kind == "leave" and not host:
@@ -467,6 +473,7 @@ async def _handle(lobby: Lobby, seat: Seat, msg: dict) -> None:
         if not q or q.picker != seat.id:
             raise ApiError(403, "Das darf nur, wer die Frage gewählt hat.")
         lobby.game.release()
+        _sync_timer(lobby)
         await broadcast(lobby, {"event": "release", "player": seat.id})
         return
     raise ApiError(400, "Das darfst du hier nicht.")
@@ -510,6 +517,7 @@ async def play(socket: WebSocket, lobby_id: str):
                 player.camera = False
             passed = lobby.game.disconnected(seat.id)
             if lobby.id in lobbies:
+                _sync_timer(lobby)
                 await broadcast(lobby, {"event": "gone", "player": seat.id})
                 if passed:
                     await notify(lobby, {"event": "release", "player": seat.id, "reason": "gone"})

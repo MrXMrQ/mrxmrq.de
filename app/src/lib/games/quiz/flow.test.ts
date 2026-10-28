@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buzzerLabel, exclusive, modeLabel, podiumEntrants, secondsLeft, statusLine, winnerLine } from './flow.ts';
-import type { QuizPlayer, QuizQuestion, QuizResult } from './types.ts';
+import { buzzerLabel, buzzerStatus, clock, exclusive, modeLabel, podiumEntrants, secondsLeft, statusLine, timerControls, winnerLine } from './flow.ts';
+import type { QuizPlayer, QuizQuestion, QuizResult, QuizTimer } from './types.ts';
 
 const players: QuizPlayer[] = ['Anna', 'Ben', 'Cleo'].map((name, i) => ({
 	id: `p${i}`,
@@ -26,14 +26,23 @@ const question = (extra: Partial<QuizQuestion> = {}): QuizQuestion => ({
 	answering: null,
 	locked: [],
 	solved: false,
-	expired: false,
-	countdown: null,
+	timer: null,
 	text: null,
 	image: null,
 	hints: [],
 	hintsShown: 0,
 	hintsTotal: 0,
 	answer: null,
+	...extra
+});
+
+const timer = (extra: Partial<QuizTimer> = {}): QuizTimer => ({
+	id: 1,
+	kind: 'buzzer',
+	player: 'p1',
+	seconds: 10,
+	status: 'running',
+	remaining: 10000,
 	...extra
 });
 
@@ -60,8 +69,10 @@ test('the buzzer for all, a buzz, the time and the solution', () => {
 	const buzzed = question({ revealed: true, mode: 'open', answering: 'p2' });
 	assert.ok(!exclusive(buzzed));
 	assert.equal(statusLine(buzzed, players, 'p1', false).text, 'Cleo antwortet …');
-	assert.equal(statusLine(question({ revealed: true, mode: 'open', expired: true }), players, 'p1', false).text, 'Zeit um!');
-	assert.equal(buzzerLabel(question({ revealed: true, mode: 'open', expired: true }), players, 'p1'), 'Zeit um');
+	// Cleo's time ran out: she still answers, nothing else changed
+	const late = { ...buzzed, timer: timer({ player: 'p2', status: 'expired', remaining: 0 }) };
+	assert.equal(statusLine(late, players, 'p1', false).text, 'Cleo antwortet …');
+	assert.equal(buzzerLabel(late, players, 'p1'), 'Noch nicht');
 	const nobody = question({ revealed: true, mode: 'open', locked: ['p0', 'p1', 'p2'] });
 	assert.match(statusLine(nobody, players, 'host', true).text, /Lösung zeigen/);
 	assert.equal(statusLine(question({ revealed: true, solved: true }), players, 'p1', false).text, 'Aufgelöst.');
@@ -82,4 +93,34 @@ test('ties stand together on the podium, without a made-up place', () => {
 
 test('the countdown shows whole seconds, rounded up', () => {
 	assert.deepEqual([10000, 9001, 1000, 1, 0, -40].map(secondsLeft), [10, 10, 1, 1, 0, 0]);
+});
+
+test('the countdown reads like a stopwatch', () => {
+	assert.deepEqual([120000, 59001, 10000, 1, 0].map(clock), ['02:00', '01:00', '00:10', '00:01', '00:00']);
+});
+
+test('the host only gets the countdown buttons that fit', () => {
+	const on = (t: QuizTimer | null) => Object.entries(timerControls(t)).filter(([k, v]) => k !== 'startLabel' && v).map(([k]) => k);
+	assert.deepEqual(on(null), []);
+	assert.deepEqual(on(timer()), ['pause', 'reset', 'cancel']);
+	assert.deepEqual(on(timer({ status: 'paused', remaining: 4000 })), ['start', 'reset', 'cancel']);
+	assert.equal(timerControls(timer({ status: 'paused', remaining: 4000 })).startLabel, 'Fortsetzen');
+	assert.deepEqual(on(timer({ status: 'paused' })), ['start', 'cancel']); // reset already: full time
+	assert.deepEqual(on(timer({ status: 'expired', remaining: 0 })), ['reset', 'cancel']); // start only after a reset
+	assert.deepEqual(on(timer({ status: 'ready' })), ['start', 'cancel']);
+	assert.deepEqual(on(timer({ status: 'cancelled', remaining: 0 })), ['start', 'reset']);
+	assert.equal(timerControls(timer({ status: 'cancelled' })).startLabel, 'Starten');
+});
+
+test('the host sees who may press the buzzer', () => {
+	const state = (q: QuizQuestion) => buzzerStatus(q, players);
+	assert.equal(state(question()).state, 'locked');
+	assert.deepEqual(state(question({ revealed: true, answering: 'p0' })), { state: 'locked', text: 'Gesperrt: Anna antwortet zuerst' });
+	assert.deepEqual(state(question({ revealed: true, mode: 'open', armed: true, locked: ['p0'] })), {
+		state: 'open',
+		text: 'Frei für alle (2 dürfen noch)'
+	});
+	assert.deepEqual(state(question({ revealed: true, mode: 'open', answering: 'p1' })), { state: 'claimed', text: 'Ben hat gebuzzert' });
+	assert.equal(state(question({ revealed: true, mode: 'open', locked: ['p0', 'p1', 'p2'] })).state, 'closed');
+	assert.equal(state(question({ revealed: true, solved: true })).state, 'closed');
 });

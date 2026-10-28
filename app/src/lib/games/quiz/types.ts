@@ -25,8 +25,26 @@ export interface QuizPlayer {
 /** picker: who picked answers first and may pass it on; open: the buzzer for everyone */
 export type QuizMode = 'picker' | 'open';
 
-/** The countdown lengths the host can choose from (as on the server). */
-export const COUNTDOWNS = [5, 10, 20, 30] as const;
+/** The countdown lengths (seconds) the host chooses with the lobby, as on the server. */
+export const ANSWER_TIMES = [5, 10, 20, 30, 60, 120] as const;
+export const BUZZER_TIMES = [5, 10, 15, 20, 30] as const;
+export const TIMES_DEFAULT = { answer: 30, buzzer: 10 } as const;
+
+/** ready: full and waiting for a start (after a reset); cancelled: no longer counts */
+export type TimerStatus = 'running' | 'paused' | 'ready' | 'expired' | 'cancelled';
+
+/** The countdown of the current right to answer; only shows the time, the host decides. */
+export interface QuizTimer {
+	/** new for every right to answer (the host's clicks name it) */
+	id: number;
+	/** answer: the picker's own right; buzzer: after a buzz */
+	kind: 'answer' | 'buzzer';
+	player: string;
+	seconds: number;
+	status: TimerStatus;
+	/** milliseconds left when the state was sent */
+	remaining: number;
+}
 
 export interface QuizQuestion {
 	cat: number;
@@ -44,10 +62,8 @@ export interface QuizQuestion {
 	locked: string[];
 	/** the solution is shown to everyone */
 	solved: boolean;
-	/** the countdown ran out: nobody buzzes any more */
-	expired: boolean;
-	/** the running countdown: its length and the milliseconds left when the state was sent */
-	countdown: { seconds: number; remaining: number } | null;
+	/** belongs to `answering` (null while nobody answers) */
+	timer: QuizTimer | null;
 	/** null while the question is still blurred for players */
 	text: string | null;
 	image: string | null;
@@ -67,9 +83,10 @@ export interface QuizGame {
 	players: QuizPlayer[];
 	/** id of the player who picks the next question */
 	turn: string | null;
-	/** the host's choices for the next question */
+	/** the host's choice for the next question */
 	mode: QuizMode;
-	countdown: number;
+	/** the countdown lengths, fixed for the lobby */
+	times: { answer: number; buzzer: number };
 	question: QuizQuestion | null;
 	/** the final places, fixed when the game ended (null before) */
 	results: QuizResult[] | null;
@@ -107,7 +124,6 @@ export interface QuizEvent {
 		| 'judge'
 		| 'solve'
 		| 'countdown'
-		| 'countdown-stop'
 		| 'timeout'
 		| 'close'
 		| 'round'
@@ -119,11 +135,15 @@ export interface QuizEvent {
 	player?: string;
 	result?: 'correct' | 'wrong';
 	delta?: number;
-	/** release: why it opened without a click (the picker's time ran out, or they dropped) */
-	reason?: 'time' | 'gone';
+	/** release: why it opened without a click (the picker dropped) */
+	reason?: 'gone';
+	/** countdown: what the host did */
+	op?: TimerOp;
 	/** jingle: counts up per lobby */
 	id?: number;
 }
+
+export type TimerOp = 'start' | 'pause' | 'reset' | 'cancel';
 
 export interface BoardSummary {
 	name: string;

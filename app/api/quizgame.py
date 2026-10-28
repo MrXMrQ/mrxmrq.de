@@ -4,9 +4,13 @@ The host moderates: picks the question the current player names and reveals it (
 blurred until then). Then the answer mode decides who may answer: in "picker" mode the player
 who picked has the right first and may pass it on to everyone; in "open" mode the buzzer is
 free for everyone right away. The first buzz wins. A right answer adds the value, a wrong one
-takes half of it and the others may buzz. The host can start a countdown, show the solution to
-everyone and close the question. The player who picks moves on clockwise (in joining order)
-after every question. Round 2 counts double.
+takes half of it and the others may buzz. The host can show the solution to everyone and close
+the question. The player who picks moves on clockwise (in joining order) after every question.
+Round 2 counts double.
+
+Whoever gets the right to answer gets a countdown with it (the picker on the reveal, everyone else
+on their buzz), its length chosen with the lobby. It only shows the time: running out changes
+nothing in the game, the host decides. The host can pause, reset or cancel it.
 """
 
 import time
@@ -17,8 +21,20 @@ from errors import ApiError
 
 PHASES = ("lobby", "board", "question", "round-end", "end")
 MODES = ("picker", "open")
-COUNTDOWNS = (5, 10, 20, 30)  # seconds the host can choose from
-COUNTDOWN_DEFAULT = 10
+# seconds to answer, chosen once with the lobby: for the picker's own right, and after a buzz
+ANSWER_TIMES = (5, 10, 20, 30, 60, 120)
+BUZZER_TIMES = (5, 10, 15, 20, 30)
+TIMES_DEFAULT = {"answer": 30, "buzzer": 10}
+TIMER_OPS = ("start", "pause", "reset", "cancel")
+
+
+def check_times(answer, buzzer) -> dict:
+    """The lobby's countdown lengths, only from the presets."""
+    if type(answer) is not int or answer not in ANSWER_TIMES:
+        raise ApiError(400, "Diese Antwortzeit gibt es nicht.", field="answerTime")
+    if type(buzzer) is not int or buzzer not in BUZZER_TIMES:
+        raise ApiError(400, "Diese Buzzer-Zeit gibt es nicht.", field="buzzerTime")
+    return {"answer": answer, "buzzer": buzzer}
 
 
 @dataclass
@@ -34,6 +50,19 @@ class Player:
 
 
 @dataclass
+class Countdown:
+    """The time of one right to answer. Only the clock moves it on its own (running to expired)."""
+
+    id: int  # new for every right to answer: a click meant for an older one changes nothing
+    kind: str  # "answer" (the picker's own right) or "buzzer" (after a buzz)
+    player: str
+    seconds: int
+    status: str = "running"  # running, paused, ready (full, not started), expired, cancelled
+    deadline: float | None = None  # while running (Game.clock)
+    left: float = 0.0  # seconds left while paused or ready
+
+
+@dataclass
 class Question:
     round: int
     cat: int
@@ -45,29 +74,29 @@ class Question:
     locked: set[str] = field(default_factory=set)
     hints: int = 0
     solved: bool = False  # the answer is shown to everyone: nobody answers any more
-    expired: bool = False  # the countdown ran out: nobody buzzes any more
-    countdown: int = 0  # the length of the running countdown (seconds)
-    deadline: float | None = None  # when it runs out (Game.clock)
+    timer: Countdown | None = None  # belongs to `answering`, gone with their right
 
     @property
     def armed(self) -> bool:
         """The buzzer is free for everyone who isn't locked out."""
-        return self.revealed and self.mode == "open" and not self.answering and not self.solved and not self.expired
+        return self.revealed and self.mode == "open" and not self.answering and not self.solved
 
 
 class Game:
-    def __init__(self, board: dict, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, board: dict, clock: Callable[[], float] = time.monotonic, times: dict | None = None):
         self.board = board
         self.clock = clock
+        # the countdown lengths, fixed for the whole lobby
+        self.times = dict(times or TIMES_DEFAULT)
+        self.timers = 0  # countdowns given so far (their ids)
         self.phase = "lobby"
         self.round = 0
         self.players: list[Player] = []
         self.turn = 0  # index of the player who picks
         self.used: set[tuple[int, int, int]] = set()
         self.question: Question | None = None
-        # the host's choices, kept for the next questions
+        # the host's choice, kept for the next questions
         self.mode = "picker"
-        self.countdown = COUNTDOWN_DEFAULT
         # the final places, fixed once when the game ends
         self.results: list[dict] | None = None
 
@@ -95,7 +124,7 @@ class Game:
         if q:
             q.locked.discard(pid)
             if q.answering == pid:
-                q.answering = None
+                self._take(q)
             if q.picker == pid:
                 q.mode = "open"
 
@@ -105,9 +134,80 @@ class Game:
         q = self.question
         if q and q.mode == "picker" and q.picker == pid and q.revealed and not q.solved:
             q.mode = "open"
-            q.answering = None
+            self._take(q)
             return True
         return False
+
+    # ---------- the right to answer and its countdown ----------
+
+    def _give(self, q: Question, pid: str, kind: str) -> None:
+        """`pid` answers now; their countdown starts with it (exactly once: one per right)."""
+        self.timers += 1
+        seconds = self.times[kind]
+        q.answering = pid
+        q.timer = Countdown(self.timers, kind, pid, seconds, deadline=self.clock() + seconds)
+
+    def _take(self, q: Question) -> None:
+        """Nobody answers any more; the countdown of that right goes with it."""
+        q.answering = None
+        q.timer = None
+
+    def _settle(self, t: Countdown) -> bool:
+        """A running countdown past its end is expired (True if it just turned)."""
+        if t.status == "running" and self.clock() >= t.deadline:
+            t.status, t.deadline, t.left = "expired", None, 0.0
+            return True
+        return False
+
+    def countdown(self, op, timer_id) -> bool:
+        """The host steers the countdown of the current right to answer. Nothing else in the game
+        changes. False if nothing changed (a second click)."""
+        q = self._open_question()
+        t = q.timer
+        if op not in TIMER_OPS:
+            raise ApiError(400, "Unbekannte Countdown-Aktion.")
+        if t is None or type(timer_id) is not int or timer_id != t.id:
+            raise ApiError(409, "Dieser Countdown ist schon vorbei.")
+        self._settle(t)
+        now = self.clock()
+        if op == "start":
+            # a paused one goes on where it stopped, a reset or cancelled one from the full time
+            if t.status == "running":
+                return False
+            if t.status == "expired":
+                raise ApiError(409, "Die Zeit ist um: erst zurücksetzen.")
+            t.deadline = now + (t.left if t.status in ("paused", "ready") else t.seconds)
+            t.status, t.left = "running", 0.0
+        elif op == "pause":
+            if t.status != "running":
+                return False
+            t.status, t.left, t.deadline = "paused", t.deadline - now, None
+        elif op == "reset":
+            # the full time of its kind; it keeps running if it ran, else it waits
+            if t.status == "running":
+                t.deadline = now + t.seconds
+            elif t.status == "paused":
+                if t.left == t.seconds:
+                    return False
+                t.left = float(t.seconds)
+            else:
+                if t.status == "ready":
+                    return False
+                t.status, t.left, t.deadline = "ready", float(t.seconds), None
+        else:
+            if t.status == "cancelled":
+                return False
+            t.status, t.left, t.deadline = "cancelled", 0.0, None
+        return True
+
+    def expire(self) -> bool:
+        """Called when the countdown may have run out: it shows 0, nothing else happens (the
+        player keeps answering, the buzzer stays as it is). False if it hasn't run out (or was
+        paused, cancelled or replaced in the meantime)."""
+        q = self.question
+        if self.phase != "question" or not q or not q.timer:
+            return False
+        return self._settle(q.timer)
 
     # ---------- board ----------
 
@@ -164,15 +264,16 @@ class Game:
         q.mode = self.mode = mode
 
     def reveal(self) -> bool:
-        """Shows the question; in picker mode the picker answers first, otherwise (or if the
-        picker isn't there) the buzzer is free right away. False if it was revealed already."""
+        """Shows the question; in picker mode the picker answers first (their countdown starts),
+        otherwise (or if the picker isn't there) the buzzer is free right away. False if it was
+        revealed already."""
         q = self._open_question()
         if q.revealed:
             return False
         q.revealed = True
         picker = self.player(q.picker) if q.picker else None
         if q.mode == "picker" and picker and picker.connected:
-            q.answering = picker.id
+            self._give(q, picker.id, "answer")
         else:
             q.mode = "open"
         return True
@@ -195,14 +296,17 @@ class Game:
             raise ApiError(409, "Der Buzzer ist schon für alle frei.")
         q.mode = "open"
         if q.answering == q.picker:
-            q.answering = None
+            self._take(q)
 
-    def judge(self, correct: bool) -> dict:
-        """The answer of the player who answers right now; returns what happened (for the sounds)."""
+    def judge(self, correct: bool, expected: str | None = None) -> dict:
+        """The answer of the player who answers right now; returns what happened (for the sounds).
+        `expected`: the player the host meant, so a late second click can't judge the next one."""
         q = self._open_question()
         player = self.player(q.answering) if q.answering else None
         if not player:
             raise ApiError(409, "Niemand antwortet gerade.")
+        if expected is not None and expected != player.id:
+            raise ApiError(409, "Inzwischen antwortet jemand anderes.")
         value = self.value(q.round, q.cat, q.q)
         if correct:
             self._score(player, value)
@@ -211,8 +315,8 @@ class Game:
         penalty = value // 2
         self._score(player, -penalty)
         q.locked.add(player.id)
-        q.answering = None
-        q.mode = "open"  # the others may buzz (unless the time is up)
+        self._take(q)
+        q.mode = "open"  # the others may buzz
         return {"result": "wrong", "player": player.id, "delta": -penalty}
 
     def solve(self) -> bool:
@@ -226,43 +330,7 @@ class Game:
         if q.solved:
             return False
         q.solved = True
-        q.deadline = None
         return True
-
-    def start_countdown(self, seconds) -> None:
-        """Starts the countdown, or starts it again (there is only ever one)."""
-        q = self._open_question()
-        if type(seconds) is not int or seconds not in COUNTDOWNS:
-            raise ApiError(400, "Diese Zeit gibt es nicht.")
-        if not q.revealed:
-            raise ApiError(409, "Erst die Frage aufdecken.")
-        if q.solved:
-            raise ApiError(409, "Die Lösung ist schon zu sehen.")
-        self.countdown = q.countdown = seconds
-        q.deadline = self.clock() + seconds
-        q.expired = False
-
-    def stop_countdown(self) -> bool:
-        q = self._open_question()
-        if q.deadline is None:
-            return False
-        q.deadline = None
-        return True
-
-    def expire(self) -> str | None:
-        """Called when the countdown may have run out: the picker's time is up ("release", the
-        buzzer for all) or the time to answer ("timeout", nobody buzzes any more). None if it
-        hasn't run out (or was stopped or replaced in the meantime)."""
-        q = self.question
-        if self.phase != "question" or not q or q.deadline is None or self.clock() < q.deadline:
-            return None
-        q.deadline = None
-        if q.mode == "picker":
-            q.mode = "open"
-            q.answering = None
-            return "release"
-        q.expired = True
-        return "timeout"
 
     def close(self) -> None:
         """The host moves on: nobody knew it, or the solution was shown. No points."""
@@ -332,14 +400,15 @@ class Game:
     # ---------- players' action ----------
 
     def buzz(self, pid: str) -> bool:
-        """True if this buzz counts: the buzzer was free, the player not locked out. Messages are
-        handled one after the other, so of two buzzes at once the first to arrive wins."""
+        """True if this buzz counts: the buzzer was free, the player not locked out; their
+        countdown starts. Messages are handled one after the other, so of two buzzes at once the
+        first to arrive wins (and only it gets a countdown)."""
         q = self.question
         if self.phase != "question" or not q or not q.armed or pid in q.locked:
             return False
         if not self.player(pid):
             return False
-        q.answering = pid
+        self._give(q, pid, "buzzer")
         return True
 
     # ---------- what each side sees ----------
@@ -375,7 +444,7 @@ class Game:
             ],
             "turn": picker,
             "mode": self.mode,
-            "countdown": self.countdown,
+            "times": dict(self.times),
             "question": None,
             "results": self.results,
         }
@@ -383,7 +452,6 @@ class Game:
         if q:
             data = self._question_data(q.round, q.cat, q.q)
             visible = host or q.revealed
-            remaining = max(0, round((q.deadline - self.clock()) * 1000)) if q.deadline is not None else None
             out["question"] = {
                 "cat": q.cat,
                 "q": q.q,
@@ -397,8 +465,7 @@ class Game:
                 "answering": q.answering,
                 "locked": sorted(q.locked),
                 "solved": q.solved,
-                "expired": q.expired,
-                "countdown": {"seconds": q.countdown, "remaining": remaining} if remaining is not None else None,
+                "timer": self._timer_view(q.timer),
                 "text": data["text"] if visible else None,
                 "image": media(data["image"]) if visible and data["image"] else None,
                 "hints": [media(h) for h in data["hints"][: (len(data["hints"]) if host or q.solved else q.hints)]],
@@ -407,3 +474,22 @@ class Game:
                 "answer": data["answer"] if host or q.solved else None,
             }
         return out
+
+    def _timer_view(self, t: Countdown | None) -> dict | None:
+        """The countdown with the milliseconds left when it is sent (each screen counts them
+        down itself). Past its end it reads expired, even if the timer task hasn't run yet."""
+        if t is None:
+            return None
+        status, left = t.status, t.left
+        if status == "running":
+            left = t.deadline - self.clock()
+            if left <= 0:
+                status = "expired"
+        return {
+            "id": t.id,
+            "kind": t.kind,
+            "player": t.player,
+            "seconds": t.seconds,
+            "status": status,
+            "remaining": max(0, round(left * 1000)),
+        }
