@@ -1,8 +1,12 @@
 """Moderation from the server's shell (there is no admin page on purpose).
 
     docker compose exec api python admin.py list
+    docker compose exec api python admin.py names                   name<TAB>since, one per line
+                                                                    (app/scripts/delete-user.sh)
     docker compose exec api python admin.py rename <name> <new name>
     docker compose exec api python admin.py delete <name>
+    docker compose exec -T api python admin.py password <name> < file   new password from stdin
+                                                                        (app/scripts/set-password.sh)
 
 Pixel-Link (short links):
 
@@ -20,6 +24,7 @@ import sys
 
 import db
 import linkdb
+import security
 
 
 def find(name: str):
@@ -27,6 +32,23 @@ def find(name: str):
     if not user:
         sys.exit(f"Kein Konto „{name}“.")
     return user
+
+
+def set_password(name: str, password: str) -> None:
+    """A new password, set by the server's admin (the password comes on stdin, so it never shows
+    in the process list). Every device of the account is logged out; the recovery code stays.
+    The site's rules are only a warning here: the admin may choose any password."""
+    user = find(name)
+    password = password.removesuffix("\n")
+    if not password:
+        sys.exit("Kein Passwort angegeben.")
+    if len(password) > security.PASSWORD_MAX:
+        sys.exit(f"Höchstens {security.PASSWORD_MAX} Zeichen.")
+    db.set_password(user["id"], security.hash_password(password))
+    db.delete_all_sessions(user["id"])
+    print(f"Neues Passwort für {user['name']} gesetzt; alle Geräte sind abgemeldet.")
+    if problem := security.password_problem(password, user["name"]):
+        print(f"Hinweis: auf der Seite selbst wäre es nicht erlaubt ({problem})")
 
 
 def links(args: list[str]) -> None:
@@ -70,6 +92,9 @@ def main(args: list[str]) -> None:
             note = "" if u["leaderboards"] else "  (nicht auf Bestenlisten)"
             print(f"{u['name']:<17} seit {u['created_at'][:10]}{note}")
         print(f"{len(users)} Konten")
+    elif command == "names":
+        for u in db.list_users():
+            print(f"{u['name']}\t{u['created_at'][:10]}")
     elif command == "rename" and len(args) == 3:
         user = find(args[1])
         if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", args[2]) or db.user_by_name(args[2]):
@@ -80,10 +105,12 @@ def main(args: list[str]) -> None:
         user = find(args[1])
         db.delete_user(user["id"])
         print(f"{user['name']} gelöscht.")
+    elif command == "password" and len(args) == 2:
+        set_password(args[1], sys.stdin.read())
     elif command == "links":
         links(args[1:])
     else:
-        print("Befehle: list | rename <name> <neuer name> | delete <name> | links …")
+        print("Befehle: list | names | rename <name> <neuer name> | delete <name> | password <name> (von stdin) | links …")
 
 
 if __name__ == "__main__":

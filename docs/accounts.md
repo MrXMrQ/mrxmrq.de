@@ -63,6 +63,18 @@ docker compose exec api python admin.py delete <name>
 docker compose exec api python admin.py links …   # Pixel-Link: list, reported, block, unblock, dismiss, delete (see links.md)
 ```
 
+The same as scripts (from anywhere, they find `app/` themselves):
+
+```bash
+app/scripts/set-password.sh <name> <password>   # or without <password>: asks, hidden and twice
+app/scripts/delete-user.sh                      # numbered list of accounts (names only), pick one, confirm with j
+app/scripts/restart-site.sh                     # web, api and stats exporter restarted, waits until healthy
+```
+
+- `set-password.sh` passes the password on stdin to `admin.py password <name>`, which hashes it like the site (argon2 + pepper), logs out every device of the account and keeps the recovery code. Any password is accepted; one the site itself would refuse (shorter than 10 characters, too common, contains the name) gets a warning. A password given as an argument stays in the shell history.
+- `delete-user.sh` lists with `admin.py names` and deletes with `admin.py delete`: the same as *Konto löschen* (Art. 17 DSGVO), can't be undone; games and tournaments with others stay for them without the account.
+- `restart-site.sh` recreates the containers from the images built already (no new code): Pixel-Quiz games, Pixel-Kino rooms and open lobbies end, stored games go on.
+
 ## Configuration
 
 `ACCOUNTS_PEPPER` in `app/.env` (required, Compose refuses to start without it):
