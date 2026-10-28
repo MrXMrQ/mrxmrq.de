@@ -110,7 +110,7 @@
 	<h3>Schutz vor Missbrauch</h3>
 	<p>
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
-		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach und bei Pixel-Pasch, bei Kurzlinks
+		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach, bei Pixel-Pasch und Pixel-Ships, bei Kurzlinks
 		außerdem Aufrufe, unbekannte Codes, neue Links und Meldungen. Dafür nutzt
 		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
@@ -184,6 +184,28 @@
 		nach einem Tag. Spiele und Turniere zwischen Konten bleiben als Spielverlauf gespeichert, solange es die Konten gibt.
 		Löschst du dein Konto, steht in den Spielen und Turnieren der anderen „Gelöschtes Konto“ statt deines Namens.
 		Rechtsgrundlage ist die Bereitstellung des Spiels, das du nutzt (Art. 6 Abs. 1 lit. b DSGVO).
+	</p>
+
+	<h2 id="pixel-ships">Pixel-Ships</h2>
+	<p>
+		Für Pixel-Ships-Spiele speichern wir, was das Spiel braucht: die beiden Spielenden (Benutzername, ohne Konto ein frei
+		gewählter Name), den Modus, die gewählten Kommandanten, die Aufstellung beider Flotten, jeden Schuss, jede eingesetzte
+		Fähigkeit mit ihrem Ergebnis, die Energie, den Sieger und wer ein Spiel vorzeitig verlassen hat. Laufende Spiele liegen
+		in der Datenbank, damit sie einen Neustart des Servers überstehen; offene Lobbys hält der Server nur im Arbeitsspeicher.
+		Aus deinen beendeten Spielen berechnen wir deine Statistik (Spiele, Siege, Treffer und Fehlschüsse, versenkte Schiffe,
+		eingesetzte Fähigkeiten, nach Modus und Kommandant).
+	</p>
+	<p>
+		Ein Spiel sehen nur die beiden, die es spielen, und jeder nur die eigene Flotte; die gegnerische erst nach dem Ende.
+		Öffentlich ist die Pixel-Ships-Bestenliste mit deinen Siegen, Spielen und deiner Trefferquote, aber nur bei Konten, bei
+		denen „Mit meinem Namen auf Bestenlisten erscheinen“ an ist. Machst du eine Lobby öffentlich, steht sie mit deinem
+		Namen und dem Modus in der Liste offener Lobbys, bis das Spiel startet.
+	</p>
+	<p>
+		Spiele mit einem Gast löschen wir 7 Tage nach ihrem Ende, abgebrochene Spiele nach einem Tag. Spiele zwischen Konten
+		bleiben als Spielverlauf gespeichert, solange es die Konten gibt. Löschst du dein Konto, steht in den Spielen der
+		anderen „Gelöschtes Konto“ statt deines Namens. Rechtsgrundlage ist die Bereitstellung des Spiels, das du nutzt (Art.
+		6 Abs. 1 lit. b DSGVO).
 	</p>
 
 	<h2 id="pixel-kino">Pixel-Kino (Videos zusammen schauen)</h2>
@@ -307,6 +329,18 @@
 					<td><code>pasch:name</code>, <code>pasch:muted</code></td>
 					<td>lokaler Speicher</td>
 					<td>dein zuletzt benutzter Name für Pixel-Pasch ohne Konto und ob die Pixel-Pasch-Töne aus sind</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>ships:seats</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein Platz in Pixel-Ships-Lobbys und -Spielen (Schlüssel), damit du nach dem Neuladen weiterspielst</td>
+					<td>bis du ihn im Browser löschst; die Spiele mit Gästen löschen wir 7 Tage nach ihrem Ende</td>
+				</tr>
+				<tr>
+					<td><code>ships:name</code>, <code>ships:muted</code>, <code>ships:setup</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein zuletzt benutzter Name für Pixel-Ships ohne Konto, ob die Pixel-Ships-Töne aus sind, und deine letzte Flotte mit Kommandant (für „Letzte Aufstellung“)</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

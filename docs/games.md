@@ -1,6 +1,6 @@
 # Browser Games
 
-Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) and **Pixel-Pasch** (dice with friends) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Pixel-Pasch](#pixel-pasch)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
+Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) **Pixel-Pasch** (dice with friends) and **Pixel-Ships** (naval battle for two) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Pixel-Pasch](#pixel-pasch), [Pixel-Ships](#pixel-ships)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
 
 ```
 browser (static page) ──/api/games/…──▶ api (games.py) ──▶ SQLite: puzzles, runs, streaks
@@ -496,3 +496,122 @@ Dice are ivory with dark pips in both themes and sized in whole pixels (60 px, 4
 - Tournaments need accounts for every entrant; guests can only play in lobbies.
 - No spectators outside tournaments, no chat (voice happens in Discord).
 - The 2-minute turn limit applies to tournament games only; in a casual game a player who is connected but away blocks until the host takes them out.
+
+## Pixel-Ships
+
+Naval battle for two at `/games/pixel-ships/`, in two modes: **Klassisch** (shots only) and **Pixel-Ships** (internally `tactics`: each player commands one of three commanders with abilities paid by energy). The name avoids "Battleship" (a Hasbro trademark); the advanced mode is inspired by Hasbro's game on Steam, the rules and commanders are our own. The lobby works like Pixel-Pasch's: an account opens it, a friend joins with an account or as a guest, says "Bereit", the host starts. No tournaments.
+
+```
+browser ──HTTP /api/ships/…──────────▶ api (shipsroutes.py)  lobbies in memory; games in SQLite
+   └──── ──WS /api/ships/ws/game/<id>─▶   shots, abilities          the server keeps both fleets and resolves everything
+```
+
+The server is the referee and the only one who knows both fleets. The browser sends its fleet once (with "Bereit" / "Start"), then `fire` (a cell) or `ability` (an id and a target), each with the game's `version`; it never sends a hit, a sinking or energy. Each seat's view contains its own fleet and, of the opponent's sea, only its own shots, the ships it sank and what its scans showed; the opponent's fleet is revealed when the game is over. The browser mirrors the geometry (`rules.ts`) only for placing and aiming previews.
+
+### Rules
+
+`shipsrules.py`, `shipsgame.py`:
+
+| | |
+|---|---|
+| Sea | 10 × 10, columns A–J, rows 1–10; cells 0–99 row by row |
+| Fleet | Träger 5, Schlachtschiff 4, Kreuzer 3, U-Boot 3, Zerstörer 2 (17 segments); ships may touch, never overlap or stick out |
+| Turn | one action: a shot at a cell not shot yet, or (Pixel-Ships) one ability instead. Then it is the opponent's turn, hit or miss. Who begins is drawn |
+| Sinking | all cells of a ship hit; the attacker then sees the whole ship |
+| End | whoever sinks the last ship wins at once, also in the middle of an ability |
+
+### Energy (Pixel-Ships only)
+
+A *turn* is one player's action; a *round* is not used anywhere.
+
+| Event | Energy |
+|---|---:|
+| every own turn (shot or ability) | +1 |
+| the turn hit at least one ship segment (once per turn, also when an ability hits several) | +2 |
+| maximum | 10 |
+| start | 0 |
+
+Abilities cost 2 (Leicht), 4 (Mittel) and 8 (Ultimativ). Only the server changes energy; it is public (both see it). Scans never hit, so they never earn the hit bonus.
+
+### Commanders
+
+Chosen secretly in the lobby (the opponent only sees "Bereit"), revealed at the start.
+
+| Commander | Leicht (2) | Mittel (4) | Ultimativ (8) |
+|---|---|---|---|
+| **Möwe**, Aufklärung: exact sightings | *Fernglas*: a cell and its four neighbours | *Sektorscan*: 3 × 3 | *Luftaufklärung*: 5 × 5 |
+| **Donner**, Artillerie: more shots in one turn | *Doppelschuss*: two free cells of choice | *Salve*: a line of 4 to the right or downwards | *Sperrfeuer*: 3 × 3 |
+| **Kompass**, Navigation: bearings and numbers | *Peilung*: a row or column from both edges: water up to the first segment, and that segment | *Kreuzpeilung*: row and column of a cell from all four edges | *Lagekarte*: segments per row and per column of the whole sea; empty lines become water; once per game |
+
+- Areas are clipped at the edge of the sea. Scans (Möwe, Kompass) mark cells as *gesichtet* (a segment, not which ship) or *kein Schiff*; they never damage. Cells already shot keep their result. Sightings stay valid for the whole game (ships never move).
+- Attacks (Donner) shoot every covered cell that wasn't shot yet with the normal rules (hits, sinking, hit bonus once). Doppelschuss needs two different cells that weren't shot; areas need at least one new cell.
+- Refused without paying: not enough energy, an ability of another commander, the Lagekarte twice, a scan over cells whose state is all known, an attack with nothing new to shoot, a bad target. Classic mode refuses every ability.
+- The defender sees where the opponent's scans looked (a violet corner mark on the own sea) and whether the Lagekarte was used.
+
+**Balance.** Checked with a simulation (a probability-density bot playing each commander with several spending policies, 200 random fleets each, energy and abilities through the real `Game`): Classic takes 44 own turns on average; with the best policy Möwe 25.2, Donner 25.2, Kompass 23.9; using only the light ability Möwe 30.5, Donner 25.8, Kompass 28.1. So every commander helps clearly, none dominates, and shots stay most of a game's actions. The bot reasons perfectly about the Lagekarte; humans will get less out of it. The script is not part of the repo; the numbers are the starting point for tuning.
+
+### Turns, leaving and time
+
+| Situation | Rule |
+|---|---|
+| Wrong seat, double click, retry | Only the seat to move may act. Every action names the game's `version`; a repeated or outdated one is refused ("Das Spiel hat sich inzwischen geändert") and changes nothing. The browser also locks its input from sending until the new state arrives |
+| Leaving | "Aufgeben" ends the game, the opponent wins (`forfeit`) |
+| Disconnect | The player to move who is disconnected for more than **90 s** while the opponent is connected loses ("war zu lange nicht verbunden"). If both are gone the game waits; after 24 h it is aborted (no result) |
+| Next round | The host opens a new lobby with the same mode and the opponent; fleets are placed anew ("Letzte Aufstellung" brings back the last one, kept in the browser) |
+
+Everything runs on the event loop (like Pixel-Pasch), so two messages never change a game at the same time.
+
+### Restarts and persistence
+
+A running game is stored after every action (`ships_games.state`: fleets, shots, sightings, chart, energy, abilities used, the log); after a restart the api loads it, both count as disconnected from that moment and the running turn starts anew. The end is stored once: `shipsdb.finish()` is an `UPDATE … WHERE status = 'active'` that writes every seat's figures in the same transaction. Lobbies are in memory only.
+
+### Protocol
+
+`/api/ships/ws/game/<id>`: the first message is `{"token": "…"}` (seat token) or `{}` (accounts by their session).
+
+| From | Message | Meaning |
+|---|---|---|
+| host (lobby) | `mode` (`classic`, `tactics`; the guest must confirm again), `public`, `kick`, `close`, `start` (`fleet`, `character`) | |
+| guest (lobby) | `ready` (`ready`, with `fleet` and `character` when true), `leave` | |
+| player | `fire` (`v`, `cell`), `ability` (`v`, `ability`, `target`: `{cell}`, `{cells: [a, b]}`, `{cell, dir: "h"\|"v"}` or `{}`), `leave` | |
+| host (end) | `rematch` | |
+| server | `lobby` (own setup only, the other seat's readiness), `state` (each seat its own view), `rematch` (`game`), `error`, `closed`, `kicked` | |
+
+A fleet is five entries in the order above: `{"cell": first cell (top or left end), "dir": "h" | "v"}`.
+
+HTTP under `/api/ships/`: `GET me` (statistics, latest games, running games, own lobby), `GET leaderboard`, `GET lobbies` (public: host and mode), `POST lobbies` (`mode`, `public`), `GET lobbies/{id}`, `POST lobbies/{id}/join`, `GET games/{id}` (a finished game for its players, header `X-Ships-Token` for guests). Limits as for Pixel-Pasch: 20 new lobbies per IP and hour, 40 joins per 15 minutes, the WebSocket limits of `rooms.py`.
+
+### Statistics and leaderboard
+
+Per account (finished games only): games, wins, losses, forfeits, shots, hits, misses, accuracy, ships sunk, abilities used, and games/wins per mode and per commander. The **leaderboard** ranks accounts that appear on leaderboards by **games won**; ties: the better win rate, then the better accuracy, then whoever won first. A simple, transparent metric with no rating to tune; it rewards playing and winning, and accuracy separates equal records.
+
+### Data
+
+Migration 7 in `db.py`, queries in `shipsdb.py`:
+
+| Table | Content |
+|---|---|
+| `ships_games` | mode, status (`active`, `finished`, `aborted`), how it ended, state (JSON), version, turns, times |
+| `ships_players` | per seat: account or guest name, seat token hash, commander, place, why out, shots, hits, ships sunk, abilities used |
+
+Games outlive a deleted account (`ON DELETE SET NULL`, "Gelöschtes Konto"); statistics are computed from the games, so they go with the account. Games with a guest are deleted 7 days after their end, aborted games after a day. Part of the data export (`pixelShips`).
+
+### Files
+
+| File | Content |
+|---|---|
+| `app/api/shipsrules.py` | fleet, placement, abilities and what they cover, energy constants |
+| `app/api/shipsgame.py` | one game: turns, shots, abilities, energy, sinking, forfeits, time rules, views, stored state |
+| `app/api/shipsdb.py`, `shipsroutes.py` | storage, statistics, leaderboard; lobbies, WebSocket, ticker, restore |
+| `app/api/test_ships.py` | placement, areas, every ability's cost and effect, refusals, scans vs attacks, energy, victory, privacy of the views, storing once, lobbies, reconnects, restart |
+| `src/lib/games/ships/` | `rules.ts` (fleet, commanders with texts, areas for the previews), `events.ts` (log lines, what changed between two states; both tested in `rules.test.ts`), `Sea` (one sea: ships, shots, sightings, chart, previews, keyboard), `Placement`, `Commander`, `Energy`, `connection.svelte.ts`, `sounds.ts`, `types.ts` |
+| `src/routes/games/pixel-ships/` | hub (`+page`) and `play/` (invitation, lobby, game, end) |
+
+Pixel look: water in lapis with a checker shade, steel hulls with stepped bow and stern, hits as lava squares, sunk ships as dark wrecks with a red cross, sightings as gold diamonds. Fresh cells animate once in pixel steps (a hit bursts, a miss ripples, a sunk ship shakes, scans flash), energy gains rise as a chip; `prefers-reduced-motion` keeps it still. Keyboard: arrow keys and Enter on the sea, R turns ships and lines, 1–3 choose an ability, Escape cancels.
+
+### Limits
+
+- Two players per game, no spectators, no tournaments, no chat (voice happens in Discord).
+- No turn time limit: a connected player who stops playing blocks until the opponent gives up (as in casual Pixel-Pasch).
+- The balance comes from a bot simulation, not from real games yet.
+- Lobbies are in memory: a restart of the api closes open lobbies (running games go on).
