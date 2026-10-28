@@ -20,7 +20,7 @@ The rule of the whole design: **the server is the referee.** The browser sends m
 
 ### Wordle
 
-English, NYT rules: five letters, six tries, green/yellow/grey. The word of the day is taken from `app/api/words/answers.txt` in a secret order (HMAC of the pepper), no word repeats before the list is used up. Guesses may be any word of `app/api/words/allowed.txt` or an answer.
+English, NYT rules: five letters, six tries, green/yellow/grey. The word of the day is taken from `app/api/words/answers.txt` in a secret order (HMAC of the pepper), no word repeats before the list is used up. Guesses may be any word of `app/api/words/allowed.txt` or an answer: the server checks every guess (the browser has no word list), refuses anything else with 422 and doesn't count it as a try. So obscure but real words (ENABLE has e.g. *aalii*, *ouphe*) are accepted as guesses although they are never answers, as in the original.
 
 Word lists:
 
@@ -203,7 +203,7 @@ browser (host / players) ──HTTP /api/quiz/…──▶ api (quizroutes.py)  
   - `picker` (default): on the reveal the player who picked answers first. They (or the host) can press *Buzzer für alle freigeben* instead, and may then buzz like everyone else. The buzzer also opens for all when they answer wrong, when their connection drops, or when a countdown runs out on them (no penalty). If the picker is offline at the reveal, the buzzer is free at once.
   - `open`: the buzzer is free for everyone right on the reveal, no extra click.
   - The first buzz that reaches the server answers (messages are handled one after the other, so two buzzes at once can't both count). The host judges: right +value, wrong −half the value, that player is locked out and the others may buzz. If everybody was wrong the question stays open (no more buzzing) until the host shows the solution or moves on; closing it gives nobody points.
-- **Moderation** (host only, checked on the server): *Lösung anzeigen* shows the answer (and all hints) to everyone after the reveal, once nobody is answering; it ends the buzzing and gives no points, a second click does nothing. *Countdown starten* (5/10/20/30 s, the last length is kept) runs on the server (one timer per lobby): starting it again replaces it, *Stoppen* ends it. When it runs out the picker's first right passes to everyone, otherwise nobody buzzes any more (someone already answering is still judged). Every state carries the milliseconds left, so a reload shows the same countdown. *Start-Jingle abspielen* is only a sound for everyone (at most every 4 s, nothing in the game changes); the browser may hold sound back until the page was tapped once, the page then says so.
+- **Moderation** (host only, checked on the server): *Lösung anzeigen* shows the answer (and all hints) to everyone after the reveal, once nobody is answering; it ends the buzzing and gives no points, a second click does nothing. *Countdown starten* (5/10/20/30 s, the last length is kept) runs on the server (one timer per lobby): starting it again replaces it, *Stoppen* ends it. When it runs out the picker's first right passes to everyone, otherwise nobody buzzes any more (someone already answering is still judged). Every state carries the milliseconds left, so a reload shows the same countdown. *Start-Jingle abspielen* is only a sound for everyone (nothing in the game changes). It lasts 2.1 s (`JINGLE_MS` in `src/lib/games/quiz/jingle.ts`); the server refuses a new one for 2 s (`JINGLE_GAP`), so it never plays over itself and a click right after the end always plays. The button shows *Jingle läuft* from the event until the last note's `ended` event (or after 2.1 s if the sound is off here, at the latest 3.1 s if the browser holds sound back); every playback has the server's id, so the late end of an older one can't end a newer one. The browser may hold sound back until the page was tapped once, the page then says so.
 - **Rounds**: when a board is empty the host starts round 2 (values ×2) or the results; the round end shows an interim ranking.
 - **Results**: when the game ends the server fixes the places once (`results` in the state): by points, equal points share a place (1, 1, 3: no place is made up), within a place by name, with the points per round. Who left the game isn't in it; who is only offline keeps their place. A reload within the 10 minutes after the end shows them again, and they stay on screen when the lobby closes. *Nochmal spielen* starts the same board with the same players at 0 (back in the lobby, others may join).
 - **Lobby end**: 2 minutes after the host left, after 30 minutes without action, 10 minutes after the end, or on a restart of the api. Uploaded boards and images are deleted with the lobby.
@@ -522,18 +522,18 @@ The server is the referee and the only one who knows both fleets. The browser se
 |---|---|
 | Sea | 10 × 10, columns A–J, rows 1–10; cells 0–99 row by row |
 | Fleet | Träger 5, Schlachtschiff 4, Kreuzer 3, U-Boot 3, Zerstörer 2 (17 segments); ships may touch, never overlap or stick out |
-| Turn | one action: a shot at a cell not shot yet, or (Pixel-Ships) one ability instead. Then it is the opponent's turn, hit or miss. Who begins is drawn |
+| Turn | actions of one player: a shot at a cell not shot yet, or (Pixel-Ships) one ability instead. An action that hits keeps the turn (both modes, also when it sank a ship or was an ability), a miss or a scan hands it to the opponent; sinking the last ship ends the game at once. Who begins is drawn |
 | Sinking | all cells of a ship hit; the attacker then sees the whole ship |
 | End | whoever sinks the last ship wins at once, also in the middle of an ability |
 
 ### Energy (Pixel-Ships only)
 
-A *turn* is one player's action; a *round* is not used anywhere.
+A *turn* lasts from a player's first action to their miss (or scan); a *round* is not used anywhere. Energy is paid when the turn ends, so a chain of hits pays once.
 
 | Event | Energy |
 |---|---:|
-| every own turn (shot or ability) | +1 |
-| the turn hit at least one ship segment (once per turn, also when an ability hits several) | +2 |
+| every own turn (however many actions) | +1 |
+| the turn hit at least one ship segment (once per turn, however many actions or cells hit) | +2 |
 | maximum | 10 |
 | start | 0 |
 
