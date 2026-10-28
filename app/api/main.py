@@ -1,7 +1,8 @@
 """Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py,
 the Pixel-Quiz (lobbies, WebSocket) from quizroutes.py, chess (lobbies, ranked, tournaments) from chessroutes.py,
 Pixel-Pasch (lobbies, tournaments) from paschroutes.py, the short links of Pixel-Link (/s/<code>, /api/links/)
-from linkroutes.py, the Pixel-Kino rooms (watching YouTube together) from kinoroutes.py.
+from linkroutes.py, the Pixel-Kino rooms (watching YouTube together) from kinoroutes.py, Pixel-Ships (naval
+battle for two) from shipsroutes.py.
 
 Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
 shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
@@ -39,6 +40,8 @@ import paschroutes
 import quizboard
 import quizroutes
 import security
+import shipsdb
+import shipsroutes
 from limits import Limiter
 from web import COOKIE, ApiError, client_ip, current_session, end_session, require_session, start_session, too_many
 
@@ -77,6 +80,9 @@ async def lifespan(_app: FastAPI):
     # Pixel-Pasch games too; its ticker applies the turn and reconnect limits
     paschroutes.restore()
     dice = asyncio.create_task(paschroutes.ticker())
+    # Pixel-Ships games too; its ticker applies the reconnect limit
+    shipsroutes.restore()
+    fleet = asyncio.create_task(shipsroutes.ticker())
     # Pixel-Kino rooms: the ticker hands the host's role on and closes empty rooms
     kino_ticker = asyncio.create_task(kinoroutes.ticker())
     # Pixel-Link counts clicks in memory and stores them every few seconds
@@ -86,6 +92,7 @@ async def lifespan(_app: FastAPI):
     janitor.cancel()
     ticker.cancel()
     dice.cancel()
+    fleet.cancel()
     kino_ticker.cancel()
     link_clicks.cancel()
     await asyncio.gather(link_clicks, return_exceptions=True)
@@ -98,6 +105,7 @@ app.include_router(games.router)
 app.include_router(quizroutes.router)
 app.include_router(chessroutes.router)
 app.include_router(paschroutes.router)
+app.include_router(shipsroutes.router)
 app.include_router(linkroutes.router)
 app.include_router(kinoroutes.router)
 
@@ -330,6 +338,7 @@ def export(request: Request):
         "spiele": games.export(user["id"]),
         "schach": chessdb.export(user["id"]),
         "pixelPasch": paschdb.export(user["id"]),
+        "pixelShips": shipsdb.export(user["id"]),
         "kurzlinks": linkdb.export(user["id"]),
         "hinweis": "Passwort und Wiederherstellungscode sind nur als nicht umkehrbarer Hash gespeichert.",
     }

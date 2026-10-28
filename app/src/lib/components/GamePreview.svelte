@@ -32,6 +32,10 @@
 	const DICE = [5, 5, 2, 5, 5];
 	const DICE_HELD = [true, true, false, true, true];
 
+	// Pixel-Ships: a corner of the sea, a sunk destroyer, a hit, two misses and a sighting
+	const SEA_SIZE = 6;
+	const SEA: Record<number, string> = { 7: 'wreck', 8: 'wreck', 15: 'miss', 21: 'hit', 27: 'seen', 32: 'miss' };
+
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
 	const REGIONS = 'aabbbaacbbdcccbddceedddee';
 	const TONES: Record<string, string> = { a: 'pink', b: 'sky', c: 'gold', d: 'grass', e: 'amethyst' };
@@ -83,6 +87,12 @@
 	{:else if id === 'pixel-pasch'}
 		<div class="dice">
 			{#each DICE as value, i (i)}<Die {value} held={DICE_HELD[i]} index={i} small={!large} />{/each}
+		</div>
+	{:else if id === 'pixel-ships'}
+		<div class="sea">
+			{#each { length: SEA_SIZE * SEA_SIZE }, i (i)}
+				<span class="wave {SEA[i] ?? ''}" class:alt={(i + Math.floor(i / SEA_SIZE)) % 2 === 1}></span>
+			{/each}
 		</div>
 	{:else}
 		<div class="regions">
@@ -274,6 +284,63 @@
 	.cp {
 		width: 100%;
 		height: 100%;
+	}
+
+	/* ----- pixel-ships ----- */
+	.sea {
+		display: grid;
+		grid-template-columns: repeat(6, calc(var(--cell) * 1.6));
+		grid-auto-rows: calc(var(--cell) * 1.6);
+		box-shadow: 0 0 0 2px #16120f;
+	}
+
+	.wave {
+		position: relative;
+		background: #3f78cf;
+		box-shadow: inset -1px -1px 0 rgb(255 255 255 / 0.12);
+	}
+
+	.wave.alt {
+		background: #3870c4;
+	}
+
+	.wave.wreck {
+		background: #3a2f2b;
+	}
+
+	.wave.hit::after,
+	.wave.miss::after,
+	.wave.seen::after,
+	.wave.wreck::after {
+		content: '';
+		position: absolute;
+		inset: 25%;
+	}
+
+	.wave.hit::after {
+		background: var(--lava);
+		box-shadow: inset 0 0 0 2px var(--redstone);
+	}
+
+	.wave.wreck::after {
+		background:
+			linear-gradient(45deg, transparent 40%, var(--redstone) 40% 60%, transparent 60%),
+			linear-gradient(-45deg, transparent 40%, var(--redstone) 40% 60%, transparent 60%);
+	}
+
+	.wave.miss::after {
+		inset: 40%;
+		background: rgb(255 255 255 / 0.85);
+	}
+
+	.wave.seen {
+		box-shadow: inset 0 0 0 2px var(--gold);
+	}
+
+	.wave.seen::after {
+		inset: 32%;
+		background: var(--gold);
+		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 	}
 
 	/* ----- pixel-pasch ----- */

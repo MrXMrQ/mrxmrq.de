@@ -1,0 +1,1606 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
+	import { account, api, errorText } from '$lib/account.svelte';
+	import { getGame } from '$lib/games';
+	import GameShell from '$lib/games/GameShell.svelte';
+	import MediaToggle from '$lib/games/MediaToggle.svelte';
+	import Commander from '$lib/games/ships/Commander.svelte';
+	import { playHref, ShipsConnection, shipsSeats } from '$lib/games/ships/connection.svelte';
+	import Energy from '$lib/games/ships/Energy.svelte';
+	import { compare, describe, OUT_TEXT } from '$lib/games/ships/events';
+	import Placement from '$lib/games/ships/Placement.svelte';
+	import {
+		ABILITIES, CHARACTER_IDS, COMMANDERS, complete, coverage, FLEET, label, MODES, TIERS, validLayout,
+		type AbilityId, type CharacterId, type Dir, type Layout, type Placed, type Target
+	} from '$lib/games/ships/rules';
+	import Sea from '$lib/games/ships/Sea.svelte';
+	import { isMuted, setMuted, sounds } from '$lib/games/ships/sounds';
+	import type { GameView, LobbyInfo, LobbyView, PlayerView } from '$lib/games/ships/types';
+	import Stat from '$lib/games/Stat.svelte';
+	import Switch from '$lib/games/Switch.svelte';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+
+	const game = getGame('pixel-ships')!;
+	const NAME_KEY = 'ships:name';
+	const SETUP_KEY = 'ships:setup';
+
+	let id = $state<string | null>(null);
+	let conn = $state<ShipsConnection | null>(null);
+	/** what an invitation shows to someone without a seat */
+	let info = $state<LobbyInfo | null>(null);
+	let problem = $state<string | null>(null);
+	/** a finished game that is no longer live, from /api/ships/games/<id> */
+	let past = $state<GameView | null>(null);
+	let name = $state('');
+	let joining = $state(false);
+	let joinError = $state<string | null>(null);
+	let now = $state(0);
+	let muted = $state(false);
+	let copied = $state(false);
+	let confirmLeave = $state(false);
+
+	// ----- the lobby: own fleet and commander (sent with "Bereit" or "Start") -----
+	let layout = $state<Layout>(FLEET.map(() => null));
+	let character = $state<CharacterId | null>(null);
+	/** the fleet and commander of the last game in this browser */
+	let lastSetup = $state<{ fleet: Placed[]; character: CharacterId | null } | null>(null);
+	let setupFor = '';
+
+	// ----- the game: aiming -----
+	let ability = $state<AbilityId | null>(null);
+	let dir = $state<Dir>('h');
+	let hover = $state<number | null>(null);
+	let cursor = $state<number | null>(null);
+	/** the first cell of a Doppelschuss */
+	let first = $state<number | null>(null);
+	/** the chosen target, waiting for "Bestätigen" */
+	let target = $state<Target | null>(null);
+	/** an action was sent and its state hasn't arrived: no second one */
+	let sent = $state(false);
+	let sentTimer: ReturnType<typeof setTimeout> | undefined;
+	/** cells that just changed (they animate once) and the last energy gain */
+	let fresh = $state<{ sea: number[]; own: number[] }>({ sea: [], own: [] });
+	let freshTimer: ReturnType<typeof setTimeout> | undefined;
+	let gain = $state({ key: 0, value: 0 });
+
+	const view = $derived(past ?? conn?.game ?? null);
+	const lobby = $derived(past ? null : (conn?.lobby ?? null));
+	const active = $derived(view?.status === 'active' && !past);
+	const mine = $derived<PlayerView | null>(view ? view.players[view.you] : null);
+	const them = $derived<PlayerView | null>(view ? view.players[1 - view.you] : null);
+	const myTurn = $derived(active && !!view && view.turn === view.you);
+	const tactics = $derived(view?.mode === 'tactics');
+	const commander = $derived(mine?.character ? COMMANDERS[mine.character] : null);
+	const selected = $derived(ability ? ABILITIES[ability] : null);
+	const since = $derived(now && conn ? Math.max(0, now - conn.at) : 0);
+	const grace = $derived(view?.grace != null ? Math.max(0, view.grace - since) : null);
+
+	/** cells of the opponent's sea already shot, and those whose state is known */
+	const shot = $derived(new Set(view ? [...view.sea.hits, ...view.sea.misses] : []));
+	const known = $derived(new Set(view ? [...shot, ...view.sea.seenShips, ...view.sea.seenWater] : []));
+
+	/** what the chosen ability would cover where the pointer is (or the chosen target) */
+	const aimed = $derived.by<Target | null>(() => {
+		if (!selected) return null;
+		if (target) return target;
+		if (selected.target === 'none') return {};
+		const at = hover ?? cursor;
+		if (selected.target === 'pair') return { cells: [first, at].filter((c): c is number => c !== null) };
+		if (at === null) return null;
+		return selected.target === 'line' ? { cell: at, dir } : { cell: at };
+	});
+	const covered = $derived(selected && aimed ? coverage(selected, aimed) : []);
+	/** why the aimed target would be refused (the server checks the same), null if it's fine */
+	const refusal = $derived.by(() => {
+		if (!selected || !covered.length) return null;
+		if (selected.attack) {
+			if (selected.target === 'pair' && covered.some((c) => shot.has(c))) return 'Auf dieses Feld hast du schon geschossen.';
+			if (covered.every((c) => shot.has(c))) return 'Hier hast du schon überall geschossen.';
+		} else if (selected.target !== 'none' && covered.every((c) => known.has(c))) {
+			return 'Über diese Felder weißt du schon alles.';
+		}
+		return null;
+	});
+	const preview = $derived.by(() => {
+		if (selected && covered.length) return { cells: covered, tone: refusal ? ('bad' as const) : selected.attack ? ('attack' as const) : ('scan' as const) };
+		if (!selected && myTurn && hover !== null && !shot.has(hover)) return { cells: [hover], tone: 'attack' as const };
+		return null;
+	});
+
+	// the game comes from ?game= (only known in the browser: the page is prerendered); the next
+	// round changes it without leaving the page
+	$effect(() => {
+		if (!account.ready) return;
+		const gid = page.url.searchParams.get('game')?.trim().toUpperCase() ?? '';
+		return untrack(() => open(gid));
+	});
+
+	function open(gid: string) {
+		muted = isMuted();
+		id = gid || null;
+		conn = null;
+		past = null;
+		info = null;
+		problem = null;
+		confirmLeave = false;
+		setupFor = '';
+		cancelAim();
+		clearTimeout(freshTimer);
+		clearTimeout(sentTimer);
+		sent = false;
+		fresh = { sea: [], own: [] };
+		gain = { key: 0, value: 0 };
+		try {
+			name = localStorage.getItem(NAME_KEY) ?? '';
+			const saved = JSON.parse(localStorage.getItem(SETUP_KEY) ?? 'null');
+			const fleet = validLayout(saved?.fleet);
+			lastSetup = fleet ? { fleet, character: CHARACTER_IDS.includes(saved.character) ? saved.character : null } : null;
+		} catch {
+			name = '';
+			lastSetup = null;
+		}
+		if (!gid) {
+			problem = 'Hier fehlt der Code des Spiels.';
+			return;
+		}
+		const token = shipsSeats.get(gid);
+		if (token || account.user) connect(gid, token);
+		else loadInfo(gid);
+		return () => conn?.disconnect();
+	}
+
+	function connect(gid: string, token: string | null) {
+		const connection = new ShipsConnection(gid, token);
+		connection.onGame = onGame;
+		connection.onRematch = (next) => {
+			const seat = shipsSeats.get(gid);
+			if (seat) shipsSeats.keep(next, seat);
+			goto(playHref(next));
+		};
+		connection.connect();
+		conn = connection;
+	}
+
+	async function loadInfo(gid: string) {
+		try {
+			info = await api<LobbyInfo>(`ships/lobbies/${encodeURIComponent(gid)}`);
+		} catch (err) {
+			problem = errorText(err);
+		}
+	}
+
+	// not seated here: maybe an open invitation; a finished game: shown from the API
+	$effect(() => {
+		const c = conn;
+		if (!c?.closed || !id) return;
+		const gid = id;
+		if (c.finished) {
+			const token = shipsSeats.get(gid);
+			api<{ game: GameView }>(`ships/games/${encodeURIComponent(gid)}`, undefined, token ? { 'x-ships-token': token } : {})
+				.then((res) => (past = res.game))
+				.catch((err) => (problem = errorText(err)));
+		} else if (!c.game && !c.lobby) {
+			untrack(() => loadInfo(gid));
+		}
+	});
+
+	// the lobby's own setup: what the server has (after a reload), else the last game's fleet
+	$effect(() => {
+		const l = lobby;
+		if (!l) return;
+		untrack(() => {
+			if (setupFor === l.id) return;
+			setupFor = l.id;
+			if (l.setup) {
+				layout = l.setup.fleet.map((p) => ({ ...p }));
+				character = l.setup.character;
+			} else {
+				layout = FLEET.map(() => null);
+				character = lastSetup?.character ?? null;
+			}
+		});
+	});
+
+	// the reconnect countdown ticks in the browser between two states of the server
+	$effect(() => {
+		if (!active) return;
+		now = performance.now();
+		const timer = setInterval(() => (now = performance.now()), 250);
+		return () => clearInterval(timer);
+	});
+
+	// a refused action (the server's answer is an error, no new state): free again at once
+	$effect(() => {
+		if (conn?.error && sent) {
+			clearTimeout(sentTimer);
+			sent = false;
+		}
+	});
+
+	function onGame(next: GameView, previous: GameView | null) {
+		const changes = compare(previous, next);
+		if (next.version !== previous?.version) {
+			clearTimeout(sentTimer);
+			sent = false;
+		}
+		if (!myTurnIn(next)) cancelAim();
+		if (changes.sea.length || changes.own.length) {
+			fresh = { sea: changes.sea, own: changes.own };
+			clearTimeout(freshTimer);
+			freshTimer = setTimeout(() => (fresh = { sea: [], own: [] }), 900);
+		}
+		if (changes.energy) gain = { key: gain.key + 1, value: changes.energy };
+		if (changes.start) sounds.start();
+		const play = { fire: sounds.fire, hit: sounds.hit, miss: sounds.miss, sunk: sounds.sunk, scan: sounds.scan, energy: sounds.energy };
+		for (const s of new Set(changes.sounds)) play[s]();
+		if (changes.yourTurn && !changes.start) sounds.yourTurn();
+		if (changes.end) {
+			confirmLeave = false;
+			const place = next.players[next.you].place;
+			if (next.status !== 'finished') sounds.end();
+			else if (place === 1) sounds.win();
+			else sounds.loss();
+		}
+	}
+
+	const myTurnIn = (v: GameView) => v.status === 'active' && v.turn === v.you;
+
+	async function join(event: SubmitEvent) {
+		event.preventDefault();
+		if (!id) return;
+		joining = true;
+		joinError = null;
+		try {
+			const seat = await api<{ token: string }>(`ships/lobbies/${encodeURIComponent(id)}/join`, { name: account.user ? null : name });
+			shipsSeats.keep(id, seat.token);
+			try {
+				if (!account.user) localStorage.setItem(NAME_KEY, name);
+			} catch {
+				// remembering the name is only a convenience
+			}
+			info = null;
+			connect(id, seat.token);
+		} catch (err) {
+			joinError = errorText(err);
+		} finally {
+			joining = false;
+		}
+	}
+
+	function send(type: string, extra: Record<string, unknown> = {}) {
+		conn?.send({ type, ...extra });
+	}
+
+	function rememberSetup(fleet: Placed[], picked: CharacterId | null) {
+		try {
+			localStorage.setItem(SETUP_KEY, JSON.stringify({ fleet, character: picked }));
+		} catch {
+			// only a convenience for the next game
+		}
+	}
+
+	function setupReady(l: LobbyView): boolean {
+		return complete(layout) && (l.mode === 'classic' || character !== null);
+	}
+
+	function ready(l: LobbyView, on: boolean) {
+		if (on && complete(layout)) {
+			conn?.ready(true, layout, l.mode === 'tactics' ? character : null);
+			rememberSetup(layout, character);
+		} else {
+			conn?.ready(false, null, null);
+		}
+	}
+
+	function start(l: LobbyView) {
+		if (!complete(layout)) return;
+		conn?.start(layout, l.mode === 'tactics' ? character : null);
+		rememberSetup(layout, character);
+	}
+
+	// ----- aiming and acting -----
+
+	function cancelAim() {
+		ability = null;
+		first = null;
+		target = null;
+	}
+
+	function choose(a: AbilityId) {
+		if (!myTurn || sent) return;
+		if (ability === a) {
+			cancelAim();
+			return;
+		}
+		cancelAim();
+		ability = a;
+		if (ABILITIES[a].target === 'none') target = {};
+	}
+
+	function canAfford(a: AbilityId): boolean {
+		const ab = ABILITIES[a];
+		return (mine?.energy ?? 0) >= ab.cost && !(ab.once && view?.used[a]);
+	}
+
+	function pick(cell: number) {
+		if (!myTurn || sent) return;
+		if (!selected) {
+			if (shot.has(cell)) return;
+			sent = true;
+			sentTimer = setTimeout(() => (sent = false), 3000);
+			conn?.fire(cell);
+			return;
+		}
+		if (selected.target === 'pair') {
+			if (shot.has(cell)) return;
+			if (first === null || first === cell) {
+				first = first === cell ? null : cell;
+				target = null;
+			} else {
+				target = { cells: [first, cell] };
+			}
+		} else if (selected.target !== 'none') {
+			target = selected.target === 'line' ? { cell, dir } : { cell };
+		}
+	}
+
+	function confirm() {
+		if (!selected || !target || refusal || !myTurn || sent) return;
+		sent = true;
+		sentTimer = setTimeout(() => (sent = false), 3000);
+		conn?.ability(selected.id, target);
+		cancelAim();
+	}
+
+	function rotate() {
+		dir = dir === 'h' ? 'v' : 'h';
+		if (target && selected?.target === 'line') target = { ...target, dir };
+	}
+
+	function blockedCell(cell: number): boolean {
+		if (!selected) return shot.has(cell);
+		return selected.target === 'pair' ? shot.has(cell) : false;
+	}
+
+	async function leaveLobby() {
+		send('leave');
+		if (id) shipsSeats.keep(id, null);
+		await goto('/games/pixel-ships/');
+	}
+
+	async function copyInvite() {
+		if (!id) return;
+		try {
+			await navigator.clipboard.writeText(`${location.origin}${playHref(id)}`);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			copied = false;
+		}
+	}
+
+	function toggleSound() {
+		muted = !muted;
+		setMuted(muted);
+	}
+
+	function onkeydown(event: KeyboardEvent) {
+		if (!view || !active || event.ctrlKey || event.metaKey || event.altKey) return;
+		if ((event.target as HTMLElement).closest('input, select, textarea')) return;
+		if (event.key === 'Escape' && ability) {
+			event.preventDefault();
+			cancelAim();
+		} else if ((event.key === 'r' || event.key === 'R') && selected?.target === 'line') {
+			event.preventDefault();
+			rotate();
+		} else if (tactics && commander && myTurn && /^[1-3]$/.test(event.key)) {
+			const a = commander.abilities[Number(event.key) - 1];
+			if (canAfford(a.id)) {
+				event.preventDefault();
+				choose(a.id);
+			}
+		}
+	}
+
+	const seconds = (ms: number) => {
+		const s = Math.ceil(ms / 1000);
+		return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`;
+	};
+
+	function headline(v: GameView): string {
+		if (v.status === 'aborted') return 'Spiel abgebrochen';
+		return v.players[v.you].place === 1 ? 'Du gewinnst!' : `${v.players[1 - v.you].name} gewinnt`;
+	}
+
+	const accuracy = (p: PlayerView) => (p.shots ? `${Math.round((100 * p.hits) / p.shots)} %` : '–');
+	const afloat = (p: PlayerView) => p.fleet.filter((s) => !s.sunk).length;
+</script>
+
+<svelte:window {onkeydown} />
+
+<svelte:head>
+	<title>{myTurn ? '● Du bist dran · ' : ''}Pixel-Ships · mrxmrq</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<GameShell
+	{game}
+	eyebrow={view ? `Modus ${MODES[view.mode].name}` : lobby ? `Lobby ${lobby.id}` : 'Seeschlacht zu zweit'}
+	jumps={false}
+>
+	{#snippet status()}
+		{#if view && active}
+			<Stat label="Zug" value={view.turns + 1} />
+			{#if them}<Stat label="Gegner schwimmt" value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
+		{/if}
+		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
+	{/snippet}
+
+	<div class="play">
+		{#if problem}
+			<div class="box flat note" role="alert">
+				<p class="strong">{problem}</p>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-ships/">Zur Pixel-Ships-Übersicht</a>
+			</div>
+		{:else if info && !view && !lobby}
+			{@render invitation(info)}
+		{:else if conn?.closed && !view && !lobby && !info}
+			<div class="box flat note" role="alert">
+				<p class="strong">{conn.closed}</p>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-ships/">Zur Pixel-Ships-Übersicht</a>
+			</div>
+		{:else if lobby}
+			{@render waitingRoom(lobby)}
+		{:else if view}
+			{@render arena(view)}
+		{:else}
+			<div class="loading" aria-busy="true" aria-label="Verbinde"><span class="skeleton"></span><span class="skeleton"></span></div>
+		{/if}
+	</div>
+</GameShell>
+
+{#snippet invitation(invite: LobbyInfo)}
+	<section class="box panel narrow">
+		{#if invite.status === 'open'}
+			<p class="eyebrow">Einladung · {invite.mode ? MODES[invite.mode].name : ''}</p>
+			<h2 class="title">{invite.host} fordert dich heraus</h2>
+			<p class="soft">{invite.mode ? MODES[invite.mode].short : ''}. Du stellst deine Flotte gleich in der Lobby auf.</p>
+			<form class="join" onsubmit={join}>
+				{#if account.user}
+					<p class="soft small">Du spielst als <strong>{account.user.name}</strong>.</p>
+				{:else}
+					<label>
+						<span>Dein Name</span>
+						<input class="input" bind:value={name} required minlength="2" maxlength="16" autocomplete="nickname" />
+					</label>
+				{/if}
+				<button class="btn" data-tone="grass" disabled={joining}>Mitspielen</button>
+				{#if joinError}<p class="error" role="alert">{joinError}</p>{/if}
+			</form>
+			{#if !account.user}<p class="soft small">Ohne Konto spielst du als Gast. Statistik gibt es mit <a href="/account/">Konto</a>.</p>{/if}
+		{:else if invite.status === 'full'}
+			<h2 class="title">Die Lobby ist voll</h2>
+			<p class="soft">{invite.host} hat schon einen Gegner.</p>
+		{:else}
+			<h2 class="title">Das Spiel läuft schon</h2>
+			<p class="soft">Nur die beiden Spieler sehen es. Frag nach der nächsten Runde.</p>
+		{/if}
+		<a class="btn small" href="/games/pixel-ships/">Zur Pixel-Ships-Übersicht</a>
+	</section>
+{/snippet}
+
+{#snippet waitingRoom(l: LobbyView)}
+	{@const host = l.you === 0}
+	{@const guest = l.players[1] ?? null}
+	{@const meReady = !host && l.players[l.you].ready}
+	{@const step = l.mode === 'tactics' ? 2 : 1}
+	<section class="box panel lobby">
+		<div class="lobby-head">
+			<div>
+				<p class="eyebrow">Lobby · {MODES[l.mode].name}</p>
+				<h2 class="title">{host ? (guest ? `Gegen ${guest.name}` : 'Warte auf deinen Gegner') : `Gegen ${l.players[0].name}`}</h2>
+			</div>
+			<div class="invite">
+				<p class="code">Code <span class="num">{l.id}</span></p>
+				<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? 'Link kopiert ✓' : 'Einladungslink kopieren'}</button>
+			</div>
+		</div>
+
+		<div class="lobby-grid">
+			<div class="seats-col">
+				<ul class="seats">
+					{#each l.players as p, i (p.name)}
+						<li>
+							<span class="dot" class:on={p.connected} title={p.connected ? 'Verbunden' : 'Nicht verbunden'}></span>
+							<strong>{p.name}</strong>
+							{#if p.host}<span class="soft">Host</span>{:else if p.guest}<span class="soft">Gast</span>{/if}
+							{#if i === l.you}<span class="soft">(du)</span>{/if}
+							{#if !p.host}<span class="chip" class:ready={p.ready}>{p.ready ? 'Bereit' : 'Stellt auf …'}</span>{/if}
+							{#if host && !p.host}<button class="link" onclick={() => send('kick')}>Entfernen</button>{/if}
+						</li>
+					{/each}
+					{#if !guest}<li class="free"><span class="dot"></span><span class="soft">Platz frei: schick den Link</span></li>{/if}
+				</ul>
+				{#if host}
+					<div class="mode-switch" role="radiogroup" aria-label="Modus">
+						{#each Object.entries(MODES) as [mid, m] (mid)}
+							<button
+								type="button"
+								class="mode-opt"
+								class:on={l.mode === mid}
+								role="radio"
+								aria-checked={l.mode === mid}
+								onclick={() => l.mode !== mid && send('mode', { mode: mid })}
+							>
+								<span class="oname">{m.name}</span>
+								<span class="small soft">{m.short}</span>
+							</button>
+						{/each}
+					</div>
+					<Switch
+						checked={l.public}
+						label="In der Liste offener Lobbys zeigen"
+						hint="Mit deinem Namen und dem Modus, bis das Spiel startet."
+						on="Sichtbar"
+						off="Privat"
+						onchange={(on) => send('public', { public: on })}
+					/>
+				{:else}
+					<p class="soft small">Den Modus wählt {l.players[0].name}. Ändert er sich, bestätigst du neu.</p>
+				{/if}
+			</div>
+
+			<div class="setup">
+				{#if l.mode === 'tactics'}
+					<h3 class="step"><span class="n">1</span> Kommandant wählen</h3>
+					<p class="soft small">Dein Gegner sieht deine Wahl erst beim Start.</p>
+					<div class="cards" role="radiogroup" aria-label="Kommandant">
+						{#each CHARACTER_IDS as cid (cid)}
+							<Commander commander={COMMANDERS[cid]} compact selected={character === cid} disabled={meReady} onselect={() => (character = cid)} />
+						{/each}
+					</div>
+				{/if}
+				<h3 class="step"><span class="n">{step}</span> Flotte aufstellen</h3>
+				<Placement bind:layout locked={meReady} last={lastSetup?.fleet ?? null} />
+			</div>
+		</div>
+
+		<div class="actions">
+			{#if host}
+				<button class="btn" data-tone="grass" disabled={!l.startable || !setupReady(l)} onclick={() => start(l)}>Spiel starten</button>
+				<button class="btn small" onclick={() => send('close')}>Lobby schließen</button>
+			{:else if meReady}
+				<button class="btn" data-tone="gold" onclick={() => ready(l, false)}>Doch nicht bereit</button>
+				<button class="btn small" onclick={leaveLobby}>Lobby verlassen</button>
+			{:else}
+				<button class="btn" data-tone="grass" disabled={!setupReady(l)} onclick={() => ready(l, true)}>Bereit</button>
+				<button class="btn small" onclick={leaveLobby}>Lobby verlassen</button>
+			{/if}
+		</div>
+		<p class="message" role="status">
+			{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …
+			{:else if conn?.error}{conn.error}
+			{:else if !setupReady(l)}{l.mode === 'tactics' && !character ? 'Wähle einen Kommandanten und stell alle fünf Schiffe auf.' : 'Stell alle fünf Schiffe auf.'}
+			{:else if host && !guest}Sobald dein Gegner da und bereit ist, kannst du starten.
+			{:else if host && !l.startable}{guest?.name} stellt noch auf …
+			{:else if host}Alles bereit: Spiel starten!
+			{:else if meReady}Warte, bis {l.players[0].name} startet …
+			{:else}Alles steht? Dann „Bereit“.{/if}
+		</p>
+	</section>
+{/snippet}
+
+{#snippet fleetList(p: PlayerView, label_: string)}
+	<ul class="fleet" aria-label={label_}>
+		{#each p.fleet as s (s.id)}
+			<li class:sunk={s.sunk} title={s.sunk ? 'versenkt' : 'schwimmt'}>
+				<span class="hull" aria-hidden="true">{#each { length: s.size }, k (k)}<span></span>{/each}</span>
+				<span class="sname">{FLEET.find((f) => f.id === s.id)?.name}</span>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+{#snippet arena(v: GameView)}
+	{@const opponent = v.players[1 - v.you]}
+	{@const me_ = v.players[v.you]}
+	<div class="arena">
+		<div class="main-col">
+			{#if v.status !== 'active'}
+				{@render results(v)}
+			{:else}
+				<div class="status box flat" class:mine={myTurn} role="status" aria-live="polite">
+					{#if conn?.status === 'reconnecting'}
+						<p class="strong warn">Verbindung weg, verbinde neu …</p>
+						<p class="soft">Dein Platz bleibt, solange du schnell zurück bist.</p>
+					{:else if myTurn}
+						<p class="strong">{selected ? `${selected.name}: ${selected.target === 'none' ? 'bestätigen' : selected.target === 'pair' && first === null ? 'erstes Feld wählen' : selected.target === 'pair' && !target ? 'zweites Feld wählen' : target ? 'bestätigen' : 'Ziel wählen'}` : 'Du bist dran: schieß auf ein Feld'}</p>
+						<p class="soft">{selected ? selected.rule : tactics ? 'Oder setz statt des Schusses eine Fähigkeit ein.' : `Das Meer von ${opponent.name}, Feld für Feld.`}</p>
+					{:else}
+						<p class="strong">{opponent.name} ist am Zug</p>
+						<p class="soft">{tactics ? 'Ein Schuss oder eine Fähigkeit …' : 'zielt …'}</p>
+					{/if}
+					{#if grace !== null && !myTurn}
+						<p class="warn small">{opponent.name} ist nicht verbunden. Ohne Rückkehr verliert {opponent.name} in {seconds(grace)}.</p>
+					{/if}
+					{#if conn?.error}<p class="error">{conn.error}</p>{/if}
+				</div>
+			{/if}
+
+			<section class="sea-box target" class:aiming={myTurn} aria-labelledby="sea-them">
+				<div class="sea-head">
+					<h3 id="sea-them" class="eyebrow">Meer von {opponent.name}</h3>
+					{#if v.sea.chart}<span class="chip">Lagekarte</span>{/if}
+				</div>
+				<Sea
+					name="Meer von {opponent.name}"
+					ships={v.sea.ships ?? []}
+					hits={v.sea.hits}
+					misses={v.sea.misses}
+					wrecks={v.sea.sunk}
+					seenShips={v.sea.seenShips}
+					seenWater={v.sea.seenWater}
+					chart={v.sea.chart}
+					preview={active ? preview : null}
+					selected={first !== null ? [first] : []}
+					fresh={fresh.sea}
+					interactive={myTurn && !sent}
+					bind:cursor
+					blocked={blockedCell}
+					onpick={pick}
+					onhover={(c) => (hover = c)}
+				/>
+				<div class="legend soft small" aria-hidden="true">
+					<span><i class="lg hit"></i>Treffer</span><span><i class="lg miss"></i>Wasser</span><span><i class="lg wreck"></i>versenkt</span>
+					{#if tactics}<span><i class="lg seen"></i>gesichtet</span><span><i class="lg clear"></i>kein Schiff</span>{/if}
+				</div>
+			</section>
+
+		</div>
+
+		<div class="side-col">
+			{#if tactics && commander && me_.energy !== null && active}
+				<section class="box command" data-tone={commander.tone} aria-labelledby="cmd-h">
+					<div class="cmd-head">
+						<span class="portrait"><PixelIcon name={commander.icon} size={24} /></span>
+						<div class="cmd-name">
+							<h3 id="cmd-h" class="cname">{commander.name}</h3>
+							<span class="role">{commander.role}</span>
+						</div>
+						<Energy energy={me_.energy} gain={gain.value} key={gain.key} label="Deine Energie" />
+					</div>
+					<div class="abilities" role="group" aria-label="Fähigkeiten">
+						{#each commander.abilities as a, i (a.id)}
+							{@const used = !!(a.once && v.used[a.id])}
+							{@const affordable = canAfford(a.id)}
+							<button
+								type="button"
+								class="ab"
+								class:on={ability === a.id}
+								class:attack={a.attack}
+								aria-pressed={ability === a.id}
+								disabled={!myTurn || sent || !affordable}
+								onclick={() => choose(a.id)}
+								title={a.rule}
+							>
+								<span class="ab-top">
+									<span class="tier" data-tier={a.tier}>{TIERS[a.tier].name}</span>
+									<span class="cost num">{a.cost}</span>
+								</span>
+								<span class="ab-name">{a.name}</span>
+								<span class="kind">{a.attack ? 'Angriff' : 'Aufklärung'}</span>
+								<span class="ab-short">{used ? 'schon eingesetzt' : affordable ? a.short : `noch ${a.cost - (me_.energy ?? 0)} Energie`}</span>
+								<kbd class="key" aria-hidden="true">{i + 1}</kbd>
+							</button>
+						{/each}
+					</div>
+					{#if selected}
+						<div class="aim" role="status">
+							<p class="small strong">
+								{#if refusal}{refusal}
+								{:else if target && selected.target === 'none'}{selected.name}: das ganze Meer, kein Schuss.
+								{:else if target}{selected.name} {selected.target === 'pair' ? `auf ${covered.map(label).join(' und ')}` : `bei ${label(target.cell ?? 0)}`}: {covered.length} {covered.length === 1 ? 'Feld' : 'Felder'} {selected.attack ? 'beschießen' : 'aufklären, kein Schuss'}.
+								{:else}{selected.short}. {selected.target === 'line' ? 'Drehen mit R oder dem Knopf.' : ''}{/if}
+							</p>
+							<div class="aim-actions">
+								{#if selected.target === 'line'}<button type="button" class="btn small" onclick={rotate}>{dir === 'h' ? 'Waagrecht' : 'Senkrecht'} ↻</button>{/if}
+								<button type="button" class="btn small" data-tone={selected.attack ? 'redstone' : 'gold'} disabled={!target || !!refusal || sent} onclick={confirm}>Bestätigen</button>
+								<button type="button" class="btn small" onclick={cancelAim}>Abbrechen</button>
+							</div>
+						</div>
+					{/if}
+				</section>
+			{/if}
+
+			<section class="sea-box own" aria-labelledby="sea-me">
+				<div class="sea-head">
+					<h3 id="sea-me" class="eyebrow">Dein Meer</h3>
+					{#if v.own.charted}<span class="chip" title="Dein Gegner kennt die Zahl deiner Schiffsteile je Zeile und Spalte">kartiert</span>{/if}
+				</div>
+				<Sea
+					name="Dein Meer"
+					ships={v.own.ships}
+					hits={v.own.hits}
+					misses={v.own.misses}
+					scanned={v.own.scanned}
+					fresh={fresh.own}
+				/>
+				{#if v.own.scanned.length}<p class="soft small scan-note"><i class="lg scanned"></i>Ecke: hier hat dein Gegner aufgeklärt</p>{/if}
+			</section>
+
+			<section class="box flat players" aria-label="Flotten">
+				{#each [opponent, me_] as p (p.seat)}
+					<div class="pl">
+						<div class="pl-head">
+							{#if p.character}
+								<span class="mini" data-tone={COMMANDERS[p.character].tone} title={COMMANDERS[p.character].name}><PixelIcon name={COMMANDERS[p.character].icon} size={16} /></span>
+							{/if}
+							<strong>{p.seat === v.you ? 'Du' : p.name}</strong>
+							{#if p.character}<span class="soft small">{COMMANDERS[p.character].name}</span>{/if}
+							<span class="dot" class:on={p.connected} title={p.connected ? 'Verbunden' : 'Nicht verbunden'}></span>
+							{#if p.seat !== v.you && p.energy !== null}<span class="small num their-energy" title="Energie">⚡{p.energy}</span>{/if}
+						</div>
+						{@render fleetList(p, p.seat === v.you ? 'Deine Flotte' : `Flotte von ${p.name}`)}
+					</div>
+				{/each}
+			</section>
+
+			{#if v.log.length}
+				<section class="box flat log" aria-labelledby="log-h">
+					<h3 id="log-h" class="eyebrow">Logbuch</h3>
+					<ol>
+						{#each [...v.log].reverse().slice(0, 6) as e (`${e.turn}:${e.kind}:${e.seat}`)}
+							<li class:mine={e.seat === v.you}>{describe(e, v)}</li>
+						{/each}
+					</ol>
+				</section>
+			{/if}
+
+			{#if active}
+				<div class="controls">
+					{#if confirmLeave}
+						<div class="offer box flat" data-tone="redstone">
+							<p class="strong">Wirklich aufgeben?</p>
+							<p class="small">Dann gewinnt {opponent.name}.</p>
+							<div class="actions">
+								<button class="btn small" data-tone="redstone" onclick={() => { send('leave'); confirmLeave = false; }}>Ja, aufgeben</button>
+								<button class="btn small" onclick={() => (confirmLeave = false)}>Weiterspielen</button>
+							</div>
+						</div>
+					{:else}
+						<button class="btn small" onclick={() => (confirmLeave = true)}>Aufgeben</button>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
+{#snippet results(v: GameView)}
+	{@const won = v.players[v.you].place === 1}
+	<section class="box results" class:won data-tone={won ? 'gold' : undefined} aria-labelledby="result-h">
+		<p class="eyebrow">{v.status === 'aborted' ? 'Ohne Ergebnis' : v.reason === 'forfeit' ? 'Vorzeitig beendet' : 'Flotte versenkt'}</p>
+		<h2 id="result-h" class="title">{headline(v)}</h2>
+		{#if v.status === 'finished'}
+			{@const loser = v.players.find((p) => p.place === 2)}
+			{#if v.reason === 'forfeit' && loser?.out}<p class="small">{loser.seat === v.you ? 'Du' : loser.name} {loser.seat === v.you ? (loser.out === 'left' ? 'hast aufgegeben' : 'warst zu lange nicht verbunden') : OUT_TEXT[loser.out]}.</p>{/if}
+			<table class="duel">
+				<thead><tr><th></th>{#each v.players as p (p.seat)}<th scope="col">{p.seat === v.you ? 'Du' : p.name}</th>{/each}</tr></thead>
+				<tbody>
+					<tr><th scope="row">Schüsse</th>{#each v.players as p (p.seat)}<td class="num">{p.shots}</td>{/each}</tr>
+					<tr><th scope="row">Treffer</th>{#each v.players as p (p.seat)}<td class="num">{p.hits} ({accuracy(p)})</td>{/each}</tr>
+					<tr><th scope="row">Versenkt</th>{#each v.players as p (p.seat)}<td class="num">{v.players[1 - p.seat].fleet.filter((s) => s.sunk).length}</td>{/each}</tr>
+					{#if v.mode === 'tactics'}
+						<tr><th scope="row">Fähigkeiten</th>{#each v.players as p (p.seat)}<td class="num">{p.abilities}</td>{/each}</tr>
+					{/if}
+				</tbody>
+			</table>
+			<p class="small">Oben siehst du jetzt die ganze Flotte von {v.players[1 - v.you].name}.</p>
+		{/if}
+		<!-- what comes next: the main way on first and large, the way back small beside it -->
+		<div class="next">
+			{#if !past}
+				{#if v.host === v.you}
+					<button class="btn" data-tone="grass" onclick={() => send('rematch')}>{v.rematch ? 'Zur neuen Runde' : 'Neue Runde'}</button>
+				{:else if v.rematch}
+					<a class="btn" data-tone="grass" href={playHref(v.rematch)}>Zur neuen Runde</a>
+				{:else}
+					<span class="chip waiting">Neue Runde startet {v.players[v.host].name}</span>
+				{/if}
+			{/if}
+			<a class="btn small" href="/games/pixel-ships/">Zur Übersicht</a>
+		</div>
+	</section>
+{/snippet}
+
+<style>
+	.play {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 100%;
+	}
+
+	.panel {
+		display: grid;
+		gap: 12px;
+		width: min(100%, 1040px);
+	}
+
+	.panel.narrow {
+		width: min(100%, 620px);
+	}
+
+	.panel p {
+		margin: 0;
+	}
+
+	.title {
+		margin: 0;
+		font-size: var(--pix-3);
+		line-height: 28px;
+		text-transform: uppercase;
+	}
+
+	.strong {
+		margin: 0;
+		font-weight: 800;
+	}
+
+	.small {
+		font-size: 0.85rem;
+	}
+
+	.note {
+		width: min(100%, 520px);
+	}
+
+	.note p {
+		margin: 0 0 8px;
+	}
+
+	.join {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 8px 14px;
+	}
+
+	.join label {
+		display: grid;
+		gap: 4px;
+		font-size: 0.85rem;
+		font-weight: 800;
+	}
+
+	.join .input {
+		width: 220px;
+		margin: 2px;
+	}
+
+	.join .btn,
+	.actions .btn {
+		margin-block: 0 8px;
+	}
+
+	.error {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--redstone);
+		font-weight: 700;
+	}
+
+	/* ----- lobby ----- */
+	.lobby-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 10px 20px;
+	}
+
+	.invite {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 16px;
+	}
+
+	.invite .btn {
+		margin-block: 0 8px;
+	}
+
+	.code {
+		font-weight: 800;
+		text-transform: uppercase;
+	}
+
+	.code .num {
+		margin-left: 6px;
+		padding: 6px 10px;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
+	}
+
+	.lobby-grid {
+		display: grid;
+		grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+		gap: 16px 24px;
+		align-items: start;
+	}
+
+	@media (max-width: 860px) {
+		.lobby-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	.seats-col {
+		display: grid;
+		gap: 12px;
+	}
+
+	.seats {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.seats li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 0;
+		border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
+		font-weight: 600;
+	}
+
+	.dot {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		background: var(--ink-soft);
+		opacity: 0.4;
+	}
+
+	.dot.on {
+		background: var(--grass);
+		opacity: 1;
+	}
+
+	.chip.ready {
+		background: var(--grass);
+		color: var(--on-tone);
+	}
+
+	.link {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--redstone);
+		font: inherit;
+		font-weight: 800;
+		text-decoration: underline 2px;
+		cursor: pointer;
+	}
+
+	.mode-switch {
+		display: grid;
+		gap: 6px;
+	}
+
+	.mode-opt {
+		display: grid;
+		gap: 2px;
+		padding: 8px 10px;
+		border: 0;
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		margin: 2px;
+	}
+
+	.mode-opt.on {
+		background: color-mix(in srgb, var(--lapis) 18%, var(--white));
+		box-shadow: var(--outline-thin), inset 4px 0 0 var(--lapis);
+	}
+
+	.oname {
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 18px;
+		text-transform: uppercase;
+	}
+
+	.setup {
+		display: grid;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.step {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 6px 0 0;
+		font-size: 1rem;
+		font-weight: 800;
+		text-transform: uppercase;
+	}
+
+	.step .n {
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		background: var(--lapis);
+		color: #fff6e0;
+		box-shadow: var(--bevel);
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+	}
+
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+		gap: 4px;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 6px;
+	}
+
+	.message {
+		min-height: 24px;
+		font-weight: 700;
+	}
+
+	/* ----- the game: the opponent's sea on the left; commands, own sea and fleets on the right
+	   (one column on phones: the opponent's sea, then the commands, then the own sea) ----- */
+	.arena {
+		display: grid;
+		gap: 14px;
+		width: 100%;
+		max-width: 1120px;
+	}
+
+	@media (min-width: 960px) {
+		.arena {
+			grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+			align-items: start;
+			gap: 14px 28px;
+		}
+	}
+
+	.main-col,
+	.side-col {
+		display: grid;
+		gap: 12px;
+		align-content: start;
+		min-width: 0;
+	}
+
+	.status {
+		display: grid;
+		gap: 2px;
+		margin: 2px;
+	}
+
+	.status p {
+		margin: 0;
+	}
+
+	.status.mine {
+		box-shadow:
+			var(--outline-thin),
+			inset 4px 0 0 var(--grass);
+	}
+
+	.warn {
+		margin: 4px 0 0;
+		color: var(--redstone);
+		font-weight: 800;
+	}
+
+	.sea-box {
+		display: grid;
+		gap: 4px;
+		min-width: 0;
+	}
+
+	/* the opponent's sea as large as the screen allows next to the header (GameShell's --room) */
+	.sea-box.target {
+		--sea-max: clamp(340px, calc(var(--room) + 40px), 540px);
+	}
+
+	.sea-box.own {
+		--sea-max: 400px;
+	}
+
+	.sea-head {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.sea-head h3 {
+		margin: 0;
+	}
+
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 12px;
+		font-weight: 700;
+	}
+
+	.legend span,
+	.scan-note {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.scan-note {
+		margin: 0;
+		font-weight: 700;
+	}
+
+	.lg {
+		display: inline-block;
+		width: 12px;
+		height: 12px;
+		background: #3f78cf;
+		box-shadow: 0 0 0 1px #16120f;
+	}
+
+	.lg.hit {
+		background: var(--lava);
+		box-shadow: inset 0 0 0 2px var(--redstone), 0 0 0 1px #16120f;
+	}
+
+	.lg.miss {
+		background: radial-gradient(circle, rgb(255 255 255 / 0.9) 30%, #3f78cf 32%);
+	}
+
+	.lg.wreck {
+		background: #3a2f2b;
+	}
+
+	.lg.seen {
+		background: var(--gold);
+		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+	}
+
+	.lg.clear {
+		background: #79a5e6;
+	}
+
+	.lg.scanned {
+		background: var(--amethyst);
+		clip-path: polygon(0 0, 100% 0, 0 100%);
+	}
+
+	/* ----- the commander: energy and the three abilities ----- */
+	.command {
+		display: grid;
+		gap: 10px;
+		margin: 2px 12px 8px 2px;
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline), var(--drop), inset 0 4px 0 var(--tone);
+	}
+
+	.cmd-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 14px;
+	}
+
+	.portrait {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--bevel), var(--outline-thin);
+	}
+
+	.cmd-name {
+		display: grid;
+		margin-right: auto;
+	}
+
+	.cname {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 18px;
+		text-transform: uppercase;
+	}
+
+	.role {
+		font-size: 0.72rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+	}
+
+	.abilities {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	@media (max-width: 520px) {
+		.abilities {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	.ab {
+		position: relative;
+		min-width: 0;
+		display: grid;
+		gap: 3px;
+		align-content: start;
+		padding: 8px 10px;
+		border: 0;
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		margin: 2px;
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.ab:hover:not(:disabled) {
+		transform: translateY(-2px);
+	}
+
+	.ab.on {
+		background: color-mix(in srgb, var(--gold) 35%, var(--white));
+		box-shadow: var(--outline-thin), inset 0 0 0 3px var(--gold);
+	}
+
+	.ab.on.attack {
+		background: color-mix(in srgb, var(--redstone) 25%, var(--white));
+		box-shadow: var(--outline-thin), inset 0 0 0 3px var(--redstone);
+	}
+
+	.ab:disabled {
+		cursor: default;
+		opacity: 0.55;
+		filter: grayscale(0.7);
+	}
+
+	.ab-top {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.tier {
+		padding: 1px 6px;
+		font-size: 0.64rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		background: var(--paper-2);
+	}
+
+	.tier[data-tier='mid'] {
+		background: color-mix(in srgb, var(--tone) 35%, var(--paper-2));
+	}
+
+	.tier[data-tier='ultimate'] {
+		background: var(--tone);
+		color: var(--tone-fg);
+	}
+
+	.kind {
+		font-size: 0.64rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+	}
+
+	.cost {
+		display: grid;
+		place-items: center;
+		min-width: 22px;
+		height: 22px;
+		margin-left: auto;
+		background: var(--gold);
+		color: var(--on-tone);
+		box-shadow: var(--bevel);
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+	}
+
+	.ab-name {
+		font-weight: 800;
+	}
+
+	.ab-short {
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: var(--ink-soft);
+	}
+
+	.key {
+		position: absolute;
+		right: 6px;
+		bottom: 4px;
+		padding: 0 4px;
+		font-family: var(--font-body);
+		font-size: 0.66rem;
+		font-weight: 800;
+		background: color-mix(in srgb, var(--ink) 8%, transparent);
+	}
+
+	@media (hover: none) {
+		.key {
+			display: none;
+		}
+	}
+
+	.aim {
+		display: grid;
+		gap: 6px;
+		padding-top: 8px;
+		border-top: 2px dashed color-mix(in srgb, var(--ink) 20%, transparent);
+	}
+
+	.aim p {
+		margin: 0;
+	}
+
+	.aim-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 6px;
+	}
+
+	.aim-actions .btn {
+		margin-block: 0 8px;
+	}
+
+	/* ----- fleets, log, controls ----- */
+	.players {
+		display: grid;
+		gap: 10px;
+	}
+
+	.pl {
+		display: grid;
+		gap: 6px;
+	}
+
+	.pl-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 8px;
+	}
+
+	.mini {
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		background: var(--tone);
+		color: var(--tone-fg);
+		box-shadow: var(--bevel);
+	}
+
+	.their-energy {
+		margin-left: auto;
+		padding: 1px 6px;
+		background: color-mix(in srgb, var(--gold) 40%, transparent);
+		font-weight: 800;
+	}
+
+	.fleet {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 12px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.fleet li {
+		display: grid;
+		gap: 2px;
+		font-size: 0.72rem;
+		font-weight: 800;
+	}
+
+	.fleet .hull {
+		display: flex;
+		gap: 1px;
+	}
+
+	.fleet .hull span {
+		width: 9px;
+		height: 8px;
+		background: #9aa6b2;
+		box-shadow: inset 0 -2px 0 #5f6b77;
+	}
+
+	.fleet li.sunk .hull span {
+		background: var(--redstone);
+		box-shadow: inset 0 -2px 0 #7a1f12;
+	}
+
+	.fleet li.sunk .sname {
+		text-decoration: line-through 2px;
+		opacity: 0.6;
+	}
+
+	.log h3 {
+		margin: 0 0 6px;
+	}
+
+	.log ol {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
+
+	.log li.mine {
+		font-weight: 800;
+	}
+
+	.controls {
+		display: grid;
+		gap: 8px;
+		justify-items: start;
+	}
+
+	.controls > .btn {
+		margin-block: 0 8px;
+	}
+
+	.offer {
+		display: grid;
+		gap: 6px;
+		width: 100%;
+	}
+
+	.offer p {
+		margin: 0;
+	}
+
+	/* ----- the end ----- */
+	.results {
+		display: grid;
+		gap: 10px;
+		margin: 2px 12px 8px 2px;
+		animation: arrive 420ms steps(4, end);
+	}
+
+	.results[data-tone] {
+		color: var(--on-tone);
+	}
+
+	.results p {
+		margin: 0;
+	}
+
+	.duel {
+		width: 100%;
+		border-collapse: collapse;
+		background: color-mix(in srgb, var(--white) 70%, transparent);
+		color: var(--ink);
+	}
+
+	.duel th,
+	.duel td {
+		padding: 6px 8px;
+		text-align: left;
+		font-weight: 700;
+	}
+
+	.duel thead th {
+		font-size: 0.78rem;
+		text-transform: uppercase;
+	}
+
+	.duel tbody th {
+		font-size: 0.78rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		opacity: 0.8;
+	}
+
+	.duel tr + tr td,
+	.duel tr + tr th {
+		border-top: 2px solid color-mix(in srgb, var(--ink) 10%, transparent);
+	}
+
+	@keyframes arrive {
+		0% {
+			transform: translateY(12px);
+			opacity: 0;
+		}
+		100% {
+			transform: none;
+			opacity: 1;
+		}
+	}
+
+	.next {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 14px 18px;
+		margin-top: 8px;
+		padding-top: 16px;
+		border-top: 2px dashed color-mix(in srgb, currentColor 30%, transparent);
+	}
+
+	.next .btn {
+		margin-block: 0;
+	}
+
+	.next .waiting {
+		padding: 6px 12px;
+		font-weight: 700;
+	}
+
+	@media (max-width: 480px) {
+		.next {
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		.next .btn,
+		.next .waiting {
+			justify-content: center;
+			text-align: center;
+		}
+	}
+
+	.play .btn:disabled {
+		cursor: default;
+		filter: grayscale(1);
+		opacity: 0.55;
+		transform: none;
+	}
+
+	.loading {
+		display: grid;
+		gap: 12px;
+		width: min(100%, 900px);
+	}
+
+	.loading .skeleton {
+		display: block;
+		height: 160px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.results {
+			animation: none;
+		}
+	}
+</style>
