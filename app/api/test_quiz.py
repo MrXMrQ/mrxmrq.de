@@ -723,6 +723,11 @@ class QuizApiTest(unittest.TestCase):
             self.act(host, "jingle")
             self.assertEqual(receive(host, "error")["error"], "Der Jingle läuft noch.")
             self.assertEqual(quizroutes.lobbies[lobby["id"]].game.phase, "lobby")
+            # once it is over (2.1 s; the server waits JINGLE_GAP) it plays again right away
+            self.assertLess(quizroutes.JINGLE_GAP, 2.1)
+            quizroutes.lobbies[lobby["id"]].jingle_at -= quizroutes.JINGLE_GAP
+            self.act(host, "jingle")
+            self.assertEqual(receive(a, "event", lambda m: m["event"] == "jingle")["id"], 2)
             for action in ("jingle", "solve", "countdown", "countdown-stop", "mode", "again", "reveal"):
                 self.act(a, action, seconds=10, mode="open")
                 self.assertEqual(receive(a, "error")["error"], "Das darfst du hier nicht.", action)

@@ -8,6 +8,7 @@
 	import { QuizConnection } from '$lib/games/quiz/connection.svelte';
 	import Contestants from '$lib/games/quiz/Contestants.svelte';
 	import QuestionView from '$lib/games/quiz/QuestionView.svelte';
+	import { JinglePlayback } from '$lib/games/quiz/jingle';
 	import Results from '$lib/games/quiz/Results.svelte';
 	import { Cameras } from '$lib/games/quiz/rtc.svelte';
 	import { keepSeat, seatFor } from '$lib/games/quiz/seats';
@@ -24,10 +25,10 @@
 	let muted = $state(false);
 	let copied = $state(false);
 	let cameras = $state<Cameras | null>(null);
-	// the jingle: the last one played (each plays once), and a note if it couldn't be heard
-	let jingleSeen = 0;
+	// the jingle: whether it plays here (until its sound ended), and a note if it couldn't be heard
+	let jinglePlaying = $state(false);
+	const jingle = new JinglePlayback((playing) => (jinglePlaying = playing));
 	let jingleNote = $state<string | null>(null);
-	let jingleSent = $state(false);
 	// the final places stay on screen when the lobby closes afterwards
 	let finalResults = $state<QuizResult[] | null>(null);
 
@@ -63,9 +64,7 @@
 	};
 
 	async function playJingle(id: number) {
-		if (id <= jingleSeen) return; // played already
-		jingleSeen = id;
-		sounds.jingle();
+		if (!jingle.start(id, sounds.jingle)) return; // played already
 		const hear = await canHear();
 		jingleNote =
 			hear === 'blocked'
@@ -83,8 +82,6 @@
 
 	function sendJingle() {
 		conn?.action('jingle');
-		jingleSent = true;
-		setTimeout(() => (jingleSent = false), 2500);
 	}
 
 	$effect(() => {
@@ -274,8 +271,8 @@
 
 			{#if host && play.phase !== 'end'}
 				<div class="host-bar" role="group" aria-label="Moderation">
-					<button class="btn small" data-tone="amethyst" disabled={jingleSent} onclick={sendJingle}>
-						{jingleSent ? 'Jingle läuft ♪' : 'Start-Jingle abspielen'}
+					<button class="btn small" data-tone="amethyst" disabled={jinglePlaying} onclick={sendJingle}>
+						{jinglePlaying ? 'Jingle läuft ♪' : 'Start-Jingle abspielen'}
 					</button>
 					{#if play.phase === 'board' || play.phase === 'question'}
 						<button class="btn small" onclick={() => conn?.action('end')}>Spiel beenden</button>
