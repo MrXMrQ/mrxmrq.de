@@ -397,13 +397,15 @@ class GameTest(unittest.TestCase):
         with self.assertRaises(ApiError):
             g.solve()  # still blurred
         g.reveal()
-        with self.assertRaises(ApiError):
-            g.solve()  # p0 answers: judge first
         g.judge(False)
+        self.assertTrue(g.buzz("p1"))
         self.assertIsNone(g.view(False, str)["question"]["answer"])
+        # the host closes the question while S1 answers: S1 stops (no points), the buzzer goes off
         self.assertTrue(g.solve())
         q = g.view(False, str)["question"]
-        self.assertEqual((q["answer"], q["solved"], q["armed"]), ("A1", True, False))
+        self.assertEqual((q["answer"], q["solved"], q["armed"], q["answering"], q["timer"]), ("A1", True, False, None, None))
+        with self.assertRaises(ApiError):
+            g.judge(True)  # nobody to judge any more
         self.assertEqual(len(q["hints"]), 2)  # everything is out now
         self.assertFalse(g.buzz("p1"))
         self.assertFalse(g.solve())  # a second click changes nothing
@@ -868,24 +870,30 @@ class QuizApiTest(unittest.TestCase):
             q = receive(b, "state", lambda m: (m["game"]["question"] or {}).get("revealed"))["game"]["question"]
             self.assertEqual((q["picker"], q["answering"], q["armed"]), (anna["id"], anna["id"], False))
             b.send_json({"type": "buzz"})
-            self.act(b, "release")
-            self.assertEqual(receive(b, "error")["error"], "Das darf nur, wer die Frage gewählt hat.")
-            self.act(a, "release")
+            # only the host opens the buzzer: neither the picker nor anyone else
+            for ws in (a, b):
+                self.act(ws, "release")
+                self.assertEqual(receive(ws, "error")["error"], "Das darfst du hier nicht.")
+            self.assertEqual(quizroutes.lobbies[lobby["id"]].game.question.answering, anna["id"])
+            self.act(host, "release")
             self.assertEqual(receive(b, "event", lambda m: m["event"] != "buzz")["event"], "release")
             b.send_json({"type": "buzz"})
             self.assertEqual(receive(host, "event", lambda m: m["event"] == "buzz")["player"], ben["id"])
-            self.act(host, "solve")
-            self.assertEqual(receive(host, "error")["error"], "Erst die Antwort bewerten.")
-            self.act(host, "judge", correct=False)
+            # closing (step 1) while Ben answers: buzzer off, solution for everyone, no points
             self.drain(host)
             self.act(host, "solve")
             self.act(host, "solve")  # a second click: no second state, no second sound
             self.assertEqual([m.get("event", m["type"]) for m in self.drain(host)], ["state", "solve"])
             seen = receive(a, "state", lambda m: (m["game"]["question"] or {}).get("solved"))["game"]["question"]
             self.assertEqual(seen["answer"], quizroutes.lobbies[lobby["id"]].game.board["rounds"][0]["categories"][0]["questions"][0]["answer"])
-            self.act(host, "close")
+            self.assertEqual((seen["answering"], seen["armed"], seen["timer"]), (None, False, None))
+            self.drain(a)
+            a.send_json({"type": "buzz"})
+            self.assertEqual(self.drain(a), [])  # closed: the buzz counts nothing
+            self.assertIsNone(quizroutes.lobbies[lobby["id"]].timer)
+            self.act(host, "close")  # step 2: for good
             final = receive(a, "state", lambda m: m["game"]["phase"] == "board")["game"]
-            self.assertEqual({p["name"]: p["score"] for p in final["players"]}, {"Anna": 0, "Ben": -50})
+            self.assertEqual({p["name"]: p["score"] for p in final["players"]}, {"Anna": 0, "Ben": 0})
 
     def test_countdown_times_with_the_lobby(self):
         for body in ({"answerTime": 15}, {"buzzerTime": 60}, {"answerTime": 0}):
