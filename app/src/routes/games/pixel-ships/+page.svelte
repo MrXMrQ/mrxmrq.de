@@ -117,8 +117,8 @@
 			</ul>
 			<h2 class="eyebrow">Modus Pixel-Ships</h2>
 			<p class="soft">
-				Jede Aktion ist ein Schuss oder eine Fähigkeit deines Kommandanten; trifft sie, bist du nochmal dran. Energie: +{ENERGY.turn} nach jedem Zug, +{ENERGY.hit} wenn der Zug trifft, höchstens {ENERGY.max}.
-				Aufklärung schießt nie und bringt keinen Treffer-Bonus.
+				Jede Aktion ist ein Schuss oder eine Fähigkeit deines Kommandanten; trifft sie, bist du nochmal dran. Energie: +{ENERGY.action} für jeden Schuss, Treffer oder nicht, höchstens {ENERGY.max}.
+				Aufklärung schießt nie, zählt aber wie ein Schuss.
 			</p>
 			<h2 class="eyebrow">Fair Play</h2>
 			<p class="soft">Nur der Server kennt beide Flotten und wertet jeden Schuss. Wer am Zug ist und 90 Sekunden nicht verbunden ist, verliert.</p>
@@ -228,9 +228,9 @@
 		<div class="box energy-rules" use:reveal>
 			<h3 class="eyebrow">Energie</h3>
 			<ul>
-				<li><span class="num">+{ENERGY.turn}</span> nach jedem eigenen Zug, egal ob Schuss oder Fähigkeit</li>
-				<li><span class="num">+{ENERGY.hit}</span> wenn dein Zug mindestens ein Schiffsteil trifft (einmal pro Zug, auch bei mehreren Treffern; gutgeschrieben, wenn der Zug endet)</li>
-				<li><span class="num">{ENERGY.max}</span> höchstens; Leicht kostet 2, Mittel 4, Ultimativ 8. Eine Fähigkeit ersetzt den Schuss dieses Zugs.</li>
+				<li><span class="num">+{ENERGY.action}</span> für jeden Schuss, ob Treffer oder Wasser, sofort gutgeschrieben; eine Fähigkeit zählt wie ein Schuss</li>
+				<li>Zwei Treffer und ein Fehlschuss bringen also +3; das Ende deines Zugs bringt nichts extra.</li>
+				<li><span class="num">{ENERGY.max}</span> höchstens; Leicht kostet 2, Mittel 4, Ultimativ 8. Eine Fähigkeit ersetzt einen Schuss.</li>
 			</ul>
 		</div>
 	</div>

@@ -129,3 +129,15 @@ test('a hit keeps the turn: the own screen says so, an older hit or the other se
 	assert.ok(!again({ you: 0, turn: 0, log: [hit, miss] }));
 	assert.ok(!again({ you: 0, turn: 0, log: [] }));
 });
+
+test('energy per shot: each new action counts once, a repeated state adds nothing', () => {
+	const hit: LogEvent = { seat: 0, kind: 'shot', turn: 1, cells: [9], hits: [9], again: true, energy: 1 };
+	const hit2: LogEvent = { seat: 0, kind: 'shot', turn: 2, cells: [19], hits: [19], again: true, energy: 1 };
+	const miss: LogEvent = { seat: 0, kind: 'shot', turn: 3, cells: [50], hits: [], energy: 1 };
+	const one = view({ turns: 1, version: 1, log: [hit] });
+	const three = view({ turn: 1, turns: 3, version: 3, log: [hit, hit2, miss] });
+	assert.equal(compare(view(), one).energy, 1); // the hit: +1 at once
+	assert.equal(compare(one, three).energy, 2); // the next two shots: +2, the turn change nothing
+	assert.equal(compare(view(), three).energy, 3); // two hits and a miss: +3
+	assert.equal(compare(three, three).energy, 0); // the same state again (a reconnect): nothing
+});
