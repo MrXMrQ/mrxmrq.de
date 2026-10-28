@@ -71,9 +71,12 @@
 {/snippet}
 
 <style>
+	/* at most as wide as the page, so it scrolls itself on phones ("safe": the first seat stays reachable) */
 	.row {
 		display: flex;
-		justify-content: center;
+		justify-content: safe center;
+		max-width: 100%;
+		box-sizing: border-box;
 		gap: 10px;
 		margin: 0;
 		padding: 2px 2px 6px;
