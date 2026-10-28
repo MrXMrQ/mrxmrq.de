@@ -120,8 +120,8 @@
 			<h2 id="host-h" class="eyebrow">Als Host</h2>
 			<ul>
 				<li>Du moderierst: nur du siehst die Antworten.</li>
-				<li>Du klickst die Frage an, die der Spieler ansagt, deckst sie auf und gibst den Buzzer frei.</li>
-				<li>Danach bewertest du: richtig oder falsch.</li>
+				<li>Du klickst die Frage an, die der Spieler ansagt, und deckst sie auf. Vorher wählst du, ob er zuerst antwortet oder gleich alle buzzern dürfen.</li>
+				<li>Danach bewertest du: richtig oder falsch. Countdown, Lösung und Start-Jingle steuerst du auch.</li>
 			</ul>
 			<p class="soft small">Die Lobby schließt, wenn du sie 2 Minuten verlässt. Hochgeladene Boards und Bilder werden dann gelöscht.</p>
 			<a class="back" href="/games/pixel-quiz/">← Zu den Lobbys</a>

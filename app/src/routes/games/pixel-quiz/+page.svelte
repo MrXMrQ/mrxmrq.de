@@ -105,9 +105,9 @@
 		<section class="rules" aria-labelledby="rules-h">
 			<h2 id="rules-h" class="eyebrow">So geht's</h2>
 			<ol>
-				<li>Einer hostet und moderiert: Er liest vor, gibt den Buzzer frei und bewertet.</li>
+				<li>Einer hostet und moderiert: Er liest vor, bewertet und zeigt am Ende die Lösung.</li>
 				<li>Reihum wählt ein Spieler eine Frage. Je mehr Punkte, desto schwerer.</li>
-				<li>Wer zuerst buzzert, antwortet. Falsch kostet die Hälfte der Punkte.</li>
+				<li>Wer wählt, antwortet zuerst oder gibt den Buzzer für alle frei. Dann antwortet, wer zuerst buzzert. Falsch kostet die Hälfte der Punkte.</li>
 				<li>In Runde 2 zählt alles doppelt.</li>
 			</ol>
 			<p class="soft">Geredet wird im Discord, hier gibt es Board, Buzzer und auf Wunsch eure Kamerabilder.</p>
