@@ -3,6 +3,7 @@
     cd app/api && .venv/bin/python -m unittest -v test_quiz
 """
 
+import contextlib
 import io
 import json
 import os
@@ -19,6 +20,7 @@ os.environ.setdefault("QUIZ_MEDIA_DIR", os.path.join(tempfile.mkdtemp(), "quiz-m
 os.environ.setdefault("GAMES_PREPARE", "0")
 
 import quizboard  # noqa: E402
+import quizgame  # noqa: E402
 from errors import ApiError  # noqa: E402
 from quizgame import Game, Player  # noqa: E402
 
@@ -140,20 +142,33 @@ class BoardTest(unittest.TestCase):
         self.assertIsNone(quizboard.media_path("LOBBY1", media[0]["name"]))
 
 
-def game(players: int = 3, rounds: int = 2) -> Game:
+class Clock:
+    """A clock the tests move on by hand (Game.clock)."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def game(players: int = 3, rounds: int = 2, clock=None) -> Game:
     b, _ = quizboard.parse(board(rounds=rounds))
-    g = Game(b)
+    g = Game(b, clock or Clock())
     for i in range(players):
-        g.add(Player(f"p{i}", f"Spieler{i}", guest=True))
+        g.add(Player(f"p{i}", f"Spieler{i}", guest=True, connected=True))
     return g
 
 
 class GameTest(unittest.TestCase):
     def play(self, g: Game, c: int, q: int, buzzer: str, correct: bool = True):
+        """One question: the picker answers it, or passes it on and `buzzer` buzzes first."""
         g.pick(c, q)
         g.reveal()
-        g.release()
-        self.assertTrue(g.buzz(buzzer))
+        if g.question.answering != buzzer:
+            if g.question.mode == "picker":
+                g.release()
+            self.assertTrue(g.buzz(buzzer))
         return g.judge(correct)
 
     def test_picking_goes_round_clockwise(self):
@@ -182,7 +197,7 @@ class GameTest(unittest.TestCase):
         self.assertFalse(g.buzz("p0"))  # too early
         g.reveal()
         self.assertEqual(g.view(False, str)["question"]["text"], "K02 Frage 4")
-        g.release()
+        g.release()  # p0 picked and passes it on
         self.assertTrue(g.buzz("p2"))
         self.assertFalse(g.buzz("p0"))  # only the first one counts
         self.assertEqual(g.view(False, str)["question"]["answering"], "p2")
@@ -208,7 +223,12 @@ class GameTest(unittest.TestCase):
         self.play(g, 0, 0, "p0", correct=False)
         self.assertTrue(g.buzz("p1"))
         g.judge(False)
-        self.assertIsNone(g.question)  # nobody left: closed
+        # nobody left to buzz: the question stays open for the solution until the host moves on
+        q = g.view(False, str)["question"]
+        self.assertFalse(q["armed"])
+        self.assertEqual(q["locked"], ["p0", "p1"])
+        self.assertFalse(g.buzz("p0"))
+        g.close()
         self.assertEqual([p.score for p in g.players], [-50, -50])
         g.pick(1, 0)
         g.close()
@@ -267,6 +287,281 @@ class GameTest(unittest.TestCase):
         q = g.view(False, str)["question"]
         self.assertIsNone(q["answering"])
         self.assertTrue(q["armed"])
+
+    # ---------- who may answer ----------
+
+    def test_the_picker_answers_first(self):
+        g = game()
+        g.start()
+        g.pick(0, 1)  # p0 picks
+        self.assertEqual(g.view(False, str)["question"]["picker"], "p0")
+        g.reveal()
+        q = g.view(False, str)["question"]
+        self.assertEqual((q["mode"], q["answering"], q["armed"]), ("picker", "p0", False))
+        self.assertFalse(g.buzz("p1"))  # only p0 may answer
+        self.assertFalse(g.buzz("p0"))  # already answering, no second buzz needed
+        self.assertEqual(g.judge(True), {"result": "correct", "player": "p0", "delta": 200})
+        self.assertEqual(g.view(False, str)["turn"], "p1")
+
+    def test_the_picker_passes_it_on(self):
+        g = game()
+        g.start()
+        g.pick(0, 0)
+        g.reveal()
+        g.release()
+        q = g.view(False, str)["question"]
+        self.assertEqual((q["mode"], q["answering"], q["armed"]), ("open", None, True))
+        with self.assertRaises(ApiError):
+            g.release()  # free already
+        self.assertTrue(g.buzz("p2"))
+        self.assertFalse(g.buzz("p1"))
+
+    def test_a_wrong_picker_opens_the_buzzer(self):
+        g = game()
+        g.start()
+        g.pick(0, 0)
+        g.reveal()
+        g.judge(False)
+        q = g.view(False, str)["question"]
+        self.assertEqual((q["mode"], q["armed"], q["locked"]), ("open", True, ["p0"]))
+        self.assertFalse(g.buzz("p0"))
+        self.assertTrue(g.buzz("p1"))
+
+    def test_open_mode_buzzer_right_after_the_reveal(self):
+        g = game()
+        g.start()
+        g.pick(0, 0)
+        g.set_mode("open")
+        self.assertFalse(g.buzz("p1"))  # still blurred
+        g.reveal()
+        self.assertTrue(g.view(False, str)["question"]["armed"])  # no extra step
+        self.assertTrue(g.buzz("p1"))
+        g.judge(True)
+        g.pick(1, 0)
+        self.assertEqual(g.view(False, str)["question"]["mode"], "open")  # kept for the next question
+        g.reveal()
+        with self.assertRaises(ApiError):
+            g.set_mode("picker")  # revealed already
+        with self.assertRaises(ApiError):
+            g.set_mode("chaos")
+        self.assertFalse(g.reveal())  # a second click changes nothing
+
+    def test_the_picker_is_offline(self):
+        g = game()
+        g.start()
+        g.player("p0").connected = False
+        g.pick(0, 0)
+        g.reveal()  # not there: the buzzer is free for all at once
+        self.assertEqual(g.view(False, str)["question"]["mode"], "open")
+        self.assertTrue(g.buzz("p1"))
+        self.assertFalse(g.disconnected("p1"))  # who buzzed keeps answering, the host judges
+        self.assertEqual(g.question.answering, "p1")
+
+    def test_the_picker_drops_while_answering(self):
+        g = game()
+        g.start()
+        g.pick(0, 0)
+        g.reveal()
+        self.assertFalse(g.disconnected("p1"))
+        self.assertTrue(g.disconnected("p0"))
+        q = g.view(False, str)["question"]
+        self.assertEqual((q["mode"], q["answering"], q["armed"]), ("open", None, True))
+        self.assertFalse(g.disconnected("p0"))  # only once
+
+    def test_simultaneous_buzzes_and_a_finished_question(self):
+        g = game()
+        g.start()
+        g.pick(0, 0)
+        g.set_mode("open")
+        g.reveal()
+        results = [g.buzz(p) for p in ("p2", "p1", "p0")]
+        self.assertEqual(results, [True, False, False])  # the first to arrive answers
+        g.judge(True)
+        self.assertIsNone(g.question)
+        self.assertFalse(g.buzz("p1"))  # done: nobody answers any more
+        for late in (g.release, g.solve, g.reveal, lambda: g.judge(True), lambda: g.start_countdown(10)):
+            with self.assertRaises(ApiError):
+                late()
+
+    # ---------- the solution ----------
+
+    def test_showing_the_solution(self):
+        data = board(rounds=1)
+        data["rounds"][0]["categories"][0]["questions"][0].update(type="mix", image_main="m.png", hints=["a.png", "b.png"])
+        b, _ = quizboard.parse(data, {"m.png": PNG, "a.png": PNG, "b.png": PNG})
+        g = Game(b, Clock())
+        for i in range(2):
+            g.add(Player(f"p{i}", f"S{i}", guest=True, connected=True))
+        g.start()
+        g.pick(0, 0)
+        with self.assertRaises(ApiError):
+            g.solve()  # still blurred
+        g.reveal()
+        with self.assertRaises(ApiError):
+            g.solve()  # p0 answers: judge first
+        g.judge(False)
+        self.assertIsNone(g.view(False, str)["question"]["answer"])
+        self.assertTrue(g.solve())
+        q = g.view(False, str)["question"]
+        self.assertEqual((q["answer"], q["solved"], q["armed"]), ("A1", True, False))
+        self.assertEqual(len(q["hints"]), 2)  # everything is out now
+        self.assertFalse(g.buzz("p1"))
+        self.assertFalse(g.solve())  # a second click changes nothing
+        with self.assertRaises(ApiError):
+            g.release()
+        with self.assertRaises(ApiError):
+            g.start_countdown(10)
+        g.close()
+        self.assertEqual([p.score for p in g.players], [-50, 0])  # showing it gives no points
+
+    # ---------- the countdown ----------
+
+    def test_countdown_for_the_picker(self):
+        clock = Clock()
+        g = game(clock=clock)
+        g.start()
+        g.pick(0, 0)
+        with self.assertRaises(ApiError):
+            g.start_countdown(10)  # reveal first
+        g.reveal()
+        for bad in (7, "10", 10.5, True, None):
+            with self.subTest(bad=bad), self.assertRaises(ApiError):
+                g.start_countdown(bad)
+        g.start_countdown(20)
+        clock.now += 5
+        self.assertEqual(g.view(False, str)["question"]["countdown"], {"seconds": 20, "remaining": 15000})
+        self.assertEqual(g.view(False, str)["countdown"], 20)  # the host's choice is kept
+        self.assertIsNone(g.expire())  # not yet
+        clock.now += 15
+        self.assertEqual(g.expire(), "release")  # the picker's time is up: the buzzer for all
+        q = g.view(False, str)["question"]
+        self.assertEqual((q["mode"], q["answering"], q["armed"], q["countdown"]), ("open", None, True, None))
+        self.assertIsNone(g.expire())  # only once
+        self.assertTrue(g.buzz("p1"))
+
+    def test_countdown_closes_the_buzzer(self):
+        clock = Clock()
+        g = game(clock=clock)
+        g.start()
+        g.pick(0, 0)
+        g.set_mode("open")
+        g.reveal()
+        g.start_countdown(10)
+        clock.now += 4
+        g.start_countdown(5)  # started again: one countdown, the new one
+        clock.now += 5
+        self.assertEqual(g.expire(), "timeout")
+        q = g.view(False, str)["question"]
+        self.assertEqual((q["expired"], q["armed"]), (True, False))
+        self.assertFalse(g.buzz("p1"))
+        g.start_countdown(10)  # once more: the buzzer is back
+        self.assertTrue(g.view(False, str)["question"]["armed"])
+        self.assertTrue(g.buzz("p1"))
+        clock.now += 10
+        self.assertEqual(g.expire(), "timeout")
+        self.assertEqual(g.question.answering, "p1")  # still judged: they buzzed in time
+        g.judge(False)
+        self.assertFalse(g.view(False, str)["question"]["armed"])  # time is up: no new buzzes
+        self.assertTrue(g.solve())
+
+    def test_stopping_the_countdown(self):
+        clock = Clock()
+        g = game(clock=clock)
+        g.start()
+        g.pick(0, 0)
+        g.reveal()
+        self.assertFalse(g.stop_countdown())  # none runs
+        g.start_countdown(5)
+        self.assertTrue(g.stop_countdown())
+        clock.now += 60
+        self.assertIsNone(g.expire())
+        self.assertEqual(g.question.answering, "p0")
+        g.start_countdown(5)
+        g.release()
+        g.close()  # the question ends: its countdown with it
+        clock.now += 60
+        self.assertIsNone(g.expire())
+
+    # ---------- results ----------
+
+    def scores(self, g: Game, points: dict[str, int]) -> None:
+        for pid, value in points.items():
+            g.player(pid).score = value
+            g.player(pid).by_round[g.round] = value
+
+    def test_ranking_with_ties(self):
+        g = game(players=5)
+        g.start()
+        self.scores(g, {"p0": 300, "p1": 500, "p2": 500, "p3": -100, "p4": 300})
+        g.end()
+        places = [(r["name"], r["place"], r["tied"]) for r in g.view(False, str)["results"]]
+        self.assertEqual(places, [
+            ("Spieler1", 1, True), ("Spieler2", 1, True),  # same points, same place, by name
+            ("Spieler0", 3, True), ("Spieler4", 3, True),  # no second place is made up
+            ("Spieler3", 5, False),
+        ])
+
+    def test_fewer_than_three_players(self):
+        g = game(players=2)
+        g.start()
+        self.play(g, 0, 0, "p1")  # p0 passes on, p1 gets it
+        g.end()
+        results = g.view(False, str)["results"]
+        self.assertEqual([(r["id"], r["place"], r["score"]) for r in results], [("p1", 1, 100), ("p0", 2, 0)])
+        g = game(players=1)
+        g.start()
+        g.end()
+        self.assertEqual([r["place"] for r in g.view(False, str)["results"]], [1])
+
+    def test_results_per_round_are_fixed_once(self):
+        g = game(players=3)
+        g.start()
+        for c in range(6):
+            for q in range(4):
+                self.play(g, c, q, "p1" if c < 3 else "p2")
+        g.next_round()
+        self.play(g, 0, 3, "p0")  # 800 in round 2
+        self.play(g, 1, 0, "p0", correct=False)  # p1 picks, passes on, p0 wrong: -100
+        g.end()
+        results = g.view(False, str)["results"]
+        rows = [(r["name"], r["place"], r["score"], r["rounds"]) for r in results]
+        self.assertEqual(rows, [("Spieler1", 1, 3000, [3000, 0]), ("Spieler2", 1, 3000, [3000, 0]), ("Spieler0", 3, 700, [0, 700])])
+        # whoever leaves now, the results stay
+        g.remove("p1")
+        self.assertEqual(g.view(False, str)["results"], results)
+        with self.assertRaises(ApiError):
+            g.end()  # ending twice doesn't count twice
+        with self.assertRaises(ApiError):
+            g.next_round()
+
+    def test_results_only_at_the_end(self):
+        g = game()
+        g.start()
+        self.assertIsNone(g.view(False, str)["results"])
+        for c in range(6):
+            for q in range(4):
+                self.play(g, c, q, "p0")
+        self.assertEqual(g.phase, "round-end")
+        self.assertIsNone(g.view(False, str)["results"])  # only an interim ranking
+        self.assertEqual(g.view(False, str)["players"][0]["rounds"], [6000])
+        g.next_round()
+        self.assertEqual(g.phase, "board")
+        self.assertIsNone(g.view(False, str)["results"])
+
+    def test_playing_again(self):
+        g = game()
+        with self.assertRaises(ApiError):
+            g.again()  # only after the end
+        g.start()
+        self.play(g, 0, 0, "p0")
+        g.end()
+        g.again()
+        view = g.view(False, str)
+        self.assertEqual((view["phase"], view["results"], view["round"]), ("lobby", None, 0))
+        self.assertEqual([(p["score"], p["rounds"]) for p in view["players"]], [(0, [0])] * 3)
+        g.start()
+        self.assertFalse(g.view(False, str)["board"]["categories"][0]["questions"][0]["used"])
+        g.pick(0, 0)  # played before, free again
 
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -374,7 +669,7 @@ class QuizApiTest(unittest.TestCase):
                 host.send_json({"type": "action", "action": "reveal"})
                 host.send_json({"type": "action", "action": "release"})
                 for ws in (a, b):
-                    receive(ws, "state", lambda m: m["game"]["question"] and m["game"]["question"]["armed"])
+                    receive(ws, "state", lambda m: (m["game"]["question"] or {}).get("armed"))
                 a.send_json({"type": "buzz"})
                 b.send_json({"type": "buzz"})
                 self.assertEqual(receive(host, "event", lambda m: m["event"] == "buzz")["player"], anna["id"])
@@ -393,6 +688,147 @@ class QuizApiTest(unittest.TestCase):
                 a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
                 relayed = receive(host, "signal")
                 self.assertEqual((relayed["from"], relayed["data"]), (anna["id"], {"sdp": "x"}))
+
+    def seats(self, client, stack, lobby: dict, *players: dict) -> list:
+        """Host and players connected (each past its first state)."""
+        out = []
+        for token in (lobby["token"], *(p["token"] for p in players)):
+            ws = stack.enter_context(client.websocket_connect(f"/api/quiz/ws/{lobby['id']}"))
+            ws.send_json({"token": token})
+            receive(ws, "state")
+            out.append(ws)
+        return out
+
+    def act(self, ws, action: str, **extra) -> None:
+        ws.send_json({"type": "action", "action": action, **extra})
+
+    def drain(self, ws) -> list[dict]:
+        """Everything on its way to this socket so far (up to the answer to a ping)."""
+        ws.send_json({"type": "ping"})
+        out = []
+        while (msg := ws.receive_json())["type"] != "pong":
+            out.append(msg)
+        return out
+
+    def test_moderator_controls_over_websockets(self):
+        lobby = self.create()
+        anna = self.join(lobby["id"], "Anna").json()
+        ben = self.join(lobby["id"], "Ben").json()
+        with TestClient(main.app) as client, contextlib.ExitStack() as stack:
+            host, a, b = self.seats(client, stack, lobby, anna, ben)
+            # the jingle only plays: the game doesn't start
+            self.act(host, "jingle")
+            for ws in (host, a, b):
+                self.assertEqual(receive(ws, "event")["event"], "jingle")
+            self.act(host, "jingle")
+            self.assertEqual(receive(host, "error")["error"], "Der Jingle läuft noch.")
+            self.assertEqual(quizroutes.lobbies[lobby["id"]].game.phase, "lobby")
+            for action in ("jingle", "solve", "countdown", "countdown-stop", "mode", "again", "reveal"):
+                self.act(a, action, seconds=10, mode="open")
+                self.assertEqual(receive(a, "error")["error"], "Das darfst du hier nicht.", action)
+
+            self.act(host, "start")
+            self.act(host, "pick", cat=0, q=0)  # Anna picks
+            self.act(host, "reveal")
+            q = receive(b, "state", lambda m: (m["game"]["question"] or {}).get("revealed"))["game"]["question"]
+            self.assertEqual((q["picker"], q["answering"], q["armed"]), (anna["id"], anna["id"], False))
+            b.send_json({"type": "buzz"})
+            self.act(b, "release")
+            self.assertEqual(receive(b, "error")["error"], "Das darf nur, wer die Frage gewählt hat.")
+            self.act(a, "release")
+            self.assertEqual(receive(b, "event", lambda m: m["event"] != "buzz")["event"], "release")
+            b.send_json({"type": "buzz"})
+            self.assertEqual(receive(host, "event", lambda m: m["event"] == "buzz")["player"], ben["id"])
+            self.act(host, "solve")
+            self.assertEqual(receive(host, "error")["error"], "Erst die Antwort bewerten.")
+            self.act(host, "judge", correct=False)
+            self.drain(host)
+            self.act(host, "solve")
+            self.act(host, "solve")  # a second click: no second state, no second sound
+            self.assertEqual([m.get("event", m["type"]) for m in self.drain(host)], ["state", "solve"])
+            seen = receive(a, "state", lambda m: (m["game"]["question"] or {}).get("solved"))["game"]["question"]
+            self.assertEqual(seen["answer"], quizroutes.lobbies[lobby["id"]].game.board["rounds"][0]["categories"][0]["questions"][0]["answer"])
+            self.act(host, "close")
+            final = receive(a, "state", lambda m: m["game"]["phase"] == "board")["game"]
+            self.assertEqual({p["name"]: p["score"] for p in final["players"]}, {"Anna": 0, "Ben": -50})
+
+    def test_countdown_over_websockets(self):
+        self.enterContext(mock.patch.object(quizgame, "COUNTDOWNS", (1, 10)))
+        lobby = self.create()
+        anna = self.join(lobby["id"], "Anna").json()
+        ben = self.join(lobby["id"], "Ben").json()
+        with TestClient(main.app) as client, contextlib.ExitStack() as stack:
+            host, a, b = self.seats(client, stack, lobby, anna, ben)
+            self.act(host, "start")
+            self.act(host, "pick", cat=0, q=0)
+            self.act(host, "mode", mode="open")
+            self.act(host, "reveal")
+            self.act(host, "countdown", seconds=1)
+            q = receive(b, "state", lambda m: (m["game"]["question"] or {}).get("countdown"))["game"]["question"]
+            self.assertTrue(0 < q["countdown"]["remaining"] <= 1000)
+            self.assertEqual(receive(b, "event", lambda m: m["event"] == "timeout")["event"], "timeout")  # from the server's timer
+            b.send_json({"type": "buzz"})
+            self.assertEqual(self.drain(b), [])  # too late: no buzz
+            self.assertFalse(receive(host, "state", lambda m: (m["game"]["question"] or {}).get("expired"))["game"]["question"]["armed"])
+
+            # started again, and Ben reloads the page: he sees the same countdown
+            self.act(host, "countdown", seconds=10)
+            receive(b, "state", lambda m: (m["game"]["question"] or {}).get("countdown"))
+            again = stack.enter_context(client.websocket_connect(f"/api/quiz/ws/{lobby['id']}"))
+            again.send_json({"token": ben["token"]})
+            q = receive(again, "state")["game"]["question"]
+            self.assertTrue(8000 < q["countdown"]["remaining"] <= 10000)
+            self.assertTrue(q["armed"])
+            self.act(host, "countdown-stop")
+            self.assertIsNone(receive(again, "state", lambda m: m["game"]["question"] and not m["game"]["question"]["countdown"])["game"]["question"]["countdown"])
+            self.drain(host)
+            self.act(host, "countdown-stop")  # nothing runs: nothing happens
+            self.assertEqual(self.drain(host), [])
+            self.assertIsNone(quizroutes.lobbies[lobby["id"]].timer)
+
+    def test_the_picker_drops_while_answering(self):
+        lobby = self.create()
+        anna = self.join(lobby["id"], "Anna").json()
+        ben = self.join(lobby["id"], "Ben").json()
+        with TestClient(main.app) as client, contextlib.ExitStack() as stack:
+            host, b = self.seats(client, stack, lobby, ben)
+            with client.websocket_connect(f"/api/quiz/ws/{lobby['id']}") as a:
+                a.send_json({"token": anna["token"]})
+                receive(a, "state")
+                self.act(host, "start")
+                self.act(host, "pick", cat=0, q=0)
+                self.act(host, "reveal")
+                receive(host, "state", lambda m: (m["game"]["question"] or {}).get("answering"))
+            event = receive(host, "event", lambda m: m["event"] == "release")
+            self.assertEqual((event["player"], event["reason"]), (anna["id"], "gone"))
+            b.send_json({"type": "buzz"})
+            self.assertEqual(receive(host, "event", lambda m: m["event"] == "buzz")["player"], ben["id"])
+
+    def test_results_after_a_reload(self):
+        lobby = self.create()
+        anna = self.join(lobby["id"], "Anna").json()
+        ben = self.join(lobby["id"], "Ben").json()
+        cleo = self.join(lobby["id"], "Cleo").json()
+        with TestClient(main.app) as client, contextlib.ExitStack() as stack:
+            host, a, b, c = self.seats(client, stack, lobby, anna, ben, cleo)
+            self.act(host, "start")
+            self.act(host, "pick", cat=0, q=1)
+            self.act(host, "reveal")
+            self.act(host, "judge", correct=True)  # Anna +200
+            self.act(host, "end")
+            results = receive(a, "state", lambda m: m["game"]["phase"] == "end")["game"]["results"]
+            self.assertEqual([(r["name"], r["place"], r["score"]) for r in results], [("Anna", 1, 200), ("Ben", 2, 0), ("Cleo", 2, 0)])
+            self.act(host, "end")
+            self.assertEqual(receive(host, "error")["error"], "Das geht gerade nicht.")
+            c.send_json({"type": "leave"})
+            again = stack.enter_context(client.websocket_connect(f"/api/quiz/ws/{lobby['id']}"))
+            again.send_json({"token": ben["token"]})
+            self.assertEqual(receive(again, "state")["game"]["results"], results)  # Cleo left, the results stay
+            self.act(host, "again")
+            view = receive(again, "state", lambda m: m["game"]["phase"] == "lobby")["game"]
+            self.assertIsNone(view["results"])
+            self.assertEqual([p["score"] for p in view["players"]], [0, 0])
+            self.assertIsNone(quizroutes.lobbies[lobby["id"]].ended)
 
     def test_strangers_and_other_sites(self):
         lobby = self.create()
