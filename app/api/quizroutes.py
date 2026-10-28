@@ -3,6 +3,9 @@
 Lobbies live in memory only: a party game, nothing is kept. Everything here is `async`, so the
 state is only ever touched from the event loop (HTTP and WebSocket never race).
 
+The host's countdown runs out on the server: one timer task per lobby (`_sync_timer`), so every
+seat sees the same end, also after a reconnect (the state carries the time left).
+
 Every seat (the host and each player) has a token, given when the lobby is created or joined
 and sent as the first WebSocket message; only its HMAC is kept. The host needs an account,
 players may be guests with a name. Camera pictures don't pass through here: the WebSocket only
@@ -37,6 +40,7 @@ PLAYERS = (2, 6)
 HOST_GRACE = 120  # seconds the host may be gone before the lobby closes
 IDLE = 30 * 60
 AFTER_END = 10 * 60
+JINGLE_GAP = 4  # seconds: the start jingle doesn't play over itself
 TOKEN_HEADER = "x-quiz-token"
 
 MINUTE = 60
@@ -71,6 +75,11 @@ class Lobby:
     last_action: float = field(default_factory=time.monotonic)
     host_gone: float | None = None
     ended: float | None = None
+    # the countdown's timer task and the deadline it waits for
+    timer: asyncio.Task | None = None
+    timer_deadline: float | None = None
+    jingle_at: float = 0.0
+    jingles: int = 0
 
 
 lobbies: dict[str, Lobby] = {}
@@ -146,8 +155,42 @@ async def broadcast(lobby: Lobby, event: dict | None = None) -> None:
             await rooms.send(seat.socket, {"type": "event", **event})
 
 
+async def notify(lobby: Lobby, event: dict) -> None:
+    """Only an event (the state is sent already)."""
+    for seat in (lobby.host, *lobby.seats.values()):
+        await rooms.send(seat.socket, {"type": "event", **event})
+
+
+def _sync_timer(lobby: Lobby) -> None:
+    """Keeps exactly one timer task for the running countdown (none without one)."""
+    q = lobby.game.question
+    deadline = q.deadline if q else None
+    if deadline == lobby.timer_deadline:
+        return
+    if lobby.timer is not None and lobby.timer is not asyncio.current_task():
+        lobby.timer.cancel()
+    lobby.timer, lobby.timer_deadline = None, deadline
+    if deadline is not None:
+        lobby.timer = asyncio.create_task(_countdown(lobby, deadline))
+
+
+async def _countdown(lobby: Lobby, deadline: float) -> None:
+    await asyncio.sleep(max(0.0, deadline - lobby.game.clock()))
+    # a little late is fine, early isn't: wait out the rest if the loop woke up too soon
+    while (left := deadline - lobby.game.clock()) > 0:
+        await asyncio.sleep(left)
+    if lobbies.get(lobby.id) is not lobby:
+        return
+    result = lobby.game.expire()
+    _sync_timer(lobby)
+    if result:
+        await broadcast(lobby, {"event": result, **({"reason": "time"} if result == "release" else {})})
+
+
 async def close_lobby(lobby: Lobby, reason: str) -> None:
     lobbies.pop(lobby.id, None)
+    if lobby.timer is not None:
+        lobby.timer.cancel()
     quizboard.remove(lobby.id)
     for seat in (lobby.host, *lobby.seats.values()):
         if seat.socket is not None:
@@ -307,11 +350,15 @@ async def media(lobby_id: str, name: str):
 
 # ---------- WebSocket ----------
 
-HOST_ACTIONS = {"start", "pick", "reveal", "hint", "release", "judge", "close", "next-round", "end", "kick"}
+HOST_ACTIONS = {
+    "start", "pick", "mode", "reveal", "hint", "release", "judge", "solve", "countdown", "countdown-stop",
+    "close", "next-round", "end", "again", "jingle", "kick",
+}
+UNCHANGED = {}  # an action that changed nothing (a second click): no new state, no sound
 
 
-async def _host_action(lobby: Lobby, msg: dict) -> dict | None:
-    """Runs a host action; returns the event the others should hear."""
+async def _host_action(lobby: Lobby, msg: dict) -> dict:
+    """Runs a host action; returns the event the others should hear (or UNCHANGED)."""
     game = lobby.game
     action = msg.get("action")
     if action == "start":
@@ -320,9 +367,11 @@ async def _host_action(lobby: Lobby, msg: dict) -> dict | None:
     if action == "pick":
         game.pick(msg.get("cat"), msg.get("q"))
         return {"event": "open"}
+    if action == "mode":
+        game.set_mode(msg.get("mode"))
+        return {"event": "mode"}
     if action == "reveal":
-        game.reveal()
-        return {"event": "reveal"}
+        return {"event": "reveal"} if game.reveal() else UNCHANGED
     if action == "hint":
         game.hint()
         return {"event": "hint"}
@@ -333,6 +382,13 @@ async def _host_action(lobby: Lobby, msg: dict) -> dict | None:
         if not isinstance(msg.get("correct"), bool):
             raise ApiError(400, "Richtig oder falsch?")
         return {"event": "judge", **game.judge(msg["correct"])}
+    if action == "solve":
+        return {"event": "solve"} if game.solve() else UNCHANGED
+    if action == "countdown":
+        game.start_countdown(msg.get("seconds"))
+        return {"event": "countdown"}
+    if action == "countdown-stop":
+        return {"event": "countdown-stop"} if game.stop_countdown() else UNCHANGED
     if action == "close":
         game.close()
         return {"event": "close"}
@@ -345,6 +401,18 @@ async def _host_action(lobby: Lobby, msg: dict) -> dict | None:
         game.end()
         lobby.ended = time.monotonic()
         return {"event": "end"}
+    if action == "again":
+        game.again()
+        lobby.ended = None
+        return {"event": "again"}
+    if action == "jingle":
+        # only plays: nothing in the game changes
+        now = time.monotonic()
+        if now - lobby.jingle_at < JINGLE_GAP:
+            raise ApiError(429, "Der Jingle läuft noch.")
+        lobby.jingle_at = now
+        lobby.jingles += 1
+        return {"event": "jingle", "id": lobby.jingles}
     if action == "kick":
         seat = lobby.seats.pop(str(msg.get("player")), None)
         if not seat:
@@ -382,11 +450,22 @@ async def _handle(lobby: Lobby, seat: Seat, msg: dict) -> None:
     if kind == "leave" and not host:
         lobby.seats.pop(seat.id, None)
         lobby.game.remove(seat.id)
+        _sync_timer(lobby)
         await broadcast(lobby, {"event": "leave", "player": seat.id})
         return
     if kind == "action" and host and msg.get("action") in HOST_ACTIONS:
         event = await _host_action(lobby, msg)
-        await broadcast(lobby, event)
+        _sync_timer(lobby)
+        if event is not UNCHANGED:
+            await broadcast(lobby, event)
+        return
+    if kind == "action" and msg.get("action") == "release":
+        # the player who picked may pass the first right to answer on
+        q = lobby.game.question
+        if not q or q.picker != seat.id:
+            raise ApiError(403, "Das darf nur, wer die Frage gewählt hat.")
+        lobby.game.release()
+        await broadcast(lobby, {"event": "release", "player": seat.id})
         return
     raise ApiError(400, "Das darfst du hier nicht.")
 
@@ -427,5 +506,8 @@ async def play(socket: WebSocket, lobby_id: str):
             elif player := lobby.game.player(seat.id):
                 player.connected = False
                 player.camera = False
+            passed = lobby.game.disconnected(seat.id)
             if lobby.id in lobbies:
                 await broadcast(lobby, {"event": "gone", "player": seat.id})
+                if passed:
+                    await notify(lobby, {"event": "release", "player": seat.id, "reason": "gone"})

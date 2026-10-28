@@ -1,0 +1,62 @@
+/**
+ * What the question screen and the results say, from the state the server sends (it decides who
+ * may answer; this only puts it into words). Plain functions, so node --test can check them.
+ */
+
+import type { QuizPlayer, QuizQuestion, QuizResult } from './types';
+
+const nameIn = (players: QuizPlayer[]) => (id: string | null) => players.find((p) => p.id === id)?.name ?? '';
+
+/** The picker holds the first right to answer (and hasn't passed it on). */
+export const exclusive = (q: QuizQuestion) => q.revealed && q.mode === 'picker' && !!q.answering && q.answering === q.picker;
+
+/** Who may answer: shown to everyone, before and after the reveal. */
+export function modeLabel(q: QuizQuestion, players: QuizPlayer[]): string {
+	const picker = nameIn(players)(q.picker);
+	if (q.mode === 'picker' && picker) return q.revealed ? `Antwortrecht: ${picker}` : `${picker} antwortet zuerst`;
+	return 'Buzzer für alle';
+}
+
+/** The line under the question; `hot` while the buzzer is free. */
+export function statusLine(q: QuizQuestion, players: QuizPlayer[], you: string, host: boolean): { text: string; hot: boolean } {
+	const name = nameIn(players);
+	if (!q.revealed) return { text: 'Die Frage wird gleich aufgedeckt.', hot: false };
+	if (q.solved) return { text: 'Aufgelöst.', hot: false };
+	if (exclusive(q)) {
+		if (q.answering === you) return { text: 'Du bist zuerst dran: sag deine Antwort an oder gib den Buzzer für alle frei.', hot: false };
+		return { text: `${name(q.answering)} ist zuerst dran …`, hot: false };
+	}
+	if (q.answering) return { text: q.answering === you ? 'Du antwortest!' : `${name(q.answering)} antwortet …`, hot: false };
+	if (q.armed) return { text: 'Buzzer frei!', hot: true };
+	if (q.expired) return { text: 'Zeit um!', hot: false };
+	return { text: host ? 'Keiner mehr übrig: Lösung zeigen oder weiter.' : 'Keiner mehr übrig.', hot: false };
+}
+
+/** The small line on the buzzer: why it is (not) pressable. */
+export function buzzerLabel(q: QuizQuestion, players: QuizPlayer[], you: string): string {
+	if (q.answering === you) return 'Du antwortest!';
+	if (q.locked.includes(you)) return 'Für diese Frage gesperrt';
+	if (q.solved) return 'Aufgelöst';
+	if (q.armed) return 'oder Leertaste';
+	if (q.revealed && q.expired && !q.answering) return 'Zeit um';
+	if (exclusive(q)) return `${nameIn(players)(q.picker)} ist zuerst dran`;
+	return 'Noch nicht';
+}
+
+/** The places on the podium (1 to 3; equal points stand together on one step). */
+export function podiumEntrants(results: QuizResult[]): { name: string; place: number; detail: string }[] {
+	return results.filter((r) => r.place <= 3).map((r) => ({ name: r.name, place: r.place, detail: points(r.score) }));
+}
+
+/** The headline of the results. */
+export function winnerLine(results: QuizResult[]): string {
+	const winners = results.filter((r) => r.place === 1).map((r) => r.name);
+	if (!winners.length) return 'Spiel vorbei';
+	if (winners.length === 1) return `${winners[0]} gewinnt!`;
+	return `${winners.slice(0, -1).join(', ')} & ${winners.at(-1)} gewinnen!`;
+}
+
+export const points = (n: number) => `${n} ${Math.abs(n) === 1 ? 'Punkt' : 'Punkte'}`;
+
+/** Whole seconds left on the countdown (rounded up: it shows 1 until the very end). */
+export const secondsLeft = (ms: number) => Math.max(0, Math.ceil(ms / 1000));

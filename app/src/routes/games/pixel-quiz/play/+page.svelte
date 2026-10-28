@@ -1,16 +1,18 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { getGame } from '$lib/games';
+	import { unlockAudio } from '$lib/games/beep';
 	import GameShell from '$lib/games/GameShell.svelte';
 	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import Board from '$lib/games/quiz/Board.svelte';
 	import { QuizConnection } from '$lib/games/quiz/connection.svelte';
 	import Contestants from '$lib/games/quiz/Contestants.svelte';
 	import QuestionView from '$lib/games/quiz/QuestionView.svelte';
+	import Results from '$lib/games/quiz/Results.svelte';
 	import { Cameras } from '$lib/games/quiz/rtc.svelte';
 	import { keepSeat, seatFor } from '$lib/games/quiz/seats';
-	import { isMuted, setMuted, sounds } from '$lib/games/quiz/sounds';
-	import type { QuizEvent } from '$lib/games/quiz/types';
+	import { canHear, isMuted, setMuted, sounds } from '$lib/games/quiz/sounds';
+	import type { QuizEvent, QuizResult } from '$lib/games/quiz/types';
 	import Stat from '$lib/games/Stat.svelte';
 
 	const game = getGame('pixel-quiz')!;
@@ -22,12 +24,23 @@
 	let muted = $state(false);
 	let copied = $state(false);
 	let cameras = $state<Cameras | null>(null);
+	// the jingle: the last one played (each plays once), and a note if it couldn't be heard
+	let jingleSeen = 0;
+	let jingleNote = $state<string | null>(null);
+	let jingleSent = $state(false);
+	// the final places stay on screen when the lobby closes afterwards
+	let finalResults = $state<QuizResult[] | null>(null);
 
 	const info = $derived(conn?.state ?? null);
 	const play = $derived(info?.game ?? null);
 	const host = $derived(info?.role === 'host');
 	const picker = $derived(play?.players.find((p) => p.id === play.turn)?.name ?? null);
 	const ranking = $derived(play ? [...play.players].sort((a, b) => b.score - a.score) : []);
+
+	$effect(() => {
+		if (play?.results) finalResults = play.results;
+		else if (play) finalResults = null;
+	});
 	// the other seats that are connected right now (for the camera connections)
 	const others = $derived(
 		info
@@ -42,9 +55,37 @@
 		reveal: sounds.reveal,
 		release: sounds.release,
 		buzz: sounds.buzz,
+		solve: sounds.solve,
+		countdown: sounds.countdown,
+		timeout: sounds.timeout,
 		close: sounds.close,
 		end: sounds.end
 	};
+
+	async function playJingle(id: number) {
+		if (id <= jingleSeen) return; // played already
+		jingleSeen = id;
+		sounds.jingle();
+		const hear = await canHear();
+		jingleNote =
+			hear === 'blocked'
+				? 'Der Browser hält den Ton zurück: tippe einmal auf die Seite, dann hörst du den Jingle beim nächsten Mal.'
+				: hear === 'muted' && host
+					? 'Der Jingle läuft bei den anderen; bei dir ist der Ton aus.'
+					: null;
+	}
+
+	// a tap or key press lets the browser play sound from now on
+	function allowSound() {
+		unlockAudio();
+		jingleNote = null;
+	}
+
+	function sendJingle() {
+		conn?.action('jingle');
+		jingleSent = true;
+		setTimeout(() => (jingleSent = false), 2500);
+	}
 
 	$effect(() => {
 		muted = isMuted();
@@ -58,6 +99,7 @@
 		const connection = new QuizConnection(id, seat.token);
 		connection.onEvent = (event) => {
 			if (event.event === 'judge') (event.result === 'correct' ? sounds.correct : sounds.wrong)();
+			else if (event.event === 'jingle') playJingle(event.id ?? 0);
 			else EVENT_SOUNDS[event.event]?.();
 			// someone left or dropped: a fresh camera connection when they are back
 			if ((event.event === 'gone' || event.event === 'leave') && event.player) cameras?.drop(event.player);
@@ -126,7 +168,7 @@
 	}
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onpointerdown={allowSound} onkeydowncapture={allowSound} />
 
 <svelte:head>
 	<title>{info ? `${info.lobby.name} · ` : ''}Pixel-Quiz · mrxmrq</title>
@@ -136,7 +178,7 @@
 <GameShell {game} eyebrow={info ? `Lobby ${info.lobby.id} · ${info.lobby.board}` : 'Pixel-Quiz'} jumps={false}>
 	{#snippet status()}
 		{#if play}
-			{#if play.phase !== 'lobby'}
+			{#if play.phase !== 'lobby' && play.phase !== 'end'}
 				<Stat label="Runde" value="{play.round + 1}/{play.rounds}" />
 				{#if play.multiplier > 1}<Stat label="Punkte" value="×{play.multiplier}" tone="gold" />{/if}
 			{/if}
@@ -160,6 +202,7 @@
 				<p class="strong">{conn.closed}</p>
 				<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/">Zu den Lobbys</a>
 			</div>
+			{#if finalResults}<Results results={finalResults} you={info?.you ?? ''} />{/if}
 		{:else if !info || !play}
 			<div class="loading" aria-busy="true" aria-label="Verbinde"><span class="skeleton"></span></div>
 		{:else}
@@ -177,6 +220,7 @@
 								<button class="btn" data-tone="grass" disabled={!play.players.length} onclick={() => conn?.action('start')}>Spiel starten</button>
 								<button class="btn small" onclick={copyInvite}>{copied ? 'Link kopiert ✓' : 'Link kopieren'}</button>
 							</div>
+							<p class="soft small">Der Start-Jingle unten spielt nur Musik für alle, das Spiel startet erst mit „Spiel starten“.</p>
 						{:else}
 							<p>Warte, bis {info.lobby.hostSeat.name} das Spiel startet …</p>
 							<button class="btn small" onclick={leave}>Lobby verlassen</button>
@@ -189,18 +233,20 @@
 						{:else}<strong>{picker}</strong> wählt eine Frage.{/if}
 					</p>
 					<Board board={play.board} {host} onpick={(cat, q) => conn?.action('pick', { cat, q })} />
-					{#if host}<button class="btn small end" onclick={() => conn?.action('end')}>Spiel beenden</button>{/if}
 				{:else if play.phase === 'question' && play.question}
 					<QuestionView
 						question={play.question}
 						players={play.players}
 						{host}
 						you={info.you}
+						countdown={play.countdown}
 						onaction={(action, extra) => conn?.action(action, extra)}
 						onbuzz={() => conn?.send({ type: 'buzz' })}
+						ontick={sounds.tick}
 					/>
 				{:else if play.phase === 'round-end'}
 					<section class="box waiting">
+						<p class="eyebrow">Zwischenstand</p>
 						<h2 class="title">Runde {play.round + 1} vorbei</h2>
 						{@render standings()}
 						{#if host}
@@ -212,16 +258,31 @@
 						{/if}
 					</section>
 				{:else if play.phase === 'end'}
-					<section class="box waiting">
-						<h2 class="title">{ranking[0] ? `${ranking[0].name} gewinnt!` : 'Spiel vorbei'}</h2>
-						{@render standings()}
-						<div class="actions">
-							{#if host}<a class="btn" data-tone={game.tone} href="/games/pixel-quiz/host/">Neue Lobby</a>{/if}
+					<Results results={play.results ?? []} you={info.you}>
+						{#snippet actions()}
+							{#if host}
+								<button class="btn" data-tone="grass" onclick={() => conn?.action('again')}>Nochmal spielen</button>
+								<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/host/">Neue Lobby</a>
+							{:else}
+								<p class="soft small wait">Der Host kann mit euch nochmal spielen.</p>
+							{/if}
 							<a class="btn small" href="/games/pixel-quiz/">Zu den Lobbys</a>
-						</div>
-					</section>
+						{/snippet}
+					</Results>
 				{/if}
 			</div>
+
+			{#if host && play.phase !== 'end'}
+				<div class="host-bar" role="group" aria-label="Moderation">
+					<button class="btn small" data-tone="amethyst" disabled={jingleSent} onclick={sendJingle}>
+						{jingleSent ? 'Jingle läuft ♪' : 'Start-Jingle abspielen'}
+					</button>
+					{#if play.phase === 'board' || play.phase === 'question'}
+						<button class="btn small" onclick={() => conn?.action('end')}>Spiel beenden</button>
+					{/if}
+				</div>
+			{/if}
+			{#if jingleNote}<p class="note-line soft small" role="status">{jingleNote}</p>{/if}
 
 			<p class="message" role="status">
 				{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …{:else if conn?.error}{conn.error}{:else if cameras?.error}{cameras.error}{/if}
@@ -288,8 +349,32 @@
 		gap: 0 6px;
 	}
 
-	.end {
-		align-self: flex-end;
+	.host-bar {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0 4px;
+		width: min(100%, 860px);
+	}
+
+	.host-bar .btn:disabled {
+		cursor: default;
+		opacity: 0.75;
+		transform: none;
+	}
+
+	.small {
+		font-size: 0.85rem;
+	}
+
+	.wait {
+		margin: 0 8px 0 0;
+	}
+
+	.note-line {
+		margin: 0;
+		text-align: center;
 	}
 
 	.standings {
