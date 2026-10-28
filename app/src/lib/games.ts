@@ -88,6 +88,16 @@ export const GAMES: Game[] = [
 		tone: 'redstone',
 		icon: 'dice',
 		planned: false
+	},
+	{
+		id: 'pixel-ships',
+		name: 'Pixel-Ships',
+		tagline: 'Seeschlacht zu zweit',
+		description: 'Flotte aufstellen, Feld für Feld zielen, versenken. Klassisch oder mit Kommandanten, die aufklären, peilen und Salven feuern.',
+		plans: ['klassisch oder mit drei Kommandanten', 'Lobbys zu zweit, Gäste willkommen', 'der Server kennt die Flotten, sonst niemand'],
+		tone: 'lapis',
+		icon: 'boat',
+		planned: false
 	}
 ];
 
