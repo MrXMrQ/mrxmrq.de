@@ -137,7 +137,9 @@
 			api<{ game: GameView }>(`pasch/games/${encodeURIComponent(gid)}`, undefined, token ? { 'x-pasch-token': token } : {})
 				.then((res) => (past = res.game))
 				.catch((err) => (problem = errorText(err)));
-		} else if (!c.game && !c.lobby) {
+		} else if (c.gone) {
+			paschSeats.keep(gid, null); // closed for good: a reload or an old link doesn't bring it back
+		} else if (!c.game && !c.lobby && !c.seated) {
 			untrack(() => loadInfo(gid));
 		}
 	});

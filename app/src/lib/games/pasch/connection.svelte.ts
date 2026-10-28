@@ -19,6 +19,10 @@ export class PaschConnection extends GameSocket {
 	at = $state(0);
 	/** the game is over and no longer kept live: it is shown from /api/pasch/games/<id> */
 	finished = $state(false);
+	/** the lobby was closed (or this seat removed): the seat token is void */
+	gone = $state(false);
+	/** a lobby or game came over this connection (it was a seat, not a stranger) */
+	seated = false;
 
 	onGame: (game: GameView, previous: GameView | null) => void = () => {};
 	onRematch: (lobby: string) => void = () => {};
@@ -31,7 +35,9 @@ export class PaschConnection extends GameSocket {
 		this.onMessage = (msg) => {
 			if (msg.type === 'lobby') {
 				this.lobby = msg as unknown as LobbyView;
+				this.seated = true;
 			} else if (msg.type === 'state') {
+				this.seated = true;
 				const previous = this.game;
 				this.game = msg.game as GameView;
 				this.lobby = null;
@@ -41,7 +47,13 @@ export class PaschConnection extends GameSocket {
 				this.onRematch(String(msg.game));
 			} else if (msg.type === 'closed' && msg.finished) {
 				this.finished = true;
+			} else if (msg.type === 'closed') {
+				// the waiting room ends here: the page shows why instead of a lobby that is gone
+				this.lobby = null;
+				if (msg.gone) this.gone = true;
 			} else if (msg.type === 'kicked') {
+				this.lobby = null;
+				this.gone = true;
 				this.end('Der Host hat dich aus der Lobby genommen.');
 			}
 		};

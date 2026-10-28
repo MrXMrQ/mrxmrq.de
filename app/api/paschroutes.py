@@ -154,11 +154,13 @@ async def _broadcast_lobby(lobby: Lobby) -> None:
         await rooms.send(seat.socket, _lobby_view(lobby, seat))
 
 
-async def _close_lobby(lobby: Lobby, reason: str) -> None:
+async def _close_lobby(lobby: Lobby, reason: str, host_reason: str | None = None) -> None:
+    """Removes the lobby; every seat hears why (`gone`: it no longer exists, the seat is void)."""
     lobbies.pop(lobby.id, None)
     for seat in lobby.seats:
         if seat.socket is not None:
-            await rooms.close(seat.socket, {"type": "closed", "reason": reason})
+            text = host_reason if host_reason and seat is lobby.host else reason
+            await rooms.close(seat.socket, {"type": "closed", "gone": True, "reason": text})
             seat.socket = None
 
 
@@ -183,7 +185,7 @@ async def _lobby_message(lobby: Lobby, seat: Player, msg: dict) -> None:
         await rooms.close(guest.socket, {"type": "kicked"})
         guest.socket = None
     elif kind == "close" and host:
-        await _close_lobby(lobby, "Der Host hat die Lobby geschlossen.")
+        await _close_lobby(lobby, "Der Host hat die Lobby geschlossen.", "Du hast die Lobby geschlossen.")
         return
     elif kind == "start" and host:
         if not lobby.startable:
