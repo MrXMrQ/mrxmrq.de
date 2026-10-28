@@ -11,12 +11,12 @@ Modes:
 - **classic**: shots only. A hit keeps the turn, a miss ends it.
 - **tactics** (shown as "Pixel-Ships"): each player commands one of three commanders. An action
   is a shot or one ability of the own commander; an action that hits keeps the turn, a miss or a
-  scan ends it. Energy pays for abilities: +1 for every own turn, +2 for a turn that hit at least
-  one ship segment (once per turn, however many actions hit), at most ENERGY_MAX, paid when the
-  turn ends. Light abilities cost 2, mid ones 4, ultimates 8.
+  scan ends it. Energy pays for abilities: +1 for every action (a shot, hit or miss, or an
+  ability in its place), credited with the action itself, at most ENERGY_MAX. Ending a turn and
+  hitting earn nothing extra. Light abilities cost 2, mid ones 4, ultimates 8.
 
-Abilities either attack (cells are shot like normal shots: hits, sinking, the hit bonus) or
-scout (never damage, never a hit bonus). Scans show what the attacker may know: whether cells
+Abilities either attack (cells are shot like normal shots: hits, sinking) or scout (never
+damage). Scans show what the attacker may know: whether cells
 hold a ship segment ("gesichtet"), never which ship. Area shapes are clipped at the edge of the
 sea; an attack needs at least one cell that was not shot yet, a scan at least one cell whose
 state the attacker doesn't know yet, so a misclick never burns energy for nothing.
@@ -35,8 +35,7 @@ FLEET = (("carrier", 5), ("battleship", 4), ("cruiser", 3), ("submarine", 3), ("
 SEGMENTS = sum(length for _, length in FLEET)
 MODES = ("classic", "tactics")
 
-ENERGY_TURN = 1
-ENERGY_HIT = 2
+ENERGY_ACTION = 1  # per action, hit or miss
 ENERGY_MAX = 10
 COSTS = {"light": 2, "mid": 4, "ultimate": 8}
 
