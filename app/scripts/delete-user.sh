@@ -13,6 +13,12 @@
 # the account with its stats, streaks, results, settings, sessions and short links is gone at
 # once. Games and tournaments played with others stay for them, without any link to the account.
 set -euo pipefail
+# only the server's operator: the owner of this checkout (or root). Everyone else stops here; the
+# real gate behind it is the Docker socket (root and the docker group only).
+if [[ $EUID -ne 0 && $(id -un) != "$(stat -c %U "$(readlink -f "$0")")" ]]; then
+	echo "Nur für den Betreiber dieses Servers." >&2
+	exit 1
+fi
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 # </dev/null: docker would otherwise read (and swallow) what is typed at the prompts

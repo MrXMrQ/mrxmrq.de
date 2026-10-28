@@ -10,6 +10,12 @@
 # itself wouldn't allow it (too short, too common), the script says so.
 # Tip: a password given as an argument ends up in the shell history; asking keeps it out.
 set -euo pipefail
+# only the server's operator: the owner of this checkout (or root). Everyone else stops here; the
+# real gate behind it is the Docker socket (root and the docker group only).
+if [[ $EUID -ne 0 && $(id -un) != "$(stat -c %U "$(readlink -f "$0")")" ]]; then
+	echo "Nur für den Betreiber dieses Servers." >&2
+	exit 1
+fi
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then

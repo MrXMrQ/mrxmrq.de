@@ -10,6 +10,12 @@
 # chess, Pixel-Pasch and Pixel-Ships. Accounts, stats and running chess, Pixel-Pasch and
 # Pixel-Ships games are stored and go on.
 set -euo pipefail
+# only the server's operator: the owner of this checkout (or root). Everyone else stops here; the
+# real gate behind it is the Docker socket (root and the docker group only).
+if [[ $EUID -ne 0 && $(id -un) != "$(stat -c %U "$(readlink -f "$0")")" ]]; then
+	echo "Nur für den Betreiber dieses Servers." >&2
+	exit 1
+fi
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 SERVICES=(web api stats-exporter)

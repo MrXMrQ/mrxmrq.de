@@ -73,6 +73,7 @@ app/scripts/restart-site.sh                     # web, api and stats exporter re
 
 - `set-password.sh` passes the password on stdin to `admin.py password <name>`, which hashes it like the site (argon2 + pepper), logs out every device of the account and keeps the recovery code. Any password is accepted; one the site itself would refuse (shorter than 10 characters, too common, contains the name) gets a warning. A password given as an argument stays in the shell history.
 - `delete-user.sh` lists with `admin.py names` and deletes with `admin.py delete`: the same as *Konto löschen* (Art. 17 DSGVO), can't be undone; games and tournaments with others stay for them without the account.
+- Only the server's operator: each script stops unless it runs as the owner of the checkout (`server`) or root, and the scripts are `chmod 700` (git only keeps the executable bit: after a fresh clone run `chmod 700 app/scripts/*.sh` again). Behind that, `docker compose exec` needs the Docker socket (root and the `docker` group). Nothing of it is reachable from the web: `admin.py` has no route, and the web image only contains the built site. Members of the `sudo` group can still become root and do anything.
 - `restart-site.sh` recreates the containers from the images built already (no new code): Pixel-Quiz games, Pixel-Kino rooms and open lobbies end, stored games go on.
 
 ## Configuration
