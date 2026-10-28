@@ -42,8 +42,10 @@ export interface LogEvent {
 	/** ship segments a scan found */
 	found?: number[];
 	chart?: Chart;
-	/** energy gained by the turn */
+	/** energy gained by the turn (on the action that ended it) */
 	energy?: number;
+	/** it hit: the same player acts again */
+	again?: boolean;
 	out?: OutReason;
 }
 
