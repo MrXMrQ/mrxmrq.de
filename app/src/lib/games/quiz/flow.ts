@@ -3,7 +3,7 @@
  * may answer; this only puts it into words). Plain functions, so node --test can check them.
  */
 
-import type { QuizPlayer, QuizQuestion, QuizResult } from './types';
+import type { QuizPlayer, QuizQuestion, QuizResult, QuizTimer, TimerStatus } from './types';
 
 const nameIn = (players: QuizPlayer[]) => (id: string | null) => players.find((p) => p.id === id)?.name ?? '';
 
@@ -28,7 +28,6 @@ export function statusLine(q: QuizQuestion, players: QuizPlayer[], you: string, 
 	}
 	if (q.answering) return { text: q.answering === you ? 'Du antwortest!' : `${name(q.answering)} antwortet …`, hot: false };
 	if (q.armed) return { text: 'Buzzer frei!', hot: true };
-	if (q.expired) return { text: 'Zeit um!', hot: false };
 	return { text: host ? 'Keiner mehr übrig: Lösung zeigen oder weiter.' : 'Keiner mehr übrig.', hot: false };
 }
 
@@ -38,7 +37,6 @@ export function buzzerLabel(q: QuizQuestion, players: QuizPlayer[], you: string)
 	if (q.locked.includes(you)) return 'Für diese Frage gesperrt';
 	if (q.solved) return 'Aufgelöst';
 	if (q.armed) return 'oder Leertaste';
-	if (q.revealed && q.expired && !q.answering) return 'Zeit um';
 	if (exclusive(q)) return `${nameIn(players)(q.picker)} ist zuerst dran`;
 	return 'Noch nicht';
 }
@@ -60,3 +58,47 @@ export const points = (n: number) => `${n} ${Math.abs(n) === 1 ? 'Punkt' : 'Punk
 
 /** Whole seconds left on the countdown (rounded up: it shows 1 until the very end). */
 export const secondsLeft = (ms: number) => Math.max(0, Math.ceil(ms / 1000));
+
+/** Minutes and seconds left, as on a stopwatch (rounded up like `secondsLeft`). */
+export function clock(ms: number): string {
+	const s = secondsLeft(ms);
+	return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const TIMER_LABELS: Record<TimerStatus, string> = {
+	running: 'Läuft',
+	paused: 'Pausiert',
+	ready: 'Bereit',
+	expired: 'Zeit um',
+	cancelled: 'Abgebrochen'
+};
+
+/** Which of the host's countdown buttons make sense now (the server refuses the others). */
+export function timerControls(t: QuizTimer | null) {
+	const status = t?.status;
+	const full = !!t && t.remaining === t.seconds * 1000;
+	return {
+		start: status === 'paused' || status === 'ready' || status === 'cancelled',
+		startLabel: status === 'paused' ? 'Fortsetzen' : 'Starten',
+		pause: status === 'running',
+		reset: !!t && status !== 'ready' && !(status === 'paused' && full),
+		cancel: !!t && status !== 'cancelled'
+	};
+}
+
+/** The buzzer as the host sees it: who may press it right now. */
+export function buzzerStatus(
+	q: QuizQuestion,
+	players: QuizPlayer[]
+): { state: 'locked' | 'open' | 'claimed' | 'closed'; text: string } {
+	const name = nameIn(players);
+	if (!q.revealed) return { state: 'locked', text: 'Gesperrt, bis die Frage aufgedeckt ist' };
+	if (q.solved) return { state: 'closed', text: 'Aus: die Lösung ist zu sehen' };
+	if (exclusive(q)) return { state: 'locked', text: `Gesperrt: ${name(q.picker)} antwortet zuerst` };
+	if (q.answering) return { state: 'claimed', text: `${name(q.answering)} hat gebuzzert` };
+	if (q.armed) {
+		const free = players.filter((p) => !q.locked.includes(p.id)).length;
+		return { state: 'open', text: `Frei für alle (${free} ${free === 1 ? 'darf' : 'dürfen'} noch)` };
+	}
+	return { state: 'closed', text: 'Keiner mehr übrig' };
+}

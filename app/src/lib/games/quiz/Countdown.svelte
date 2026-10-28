@@ -1,18 +1,23 @@
 <script lang="ts">
-	import { secondsLeft } from './flow';
+	import { clock, secondsLeft, TIMER_LABELS } from './flow';
+	import type { QuizTimer } from './types';
 
 	/**
-	 * The host's countdown, the same on every screen: the server sends the milliseconds left with
-	 * every state (also after a reconnect), this counts them down locally. The server ends it.
+	 * The countdown of the current right to answer, the same on every screen: the server sends its
+	 * status and the milliseconds left with every state (also after a reconnect); while it runs this
+	 * counts them down locally. Only the server ends it, and running out changes nothing in the game.
 	 */
 	let {
-		seconds,
-		remaining,
+		timer,
+		name,
+		big = false,
 		ontick
 	}: {
-		seconds: number;
-		/** milliseconds left when the state arrived */
-		remaining: number;
+		timer: QuizTimer;
+		/** who answers */
+		name: string;
+		/** the host's panel */
+		big?: boolean;
 		/** each of the last three seconds */
 		ontick?: () => void;
 	} = $props();
@@ -20,6 +25,11 @@
 	let left = $state(0);
 
 	$effect(() => {
+		const { status, remaining } = timer;
+		if (status !== 'running') {
+			left = remaining;
+			return;
+		}
 		const ends = performance.now() + remaining;
 		let shown = secondsLeft(remaining);
 		let frame = 0;
@@ -38,29 +48,99 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
-	const whole = $derived(secondsLeft(left));
+	const running = $derived(timer.status === 'running');
+	// at 0 it looks run out at once; the server's state follows a moment later
+	const status = $derived(running && left <= 0 ? 'expired' : timer.status);
+	const last = $derived(running && left > 0 && secondsLeft(left) <= 3);
+	const kind = $derived(timer.kind === 'answer' ? 'Antwortzeit' : 'Buzzer-Zeit');
 </script>
 
-<div class="countdown" class:last={whole <= 3} role="timer" aria-label="Countdown: noch {whole} Sekunden">
-	<span class="num left" aria-hidden="true">{whole}</span>
-	<span class="track" aria-hidden="true"><span class="bar" style:width="{(left / (seconds * 1000)) * 100}%"></span></span>
+<div
+	class="countdown {status}"
+	class:big
+	class:last
+	role="timer"
+	aria-label="{kind} für {name}: {status === 'cancelled' ? 'abgebrochen' : `${clock(left)}, ${TIMER_LABELS[status]}`}"
+>
+	<div class="top" aria-hidden="true">
+		<span class="who">{kind} · {name}</span>
+		<span class="chip">{TIMER_LABELS[status]}</span>
+	</div>
+	<div class="line" aria-hidden="true">
+		<span class="num left">{status === 'cancelled' ? '--:--' : clock(left)}</span>
+		<span class="track"><span class="bar" style:width="{status === 'cancelled' ? 0 : (left / (timer.seconds * 1000)) * 100}%"></span></span>
+	</div>
 </div>
 
 <style>
 	.countdown {
-		display: flex;
-		align-items: center;
-		gap: 12px;
+		display: grid;
+		gap: 4px;
 		width: min(100%, 420px);
 		justify-self: center;
 	}
 
+	.big {
+		width: 100%;
+	}
+
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 0.8rem;
+		font-weight: 800;
+	}
+
+	.who {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--ink-soft);
+	}
+
+	.chip {
+		flex: none;
+		padding: 1px 8px;
+		background: var(--grass);
+		color: var(--on-tone);
+		box-shadow: var(--outline-thin);
+		text-transform: uppercase;
+	}
+
+	.paused .chip,
+	.ready .chip {
+		background: var(--gold);
+	}
+
+	.expired .chip {
+		background: var(--redstone);
+	}
+
+	.cancelled .chip {
+		background: var(--paper-2);
+		color: var(--ink);
+	}
+
+	.line {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+
 	.left {
-		min-width: 2ch;
+		min-width: 5ch;
 		font-family: var(--font-display);
-		font-size: var(--pix-4);
-		line-height: 36px;
+		font-size: var(--pix-3);
+		line-height: 28px;
 		text-align: right;
+	}
+
+	.big .left {
+		font-size: var(--pix-5);
+		line-height: 46px;
 	}
 
 	.track {
@@ -77,12 +157,26 @@
 		background: var(--diamond);
 	}
 
-	.last .left {
+	.paused .bar,
+	.ready .bar {
+		background: var(--gold);
+	}
+
+	.last .left,
+	.expired .left {
 		color: var(--redstone);
+	}
+
+	.last .left {
 		animation: blink 1s steps(2, jump-none) infinite;
 	}
 
 	.last .bar {
 		background: var(--redstone);
+	}
+
+	.paused .left,
+	.cancelled .left {
+		opacity: 0.6;
 	}
 </style>
