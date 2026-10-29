@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { api, errorText } from '$lib/account.svelte';
+	import { st } from '$lib/server-text';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 	import { fmtDay, fmtTime, shiftDay } from './format';
@@ -87,8 +89,8 @@
 	function cell(row: BoardRow, column: BoardColumn): string {
 		const value = row[column.key];
 		if (column.kind === 'time') return fmtTime(value as number);
-		if (column.kind === 'result') return value === 'won' ? 'gelöst' : 'nicht gelöst';
-		if (column.kind === 'days') return value === 1 ? '1 Tag' : `${value ?? 0} Tage`;
+		if (column.kind === 'result') return value === 'won' ? tr('gelöst', 'solved') : tr('nicht gelöst', 'not solved');
+		if (column.kind === 'days') return value === 1 ? tr('1 Tag', '1 day') : tr(`${value ?? 0} Tage`, `${value ?? 0} days`);
 		return value == null ? '–' : String(value);
 	}
 </script>
@@ -100,7 +102,7 @@
 {:else}
 	<div class="bar" data-tone={tone} use:reveal>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
-		<div class="tabs" role="tablist" aria-label="Bestenlisten" tabindex="-1" onkeydown={onTabKey}>
+		<div class="tabs" role="tablist" aria-label={tr('Bestenlisten', 'Leaderboards')} tabindex="-1" onkeydown={onTabKey}>
 			{#each groups as name, i (name)}
 				{@const selected = name === group}
 				<button
@@ -112,29 +114,29 @@
 					tabindex={selected ? 0 : -1}
 					onclick={() => (group = name)}
 				>
-					{name}
+					{st(name)}
 				</button>
 			{/each}
 		</div>
 
 		{#if daily && day && today}
-			<div class="days" aria-label="Tag">
-				<button class="btn small" onclick={() => (day = shiftDay(day!, -1))} aria-label="Einen Tag zurück">←</button>
-				<span class="day mono">{day === today ? 'Heute' : fmtDay(day)}</span>
-				<button class="btn small" disabled={day >= today} onclick={() => (day = shiftDay(day!, 1))} aria-label="Einen Tag vor">→</button>
+			<div class="days" aria-label={tr('Tag', 'Day')}>
+				<button class="btn small" onclick={() => (day = shiftDay(day!, -1))} aria-label={tr('Einen Tag zurück', 'One day back')}>←</button>
+				<span class="day mono">{day === today ? tr('Heute', 'Today') : fmtDay(day)}</span>
+				<button class="btn small" disabled={day >= today} onclick={() => (day = shiftDay(day!, 1))} aria-label={tr('Einen Tag vor', 'One day ahead')}>→</button>
 			</div>
 		{/if}
 	</div>
 
-	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={group ?? ''}>
+	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={st(group) ?? ''}>
 		{#each visible as board (board.id)}
 			{@const result = data[board.id]}
-			<section class="box board" aria-label={board.title} use:reveal={!open[board.id]}>
+			<section class="box board" aria-label={st(board.title)} use:reveal={!open[board.id]}>
 				<header>
 					<span class="icon"><PixelIcon name={board.guests ? 'user' : board.columns[0]?.kind === 'days' ? 'star' : 'clock'} size={24} /></span>
 					<div>
-						<h3>{board.title}</h3>
-						<p>{board.subtitle}</p>
+						<h3>{st(board.title)}</h3>
+						<p>{st(board.subtitle)}</p>
 					</div>
 				</header>
 
@@ -143,14 +145,14 @@
 				{:else if 'error' in result}
 					<p class="empty">{result.error}</p>
 				{:else if !result.rows.length}
-					<p class="empty">{board.guests ? 'Noch kein Gast.' : 'Noch keiner.'}</p>
+					<p class="empty">{board.guests ? tr('Noch kein Gast.', 'No guest yet.') : tr('Noch keiner.', 'Nobody yet.')}</p>
 				{:else}
 					{@const full = !!open[board.id]}
 					{@const rows = full ? result.rows : result.rows.slice(0, FIRST)}
 					{@const me = result.me ?? (full ? null : (result.rows.find((r) => r.me && r.rank > FIRST) ?? null))}
 					<div class="cols" aria-hidden="true" style:--n={board.columns.length}>
-						<span></span><span>Name</span>
-						{#each board.columns as column (column.key)}<span class="right">{column.label}</span>{/each}
+						<span></span><span>{tr('Name', 'Name')}</span>
+						{#each board.columns as column (column.key)}<span class="right">{st(column.label)}</span>{/each}
 					</div>
 					<ol style:--n={board.columns.length}>
 						{#each rows as row (row.rank)}
@@ -164,11 +166,11 @@
 					<div class="foot">
 						{#if result.rows.length > FIRST}
 							<button class="more-btn" aria-expanded={full} onclick={() => (open[board.id] = !full)}>
-								{full ? 'Nur die Top 10' : `Alle ${result.rows.length} anzeigen`}
+								{full ? tr('Nur die Top 10', 'Only the top 10') : tr(`Alle ${result.rows.length} anzeigen`, `Show all ${result.rows.length}`)}
 							</button>
 						{/if}
 						{#if result.total > result.rows.length}
-							<span class="more">{result.total} insgesamt</span>
+							<span class="more">{tr(`${result.total} insgesamt`, `${result.total} in total`)}</span>
 						{/if}
 					</div>
 				{/if}
@@ -181,9 +183,9 @@
 	<li class:me={row.me} class:failed={row.solved === false}>
 		<span class="rank num">{row.rank}</span>
 		<span class="who">
-			<span class="name">{row.name}</span>
-			{#if row.me}<span class="tag you">Du</span>{/if}
-			{#if row.guest && !board.guests}<span class="tag">Gast</span>{/if}
+			<span class="name">{st(row.name)}</span>
+			{#if row.me}<span class="tag you">{tr('Du', 'You')}</span>{/if}
+			{#if row.guest && !board.guests}<span class="tag">{tr('Gast', 'Guest')}</span>{/if}
 		</span>
 		{#each board.columns as column (column.key)}
 			<span class="value" class:num={column.kind !== 'result'} class:result={column.kind === 'result'}>

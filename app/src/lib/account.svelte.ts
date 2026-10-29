@@ -1,5 +1,8 @@
 /** The visitor's account: who is logged in, and the calls to the accounts API (/api/). */
 
+import { tr } from './i18n';
+import { st } from './server-text';
+
 export interface User {
 	name: string;
 	createdAt: string;
@@ -20,7 +23,7 @@ export class ApiError extends Error {
 	}
 }
 
-/** GET without a body, POST (JSON) with one. Errors carry the server's German message. */
+/** GET without a body, POST (JSON) with one. Errors carry the server's German message (errorText translates it). */
 export async function api<T>(path: string, body?: object, headers?: Record<string, string>): Promise<T> {
 	let res: Response;
 	try {
@@ -30,11 +33,11 @@ export async function api<T>(path: string, body?: object, headers?: Record<strin
 			body: body ? JSON.stringify(body) : undefined
 		});
 	} catch {
-		throw new ApiError('Der Server ist gerade nicht erreichbar. Bitte versuch es gleich nochmal.', 0);
+		throw new ApiError(unreachable(), 0);
 	}
 	const data = await res.json().catch(() => ({}));
 	if (!res.ok) {
-		throw new ApiError(data.error ?? 'Der Server ist gerade nicht erreichbar. Bitte versuch es gleich nochmal.', res.status, data.field);
+		throw new ApiError(data.error ?? unreachable(), res.status, data.field);
 	}
 	return data as T;
 }
@@ -50,6 +53,9 @@ export async function loadAccount() {
 	}
 }
 
-/** Message of any error, for a form's error line. */
+const unreachable = () =>
+	tr('Der Server ist gerade nicht erreichbar. Bitte versuch es gleich nochmal.', 'The server can’t be reached right now. Please try again in a moment.');
+
+/** Message of any error, for a form's error line, in the current language. */
 export const errorText = (err: unknown) =>
-	err instanceof ApiError ? err.message : 'Da ist etwas schiefgelaufen. Bitte versuch es gleich nochmal.';
+	err instanceof ApiError ? st(err.message) : tr('Da ist etwas schiefgelaufen. Bitte versuch es gleich nochmal.', 'Something went wrong. Please try again in a moment.');

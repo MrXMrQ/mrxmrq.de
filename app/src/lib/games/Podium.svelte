@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 
 	/**
@@ -25,7 +26,7 @@
 	const fourth = $derived(at(4));
 </script>
 
-<div class="podium" class:reveal role="list" aria-label="Siegertreppchen">
+<div class="podium" class:reveal role="list" aria-label={tr('Siegertreppchen', 'Podium')}>
 	{#each steps as step (step.place)}
 		{#if step.entrants.length}
 			<div class="step p{step.place}" role="listitem">
@@ -42,7 +43,7 @@
 		{/if}
 	{/each}
 </div>
-{#if fourth.length}<p class="fourth soft">4. Platz: <strong>{fourth.map((e) => e.name).join(', ')}</strong></p>{/if}
+{#if fourth.length}<p class="fourth soft">{tr('4. Platz:', '4th place:')} <strong>{fourth.map((e) => e.name).join(', ')}</strong></p>{/if}
 
 <style>
 	.podium {

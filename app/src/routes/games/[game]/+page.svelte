@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import GamePreview from '$lib/components/GamePreview.svelte';
 	import { GAMES, gameHref } from '$lib/games';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
@@ -16,9 +17,9 @@
 	<meta name="description" content="{game.name}: {game.description}" />
 </svelte:head>
 
-<McHero tone={game.tone} eyebrow="Games · kommt bald" title={game.name} lead={game.description}>
+<McHero tone={game.tone} eyebrow={tr('Games · kommt bald', 'Games · coming soon')} title={game.name} lead={game.description}>
 	<div class="actions">
-		<a class="btn" href="/games/">← Alle Games</a>
+		<a class="btn" href="/games/">{tr('← Alle Games', '← All games')}</a>
 	</div>
 </McHero>
 
@@ -27,12 +28,17 @@
 	<div class="wrap soon">
 		<div class="box screen" data-tone={game.tone} use:reveal>
 			<GamePreview id={game.id} large />
-			<span class="sticker" data-tone="gold">Kommt bald</span>
+			<span class="sticker" data-tone="gold">{tr('Kommt bald', 'Coming soon')}</span>
 		</div>
 
 		<div class="plan" use:reveal style:--i="1">
-			<h2 id="plan-h" class="h-band">Der Plan</h2>
-			<p class="soft">{game.name} ist noch im Bau. Bis es spielbar ist, gibt es hier nur diese Vorschau. Geplant sind:</p>
+			<h2 id="plan-h" class="h-band">{tr('Der Plan', 'The plan')}</h2>
+			<p class="soft">
+				{tr(
+					`${game.name} ist noch im Bau. Bis es spielbar ist, gibt es hier nur diese Vorschau. Geplant sind:`,
+					`${game.name} is still being built. Until it’s playable there is only this preview. Planned:`
+				)}
+			</p>
 			<ul>
 				{#each game.plans as plan (plan)}
 					<li><span class="swatch" data-tone={game.tone}></span>{plan}</li>

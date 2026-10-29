@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { GAMES, gameHref } from '$lib/games';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
@@ -6,26 +7,29 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	// Placeholder until the first game is finished; then one card per game with its download.
-	const PLANS = [
-		'eine Karte pro Spiel mit Bildern und Beschreibung',
-		'Download direkt von hier, ohne Anmeldung',
-		'Version und Änderungen auf einen Blick'
-	];
+	const PLANS = $derived([
+		tr('eine Karte pro Spiel mit Bildern und Beschreibung', 'one card per game with pictures and a description'),
+		tr('Download direkt von hier, ohne Anmeldung', 'download right here, without signing up'),
+		tr('Version und Änderungen auf einen Blick', 'version and changes at a glance')
+	]);
 </script>
 
 <svelte:head>
 	<title>Downloads · Games · mrxmrq</title>
-	<meta name="description" content="Meine eigenen Spiele zum Herunterladen" />
+	<meta name="description" content={tr('Meine eigenen Spiele zum Herunterladen', 'My own games to download')} />
 </svelte:head>
 
 <McHero
 	tone="lava"
-	eyebrow="Games · kommt bald"
+	eyebrow={tr('Games · kommt bald', 'Games · coming soon')}
 	title="Downloads"
-	lead="Meine eigenen Spiele zum Herunterladen. Noch ist keins fertig, aber hier landen sie, sobald es so weit ist."
+	lead={tr(
+		'Meine eigenen Spiele zum Herunterladen. Noch ist keins fertig, aber hier landen sie, sobald es so weit ist.',
+		'My own games to download. None is finished yet, but they will land here as soon as they are.'
+	)}
 >
 	<div class="actions">
-		<a class="btn" href="/games/">← Alle Games</a>
+		<a class="btn" href="/games/">{tr('← Alle Games', '← All games')}</a>
 	</div>
 </McHero>
 
@@ -34,18 +38,18 @@
 	<div class="wrap soon">
 		<!-- where the game cards will go; deliberately empty -->
 		<div class="box shelf" use:reveal>
-			<p class="eyebrow">Meine Spiele</p>
+			<p class="eyebrow">{tr('Meine Spiele', 'My games')}</p>
 			<div class="slots" aria-hidden="true">
 				{#each { length: 3 }, i (i)}
 					<span class="slot"><span class="cover"></span><span class="lines"></span></span>
 				{/each}
 			</div>
-			<span class="sticker" data-tone="gold">Kommt bald</span>
+			<span class="sticker" data-tone="gold">{tr('Kommt bald', 'Coming soon')}</span>
 		</div>
 
 		<div class="plan" use:reveal style:--i="1">
-			<h2 id="plan-h" class="h-band">Der Plan</h2>
-			<p class="soft">Noch gibt es nichts herunterzuladen. Geplant ist:</p>
+			<h2 id="plan-h" class="h-band">{tr('Der Plan', 'The plan')}</h2>
+			<p class="soft">{tr('Noch gibt es nichts herunterzuladen. Geplant ist:', 'There is nothing to download yet. Planned:')}</p>
 			<ul>
 				{#each PLANS as plan (plan)}
 					<li><span class="swatch" data-tone="lava"></span>{plan}</li>
@@ -57,7 +61,7 @@
 
 <section class="band teeth tight" aria-labelledby="more-h">
 	<div class="wrap">
-		<h2 id="more-h" class="eyebrow" use:reveal>Bis dahin im Browser</h2>
+		<h2 id="more-h" class="eyebrow" use:reveal>{tr('Bis dahin im Browser', 'Until then, in the browser')}</h2>
 		<ul class="others" use:reveal>
 			{#each GAMES as game (game.id)}
 				<li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 	import type { Game } from '$lib/games';
 	import Sky from '$lib/components/Sky.svelte';
@@ -52,8 +53,8 @@
 					<h1 id="game-title" class="name">{game.name}</h1>
 					{#if jumps}
 						<ul class="jumps">
-							<li><a href="#bestenlisten">Bestenlisten ↓</a></li>
-							<li><a href="#statistik">Statistik ↓</a></li>
+							<li><a href="#bestenlisten">{tr('Bestenlisten ↓', 'Leaderboards ↓')}</a></li>
+							<li><a href="#statistik">{tr('Statistik ↓', 'Statistics ↓')}</a></li>
 						</ul>
 					{/if}
 				</div>
@@ -64,9 +65,9 @@
 		</header>
 
 		<div class="layout" class:with-side={!!side} class:with-aside={!!aside}>
-			{#if side}<aside class="side" aria-label="Neben dem Spiel">{@render side()}</aside>{/if}
+			{#if side}<aside class="side" aria-label={tr('Neben dem Spiel', 'Beside the game')}>{@render side()}</aside>{/if}
 			<div class="main">{@render children()}</div>
-			{#if aside}<aside class="aside" aria-label="Spielhilfe">{@render aside()}</aside>{/if}
+			{#if aside}<aside class="aside" aria-label={tr('Spielhilfe', 'Game help')}>{@render aside()}</aside>{/if}
 		</div>
 	</div>
 </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { account, api } from '$lib/account.svelte';
 	import GamePreview from '$lib/components/GamePreview.svelte';
 	import { GAMES, gameHref } from '$lib/games';
@@ -23,19 +24,26 @@
 			.catch(() => (today = null));
 	});
 
-	const STATUS: Record<string, string> = { won: 'Heute gelöst', lost: 'Heute nicht gelöst', playing: 'Angefangen' };
+	const STATUS = $derived<Record<string, string>>({
+		won: tr('Heute gelöst', 'Solved today'),
+		lost: tr('Heute nicht gelöst', 'Not solved today'),
+		playing: tr('Angefangen', 'Started')
+	});
 </script>
 
 <svelte:head>
 	<title>Games · mrxmrq</title>
-	<meta name="description" content="Wordle, Sudoku, Logikrätsel und Snake im Browser, dazu meine Spiele zum Download" />
+	<meta name="description" content={tr('Wordle, Sudoku, Logikrätsel und Snake im Browser, dazu meine Spiele zum Download', 'Wordle, Sudoku, logic puzzles and Snake in the browser, plus my own games to download')} />
 </svelte:head>
 
 <McHero
 	tone="amethyst"
 	eyebrow="Games"
 	title="Games"
-	lead="Kleine Spiele für zwischendurch, direkt im Browser: jeden Tag ein Wordle, ein Sudoku und ein Logikrätsel für alle, dazu Snake. Mit Serien und Bestenlisten."
+	lead={tr(
+		'Kleine Spiele für zwischendurch, direkt im Browser: jeden Tag ein Wordle, ein Sudoku und ein Logikrätsel für alle, dazu Snake. Mit Serien und Bestenlisten.',
+		'Little games for in between, right in the browser: a Wordle, a Sudoku and a logic puzzle for everyone every day, plus Snake. With streaks and leaderboards.'
+	)}
 />
 
 <section class="band teeth" data-band="night" aria-labelledby="browser-h">
@@ -43,8 +51,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="browser-h" class="h-band">Im Browser</h2>
-				<p class="soft">Ohne Download und ohne Anmeldung. Mit Konto zählen deine Serien.</p>
+				<h2 id="browser-h" class="h-band">{tr('Im Browser', 'In the browser')}</h2>
+				<p class="soft">{tr('Ohne Download und ohne Anmeldung. Mit Konto zählen deine Serien.', 'No download, no sign-up. With an account your streaks count.')}</p>
 			</div>
 		</div>
 		<div class="grid games">
@@ -57,13 +65,13 @@
 						{#if today?.games[game.id]}
 							{@const mine = today.games[game.id]}
 							<span class="today">
-								<span class="mark" class:done={mine.status === 'won'}>{mine.status ? STATUS[mine.status] ?? 'Heute offen' : 'Heute offen'}</span>
+								<span class="mark" class:done={mine.status === 'won'}>{mine.status ? (STATUS[mine.status] ?? tr('Heute offen', 'Open today')) : tr('Heute offen', 'Open today')}</span>
 								{#if mine.streak}<span class="streak">Serie {mine.streak}</span>{/if}
 							</span>
 						{/if}
 						<span class="foot">
-							<span class="go mono">{game.planned ? 'Vorschau' : 'Spielen'} <span class="arrow">→</span></span>
-							{#if game.planned}<span class="sticker soon">Bald</span>{/if}
+							<span class="go mono">{game.planned ? tr('Vorschau', 'Preview') : tr('Spielen', 'Play')} <span class="arrow">→</span></span>
+							{#if game.planned}<span class="sticker soon">{tr('Bald', 'Soon')}</span>{/if}
 						</span>
 					</span>
 				</a>
@@ -78,13 +86,13 @@
 		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="download-h" class="h-band">Zum Download</h2>
-				<p class="soft">Meine eigenen Spiele für den Rechner</p>
+				<p class="soft">{tr('Meine eigenen Spiele für den Rechner', 'My own games for your computer')}</p>
 			</div>
 		</div>
 		<div class="box flat empty" use:reveal>
-			<span class="sticker" data-tone="gold">Kommt bald</span>
-			<p>Hier gibt es meine Spiele zum Herunterladen, sobald das erste fertig ist.</p>
-			<a class="btn small" href="/games/downloads/">Zu den Downloads →</a>
+			<span class="sticker" data-tone="gold">{tr('Kommt bald', 'Coming soon')}</span>
+			<p>{tr('Hier gibt es meine Spiele zum Herunterladen, sobald das erste fertig ist.', 'My games will be here to download as soon as the first one is finished.')}</p>
+			<a class="btn small" href="/games/downloads/">{tr('Zu den Downloads →', 'To the downloads →')}</a>
 		</div>
 	</div>
 </section>
