@@ -4,7 +4,8 @@
 
 	/**
 	 * The 9 × 9 board. Highlights the selected cell, its row, column and box, and every cell with
-	 * the same digit; rule conflicts and cells the check found wrong are marked (not by colour only).
+	 * the same digit, also as a note; rule conflicts and cells the check found wrong are marked
+	 * (not by colour only).
 	 */
 	let {
 		givens,
@@ -83,7 +84,8 @@
 					{:else if notes[i]}
 						<span class="notes" aria-hidden="true">
 							{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as d (d)}
-								<span>{notes[i] & (1 << (d - 1)) ? d : ''}</span>
+								{@const marked = (notes[i] & (1 << (d - 1))) !== 0}
+								<span class:same={marked && String(d) === digit}>{marked ? d : ''}</span>
 							{/each}
 						</span>
 					{/if}
@@ -231,6 +233,12 @@
 	.notes span {
 		display: grid;
 		place-items: center;
+	}
+
+	/* a note matching the selected digit gets the same tint as cells holding it */
+	.notes .same {
+		background: color-mix(in srgb, var(--sky) 55%, var(--white));
+		color: var(--ink);
 	}
 
 	.cell:disabled {
