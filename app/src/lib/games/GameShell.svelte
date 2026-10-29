@@ -41,7 +41,7 @@
 
 {#if nav}<GameNav {game} height={NAV_H} />{/if}
 
-<section class="band stage" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
+<section class="band stage" style:--nav-h="{NAV_H}px" style:--jumps-h="{jumps ? 28 : 0}px" aria-labelledby="game-title">
 	<Sky />
 	<div class="wrap frame">
 		<header class="head">
@@ -50,13 +50,13 @@
 				<div>
 					<p class="eyebrow">{eyebrow}</p>
 					<h1 id="game-title" class="name">{game.name}</h1>
+					{#if jumps}
+						<ul class="jumps">
+							<li><a href="#bestenlisten">Bestenlisten ↓</a></li>
+							<li><a href="#statistik">Statistik ↓</a></li>
+						</ul>
+					{/if}
 				</div>
-				{#if jumps}
-					<ul class="jumps">
-						<li><a href="#bestenlisten">Bestenlisten ↓</a></li>
-						<li><a href="#statistik">Statistik ↓</a></li>
-					</ul>
-				{/if}
 			</div>
 			{#if status}
 				<div class="status">{@render status()}</div>
@@ -75,7 +75,7 @@
 	/* one screen: the site header and the games row above, the game fills the rest */
 	.stage {
 		/* height left for the game itself below this header (boards size themselves to it) */
-		--room: calc(100svh - var(--header-h) - var(--nav-h) - 190px);
+		--room: calc(100svh - var(--header-h) - var(--nav-h) - var(--jumps-h) - 190px);
 		display: flex;
 		min-height: calc(100svh - var(--header-h) - var(--nav-h));
 		padding-block: 16px 28px;
@@ -112,18 +112,18 @@
 
 	.title {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 10px 14px;
+		gap: 14px;
 	}
 
-	/* the jumps sit beside the title, on narrow screens they wrap below it */
+	/* under the title, clear of the sun in the middle */
 	.jumps {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px 16px;
-		margin: 0 0 0 10px;
+		margin: 10px 0 0;
 		padding: 0;
+		font-size: 0.85rem;
 		list-style: none;
 		font-weight: 700;
 		white-space: nowrap;
