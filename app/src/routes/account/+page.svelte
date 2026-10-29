@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { account } from '$lib/account.svelte';
 	import AccountSettings from '$lib/account/AccountSettings.svelte';
 	import AuthForms from '$lib/account/AuthForms.svelte';
@@ -7,36 +8,42 @@
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	// Prerendered as a shell; who is logged in is only known in the browser (/api/me).
-	const FACTS = [
-		{ icon: 'user', tone: 'sky', text: 'Nur Name und Passwort, keine E-Mail-Adresse.' },
-		{ icon: 'book', tone: 'emerald', text: 'Passwort vergessen? Dafür gibt es deinen Wiederherstellungscode.' },
-		{ icon: 'star', tone: 'gold', text: 'Deine Ergebnisse und Streaks aus den Games, auf Wunsch auf den Bestenlisten.' },
-		{ icon: 'skull', tone: 'redstone', text: 'Jederzeit sofort löschbar, mit allem, was dazugehört.' }
-	];
+	const FACTS = $derived([
+		{ icon: 'user', tone: 'sky', text: tr('Nur Name und Passwort, keine E-Mail-Adresse.', 'Only a name and a password, no email address.') },
+		{ icon: 'book', tone: 'emerald', text: tr('Passwort vergessen? Dafür gibt es deinen Wiederherstellungscode.', 'Forgot your password? That’s what your recovery code is for.') },
+		{ icon: 'star', tone: 'gold', text: tr('Deine Ergebnisse und Streaks aus den Games, auf Wunsch auf den Bestenlisten.', 'Your results and streaks from the games, on the leaderboards if you like.') },
+		{ icon: 'skull', tone: 'redstone', text: tr('Jederzeit sofort löschbar, mit allem, was dazugehört.', 'Deletable at once, any time, with everything that belongs to it.') }
+	]);
 </script>
 
 <svelte:head>
-	<title>Konto · mrxmrq</title>
+	<title>{tr('Konto', 'Account')} · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 {#if account.user}
 	<McHero
 		tone="sky"
-		eyebrow="Dein Konto"
-		title="Konto"
-		lead="Angemeldet als {account.user.name}. Deine Ergebnisse, Serien und Bestwerte aus den Games zählen jetzt."
+		eyebrow={tr('Dein Konto', 'Your account')}
+		title={tr('Konto', 'Account')}
+		lead={tr(
+			`Angemeldet als ${account.user.name}. Deine Ergebnisse, Serien und Bestwerte aus den Games zählen jetzt.`,
+			`Signed in as ${account.user.name}. Your results, streaks and records from the games count now.`
+		)}
 	/>
 {:else}
 	<McHero
 		tone="sky"
-		eyebrow="Konto"
-		title="Konto"
-		lead="Ein Konto für die Browser-Games: ein Name, ein Passwort, sonst nichts. Damit zählen deine Ergebnisse und Streaks."
+		eyebrow={tr('Konto', 'Account')}
+		title={tr('Konto', 'Account')}
+		lead={tr(
+			'Ein Konto für die Browser-Games: ein Name, ein Passwort, sonst nichts. Damit zählen deine Ergebnisse und Streaks.',
+			'An account for the browser games: a name, a password, nothing else. With it your results and streaks count.'
+		)}
 	/>
 {/if}
 
-<section class="band teeth" data-band="night" aria-label="Konto">
+<section class="band teeth" data-band="night" aria-label={tr('Konto', 'Account')}>
 	<BandDeco stars seed={40} count={6} />
 	<div class="wrap">
 		{#if !account.ready}

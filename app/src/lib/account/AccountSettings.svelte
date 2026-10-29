@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
 	import { account, api, errorText, type User } from '$lib/account.svelte';
 	import Switch from '$lib/games/Switch.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
@@ -25,7 +26,7 @@
 		}
 	}
 
-	const since = $derived(new Date(user.createdAt).toLocaleDateString('de-DE', { dateStyle: 'long' }));
+	const since = $derived(new Date(user.createdAt).toLocaleDateString(locale(), { dateStyle: 'long' }));
 
 	// ----- logout -----
 	const logoutTask = new Task();
@@ -52,13 +53,13 @@
 		event.preventDefault();
 		if (next !== repeat) {
 			pwTask.ok = '';
-			pwTask.error = 'Die neuen Passwörter stimmen nicht überein.';
+			pwTask.error = tr('Die neuen Passwörter stimmen nicht überein.', 'The new passwords don’t match.');
 			return;
 		}
 		pwTask.run(async () => {
 			await api('password', { current, password: next });
 			current = next = repeat = '';
-			return 'Passwort geändert. Auf anderen Geräten bist du jetzt abgemeldet.';
+			return tr('Passwort geändert. Auf anderen Geräten bist du jetzt abgemeldet.', 'Password changed. You’re now signed out on other devices.');
 		});
 	};
 
@@ -112,84 +113,89 @@
 			<img src="/minecraft/head-fallback.svg" alt="" width="64" height="64" />
 			<div>
 				<h2 id="profile-h" class="name">{user.name}</h2>
-				<p class="muted">Dabei seit {since}</p>
+				<p class="muted">{tr('Dabei seit', 'Member since')} {since}</p>
 			</div>
-			<button class="btn small" type="button" onclick={logout} disabled={logoutTask.busy}>Abmelden</button>
+			<button class="btn small" type="button" onclick={logout} disabled={logoutTask.busy}>{tr('Abmelden', 'Sign out')}</button>
 			{@render status(logoutTask)}
 		</section>
 
 		<section class="box card" aria-labelledby="boards-h">
-			<h2 id="boards-h" class="card-h"><span class="ico" data-tone="gold"><PixelIcon name="star" size={16} /></span>Bestenlisten</h2>
+			<h2 id="boards-h" class="card-h"><span class="ico" data-tone="gold"><PixelIcon name="star" size={16} /></span>{tr('Bestenlisten', 'Leaderboards')}</h2>
 			<Switch
 				checked={user.leaderboards}
-				label="Mit meinem Namen auf Bestenlisten erscheinen"
-				on="Sichtbar"
-				off="Versteckt"
+				label={tr('Mit meinem Namen auf Bestenlisten erscheinen', 'Appear on leaderboards with my name')}
+				on={tr('Sichtbar', 'Visible')}
+				off={tr('Versteckt', 'Hidden')}
 				disabled={boardTask.busy}
 				onchange={toggleBoards}
 			/>
 			<p class="muted small">
-				Gilt auch für „Spielen gerade“ bei Wordle. Ausgeschaltet zählen deine Ergebnisse und Serien weiter für dich, aber
-				niemand sonst sieht sie.
+				{tr(
+					'Gilt auch für „Spielen gerade“ bei Wordle. Ausgeschaltet zählen deine Ergebnisse und Serien weiter für dich, aber niemand sonst sieht sie.',
+					'Also applies to “Playing now” in Wordle. When off, your results and streaks still count for you, but nobody else sees them.'
+				)}
 			</p>
 			{@render status(boardTask)}
 		</section>
 
 		<section class="box card" aria-labelledby="pw-h">
-			<h2 id="pw-h" class="card-h"><span class="ico" data-tone="sky"><PixelIcon name="shield" size={16} /></span>Passwort ändern</h2>
+			<h2 id="pw-h" class="card-h"><span class="ico" data-tone="sky"><PixelIcon name="shield" size={16} /></span>{tr('Passwort ändern', 'Change password')}</h2>
 			<form onsubmit={changePassword}>
 				<input type="text" name="username" autocomplete="username" value={user.name} hidden />
-				<label class="field"><span>Aktuelles Passwort</span>
+				<label class="field"><span>{tr('Aktuelles Passwort', 'Current password')}</span>
 					<input class="input" type="password" autocomplete="current-password" required bind:value={current} />
 				</label>
-				<label class="field"><span>Neues Passwort</span>
+				<label class="field"><span>{tr('Neues Passwort', 'New password')}</span>
 					<input class="input" type="password" autocomplete="new-password" minlength="10" required bind:value={next} />
 				</label>
-				<label class="field"><span>Neues Passwort wiederholen</span>
+				<label class="field"><span>{tr('Neues Passwort wiederholen', 'Repeat new password')}</span>
 					<input class="input" type="password" autocomplete="new-password" required bind:value={repeat} />
 				</label>
 				{@render status(pwTask)}
-				<button class="btn small" data-tone="sky" type="submit" disabled={pwTask.busy}>Ändern</button>
+				<button class="btn small" data-tone="sky" type="submit" disabled={pwTask.busy}>{tr('Ändern', 'Change')}</button>
 			</form>
 		</section>
 
 		<section class="box card" aria-labelledby="code-h">
-			<h2 id="code-h" class="card-h"><span class="ico" data-tone="emerald"><PixelIcon name="book" size={16} /></span>Wiederherstellung</h2>
-			<p class="muted small">Code verloren? Hol dir einen neuen; der alte gilt dann nicht mehr.</p>
+			<h2 id="code-h" class="card-h"><span class="ico" data-tone="emerald"><PixelIcon name="book" size={16} /></span>{tr('Wiederherstellung', 'Recovery')}</h2>
+			<p class="muted small">{tr('Code verloren? Hol dir einen neuen; der alte gilt dann nicht mehr.', 'Lost your code? Get a new one; the old one stops working then.')}</p>
 			<form onsubmit={renewCode}>
 				<input type="text" name="username" autocomplete="username" value={user.name} hidden />
-				<label class="field"><span>Passwort zur Bestätigung</span>
+				<label class="field"><span>{tr('Passwort zur Bestätigung', 'Password to confirm')}</span>
 					<input class="input" type="password" autocomplete="current-password" required bind:value={codePassword} />
 				</label>
 				{@render status(codeTask)}
-				<button class="btn small" data-tone="emerald" type="submit" disabled={codeTask.busy}>Neuen Code erzeugen</button>
+				<button class="btn small" data-tone="emerald" type="submit" disabled={codeTask.busy}>{tr('Neuen Code erzeugen', 'Create a new code')}</button>
 			</form>
 		</section>
 
 		<section class="box card" aria-labelledby="data-h">
-			<h2 id="data-h" class="card-h"><span class="ico" data-tone="lapis"><PixelIcon name="chest" size={16} /></span>Deine Daten</h2>
+			<h2 id="data-h" class="card-h"><span class="ico" data-tone="lapis"><PixelIcon name="chest" size={16} /></span>{tr('Deine Daten', 'Your data')}</h2>
 			<p class="muted small">
-				Alles, was über dein Konto gespeichert ist, als Datei. Was wir speichern und warum, steht in der
-				<a href="/datenschutz/">Datenschutzerklärung</a>.
+				{tr(
+					'Alles, was über dein Konto gespeichert ist, als Datei. Was wir speichern und warum, steht in der',
+					'Everything stored about your account, as a file. What we store and why is in the'
+				)}
+				<a href="/datenschutz/">{tr('Datenschutzerklärung', 'privacy policy (German)')}</a>.
 			</p>
 			{@render status(exportTask)}
-			<button class="btn small" type="button" onclick={download} disabled={exportTask.busy}>Daten herunterladen</button>
+			<button class="btn small" type="button" onclick={download} disabled={exportTask.busy}>{tr('Daten herunterladen', 'Download data')}</button>
 		</section>
 
 		<section class="box card danger" aria-labelledby="delete-h">
-			<h2 id="delete-h" class="card-h"><span class="ico" data-tone="redstone"><PixelIcon name="skull" size={16} /></span>Konto löschen</h2>
-			<p class="muted small">Sofort und endgültig: dein Konto und alles, was dazugehört.</p>
+			<h2 id="delete-h" class="card-h"><span class="ico" data-tone="redstone"><PixelIcon name="skull" size={16} /></span>{tr('Konto löschen', 'Delete account')}</h2>
+			<p class="muted small">{tr('Sofort und endgültig: dein Konto und alles, was dazugehört.', 'Immediately and for good: your account and everything that belongs to it.')}</p>
 			<form onsubmit={deleteAccount}>
 				<input type="text" name="username" autocomplete="username" value={user.name} hidden />
-				<label class="field"><span>Passwort zur Bestätigung</span>
+				<label class="field"><span>{tr('Passwort zur Bestätigung', 'Password to confirm')}</span>
 					<input class="input" type="password" autocomplete="current-password" required bind:value={deletePassword} />
 				</label>
 				<label class="check">
 					<input type="checkbox" bind:checked={sure} />
-					Ich weiß, dass das nicht rückgängig zu machen ist.
+					{tr('Ich weiß, dass das nicht rückgängig zu machen ist.', 'I know this can’t be undone.')}
 				</label>
 				{@render status(deleteTask)}
-				<button class="btn small" data-tone="redstone" type="submit" disabled={!sure || deleteTask.busy}>Konto löschen</button>
+				<button class="btn small" data-tone="redstone" type="submit" disabled={!sure || deleteTask.busy}>{tr('Konto löschen', 'Delete account')}</button>
 			</form>
 		</section>
 	</div>

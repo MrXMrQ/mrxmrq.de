@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	/** Shows a new recovery code once; going on needs the promise that it has been kept. */
 	let { code, name, onDone }: { code: string; name: string; onDone: () => void } = $props();
 
@@ -17,29 +18,32 @@
 
 	const file = $derived(
 		URL.createObjectURL(
-			new Blob([`Wiederherstellungscode für dein Konto „${name}“ auf mrxmrq.de:\n\n${code}\n`], { type: 'text/plain' })
+			new Blob([`${tr(`Wiederherstellungscode für dein Konto „${name}“ auf mrxmrq.de:`, `Recovery code for your account “${name}” on mrxmrq.de:`)}\n\n${code}\n`], { type: 'text/plain' })
 		)
 	);
 	$effect(() => () => URL.revokeObjectURL(file));
 </script>
 
 <div class="box recovery" data-tone="gold">
-	<h2 class="h-title">Dein Wiederherstellungscode</h2>
+	<h2 class="h-title">{tr('Dein Wiederherstellungscode', 'Your recovery code')}</h2>
 	<p>
-		Damit setzt du ein neues Passwort, falls du deins vergisst. Wir haben keine E-Mail-Adresse von dir: <strong
-			>ohne diesen Code ist das Konto dann verloren.</strong
-		> Er wird nur dieses eine Mal angezeigt.
+		{tr(
+			'Damit setzt du ein neues Passwort, falls du deins vergisst. Wir haben keine E-Mail-Adresse von dir:',
+			'With it you set a new password if you forget yours. We have no email address of yours:'
+		)}
+		<strong>{tr('ohne diesen Code ist das Konto dann verloren.', 'without this code the account is lost then.')}</strong>
+		{tr('Er wird nur dieses eine Mal angezeigt.', 'It is shown only this once.')}
 	</p>
-	<output class="code" aria-label="Wiederherstellungscode">{code}</output>
+	<output class="code" aria-label={tr('Wiederherstellungscode', 'Recovery code')}>{code}</output>
 	<div class="actions">
-		<button class="btn small" type="button" onclick={copy}>{copied ? 'Kopiert ✓' : 'Kopieren'}</button>
-		<a class="btn small" href={file} download="mrxmrq-wiederherstellungscode-{name}.txt">Als Datei speichern</a>
+		<button class="btn small" type="button" onclick={copy}>{copied ? tr('Kopiert ✓', 'Copied ✓') : tr('Kopieren', 'Copy')}</button>
+		<a class="btn small" href={file} download="mrxmrq-{tr('wiederherstellungscode', 'recovery-code')}-{name}.txt">{tr('Als Datei speichern', 'Save as a file')}</a>
 	</div>
 	<label class="check">
 		<input type="checkbox" bind:checked={kept} />
 		Ich habe den Code sicher aufbewahrt (z. B. im Passwort-Manager).
 	</label>
-	<button class="btn" data-tone="grass" type="button" disabled={!kept} onclick={onDone}>Weiter</button>
+	<button class="btn" data-tone="grass" type="button" disabled={!kept} onclick={onDone}>{tr('Weiter', 'Continue')}</button>
 </div>
 
 <style>
