@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
 	import { errorText } from '$lib/account.svelte';
 	import { linkStats } from './api';
 	import { dateText, dayText, fillDays, relative, type Link, type LinkStats } from './logic';
@@ -28,19 +29,22 @@
 	const refTotal = $derived(Math.max(1, ...(stats?.referrers.map((r) => r.clicks) ?? [])));
 	const label = $derived(
 		total
-			? `Aufrufe pro Tag, letzte ${span} Tage: ${total} insgesamt, am meisten am ${dayText(days[best].day)} (${days[best].clicks}).`
-			: `Aufrufe pro Tag, letzte ${span} Tage: keine.`
+			? tr(
+					`Aufrufe pro Tag, letzte ${span} Tage: ${total} insgesamt, am meisten am ${dayText(days[best].day)} (${days[best].clicks}).`,
+					`Clicks per day, last ${span} days: ${total} in total, most on ${dayText(days[best].day)} (${days[best].clicks}).`
+				)
+			: tr(`Aufrufe pro Tag, letzte ${span} Tage: keine.`, `Clicks per day, last ${span} days: none.`)
 	);
-	const counted = (n: number) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Aufruf' : 'Aufrufe'}`;
+	const counted = (n: number) => `${n.toLocaleString(locale())} ${n === 1 ? tr('Aufruf', 'click') : tr('Aufrufe', 'clicks')}`;
 </script>
 
 <div class="stats" data-tone="diamond">
 	<div class="figures">
-		<p><span class="num big">{link.clicks.toLocaleString('de-DE')}</span><span class="lbl">Aufrufe gesamt</span></p>
-		<p><span class="num big">{link.bots.toLocaleString('de-DE')}</span><span class="lbl">von Bots &amp; Vorschauen</span></p>
+		<p><span class="num big">{link.clicks.toLocaleString(locale())}</span><span class="lbl">{tr('Aufrufe gesamt', 'clicks in total')}</span></p>
+		<p><span class="num big">{link.bots.toLocaleString(locale())}</span><span class="lbl">{tr('von Bots & Vorschauen', 'from bots & previews')}</span></p>
 		<p>
 			<span class="num big">{link.lastClickAt ? relative(link.lastClickAt) : '–'}</span>
-			<span class="lbl" title={link.lastClickAt ? dateText(link.lastClickAt) : undefined}>letzter Aufruf</span>
+			<span class="lbl" title={link.lastClickAt ? dateText(link.lastClickAt) : undefined}>{tr('letzter Aufruf', 'last click')}</span>
 		</p>
 	</div>
 
@@ -49,12 +53,12 @@
 			{#if shown}
 				<strong>{dayText(shown.day)}</strong>: {counted(shown.clicks)}
 			{:else}
-				<strong>Letzte {span} Tage</strong>: {counted(total)}
+				<strong>{tr(`Letzte ${span} Tage`, `Last ${span} days`)}</strong>: {counted(total)}
 			{/if}
 		</p>
-		<div class="spans" role="group" aria-label="Zeitraum">
+		<div class="spans" role="group" aria-label={tr('Zeitraum', 'Period')}>
 			{#each SPANS as s (s)}
-				<button class="chip" class:on={span === s} aria-pressed={span === s} onclick={() => (span = s)}>{s} Tage</button>
+				<button class="chip" class:on={span === s} aria-pressed={span === s} onclick={() => (span = s)}>{s} {tr('Tage', 'days')}</button>
 			{/each}
 		</div>
 	</div>
@@ -81,13 +85,13 @@
 			{/each}
 		</div>
 		<div class="axis">
-			<span>{dayText(days[0].day)}</span><span>heute</span>
+			<span>{dayText(days[0].day)}</span><span>{tr('heute', 'today')}</span>
 		</div>
 
 		<details class="table">
-			<summary>Als Tabelle</summary>
+			<summary>{tr('Als Tabelle', 'As a table')}</summary>
 			<table>
-				<thead><tr><th>Tag</th><th>Aufrufe</th></tr></thead>
+				<thead><tr><th>{tr('Tag', 'Day')}</th><th>{tr('Aufrufe', 'Clicks')}</th></tr></thead>
 				<tbody>
 					{#each days.toReversed() as d (d.day)}
 						<tr><td>{dayText(d.day)}</td><td class="n">{d.clicks}</td></tr>
@@ -96,26 +100,27 @@
 			</table>
 		</details>
 
-		<h4 class="sub">Woher</h4>
+		<h4 class="sub">{tr('Woher', 'From where')}</h4>
 		{#if stats.referrers.length}
 			<ul class="refs">
 				{#each stats.referrers as r (r.host)}
 					<li>
-						<span class="host">{r.host || 'direkt / unbekannt'}</span>
+						<span class="host">{r.host || tr('direkt / unbekannt', 'direct / unknown')}</span>
 						<span class="meter"><span style:--w={r.clicks / refTotal}></span></span>
 						<span class="n">{r.clicks}</span>
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<p class="muted fine">Noch keine Aufrufe.</p>
+			<p class="muted fine">{tr('Noch keine Aufrufe.', 'No clicks yet.')}</p>
 		{/if}
 	{/if}
 
 	<p class="muted fine note">
-		Gezählt werden Weiterleitungen, keine Personen: bekannte Bots und Link-Vorschauen (Discord, WhatsApp, …) zählen
-		extra, wer denselben Link innerhalb von 30 Sekunden erneut öffnet, zählt einmal. Von der Herkunft bleibt nur die
-		Domain, und nur, wenn der Browser sie mitschickt.
+		{tr(
+			'Gezählt werden Weiterleitungen, keine Personen: bekannte Bots und Link-Vorschauen (Discord, WhatsApp, …) zählen extra, wer denselben Link innerhalb von 30 Sekunden erneut öffnet, zählt einmal. Von der Herkunft bleibt nur die Domain, und nur, wenn der Browser sie mitschickt.',
+			'Redirects are counted, not people: known bots and link previews (Discord, WhatsApp, …) count separately, and opening the same link again within 30 seconds counts once. Of the origin only the domain is kept, and only if the browser sends it.'
+		)}
 	</p>
 </div>
 

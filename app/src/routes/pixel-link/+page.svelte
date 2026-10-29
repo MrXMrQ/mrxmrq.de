@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
 	import { page } from '$app/state';
 	import { account, errorText } from '$lib/account.svelte';
 	import { listLinks } from '$lib/links/api';
@@ -12,12 +13,12 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	// Prerendered as a shell: who is logged in and their links are only known in the browser.
-	const FACTS = [
-		{ icon: 'link', tone: 'diamond', text: 'Kurze Links unter mrxmrq.de/s/…, zufällig oder mit Wunschnamen.' },
-		{ icon: 'grid', tone: 'gold', text: 'Zu jedem Link ein QR-Code zum Herunterladen.' },
-		{ icon: 'clock', tone: 'emerald', text: 'Ziel ändern, ausschalten oder ablaufen lassen, wann du willst.' },
-		{ icon: 'eye', tone: 'pink', text: 'Aufrufe pro Tag und woher sie kommen, ohne Tracking deiner Besucher.' }
-	];
+	const FACTS = $derived([
+		{ icon: 'link', tone: 'diamond', text: tr('Kurze Links unter mrxmrq.de/s/…, zufällig oder mit Wunschnamen.', 'Short links under mrxmrq.de/s/…, random or with a custom name.') },
+		{ icon: 'grid', tone: 'gold', text: tr('Zu jedem Link ein QR-Code zum Herunterladen.', 'A QR code to download for every link.') },
+		{ icon: 'clock', tone: 'emerald', text: tr('Ziel ändern, ausschalten oder ablaufen lassen, wann du willst.', 'Change the destination, turn it off or let it expire whenever you like.') },
+		{ icon: 'eye', tone: 'pink', text: tr('Aufrufe pro Tag und woher sie kommen, ohne Tracking deiner Besucher.', 'Clicks per day and where they come from, without tracking your visitors.') }
+	]);
 
 	let links = $state<Link[] | null>(null);
 	let quota = $state<Quota | null>(null);
@@ -68,15 +69,21 @@
 	<title>Pixel-Link · mrxmrq</title>
 	<meta
 		name="description"
-		content="Pixel-Link: lange Adressen als kurze Links unter mrxmrq.de/s/…, mit Wunschnamen, QR-Code, Ablaufdatum und Aufrufzahlen ohne Tracking."
+		content={tr(
+			'Pixel-Link: lange Adressen als kurze Links unter mrxmrq.de/s/…, mit Wunschnamen, QR-Code, Ablaufdatum und Aufrufzahlen ohne Tracking.',
+			'Pixel-Link: long addresses as short links under mrxmrq.de/s/…, with custom names, QR codes, expiry dates and click counts without tracking.'
+		)}
 	/>
 </svelte:head>
 
 <McHero
 	tone="diamond"
-	eyebrow="Kurzlinks"
+	eyebrow={tr('Kurzlinks', 'Short links')}
 	title="Pixel-Link"
-	lead="Aus langen Adressen werden kurze Links zum Teilen: mrxmrq.de/s/… mit QR-Code, Ablaufdatum und Aufrufzahlen. Du behältst die Kontrolle über jeden Link."
+	lead={tr(
+		'Aus langen Adressen werden kurze Links zum Teilen: mrxmrq.de/s/… mit QR-Code, Ablaufdatum und Aufrufzahlen. Du behältst die Kontrolle über jeden Link.',
+		'Long addresses become short links to share: mrxmrq.de/s/… with a QR code, an expiry date and click counts. You stay in control of every link.'
+	)}
 />
 
 <section class="band teeth" data-band="night" aria-labelledby="new-h">
@@ -84,8 +91,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="new-h" class="h-band">Neuer Link</h2>
-				<p class="soft">Adresse rein, Kurzlink raus.</p>
+				<h2 id="new-h" class="h-band">{tr('Neuer Link', 'New link')}</h2>
+				<p class="soft">{tr('Adresse rein, Kurzlink raus.', 'Address in, short link out.')}</p>
 			</div>
 		</div>
 
@@ -95,17 +102,24 @@
 			<LinkForm {origin} {quota} onCreated={created} />
 		{:else if account.user}
 			<div class="box flat note">
-				<p>Kurzlinks erstellen ist gerade nur für ausgewählte Konten freigeschaltet. Links prüfen geht für alle, weiter unten.</p>
+				<p>
+					{tr(
+						'Kurzlinks erstellen ist gerade nur für ausgewählte Konten freigeschaltet. Links prüfen geht für alle, weiter unten.',
+						'Creating short links is only open to selected accounts right now. Checking links works for everyone, further down.'
+					)}
+				</p>
 			</div>
 		{:else}
 			<div class="guest">
 				<div class="box signin" use:reveal>
-					<p class="eyebrow">Mit Konto</p>
+					<p class="eyebrow">{tr('Mit Konto', 'With an account')}</p>
 					<p>
-						Links gehören zu deinem Konto: nur du siehst, änderst und löschst sie. Ein Konto ist ein Name und ein
-						Passwort, sonst nichts.
+						{tr(
+							'Links gehören zu deinem Konto: nur du siehst, änderst und löschst sie. Ein Konto ist ein Name und ein Passwort, sonst nichts.',
+							'Links belong to your account: only you see, change and delete them. An account is a name and a password, nothing else.'
+						)}
 					</p>
-					<a class="btn" data-tone="diamond" href="/account/">Anmelden oder Konto anlegen</a>
+					<a class="btn" data-tone="diamond" href="/account/">{tr('Anmelden oder Konto anlegen', 'Sign in or create an account')}</a>
 				</div>
 				<ul class="facts" use:reveal style:--i="1">
 					{#each FACTS as fact (fact.text)}
@@ -125,14 +139,15 @@
 		<div class="wrap">
 			<div class="band-head" use:reveal>
 				<div>
-					<h2 id="mine-h" class="h-band">Deine Links</h2>
+					<h2 id="mine-h" class="h-band">{tr('Deine Links', 'Your links')}</h2>
 					<p class="soft">
 						{#if links?.length}
 							{links.length} {links.length === 1 ? 'Link' : 'Links'} · {links
 								.reduce((sum, l) => sum + l.clicks, 0)
-								.toLocaleString('de-DE')} Aufrufe
+								.toLocaleString(locale())}
+							{tr('Aufrufe', 'clicks')}
 						{:else}
-							Kopieren, prüfen, ändern, ausschalten.
+							{tr('Kopieren, prüfen, ändern, ausschalten.', 'Copy, check, change, turn off.')}
 						{/if}
 					</p>
 				</div>
@@ -148,8 +163,11 @@
 				<div class="box flat empty" use:reveal>
 					<span class="ico" data-tone="diamond"><PixelIcon name="link" size={16} /></span>
 					<div>
-						<p><strong>Noch keine Links.</strong> Dein erster Kurzlink erscheint hier, mit Aufrufen, QR-Code und allem.</p>
-						<a class="btn small" href="#new-h">Ersten Link erstellen ↑</a>
+						<p>
+					<strong>{tr('Noch keine Links.', 'No links yet.')}</strong>
+					{tr('Dein erster Kurzlink erscheint hier, mit Aufrufen, QR-Code und allem.', 'Your first short link shows up here, with clicks, a QR code and everything.')}
+				</p>
+						<a class="btn small" href="#new-h">{tr('Ersten Link erstellen ↑', 'Create your first link ↑')}</a>
 					</div>
 				</div>
 			{:else}
@@ -164,21 +182,25 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="check-h" class="h-band">Link prüfen</h2>
-				<p class="soft">Wohin führt ein Kurzlink? Hier siehst du es, ohne ihn zu öffnen.</p>
+				<h2 id="check-h" class="h-band">{tr('Link prüfen', 'Check a link')}</h2>
+				<p class="soft">{tr('Wohin führt ein Kurzlink? Hier siehst du es, ohne ihn zu öffnen.', 'Where does a short link lead? See it here without opening it.')}</p>
 			</div>
 		</div>
 		<div class="check-row">
 			<LinkCheck initial={checkCode} />
 			<div class="rules" use:reveal style:--i="1">
-				<h3 class="eyebrow">Hausregeln</h3>
+				<h3 class="eyebrow">{tr('Hausregeln', 'House rules')}</h3>
 				<p>
-					Keine Links zu Phishing, Schadsoftware, Betrug, Spam oder illegalen Inhalten. Solche Links sperren wir ohne
-					Vorwarnung, gemeldete Links sehen wir uns an.
+					{tr(
+						'Keine Links zu Phishing, Schadsoftware, Betrug, Spam oder illegalen Inhalten. Solche Links sperren wir ohne Vorwarnung, gemeldete Links sehen wir uns an.',
+						'No links to phishing, malware, fraud, spam or illegal content. We block such links without warning and look at reported links.'
+					)}
 				</p>
 				<p>
-					Die Ziele prüft niemand automatisch, und unser Server ruft sie nie auf. Öffne Kurzlinks von Fremden mit
-					derselben Vorsicht wie jeden anderen Link.
+					{tr(
+						'Die Ziele prüft niemand automatisch, und unser Server ruft sie nie auf. Öffne Kurzlinks von Fremden mit derselben Vorsicht wie jeden anderen Link.',
+						'Nobody checks the destinations automatically, and our server never opens them. Open short links from strangers with the same care as any other link.'
+					)}
 				</p>
 			</div>
 		</div>

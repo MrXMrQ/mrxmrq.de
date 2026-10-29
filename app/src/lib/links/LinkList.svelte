@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { reveal } from '$lib/minecraft/reveal';
 	import LinkItem from './LinkItem.svelte';
 	import { countStates, filterLinks, FILTERS, type Filter, type Link, type Quota, type Sort } from './logic';
@@ -26,10 +27,10 @@
 
 <div class="tools" use:reveal>
 	<label class="search">
-		<span class="visually-hidden">Links durchsuchen</span>
-		<input class="input" type="search" placeholder="Suchen: Code oder Ziel" bind:value={query} />
+		<span class="visually-hidden">{tr('Links durchsuchen', 'Search links')}</span>
+		<input class="input" type="search" placeholder={tr('Suchen: Code oder Ziel', 'Search: code or destination')} bind:value={query} />
 	</label>
-	<div class="filters" role="group" aria-label="Nach Zustand filtern">
+	<div class="filters" role="group" aria-label={tr('Nach Zustand filtern', 'Filter by state')}>
 		{#each FILTERS as f (f.id)}
 			{#if f.id === 'all' || counts[f.id]}
 				<button class="chip" class:on={filter === f.id} aria-pressed={filter === f.id} onclick={() => (filter = f.id)}>
@@ -39,11 +40,11 @@
 		{/each}
 	</div>
 	<label class="sort">
-		<span>Sortieren</span>
+		<span>{tr('Sortieren', 'Sort')}</span>
 		<select class="input" bind:value={sort}>
-			<option value="new">Neueste</option>
-			<option value="clicks">Meiste Aufrufe</option>
-			<option value="recent">Zuletzt geöffnet</option>
+			<option value="new">{tr('Neueste', 'Newest')}</option>
+			<option value="clicks">{tr('Meiste Aufrufe', 'Most clicks')}</option>
+			<option value="recent">{tr('Zuletzt geöffnet', 'Last opened')}</option>
 		</select>
 	</label>
 </div>
@@ -56,14 +57,18 @@
 	</ul>
 {:else}
 	<div class="box flat none" use:reveal>
-		<p>Kein Link passt zu {query.trim() ? `„${query.trim()}“` : 'diesem Filter'}.</p>
+		<p>
+			{query.trim()
+				? tr(`Kein Link passt zu „${query.trim()}“.`, `No link matches “${query.trim()}”.`)
+				: tr('Kein Link passt zu diesem Filter.', 'No link matches this filter.')}
+		</p>
 		<button
 			class="btn small"
 			type="button"
 			onclick={() => {
 				query = '';
 				filter = 'all';
-			}}>Alle zeigen</button
+			}}>{tr('Alle zeigen', 'Show all')}</button
 		>
 	</div>
 {/if}

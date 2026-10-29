@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
 	import { ApiError, errorText } from '$lib/account.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 	import { changeLink, deleteLink, type LinkChange } from './api';
@@ -87,7 +88,7 @@
 		run(async () => {
 			onChange((await changeLink(link.id, body)).link);
 			panel = null;
-			message = 'Gespeichert. Der Link leitet ab sofort so weiter.';
+			message = tr('Gespeichert. Der Link leitet ab sofort so weiter.', 'Saved. The link redirects like this from now on.');
 		});
 	}
 
@@ -110,13 +111,13 @@
 			<a href={link.target} target="_blank" rel="noopener noreferrer nofollow" title={link.target}>{displayUrl(link.target)}</a>
 		</p>
 		<p class="meta">
-			<span title={dateText(link.createdAt)}>erstellt {relative(link.createdAt)}</span>
+			<span title={dateText(link.createdAt)}>{tr('erstellt', 'created')} {relative(link.createdAt)}</span>
 			<span title={link.lastClickAt ? dateText(link.lastClickAt) : undefined}>
-				{link.lastClickAt ? `zuletzt geöffnet ${relative(link.lastClickAt)}` : 'noch nie geöffnet'}
+				{link.lastClickAt ? `${tr('zuletzt geöffnet', 'last opened')} ${relative(link.lastClickAt)}` : tr('noch nie geöffnet', 'never opened')}
 			</span>
 			{#if link.expiresAt}
 				<span class:warn={link.state === 'expired'} title={dateText(link.expiresAt)}>
-					{link.state === 'expired' ? 'abgelaufen' : 'läuft ab'}
+					{link.state === 'expired' ? tr('abgelaufen', 'expired') : tr('läuft ab', 'expires')}
 					{relative(link.expiresAt)}
 				</span>
 			{/if}
@@ -124,29 +125,40 @@
 	</div>
 
 	<div class="count">
-		<span class="num">{link.clicks.toLocaleString('de-DE')}</span>
-		<span class="lbl">{link.clicks === 1 ? 'Aufruf' : 'Aufrufe'}</span>
+		<span class="num">{link.clicks.toLocaleString(locale())}</span>
+		<span class="lbl">{link.clicks === 1 ? tr('Aufruf', 'click') : tr('Aufrufe', 'clicks')}</span>
 	</div>
 
 	<div class="actions">
 		<CopyButton text={url} />
-		<button class="btn small" type="button" aria-expanded={panel === 'stats'} onclick={() => open('stats')}>Statistik</button>
+		<button class="btn small" type="button" aria-expanded={panel === 'stats'} onclick={() => open('stats')}>{tr('Statistik', 'Statistics')}</button>
 		<button class="btn small" type="button" aria-expanded={panel === 'qr'} onclick={() => open('qr')}>QR</button>
 		{#if !link.blocked}
-			<button class="btn small" type="button" aria-expanded={panel === 'edit'} onclick={() => open('edit')}>Bearbeiten</button>
+			<button class="btn small" type="button" aria-expanded={panel === 'edit'} onclick={() => open('edit')}>{tr('Bearbeiten', 'Edit')}</button>
 			{#if link.enabled}
-				<button class="btn small" type="button" disabled={busy} onclick={() => update({ enabled: false }, 'Ausgeschaltet: der Link leitet nicht mehr weiter.')}>Ausschalten</button>
+				<button class="btn small" type="button" disabled={busy} onclick={() => update({ enabled: false }, tr('Ausgeschaltet: der Link leitet nicht mehr weiter.', 'Turned off: the link no longer redirects.'))}
+					>{tr('Ausschalten', 'Turn off')}</button
+				>
 			{:else}
-				<button class="btn small" type="button" data-tone="grass" disabled={busy} onclick={() => update({ enabled: true }, link.state === 'expired' ? 'Eingeschaltet, aber abgelaufen: setz unter „Bearbeiten“ ein neues Datum.' : 'Eingeschaltet: der Link leitet wieder weiter.')}>Einschalten</button>
+				<button class="btn small" type="button" data-tone="grass" disabled={busy} onclick={() =>
+						update(
+							{ enabled: true },
+							link.state === 'expired'
+								? tr('Eingeschaltet, aber abgelaufen: setz unter „Bearbeiten“ ein neues Datum.', 'Turned on, but expired: set a new date under “Edit”.')
+								: tr('Eingeschaltet: der Link leitet wieder weiter.', 'Turned on: the link redirects again.')
+						)}>{tr('Einschalten', 'Turn on')}</button
+				>
 			{/if}
 		{/if}
-		<button class="btn small" type="button" data-tone="redstone" aria-expanded={panel === 'delete'} onclick={() => open('delete')}>Löschen</button>
+		<button class="btn small" type="button" data-tone="redstone" aria-expanded={panel === 'delete'} onclick={() => open('delete')}>{tr('Löschen', 'Delete')}</button>
 	</div>
 
 	{#if link.blocked}
 		<p class="blocked">
-			Dieser Link wurde wegen eines Verstoßes gegen die Regeln gesperrt (zum Beispiel Phishing oder Schadsoftware) und
-			leitet nicht mehr weiter. Du kannst ihn nur noch löschen.
+			{tr(
+				'Dieser Link wurde wegen eines Verstoßes gegen die Regeln gesperrt (zum Beispiel Phishing oder Schadsoftware) und leitet nicht mehr weiter. Du kannst ihn nur noch löschen.',
+				'This link was blocked for breaking the rules (for example phishing or malware) and no longer redirects. You can only delete it.'
+			)}
 		</p>
 	{/if}
 
@@ -158,12 +170,12 @@
 	{:else if panel === 'qr'}
 		<div class="panel qr">
 			<QrCode text={url} name={link.code} />
-			<p class="muted fine">Zum Ausdrucken oder für Folien. Der Code bleibt gleich, auch wenn du das Ziel änderst.</p>
+			<p class="muted fine">{tr('Zum Ausdrucken oder für Folien. Der Code bleibt gleich, auch wenn du das Ziel änderst.', 'For printing or slides. The code stays the same even if you change the destination.')}</p>
 		</div>
 	{:else if panel === 'edit'}
 		<form class="panel edit" onsubmit={save}>
 			<label class="field">
-				<span>Ziel</span>
+				<span>{tr('Ziel', 'Destination')}</span>
 				<input
 					class="input"
 					type="text"
@@ -178,25 +190,31 @@
 			<div class="field">
 				<label class="check">
 					<input type="checkbox" bind:checked={expires} />
-					<span>Läuft ab</span>
+					<span>{tr('Läuft ab', 'Expires')}</span>
 				</label>
 				{#if expires}
-					<input class="input" type="datetime-local" required bind:value={expiresAt} aria-label="Ablaufdatum" aria-invalid={error?.field === 'expiresAt'} />
+					<input class="input" type="datetime-local" required bind:value={expiresAt} aria-label={tr('Ablaufdatum', 'Expiry date')} aria-invalid={error?.field === 'expiresAt'} />
 				{/if}
 			</div>
-			<p class="muted fine">Der Code bleibt; wer den Link schon hat, landet ab sofort beim neuen Ziel.</p>
+			<p class="muted fine">{tr('Der Code bleibt; wer den Link schon hat, landet ab sofort beim neuen Ziel.', 'The code stays; whoever already has the link lands at the new destination from now on.')}</p>
 			{#if error}<p class="error" role="alert">{error.text}</p>{/if}
 			<div class="row">
-				<button class="btn small" data-tone="diamond" type="submit" disabled={busy}>Speichern</button>
-				<button class="btn small" type="button" onclick={() => (panel = null)}>Abbrechen</button>
+				<button class="btn small" data-tone="diamond" type="submit" disabled={busy}>{tr('Speichern', 'Save')}</button>
+				<button class="btn small" type="button" onclick={() => (panel = null)}>{tr('Abbrechen', 'Cancel')}</button>
 			</div>
 		</form>
 	{:else if panel === 'delete'}
 		<div class="panel confirm" role="alertdialog" aria-labelledby="del-{link.id}">
-			<p id="del-{link.id}"><strong>/s/{link.code} wirklich löschen?</strong> Der Link führt dann nirgends mehr hin, seine Statistik ist weg, und der Code wird wieder frei.</p>
+			<p id="del-{link.id}">
+				<strong>{tr(`/s/${link.code} wirklich löschen?`, `Really delete /s/${link.code}?`)}</strong>
+				{tr(
+					'Der Link führt dann nirgends mehr hin, seine Statistik ist weg, und der Code wird wieder frei.',
+					'The link then leads nowhere, its statistics are gone, and the code becomes free again.'
+				)}
+			</p>
 			<div class="row">
-				<button class="btn small" data-tone="redstone" type="button" disabled={busy} onclick={remove}>Ja, löschen</button>
-				<button class="btn small" type="button" onclick={() => (panel = null)}>Behalten</button>
+				<button class="btn small" data-tone="redstone" type="button" disabled={busy} onclick={remove}>{tr('Ja, löschen', 'Yes, delete')}</button>
+				<button class="btn small" type="button" onclick={() => (panel = null)}>{tr('Behalten', 'Keep')}</button>
 			</div>
 		</div>
 	{/if}
