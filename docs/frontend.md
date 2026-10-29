@@ -124,6 +124,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `.chip` (+ `.dot`, `.dot.pulse`) | small label / status pill |
 | `.btn` (+ `data-tone`) | button or link button |
 | `.input` | text input |
+| `.check` | label around a checkbox and its text; every checkbox (and radio) has the same pixel look from `layout.css`: white square with a thin notched outline, checked grass with a pixel tick (radio: grass square). On/off settings use `Switch` (`src/lib/games/Switch.svelte`) instead |
 | `.grid` | responsive grid; minimum column width via `--min` |
 | `.swatch` | small coloured pixel square in `--tone` |
 | `.skeleton` | loading placeholder with shimmer |

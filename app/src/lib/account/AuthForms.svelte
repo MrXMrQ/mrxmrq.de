@@ -240,23 +240,12 @@
 		text-transform: uppercase;
 	}
 
-	.check {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		font-weight: 650;
-	}
-
-	.check input {
-		width: 20px;
-		height: 20px;
-		margin: 2px 0 0;
-		flex: none;
-		accent-color: var(--ink);
-	}
-
 	.check.invalid {
 		color: var(--redstone);
+	}
+
+	.check.invalid input {
+		box-shadow: 0 -2px 0 0 var(--redstone), 0 2px 0 0 var(--redstone), -2px 0 0 0 var(--redstone), 2px 0 0 0 var(--redstone);
 	}
 
 	.error {

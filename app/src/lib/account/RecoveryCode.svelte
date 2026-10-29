@@ -82,19 +82,7 @@
 	}
 
 	.check {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
 		margin: 10px 0 14px;
-		font-weight: 650;
-	}
-
-	.check input {
-		width: 20px;
-		height: 20px;
-		margin: 2px 0 0;
-		flex: none;
-		accent-color: var(--ink);
 	}
 
 	.btn:disabled {

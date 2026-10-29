@@ -432,16 +432,7 @@
 	}
 
 	.form .check {
-		display: flex;
-		align-items: center;
-		gap: 8px;
 		padding-bottom: 12px;
-	}
-
-	.check input {
-		width: 18px;
-		height: 18px;
-		accent-color: var(--emerald);
 	}
 
 	.code {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { account, api, errorText, type User } from '$lib/account.svelte';
+	import Switch from '$lib/games/Switch.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import RecoveryCode from './RecoveryCode.svelte';
 
@@ -36,8 +37,7 @@
 
 	// ----- leaderboards -----
 	const boardTask = new Task();
-	const toggleBoards = (event: Event) => {
-		const on = (event.currentTarget as HTMLInputElement).checked;
+	const toggleBoards = (on: boolean) => {
 		boardTask.run(async () => {
 			account.user = (await api<{ user: User }>('settings', { leaderboards: on })).user;
 		});
@@ -120,10 +120,14 @@
 
 		<section class="box card" aria-labelledby="boards-h">
 			<h2 id="boards-h" class="card-h"><span class="ico" data-tone="gold"><PixelIcon name="star" size={16} /></span>Bestenlisten</h2>
-			<label class="switch">
-				<input type="checkbox" checked={user.leaderboards} onchange={toggleBoards} disabled={boardTask.busy} />
-				<span>Mit meinem Namen auf Bestenlisten erscheinen</span>
-			</label>
+			<Switch
+				checked={user.leaderboards}
+				label="Mit meinem Namen auf Bestenlisten erscheinen"
+				on="Sichtbar"
+				off="Versteckt"
+				disabled={boardTask.busy}
+				onchange={toggleBoards}
+			/>
 			<p class="muted small">
 				Gilt auch für „Spielen gerade“ bei Wordle. Ausgeschaltet zählen deine Ergebnisse und Serien weiter für dich, aber
 				niemand sonst sieht sie.
@@ -290,23 +294,6 @@
 
 	.field .input {
 		width: calc(100% - var(--px) * 2);
-	}
-
-	.switch,
-	.check {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		font-weight: 650;
-	}
-
-	.switch input,
-	.check input {
-		width: 20px;
-		height: 20px;
-		margin: 2px 0 0;
-		flex: none;
-		accent-color: var(--ink);
 	}
 
 	.btn {

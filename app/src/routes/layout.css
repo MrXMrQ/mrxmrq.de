@@ -491,6 +491,76 @@ a.chip:hover {
 	box-shadow: var(--outline), 0 0 0 calc(var(--px) + 3px) var(--gold);
 }
 
+/* Checkboxes, the same everywhere: a white pixel square with a thin notched outline; checked, it
+   fills with grass and shows a pixel tick (dark like --on-tone, the same in both themes). Switches
+   (role="switch", Switch.svelte) have their own look. Wrap them in a `.check` label. */
+input[type='checkbox']:not([role='switch']) {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin: 1px 2px 0;
+	appearance: none;
+	background: var(--white) no-repeat center / 0 0;
+	box-shadow: var(--outline-thin), inset 0 3px 0 color-mix(in srgb, var(--line) 14%, transparent);
+	vertical-align: middle;
+	cursor: pointer;
+	transition:
+		background-color var(--fast) var(--ease),
+		background-size var(--fast) var(--ease);
+}
+
+input[type='checkbox']:not([role='switch']):hover:not(:disabled) {
+	background-color: color-mix(in srgb, var(--grass) 18%, var(--white));
+}
+
+input[type='checkbox']:not([role='switch']):checked {
+	background-color: var(--grass);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%2316120f' d='M6 0h1v1h-1zM5 1h2v1h-2zM0 2h1v1h-1zM4 2h2v1h-2zM0 3h2v1h-2zM3 3h2v1h-2zM1 4h3v1h-3zM2 5h1v1h-1z'/%3E%3C/svg%3E");
+	background-size: 14px 12px;
+	box-shadow:
+		var(--outline-thin),
+		inset 0 2px 0 rgb(255 255 255 / 0.32),
+		inset 0 -2px 0 rgb(0 0 0 / 0.16);
+}
+
+input[type='checkbox']:not([role='switch']):disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+/* Radio buttons in the same square, chosen: a grass square inside (most choices on the site are
+   cards that hide their radio) */
+input[type='radio'] {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin: 1px 2px 0;
+	appearance: none;
+	background: var(--white);
+	box-shadow: var(--outline-thin), inset 0 3px 0 color-mix(in srgb, var(--line) 14%, transparent);
+	vertical-align: middle;
+	cursor: pointer;
+	transition: box-shadow var(--fast) var(--ease);
+}
+
+input[type='radio']:checked {
+	background: var(--grass);
+	box-shadow: var(--outline-thin), inset 0 0 0 5px var(--white);
+}
+
+input[type='radio']:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.check {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
 .grid {
 	display: grid;
 	gap: var(--gap);

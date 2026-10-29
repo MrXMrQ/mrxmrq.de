@@ -286,7 +286,7 @@
 				erhält Google deine IP-Adresse und kann Daten in deinem Browser speichern. Mehr in der
 				<a href="/datenschutz/#pixel-kino">Datenschutzerklärung</a>.
 			</p>
-			<label class="remember"><input type="checkbox" bind:checked={remember} /> Auf diesem Gerät merken</label>
+			<label class="check remember"><input type="checkbox" bind:checked={remember} /> Auf diesem Gerät merken</label>
 			<button class="btn" data-tone="lava" type="button" onclick={agree}>YouTube laden</button>
 			<p class="small soft">Ohne YouTube bleibst du im Raum und kannst chatten.</p>
 		</div>
@@ -406,18 +406,7 @@
 	}
 
 	.remember {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-weight: 700;
 		font-size: 0.9rem;
-	}
-
-	.remember input {
-		width: 18px;
-		height: 18px;
-		margin: 0;
-		accent-color: var(--ink);
 	}
 
 	.card .btn {

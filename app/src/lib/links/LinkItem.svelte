@@ -346,19 +346,6 @@
 		width: min(calc(100% - var(--px) * 2), 640px);
 	}
 
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
-
-	.check input {
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--ink);
-	}
-
 	.row {
 		display: flex;
 		flex-wrap: wrap;

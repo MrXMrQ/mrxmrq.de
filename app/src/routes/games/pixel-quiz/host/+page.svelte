@@ -335,7 +335,7 @@
 		position: relative;
 		display: grid;
 		gap: 2px;
-		padding: 10px 12px 10px 40px;
+		padding: 10px 12px 10px 46px;
 		background: var(--paper-2);
 		box-shadow: var(--outline-thin);
 		margin: 2px;
@@ -356,9 +356,9 @@
 
 	.option input[type='radio'] {
 		position: absolute;
-		top: 13px;
+		top: 10px;
 		left: 12px;
-		accent-color: var(--lapis);
+		margin: 0;
 	}
 
 	.option-name {

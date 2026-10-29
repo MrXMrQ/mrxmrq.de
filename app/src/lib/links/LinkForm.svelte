@@ -217,20 +217,6 @@
 		font-size: 0.85rem;
 	}
 
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 24px;
-	}
-
-	.check input {
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--ink);
-	}
-
 	.submit {
 		display: flex;
 		flex-wrap: wrap;
