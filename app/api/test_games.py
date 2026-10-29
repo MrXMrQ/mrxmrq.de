@@ -381,7 +381,8 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(res.json()["run"]["mistakes"], 1)
         # a second submission is refused, nothing counts twice
         self.assertEqual(a.post(f"{url}/solve", json={"entries": data["solution"]}).status_code, 409)
-        self.assertEqual(self.board(a, "sudoku-daily")["rows"][0]["mistakes"], 1)
+        row = self.board(a, "sudoku-daily")["rows"][0]
+        self.assertEqual((row["mistakes"], row["checks"]), (1, 1))
 
     def test_sudoku_free_games(self):
         a = self.user("Alpha")
