@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { TIERS, type Commander } from './rules';
 
@@ -24,7 +25,7 @@
 			<span class="cname">{commander.name}</span>
 			<span class="role">{commander.role}</span>
 		</span>
-		{#if onselect}<span class="mark" aria-hidden="true">{selected ? 'Gewählt' : 'Wählen'}</span>{/if}
+		{#if onselect}<span class="mark" aria-hidden="true">{selected ? tr('Gewählt', 'Chosen') : tr('Wählen', 'Choose')}</span>{/if}
 	</span>
 	{#if !compact}<span class="style">{commander.style}</span>{/if}
 	<span class="abilities">
@@ -33,7 +34,7 @@
 				<span class="aname">
 					<span class="tier" data-tier={a.tier}>{TIERS[a.tier].name}</span>
 					<strong>{a.name}</strong>
-					<span class="cost" title="{a.cost} Energie" aria-label="{a.cost} Energie">
+					<span class="cost" title={tr(`${a.cost} Energie`, `${a.cost} energy`)} aria-label={tr(`${a.cost} Energie`, `${a.cost} energy`)}>
 						{#each { length: a.cost }, i (i)}<span class="bolt"></span>{/each}
 					</span>
 				</span>

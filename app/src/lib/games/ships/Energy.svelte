@@ -1,14 +1,15 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { ENERGY } from './rules';
 
 	/**
 	 * Energy as a row of pixel cells (at most ENERGY.max), with the number. `gain` shows the last
 	 * gain as a chip that rises once (a new `key` plays it again).
 	 */
-	let { energy, gain = 0, key = 0, label = 'Energie' }: { energy: number; gain?: number; key?: number; label?: string } = $props();
+	let { energy, gain = 0, key = 0, label }: { energy: number; gain?: number; key?: number; label?: string } = $props();
 </script>
 
-<div class="energy" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={ENERGY.max} aria-valuenow={energy}>
+<div class="energy" role="meter" aria-label={label ?? tr('Energie', 'Energy')} aria-valuemin={0} aria-valuemax={ENERGY.max} aria-valuenow={energy}>
 	<span class="cells" aria-hidden="true">
 		{#each { length: ENERGY.max }, i (i)}
 			<span class="cell" class:on={i < energy} class:tier={i === 1 || i === 3 || i === 7}></span>

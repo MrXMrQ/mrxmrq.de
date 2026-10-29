@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { label, SIZE, columnLabel } from './rules';
 	import type { Chart } from './types';
 
@@ -97,13 +98,13 @@
 
 	function describe(c: number): string {
 		const parts_: string[] = [label(c)];
-		if (sets.wrecks.has(c)) parts_.push('versenkt');
-		else if (sets.hits.has(c)) parts_.push('Treffer');
-		else if (sets.misses.has(c)) parts_.push('Wasser');
-		else if (sets.seenShips.has(c)) parts_.push('Schiffsteil gesichtet');
-		else if (sets.seenWater.has(c)) parts_.push('kein Schiff');
-		if (parts.has(c)) parts_.push(parts.get(c)?.sunk ? 'eigenes Schiff, versenkt' : 'eigenes Schiff');
-		if (sets.scanned.has(c)) parts_.push('vom Gegner gescannt');
+		if (sets.wrecks.has(c)) parts_.push(tr('versenkt', 'sunk'));
+		else if (sets.hits.has(c)) parts_.push(tr('Treffer', 'hit'));
+		else if (sets.misses.has(c)) parts_.push(tr('Wasser', 'water'));
+		else if (sets.seenShips.has(c)) parts_.push(tr('Schiffsteil gesichtet', 'ship part sighted'));
+		else if (sets.seenWater.has(c)) parts_.push(tr('kein Schiff', 'no ship'));
+		if (parts.has(c)) parts_.push(parts.get(c)?.sunk ? tr('eigenes Schiff, versenkt', 'own ship, sunk') : tr('eigenes Schiff', 'own ship'));
+		if (sets.scanned.has(c)) parts_.push(tr('vom Gegner gescannt', 'scanned by the opponent'));
 		return parts_.join(', ');
 	}
 
@@ -202,13 +203,13 @@
 				</div>
 			{/each}
 			{#if chart && found}
-				<div class="count" class:done={found.rows[y]} aria-label="Zeile {y + 1}: {chart.rows[y]} Schiffsteile">{chart.rows[y]}</div>
+				<div class="count" class:done={found.rows[y]} aria-label={tr(`Zeile ${y + 1}: ${chart.rows[y]} Schiffsteile`, `Row ${y + 1}: ${chart.rows[y]} ship parts`)}>{chart.rows[y]}</div>
 			{/if}
 		{/each}
 		{#if chart && found}
 			<div class="corner" aria-hidden="true"></div>
 			{#each chart.cols as n, x (x)}
-				<div class="count" class:done={found.cols[x]} aria-label="Spalte {columnLabel(x)}: {n} Schiffsteile">{n}</div>
+				<div class="count" class:done={found.cols[x]} aria-label={tr(`Spalte ${columnLabel(x)}: ${n} Schiffsteile`, `Column ${columnLabel(x)}: ${n} ship parts`)}>{n}</div>
 			{/each}
 			<div class="corner" aria-hidden="true"></div>
 		{/if}

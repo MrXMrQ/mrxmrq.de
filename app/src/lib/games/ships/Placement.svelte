@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { i18n, tr } from '$lib/i18n';
 	import Sea from './Sea.svelte';
 	import {
 		FLEET, fits, heldCells, heldPlaced, holdAt, label, occupied, randomLayout, shipCells, type Heading, type Layout, type Placed
@@ -34,7 +35,7 @@
 	let note = $state<string | null>(null);
 
 	const ARROWS = ['→', '↓', '←', '↑'];
-	const HEADINGS = ['nach rechts', 'nach unten', 'nach links', 'nach oben'];
+	const HEADINGS = $derived([tr('nach rechts', 'to the right'), tr('nach unten', 'down'), tr('nach links', 'to the left'), tr('nach oben', 'up')]);
 
 	const placedShips = $derived(
 		layout.flatMap((p, i) => (p ? [{ cells: shipCells(p.cell, p.dir, FLEET[i].size) ?? [] }] : []))
@@ -79,10 +80,13 @@
 			({ heading, grab } = holdAt(layout[owner]!, FLEET[owner].size, cell));
 			selected = owner;
 			layout[owner] = null;
-			note = `${FLEET[owner].name} in der Hand: neu ablegen.`;
+			note = tr(`${FLEET[owner].name} in der Hand: neu ablegen.`, `${FLEET[owner].name} in hand: put it down again.`);
 			return;
 		}
-		if (selected !== null) note = `${FLEET[selected].name} passt hier nicht hin: über den Rand oder auf ein anderes Schiff.`;
+		if (selected !== null) note = tr(
+				`${FLEET[selected].name} passt hier nicht hin: über den Rand oder auf ein anderes Schiff.`,
+				`${FLEET[selected].name} doesn’t fit here: over the edge or onto another ship.`
+			);
 	}
 
 	/** a quarter turn around the held part, clockwise (or back) */
@@ -129,7 +133,7 @@
 <svelte:window {onkeydown} />
 
 <div class="placement" class:locked>
-	<div class="dock" role="radiogroup" aria-label="Schiffe">
+	<div class="dock" role="radiogroup" aria-label={tr('Schiffe', 'Ships')}>
 		{#each FLEET as ship, i (ship.id)}
 			{@const placed = layout[i]}
 			<button
@@ -154,7 +158,7 @@
 					{#each { length: ship.size }, k (k)}<span></span>{/each}
 				</span>
 				<span class="pname">{ship.name}</span>
-				<span class="where">{placed ? label(placed.cell) : selected === i ? 'in der Hand' : 'im Hafen'}</span>
+				<span class="where">{placed ? label(placed.cell) : selected === i ? tr('in der Hand', 'in hand') : tr('im Hafen', 'in port')}</span>
 			</button>
 		{/each}
 	</div>
@@ -169,7 +173,7 @@
 		}}
 	>
 		<Sea
-			name="Deine Aufstellung"
+			name={tr('Deine Aufstellung', 'Your fleet')}
 			ships={placedShips}
 			{ghost}
 			interactive={!locked}
@@ -181,24 +185,30 @@
 
 	<div class="tools">
 		<button type="button" class="btn small" onclick={() => rotate()} disabled={locked || selected === null}>
-			Drehen ↻ <span class="arrow" aria-label={HEADINGS[heading]}>{ARROWS[heading]}</span>
+			{tr('Drehen', 'Turn')} ↻ <span class="arrow" aria-label={HEADINGS[heading]}>{ARROWS[heading]}</span>
 		</button>
-		<button type="button" class="btn small" onclick={shuffle} disabled={locked}>Zufällig</button>
-		{#if last}<button type="button" class="btn small" onclick={restore} disabled={locked}>Letzte Aufstellung</button>{/if}
-		<button type="button" class="btn small" onclick={clear} disabled={locked || placedCount === 0}>Leeren</button>
+		<button type="button" class="btn small" onclick={shuffle} disabled={locked}>{tr('Zufällig', 'Random')}</button>
+		{#if last}<button type="button" class="btn small" onclick={restore} disabled={locked}>{tr('Letzte Aufstellung', 'Last fleet')}</button>{/if}
+		<button type="button" class="btn small" onclick={clear} disabled={locked || placedCount === 0}>{tr('Leeren', 'Clear')}</button>
 	</div>
 	<p class="hint" role="status">
 		{#if locked}
-			Deine Flotte steht. Zum Ändern erst „Doch nicht bereit“.
+			{tr('Deine Flotte steht. Zum Ändern erst „Doch nicht bereit“.', 'Your fleet is set. To change it, first “Not ready after all”.')}
 		{:else if note}
 			{note}
 		{:else if placedCount === FLEET.length}
-			Alle fünf Schiffe stehen. Antippen nimmt eines wieder auf.
+			{tr('Alle fünf Schiffe stehen. Antippen nimmt eines wieder auf.', 'All five ships are placed. Tap one to pick it up again.')}
 		{:else if selected !== null}
-			{FLEET[selected].name} ({FLEET[selected].size} Felder): ein Feld wählen.
-			<span class="keys">Drehen mit <kbd>R</kbd> (zurück <kbd>Shift</kbd>+<kbd>R</kbd>) oder Rechtsklick, um den markierten Teil.</span>
+			{tr(`${FLEET[selected].name} (${FLEET[selected].size} Felder): ein Feld wählen.`, `${FLEET[selected].name} (${FLEET[selected].size} cells): pick a cell.`)}
+			<span class="keys">
+				{#if i18n.lang === 'en'}
+					Turn with <kbd>R</kbd> (back <kbd>Shift</kbd>+<kbd>R</kbd>) or a right click, around the marked part.
+				{:else}
+					Drehen mit <kbd>R</kbd> (zurück <kbd>Shift</kbd>+<kbd>R</kbd>) oder Rechtsklick, um den markierten Teil.
+				{/if}
+			</span>
 		{:else}
-			Wähle ein Schiff aus dem Hafen.
+			{tr('Wähle ein Schiff aus dem Hafen.', 'Pick a ship from the port.')}
 		{/if}
 	</p>
 </div>
