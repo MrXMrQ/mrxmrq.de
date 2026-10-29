@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { texts, tr, withTexts } from '$lib/i18n';
 	import HeroBlocks from '$lib/components/HeroBlocks.svelte';
 	import Sky from '$lib/components/Sky.svelte';
 	import { useFooter } from '$lib/footer.svelte';
@@ -99,29 +100,41 @@
 		const hours = v('playtime');
 		const list: { label: string; text: string; tone: string; icon: string; hint?: string }[] = [];
 		if (play?.sessions) {
-			list.push({ label: 'Besuche', text: fmtNumber(play.sessions), tone: 'grass', icon: 'arrow', hint: 'laut Server-Logs' });
-			list.push({ label: 'Ø pro Besuch', text: fmtDuration((playedMinutes * 60) / play.sessions), tone: 'sky', icon: 'clock' });
-			list.push({ label: 'Längste Session', text: fmtDuration(play.longest * 60), tone: 'gold', icon: 'clock', hint: 'am Stück' });
+			list.push({ label: tr('Besuche', 'Visits'), text: fmtNumber(play.sessions), tone: 'grass', icon: 'arrow', hint: tr('laut Server-Logs', 'from the server logs') });
+			list.push({ label: tr('Ø pro Besuch', 'Ø per visit'), text: fmtDuration((playedMinutes * 60) / play.sessions), tone: 'sky', icon: 'clock' });
+			list.push({ label: tr('Längste Session', 'Longest session'), text: fmtDuration(play.longest * 60), tone: 'gold', icon: 'clock', hint: tr('am Stück', 'in one go') });
 		}
 		if (bestHour >= 0 && playedMinutes > 0) {
-			list.push({ label: 'Lieblingszeit', text: `${bestHour}–${(bestHour + 1) % 24} Uhr`, tone: 'amethyst', icon: 'star' });
+			list.push({ label: tr('Lieblingszeit', 'Favourite time'), text: tr(`${bestHour}–${(bestHour + 1) % 24} Uhr`, `${bestHour}:00–${(bestHour + 1) % 24}:00`), tone: 'amethyst', icon: 'star' });
 		}
 		if (totalPlaytime > 0 && players.length > 1) {
-			list.push({ label: 'Anteil Spielzeit', text: `${fmtNumber((hours / totalPlaytime) * 100)} %`, tone: 'pink', icon: 'clock', hint: 'vom ganzen Server' });
+			list.push({
+				label: tr('Anteil Spielzeit', 'Share of play time'),
+				text: `${fmtNumber((hours / totalPlaytime) * 100)} %`,
+				tone: 'pink',
+				icon: 'clock',
+				hint: tr('vom ganzen Server', 'of the whole server')
+			});
 		}
 		if (hours >= 1) {
 			list.push({
-				label: 'Stirbt alle',
-				text: v('deaths') ? fmtDuration((hours * 3600) / v('deaths')) : 'nie',
+				label: tr('Stirbt alle', 'Dies every'),
+				text: v('deaths') ? fmtDuration((hours * 3600) / v('deaths')) : tr('nie', 'never'),
 				tone: 'redstone',
 				icon: 'skull',
-				hint: v('deaths') ? 'Spielzeit pro Tod' : 'noch kein Tod'
+				hint: v('deaths') ? tr('Spielzeit pro Tod', 'play time per death') : tr('noch kein Tod', 'no death yet')
 			});
-			list.push({ label: 'Blöcke pro Stunde', text: fmtNumber(v('blocks') / hours), tone: 'lava', icon: 'pickaxe' });
-			list.push({ label: 'Reisetempo', text: `${fmtNumber(v('distance') / hours, 1)} km/h`, tone: 'diamond', icon: 'boot', hint: 'Strecke pro Spielstunde' });
+			list.push({ label: tr('Blöcke pro Stunde', 'Blocks per hour'), text: fmtNumber(v('blocks') / hours), tone: 'lava', icon: 'pickaxe' });
+			list.push({
+				label: tr('Reisetempo', 'Travel speed'),
+				text: `${fmtNumber(v('distance') / hours, 1)} km/h`,
+				tone: 'diamond',
+				icon: 'boot',
+				hint: tr('Strecke pro Spielstunde', 'distance per hour played')
+			});
 		}
 		if (v('deaths') > 0 && v('mobkills') > 0) {
-			list.push({ label: 'Mobs pro Tod', text: fmtNumber(v('mobkills') / v('deaths'), v('mobkills') / v('deaths') < 100 ? 1 : 0), tone: 'grass', icon: 'sword' });
+			list.push({ label: tr('Mobs pro Tod', 'Mobs per death'), text: fmtNumber(v('mobkills') / v('deaths'), v('mobkills') / v('deaths') < 100 ? 1 : 0), tone: 'grass', icon: 'sword' });
 		}
 		return list;
 	});
@@ -129,23 +142,29 @@
 	// ----- Lieblinge -----
 	type Fav = { id: FavouriteList; title: string; icon: string; tone: string; verb: string };
 	// two clearly separated rows: what the player builds with, and what they fight
+	const fav = (id: FavouriteList, icon: string, tone: string, title: [string, string], verb: [string, string]): Fav =>
+		withTexts({ id, icon, tone }, { title, verb });
 	const FAV_GROUPS: { title: string; lists: Fav[] }[] = [
-		{
-			title: 'Blöcke & Items',
-			lists: [
-				{ id: 'mined', title: 'Meist abgebaut', icon: 'pickaxe', tone: 'gold', verb: 'abgebaut' },
-				{ id: 'placed', title: 'Meist gesetzt', icon: 'star', tone: 'grass', verb: 'gesetzt' },
-				{ id: 'crafted', title: 'Meist hergestellt', icon: 'arrow', tone: 'sky', verb: 'hergestellt' }
-			]
-		},
-		{
-			title: 'Kreaturen',
-			lists: [
-				{ id: 'killed', title: 'Meist erledigt', icon: 'sword', tone: 'redstone', verb: 'erledigt' },
-				{ id: 'animals', title: 'Tiere', icon: 'heart', tone: 'pink', verb: 'erledigt' },
-				{ id: 'killedBy', title: 'Erzfeinde', icon: 'skull', tone: 'amethyst', verb: 'passiert' }
-			]
-		}
+		withTexts(
+			{
+				lists: [
+					fav('mined', 'pickaxe', 'gold', ['Meist abgebaut', 'Most mined'], ['abgebaut', 'mined']),
+					fav('placed', 'star', 'grass', ['Meist gesetzt', 'Most placed'], ['gesetzt', 'placed']),
+					fav('crafted', 'arrow', 'sky', ['Meist hergestellt', 'Most crafted'], ['hergestellt', 'crafted'])
+				]
+			},
+			{ title: ['Blöcke & Items', 'Blocks & items'] }
+		),
+		withTexts(
+			{
+				lists: [
+					fav('killed', 'sword', 'redstone', ['Meist erledigt', 'Most taken out'], ['erledigt', 'taken out']),
+					fav('animals', 'heart', 'pink', ['Tiere', 'Animals'], ['erledigt', 'taken out']),
+					fav('killedBy', 'skull', 'amethyst', ['Erzfeinde', 'Nemeses'], ['passiert', 'happened'])
+				]
+			},
+			{ title: ['Kreaturen', 'Creatures'] }
+		)
 	];
 
 	// ----- Alle Statistiken: built like Minecraft's own statistics screen -----
@@ -160,17 +179,18 @@
 	}
 
 	/** categories about blocks and items: the columns of one table */
+	const column = (id: string, tone: string, label: [string, string]): Column => withTexts({ id, tone }, { label });
 	const ITEM_COLUMNS: Column[] = [
-		{ id: 'minecraft:mined', label: 'Abgebaut', tone: 'gold' },
-		{ id: 'minecraft:crafted', label: 'Hergestellt', tone: 'lava' },
-		{ id: 'minecraft:used', label: 'Benutzt', tone: 'sky' },
-		{ id: 'minecraft:broken', label: 'Verbraucht', tone: 'dirt' },
-		{ id: 'minecraft:picked_up', label: 'Aufgesammelt', tone: 'diamond' },
-		{ id: 'minecraft:dropped', label: 'Fallen gelassen', tone: 'pink' }
+		column('minecraft:mined', 'gold', ['Abgebaut', 'Mined']),
+		column('minecraft:crafted', 'lava', ['Hergestellt', 'Crafted']),
+		column('minecraft:used', 'sky', ['Benutzt', 'Used']),
+		column('minecraft:broken', 'dirt', ['Verbraucht', 'Broken']),
+		column('minecraft:picked_up', 'diamond', ['Aufgesammelt', 'Picked up']),
+		column('minecraft:dropped', 'pink', ['Fallen gelassen', 'Dropped'])
 	];
 	const MOB_COLUMNS: Column[] = [
-		{ id: 'minecraft:killed', label: 'Erledigt', tone: 'amethyst' },
-		{ id: 'minecraft:killed_by', label: 'Erledigt von', tone: 'redstone' }
+		column('minecraft:killed', 'amethyst', ['Erledigt', 'Taken out']),
+		column('minecraft:killed_by', 'redstone', ['Erledigt von', 'Taken out by'])
 	];
 	const KNOWN = new Set(['minecraft:custom', ...ITEM_COLUMNS.map((c) => c.id), ...MOB_COLUMNS.map((c) => c.id)]);
 
@@ -203,10 +223,10 @@
 	const tabs = $derived.by<Tab[]>(() => {
 		if (!detail) return [];
 		const list: Tab[] = [
-			{ id: 'general', label: 'Allgemein', icon: 'star', tone: 'grass', count: Object.keys(detail.stats['minecraft:custom'] ?? {}).length },
-			{ id: 'items', label: 'Blöcke & Items', short: 'Items', icon: 'cube', tone: 'gold', count: items.rows.length },
-			{ id: 'mobs', label: 'Kreaturen', icon: 'sword', tone: 'redstone', count: mobs.rows.length },
-			{ id: 'advancements', label: 'Erfolge', icon: 'totem', tone: 'amethyst', count: doneAdvancements.length }
+			{ id: 'general', label: tr('Allgemein', 'General'), icon: 'star', tone: 'grass', count: Object.keys(detail.stats['minecraft:custom'] ?? {}).length },
+			{ id: 'items', label: tr('Blöcke & Items', 'Blocks & items'), short: 'Items', icon: 'cube', tone: 'gold', count: items.rows.length },
+			{ id: 'mobs', label: tr('Kreaturen', 'Creatures'), icon: 'sword', tone: 'redstone', count: mobs.rows.length },
+			{ id: 'advancements', label: tr('Erfolge', 'Advancements'), icon: 'totem', tone: 'amethyst', count: doneAdvancements.length }
 		];
 		return list.filter((t) => t.count || t.id === 'general');
 	});
@@ -252,11 +272,11 @@
 	}
 
 	const CUSTOM_GROUPS = [
-		{ kind: 'count', title: 'Aktionen', tone: 'grass', icon: 'star' },
-		{ kind: 'distance', title: 'Strecken', tone: 'sky', icon: 'boot' },
-		{ kind: 'time', title: 'Zeiten', tone: 'gold', icon: 'clock' },
-		{ kind: 'damage', title: 'Schaden', tone: 'redstone', icon: 'heart' }
-	] as const;
+		withTexts({ kind: 'count' as const, tone: 'grass', icon: 'star' }, { title: ['Aktionen', 'Actions'] }),
+		withTexts({ kind: 'distance' as const, tone: 'sky', icon: 'boot' }, { title: ['Strecken', 'Distances'] }),
+		withTexts({ kind: 'time' as const, tone: 'gold', icon: 'clock' }, { title: ['Zeiten', 'Times'] }),
+		withTexts({ kind: 'damage' as const, tone: 'redstone', icon: 'heart' }, { title: ['Schaden', 'Damage'] })
+	];
 
 	const customGroups = $derived(
 		CUSTOM_GROUPS.map((g) => ({
@@ -275,18 +295,18 @@
 	});
 
 	// ----- Erfolge -----
-	const ADV_GROUPS: Record<string, string> = {
-		story: 'Minecraft',
-		nether: 'Nether',
-		end: 'Das Ende',
-		adventure: 'Abenteuer',
-		husbandry: 'Landwirtschaft'
-	};
+	const ADV_GROUPS: Record<string, string> = texts({
+		story: ['Minecraft', 'Minecraft'],
+		nether: ['Nether', 'Nether'],
+		end: ['Das Ende', 'The End'],
+		adventure: ['Abenteuer', 'Adventure'],
+		husbandry: ['Landwirtschaft', 'Husbandry']
+	});
 	const FRAME = {
-		task: { label: 'Fortschritt', plural: 'Fortschritte', tone: 'grass', icon: 'star' },
-		goal: { label: 'Ziel', plural: 'Ziele', tone: 'sky', icon: 'diamond' },
-		challenge: { label: 'Aufgabe', plural: 'Aufgaben', tone: 'amethyst', icon: 'totem' }
-	} as const;
+		task: withTexts({ tone: 'grass', icon: 'star' }, { label: ['Fortschritt', 'Advancement'], plural: ['Fortschritte', 'advancements'] }),
+		goal: withTexts({ tone: 'sky', icon: 'diamond' }, { label: ['Ziel', 'Goal'], plural: ['Ziele', 'goals'] }),
+		challenge: withTexts({ tone: 'amethyst', icon: 'totem' }, { label: ['Aufgabe', 'Challenge'], plural: ['Aufgaben', 'challenges'] })
+	};
 
 	let advFilter = $state<'all' | 'done' | 'open'>('all');
 	// Vanilla advancements without a title are the invisible tab roots; mods' roots too.
@@ -313,13 +333,13 @@
 	};
 	const advName = (a: { id: string; title?: string }) => a.title ?? prettyId(a.id.split('/').at(-1) ?? a.id);
 
-	const footerLinks = [
+	const footerLinks = $derived([
 		{ href: '#stats', label: 'Stats' },
-		{ href: '#mehr', label: 'Noch mehr Zahlen' },
-		{ href: '#lieblinge', label: 'Lieblinge' },
-		{ href: '#passiert', label: 'Zuletzt passiert' },
-		{ href: '#details', label: 'Alle Statistiken' }
-	];
+		{ href: '#mehr', label: tr('Noch mehr Zahlen', 'More numbers') },
+		{ href: '#lieblinge', label: tr('Lieblinge', 'Favourites') },
+		{ href: '#passiert', label: tr('Zuletzt passiert', 'Recently') },
+		{ href: '#details', label: tr('Alle Statistiken', 'All statistics') }
+	]);
 
 	useFooter(() => ({
 		links: player ? footerLinks : [],
@@ -330,8 +350,11 @@
 </script>
 
 <svelte:head>
-	<title>{player?.name ?? 'Spieler'} · {project.name} · mrxmrq</title>
-	<meta name="description" content="Stats, Lieblinge und Events von {player?.name ?? 'einem Spieler'} auf {project.name}" />
+	<title>{player?.name ?? tr('Spieler', 'Player')} · {project.name} · mrxmrq</title>
+	<meta name="description" content={tr(
+			`Stats, Lieblinge und Events von ${player?.name ?? 'einem Spieler'} auf ${project.name}`,
+			`Stats, favourites and events of ${player?.name ?? 'a player'} on ${project.name}`
+		)} />
 </svelte:head>
 
 {#snippet statCard(group: { title: string; tone: string; icon: string; rows: StatRow[] })}
@@ -367,18 +390,18 @@
 				<div class="who">
 					<div class="head-box"><img src="/minecraft/head-fallback.svg" alt="" width="112" height="112" /></div>
 					<div>
-						<p class="eyebrow">Spieler · {project.name}</p>
-						<h1 class="h-hero">Nicht gefunden</h1>
+						<p class="eyebrow">{tr('Spieler', 'Player')} · {project.name}</p>
+						<h1 class="h-hero">{tr('Nicht gefunden', 'Not found')}</h1>
 						<p class="lead">
 							{#if !summary}
-								Für {project.name} gibt es gerade keine Daten.
+								{tr(`Für ${project.name} gibt es gerade keine Daten.`, `There’s no data for ${project.name} right now.`)}
 							{:else if wantedName || wantedUuid}
-								„{wantedName ?? wantedUuid}“ hat auf {project.name} noch keine Stats.
+								{tr(`„${wantedName ?? wantedUuid}“ hat auf ${project.name} noch keine Stats.`, `“${wantedName ?? wantedUuid}” has no stats on ${project.name} yet.`)}
 							{:else}
-								Kein Spieler angegeben.
+								{tr('Kein Spieler angegeben.', 'No player given.')}
 							{/if}
 						</p>
-						<a class="btn" data-tone="gold" href={projectHref(project.slug)}>Zur Übersicht</a>
+						<a class="btn" data-tone="gold" href={projectHref(project.slug)}>{tr('Zur Übersicht', 'To the overview')}</a>
 					</div>
 				</div>
 			{/if}
@@ -396,26 +419,26 @@
 					<PlayerHead uuid={player.uuid} name={player.name} size={112} />
 				</div>
 				<div class="who-text">
-					<p class="eyebrow">Spieler · {project.name}</p>
+					<p class="eyebrow">{tr('Spieler', 'Player')} · {project.name}</p>
 					<h1 class="h-hero name">{player.name}</h1>
 					<ul class="facts">
 						<li class="status" class:on={isOnline}>
 							<span class="dot"></span>
 							{#if project.archived}
-								Projekt archiviert
+								{tr('Projekt archiviert', 'Project archived')}
 							{:else if isOnline}
-								Online{player.lastJoin ? ` seit ${fmtClock(player.lastJoin)} Uhr` : ''}
+								Online{player.lastJoin ? tr(` seit ${fmtClock(player.lastJoin)} Uhr`, ` since ${fmtClock(player.lastJoin)}`) : ''}
 							{:else}
-								Offline · zuletzt aktiv {timeAgo(player.lastSeen)}
+								Offline · {tr('zuletzt aktiv', 'last active')} {timeAgo(player.lastSeen)}
 							{/if}
 						</li>
-						{#if player.firstSeen}<li>Dabei seit {fmtDay(player.firstSeen)}</li>{/if}
-						<li>{fmtNumber(player.values.playtime ?? 0, 1)} Std gespielt</li>
+						{#if player.firstSeen}<li>{tr('Dabei seit', 'Playing since')} {fmtDay(player.firstSeen)}</li>{/if}
+						<li>{fmtNumber(player.values.playtime ?? 0, 1)} {tr('Std gespielt', 'h played')}</li>
 					</ul>
 				</div>
 			</div>
 			{#if crowns.length}
-				<ul class="crowns" aria-label="Bestenlisten auf Platz 1">
+				<ul class="crowns" aria-label={tr('Bestenlisten auf Platz 1', 'Leaderboards at number 1')}>
 					{#each crowns as m, i (m.id)}
 						<li class="sticker" data-tone={m.tone} style:--i={i}>
 							#1 {m.board.title}
@@ -433,7 +456,7 @@
 			<div class="band-head" use:reveal>
 				<div>
 					<h2 id="stats-h" class="h-band">Stats</h2>
-					<p class="soft">Mit Platz unter allen {players.length} Spielern</p>
+					<p class="soft">{tr(`Mit Platz unter allen ${players.length} Spielern`, `With rank among all ${players.length} players`)}</p>
 				</div>
 			</div>
 			<div class="grid tiles">
@@ -445,7 +468,9 @@
 						tone={metric.tone}
 						value={player.values[metric.id] ?? 0}
 						format={(n) => fmtMetric(n, metric)}
-						hint={(player.values[metric.id] ?? 0) > 0 ? `Platz ${rank(metric.id)} von ${players.length}` : 'noch nichts'}
+						hint={(player.values[metric.id] ?? 0) > 0
+							? tr(`Platz ${rank(metric.id)} von ${players.length}`, `#${rank(metric.id)} of ${players.length}`)
+							: tr('noch nichts', 'nothing yet')}
 					/>
 				{/each}
 			</div>
@@ -459,8 +484,8 @@
 			<div class="wrap">
 				<div class="band-head" use:reveal>
 					<div>
-						<h2 id="mehr-h" class="h-band">Noch mehr Zahlen</h2>
-						<p class="soft">Alles, was sonst so zusammenkommt</p>
+						<h2 id="mehr-h" class="h-band">{tr('Noch mehr Zahlen', 'More numbers')}</h2>
+						<p class="soft">{tr('Alles, was sonst so zusammenkommt', 'Everything else that adds up')}</p>
 					</div>
 				</div>
 				<!-- same tiles as the stats and the play behaviour -->
@@ -474,7 +499,7 @@
 							tone={extra.tone}
 							{value}
 							format={(n) => fmtExtra(n, extra)}
-							hint={value > 0 ? `Platz ${extraRank(extra.id)} von ${players.length}` : 'noch nichts'}
+							hint={value > 0 ? tr(`Platz ${extraRank(extra.id)} von ${players.length}`, `#${extraRank(extra.id)} of ${players.length}`) : tr('noch nichts', 'nothing yet')}
 							{i}
 						/>
 					{/each}
@@ -490,15 +515,15 @@
 			<div class="wrap">
 				<div class="band-head" use:reveal>
 					<div>
-						<h2 id="verhalten-h" class="h-band">Spielverhalten</h2>
-						<p class="soft">Wann und wie {player.name} spielt</p>
+						<h2 id="verhalten-h" class="h-band">{tr('Spielverhalten', 'How they play')}</h2>
+						<p class="soft">{tr(`Wann und wie ${player.name} spielt`, `When and how ${player.name} plays`)}</p>
 					</div>
 				</div>
 				<div class="behaviour">
 					{#if play && playedMinutes > 0}
 						<div class="box chart-box" data-tone="diamond" use:reveal>
-							<h3>Wann spielt {player.name}?</h3>
-							<p class="soft">Spielzeit nach Uhrzeit, aus den Server-Logs</p>
+							<h3>{tr(`Wann spielt ${player.name}?`, `When does ${player.name} play?`)}</h3>
+							<p class="soft">{tr('Spielzeit nach Uhrzeit, aus den Server-Logs', 'Play time by hour of day, from the server logs')}</p>
 							<div class="chart-wrap" data-tone={project.tone}><HourChart hours={play.hours} /></div>
 						</div>
 					{/if}
@@ -518,8 +543,8 @@
 		<div class="wrap">
 			<div class="band-head" use:reveal>
 				<div>
-					<h2 id="lieblinge-h" class="h-band">Lieblinge</h2>
-					<p class="soft">Was {player.name} am meisten abbaut, hinstellt und erledigt</p>
+					<h2 id="lieblinge-h" class="h-band">{tr('Lieblinge', 'Favourites')}</h2>
+					<p class="soft">{tr(`Was ${player.name} am meisten abbaut, hinstellt und erledigt`, `What ${player.name} mines, places and takes out the most`)}</p>
 				</div>
 			</div>
 			{#if detail?.favourites}
@@ -535,7 +560,7 @@
 					</div>
 				{/each}
 			{:else if detailLive?.error}
-				<p class="soft">Die Lieblinge konnten nicht geladen werden.</p>
+				<p class="soft">{tr('Die Lieblinge konnten nicht geladen werden.', 'The favourites couldn’t be loaded.')}</p>
 			{:else}
 				<div class="grid favs" aria-busy="true">
 					{#each { length: 3 }, i (i)}<span class="skeleton fav-sk"></span>{/each}
@@ -550,12 +575,12 @@
 		<div class="wrap">
 			<div class="band-head" use:reveal>
 				<div>
-					<h2 id="passiert-h" class="h-band">Zuletzt passiert</h2>
-					<p class="soft">Tode, Kills und Erfolge von {player.name}</p>
+					<h2 id="passiert-h" class="h-band">{tr('Zuletzt passiert', 'Recently')}</h2>
+					<p class="soft">{tr(`Tode, Kills und Erfolge von ${player.name}`, `Deaths, kills and achievements of ${player.name}`)}</p>
 				</div>
 			</div>
 			{#if detail}
-				<EventFeed slug={project.slug} events={detail.events ?? []} empty="Bei {player.name} ist noch nichts passiert." />
+				<EventFeed slug={project.slug} events={detail.events ?? []} empty={tr(`Bei ${player.name} ist noch nichts passiert.`, `Nothing has happened for ${player.name} yet.`)} />
 			{:else}
 				<div class="grid" aria-busy="true" style:--min="300px">
 					{#each { length: 4 }, i (i)}<span class="skeleton feed-sk"></span>{/each}
@@ -570,11 +595,11 @@
 		<div class="wrap">
 			<div class="band-head" use:reveal>
 				<div>
-					<h2 id="details-h" class="h-band">Alle Statistiken</h2>
-					<p class="soft">Jede einzelne Zahl und alle Erfolge von {player.name}</p>
+					<h2 id="details-h" class="h-band">{tr('Alle Statistiken', 'All statistics')}</h2>
+					<p class="soft">{tr(`Jede einzelne Zahl und alle Erfolge von ${player.name}`, `Every single number and all advancements of ${player.name}`)}</p>
 				</div>
 				<button class="btn" data-tone="grass" aria-expanded={open} aria-controls="details-body" onclick={() => (open = !open)}>
-					{open ? 'Zuklappen' : 'Aufklappen'}
+					{open ? tr('Zuklappen', 'Collapse') : tr('Aufklappen', 'Expand')}
 					<span class="toggle" class:open aria-hidden="true"></span>
 				</button>
 			</div>
@@ -582,10 +607,10 @@
 			{#if open}
 				<div id="details-body" class="details-body">
 					{#if !detail}
-						<p class="soft">{detailLive?.error ? 'Details konnten nicht geladen werden.' : 'Wird geladen …'}</p>
+						<p class="soft">{detailLive?.error ? tr('Details konnten nicht geladen werden.', 'The details couldn’t be loaded.') : tr('Wird geladen …', 'Loading …')}</p>
 					{:else}
 						<!-- svelte-ignore a11y_interactive_supports_focus -->
-						<div class="tabs" role="tablist" aria-label="Kategorien" tabindex="-1" onkeydown={onTabKey}>
+						<div class="tabs" role="tablist" aria-label={tr('Kategorien', 'Categories')} tabindex="-1" onkeydown={onTabKey}>
 							{#each tabs as tab, i (tab.id)}
 								{@const selected = currentTab?.id === tab.id}
 								<button
@@ -620,9 +645,9 @@
 										{/each}
 									</div>
 								{:else if currentTab?.id === 'items'}
-									<StatTable columns={items.columns} rows={items.rows} name="Block / Item" noun="Blöcke & Items" />
+									<StatTable columns={items.columns} rows={items.rows} name={tr('Block / Item', 'Block / item')} noun={tr('Blöcke & Items', 'blocks & items')} />
 								{:else if currentTab?.id === 'mobs'}
-									<StatTable columns={mobs.columns} rows={mobs.rows} name="Kreatur" noun="Kreaturen" />
+									<StatTable columns={mobs.columns} rows={mobs.rows} name={tr('Kreatur', 'Creature')} noun={tr('Kreaturen', 'creatures')} />
 								{:else if currentTab?.id === 'advancements'}
 									<div class="adv-head">
 										<div class="adv-counts">
@@ -634,8 +659,12 @@
 												</span>
 											{/each}
 										</div>
-										<div class="filters" role="group" aria-label="Erfolge filtern">
-											{#each [['all', 'Alle'], ['done', `Erledigt (${doneAdvancements.length})`], ['open', `In Arbeit (${openAdvancements.length})`]] as [id, label] (id)}
+										<div class="filters" role="group" aria-label={tr('Erfolge filtern', 'Filter advancements')}>
+											{#each [
+												['all', tr('Alle', 'All')],
+												['done', tr(`Erledigt (${doneAdvancements.length})`, `Done (${doneAdvancements.length})`)],
+												['open', tr(`In Arbeit (${openAdvancements.length})`, `In progress (${openAdvancements.length})`)]
+											] as [id, label] (id)}
 												<button class="filter" aria-pressed={advFilter === id} onclick={() => (advFilter = id as typeof advFilter)}>{label}</button>
 											{/each}
 										</div>
@@ -646,14 +675,14 @@
 											<li class="adv" class:open={!adv.done} data-tone={frame.tone} style:--i={Math.min(i, 16)}>
 												<span class="adv-icon"><PixelIcon name={frame.icon} size={20} /></span>
 												<div class="adv-text">
-													<span class="adv-meta">{advGroup(adv.id)} · {adv.done ? frame.label : 'in Arbeit'}</span>
+													<span class="adv-meta">{advGroup(adv.id)} · {adv.done ? frame.label : tr('in Arbeit', 'in progress')}</span>
 													<strong>{advName(adv)}</strong>
 													{#if adv.description}<span class="adv-desc">{adv.description}</span>{/if}
 													{#if adv.done && adv.date}<span class="adv-date">{fmtDate(adv.date)}</span>{/if}
 												</div>
 											</li>
 										{:else}
-											<li class="adv-none">Hier ist noch nichts.</li>
+											<li class="adv-none">{tr('Hier ist noch nichts.', 'Nothing here yet.')}</li>
 										{/each}
 									</ul>
 								{/if}

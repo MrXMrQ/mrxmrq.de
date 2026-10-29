@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { downloadUrl } from './api';
 	import { fmtBytes } from './format';
 	import type { WorldDownload } from './types';
@@ -6,8 +7,9 @@
 	let {
 		download,
 		compact = false,
-		label = 'Welt herunterladen'
+		label: labelProp
 	}: { download: WorldDownload; compact?: boolean; label?: string } = $props();
+	const label = $derived(labelProp ?? tr('Welt herunterladen', 'Download world'));
 </script>
 
 {#snippet icon()}
@@ -21,10 +23,10 @@
 		class="btn dl pending"
 		class:compact
 		aria-disabled="true"
-		title="Die Welt wird gerade gepackt und ist gleich verfügbar"
+		title={tr('Die Welt wird gerade gepackt und ist gleich verfügbar', 'The world is being packed and will be available shortly')}
 	>
 		{@render icon()}
-		<span>{compact ? '…' : 'Welt wird vorbereitet …'}</span>
+		<span>{compact ? '…' : tr('Welt wird vorbereitet …', 'Preparing the world …')}</span>
 	</span>
 {:else}
 	<a

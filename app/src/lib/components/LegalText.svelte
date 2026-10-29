@@ -1,15 +1,29 @@
 <script lang="ts">
+	import { i18n } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 
-	/** Readable frame for long legal texts (Impressum, Datenschutz). */
+	/**
+	 * Readable frame for long legal texts (Impressum, Datenschutz). They stay German, the binding
+	 * language; English visitors get a note above them.
+	 */
 	let { children }: { children: Snippet } = $props();
 </script>
 
 <div class="wrap section">
-	<article class="box legal">{@render children()}</article>
+	{#if i18n.lang === 'en'}
+		<p class="box flat note" lang="en">This page is only available in German, the legally binding version.</p>
+	{/if}
+	<article class="box legal" lang="de">{@render children()}</article>
 </div>
 
 <style>
+	.note {
+		max-width: 820px;
+		margin: 0 0 20px;
+		padding: 12px 16px;
+		font-weight: 700;
+	}
+
 	.legal {
 		max-width: 820px;
 		padding: clamp(20px, 4vw, 40px);

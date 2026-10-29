@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { useFooter } from '$lib/footer.svelte';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { loadProjects, loadSummary, playerHref, projectHref } from '$lib/minecraft/api';
@@ -8,7 +9,7 @@
 	import { Live } from '$lib/minecraft/live.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
-	import { groupedProjects, registry } from '$lib/minecraft/registry';
+	import { groupedProjects, localized, registry } from '$lib/minecraft/registry';
 	import { reveal } from '$lib/minecraft/reveal';
 	import type { ProjectConfig, Summary } from '$lib/minecraft/types';
 
@@ -41,22 +42,25 @@
 
 <svelte:head>
 	<title>Minecraft · mrxmrq</title>
-	<meta name="description" content="Minecraft-Projekte mit Live-Stats, Bestenlisten, Events und Spieler-Statistiken" />
+	<meta name="description" content={tr('Minecraft-Projekte mit Live-Stats, Bestenlisten, Events und Spieler-Statistiken', 'Minecraft projects with live stats, leaderboards, events and player statistics')} />
 </svelte:head>
 
 <McHero
 	tone="diamond"
 	eyebrow="Minecraft"
-	title="Projekte"
-	lead="Alle Minecraft-Server, die hier laufen und liefen. Mit Live-Stats, Bestenlisten, Fun Facts und einer eigenen Seite für jeden Spieler."
+	title={tr('Projekte', 'Projects')}
+	lead={tr(
+		'Alle Minecraft-Server, die hier laufen und liefen. Mit Live-Stats, Bestenlisten, Fun Facts und einer eigenen Seite für jeden Spieler.',
+		'All the Minecraft servers that run and ran here. With live stats, leaderboards, fun facts and a page of their own for every player.'
+	)}
 >
 	<dl class="totals">
 		<div>
-			<dt>Projekte</dt>
+			<dt>{tr('Projekte', 'Projects')}</dt>
 			<dd class="num"><CountUp value={totals.projects} format={fmtNumber} /></dd>
 		</div>
 		<div>
-			<dt>Spieler</dt>
+			<dt>{tr('Spieler', 'Players')}</dt>
 			<dd class="num">{#if live.data}<CountUp value={totals.players} format={fmtNumber} />{:else}–{/if}</dd>
 		</div>
 		<div>
@@ -72,8 +76,8 @@
 		<div class="wrap">
 			<div class="band-head" use:reveal>
 				<div>
-					<h2 id="live-h" class="h-band">Läuft gerade</h2>
-					<p class="soft">Server, auf denen gerade gespielt wird</p>
+					<h2 id="live-h" class="h-band">{tr('Läuft gerade', 'Running now')}</h2>
+					<p class="soft">{tr('Server, auf denen gerade gespielt wird', 'Servers being played on right now')}</p>
 				</div>
 			</div>
 			<div class="featured">
@@ -85,22 +89,22 @@
 						<div class="feature-main">
 							<span class="sticker short" data-tone="gold">{project.short}</span>
 							<h3 class="h-band"><a class="stretched" href={projectHref(project.slug)}>{project.name}</a></h3>
-							<p class="desc">{project.description}</p>
+							<p class="desc">{localized(project, 'description', project.description)}</p>
 							<p class="state">
 								<span class="dot" class:on={s?.server?.reachable}></span>
 								{#if !s}
-									Status wird geladen …
+									{tr('Status wird geladen …', 'Loading status …')}
 								{:else if s.server?.reachable}
-									Online · {s.server.online}/{s.server.max} Spieler
+									Online · {s.server.online}/{s.server.max} {tr('Spieler', 'players')}
 								{:else}
-									Server offline
+									{tr('Server offline', 'Server offline')}
 								{/if}
-								{#if s?.updatedAt}<span class="soft"> · aktualisiert {timeAgo(s.updatedAt)}</span>{/if}
+								{#if s?.updatedAt}<span class="soft"> · {tr('aktualisiert', 'updated')} {timeAgo(s.updatedAt)}</span>{/if}
 							</p>
 							<div class="actions">
-								<span class="btn" data-tone="gold" aria-hidden="true">Zu den Stats <span class="arrow">→</span></span>
+								<span class="btn" data-tone="gold" aria-hidden="true">{tr('Zu den Stats', 'To the stats')} <span class="arrow">→</span></span>
 								{#if s?.download}
-									<span class="above"><DownloadButton download={s.download} label="{project.name}-Welt herunterladen" /></span>
+									<span class="above"><DownloadButton download={s.download} label={tr(`${project.name}-Welt herunterladen`, `Download the ${project.name} world`)} /></span>
 								{/if}
 							</div>
 						</div>
@@ -108,11 +112,11 @@
 						<div class="feature-side">
 							{#if summary}
 								<dl class="mini">
-									<div><dt>Spieler</dt><dd class="num">{fmtNumber(summary.totals.players)}</dd></div>
-									<div><dt>Stunden</dt><dd class="num">{fmtNumber(summary.totals.playtime ?? 0)}</dd></div>
-									<div><dt>Tode</dt><dd class="num">{fmtNumber(summary.totals.deaths ?? 0)}</dd></div>
+									<div><dt>{tr('Spieler', 'Players')}</dt><dd class="num">{fmtNumber(summary.totals.players)}</dd></div>
+									<div><dt>{tr('Stunden', 'Hours')}</dt><dd class="num">{fmtNumber(summary.totals.playtime ?? 0)}</dd></div>
+									<div><dt>{tr('Tode', 'Deaths')}</dt><dd class="num">{fmtNumber(summary.totals.deaths ?? 0)}</dd></div>
 								</dl>
-								<p class="side-h">Gerade online</p>
+								<p class="side-h">{tr('Gerade online', 'Online now')}</p>
 								{#if online.length}
 									<ul class="heads">
 										{#each online.slice(0, 12) as p, i (p.uuid)}
@@ -124,7 +128,7 @@
 										{/each}
 									</ul>
 								{:else}
-									<p class="nobody">Keiner drauf. Noch.</p>
+									<p class="nobody">{tr('Keiner drauf. Noch.', 'Nobody on. Yet.')}</p>
 								{/if}
 							{:else}
 								<span class="skeleton side-sk"></span>
@@ -143,7 +147,7 @@
 		<div class="banner">
 			<span class="sticker short" data-tone="gold">{project.short}</span>
 			{#if project.archived}
-				<span class="tag">Archiviert</span>
+				<span class="tag">{tr('Archiviert', 'Archived')}</span>
 			{:else if s?.ok}
 				<span class="tag" class:live={s.server?.reachable}>
 					<span class="dot" class:on={s.server?.reachable}></span>
@@ -155,29 +159,29 @@
 		<div class="body">
 			<!-- the link covers the whole card; the download button sits above it -->
 			<h3><a class="stretched" href={projectHref(project.slug)}>{project.name}</a></h3>
-			<p class="desc">{project.description}</p>
+			<p class="desc">{localized(project, 'description', project.description)}</p>
 
 			<dl>
 				<div>
-					<dt>Spieler</dt>
+					<dt>{tr('Spieler', 'Players')}</dt>
 					<dd class="num">
 						{#if s?.ok}{fmtNumber(s.players ?? 0)}{:else if live.loading}<span class="skeleton bar"></span>{:else}–{/if}
 					</dd>
 				</div>
 				<div>
-					<dt>{project.archived ? 'Stand' : 'Aktualisiert'}</dt>
+					<dt>{project.archived ? tr('Stand', 'As of') : tr('Aktualisiert', 'Updated')}</dt>
 					<dd>
 						{#if s?.ok && s.updatedAt}
 							{project.archived ? fmtDate(s.updatedAt) : timeAgo(s.updatedAt)}
-						{:else if live.loading}<span class="skeleton bar"></span>{:else}noch nie{/if}
+						{:else if live.loading}<span class="skeleton bar"></span>{:else}{tr('noch nie', 'never')}{/if}
 					</dd>
 				</div>
 			</dl>
 
 			<div class="actions">
-				<span class="go mono" aria-hidden="true">Stats ansehen <span class="arrow">→</span></span>
+				<span class="go mono" aria-hidden="true">{tr('Stats ansehen', 'View stats')} <span class="arrow">→</span></span>
 				{#if s?.download}
-					<span class="above"><DownloadButton download={s.download} compact label="{project.name}-Welt herunterladen" /></span>
+					<span class="above"><DownloadButton download={s.download} compact label={tr(`${project.name}-Welt herunterladen`, `Download the ${project.name} world`)} /></span>
 				{/if}
 			</div>
 		</div>
@@ -193,10 +197,10 @@
 					<span class="block" aria-hidden="true"></span>
 					<div>
 						<h2 id="group-{group.id}" class="h-band">{group.name}</h2>
-						{#if group.description}<p class="soft">{group.description}</p>{/if}
+						{#if group.description}<p class="soft">{localized(group, 'description', group.description)}</p>{/if}
 					</div>
 				</div>
-				<span class="count num">{projects.length} {projects.length === 1 ? 'Projekt' : 'Projekte'}</span>
+				<span class="count num">{projects.length} {projects.length === 1 ? tr('Projekt', 'project') : tr('Projekte', 'projects')}</span>
 			</div>
 			<div class="grid cards">
 				{#each projects as project, i (project.slug)}

@@ -1,15 +1,16 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import LegalText from '$lib/components/LegalText.svelte';
 	import PageHero from '$lib/components/PageHero.svelte';
 	import { OPERATOR } from '$lib/legal';
 </script>
 
 <svelte:head>
-	<title>Impressum · mrxmrq</title>
+	<title>{tr('Impressum', 'Legal notice')} · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageHero eyebrow="Rechtliches" title="Impressum" />
+<PageHero eyebrow={tr('Rechtliches', 'Legal')} title={tr('Impressum', 'Legal notice')} />
 
 <LegalText>
 	<h2>Angaben gemäß § 5 DDG</h2>

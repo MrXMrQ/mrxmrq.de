@@ -37,6 +37,11 @@ export function texts<K extends string>(pairs: Record<K, [string, string]>): Rec
 	return out;
 }
 
+/** Fixed fields plus texts that follow the language: withTexts({ id: 'a' }, { label: ['…', '…'] }). */
+export function withTexts<T extends object, K extends string>(fixed: T, pairs: Record<K, [string, string]>): T & Record<K, string> {
+	return Object.assign(texts(pairs), fixed);
+}
+
 /** the Intl locale of dates and numbers */
 export const locale = (): string => (i18n.lang === 'en' ? 'en-GB' : 'de-DE');
 

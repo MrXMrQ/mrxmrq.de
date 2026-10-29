@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { playerHref } from './api';
 	import { fmtEventTime } from './format';
 	import PlayerHead from './PlayerHead.svelte';
@@ -9,7 +10,7 @@
 		slug,
 		events,
 		pageSize = 10,
-		empty = 'Noch ist nichts passiert. Das ändert sich.'
+		empty
 	}: { slug: string; events: FeedEvent[]; pageSize?: number; empty?: string } = $props();
 
 	let pages = $state(1);
@@ -33,11 +34,11 @@
 		return () => clearInterval(id);
 	});
 
-	const ADV_VERB = {
-		task: ['hat den Fortschritt', 'erzielt'],
-		goal: ['hat das Ziel', 'erreicht'],
-		challenge: ['hat die Aufgabe', 'gemeistert']
-	} as const;
+	const ADV_VERB = $derived({
+		task: [tr('hat den Fortschritt', 'made the advancement'), tr('erzielt', '')],
+		goal: [tr('hat das Ziel', 'reached the goal'), tr('erreicht', '')],
+		challenge: [tr('hat die Aufgabe', 'completed the challenge'), tr('gemeistert', '')]
+	});
 	const ADV_TONE = { task: 'grass', goal: 'sky', challenge: 'amethyst' } as const;
 
 	/** Splits a death message so the player names in it become links. */
@@ -57,7 +58,7 @@
 {/snippet}
 
 {#snippet head(p: PlayerRef)}
-	<a class="head-link" href={playerHref(slug, p.name)} title="Spielerseite von {p.name}">
+	<a class="head-link" href={playerHref(slug, p.name)} title={tr(`Spielerseite von ${p.name}`, `Player page of ${p.name}`)}>
 		<PlayerHead uuid={p.uuid} name={p.name} size={32} />
 	</a>
 {/snippet}
@@ -86,7 +87,7 @@
 								{#if part.player}{@render who(part.player)}{:else}{part.text}{/if}
 							{/each}
 						{:else}
-							{@render who(e)} ist zum ersten Mal auf dem Server. Willkommen!
+							{@render who(e)} {tr('ist zum ersten Mal auf dem Server. Willkommen!', 'is on the server for the first time. Welcome!')}
 						{/if}
 					</p>
 					<time datetime={e.at}>{fmtEventTime(e.at, now)}</time>
@@ -95,16 +96,16 @@
 					{@render head(e.killer)}
 				{/if}
 				{#if e.type === 'advancement' && e.first}
-					<span class="first-badge" title="Als Erstes auf dem Server geschafft">1.</span>
+					<span class="first-badge" title={tr('Als Erstes auf dem Server geschafft', 'First on the server to do it')}>1.</span>
 				{/if}
 			</li>
 		{/each}
 	</ol>
 	{#if events.length > shown.length}
-		<button class="btn more" onclick={() => pages++}>Mehr anzeigen</button>
+		<button class="btn more" onclick={() => pages++}>{tr('Mehr anzeigen', 'Show more')}</button>
 	{/if}
 {:else}
-	<p class="empty">{empty}</p>
+	<p class="empty">{empty ?? tr('Noch ist nichts passiert. Das ändert sich.', 'Nothing has happened yet. That will change.')}</p>
 {/if}
 
 <style>

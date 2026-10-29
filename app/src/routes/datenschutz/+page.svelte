@@ -1,18 +1,22 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import LegalText from '$lib/components/LegalText.svelte';
 	import PageHero from '$lib/components/PageHero.svelte';
 	import { AUTHORITY, OPERATOR, PRIVACY_UPDATED } from '$lib/legal';
 </script>
 
 <svelte:head>
-	<title>Datenschutz · mrxmrq</title>
+	<title>{tr('Datenschutz', 'Privacy')} · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <PageHero
-	eyebrow="Rechtliches"
-	title="Datenschutz"
-	lead="Was diese Website über dich speichert, warum, wie lange und welche Rechte du hast. Kurz gesagt: so wenig wie möglich."
+	eyebrow={tr('Rechtliches', 'Legal')}
+	title={tr('Datenschutz', 'Privacy')}
+	lead={tr(
+		'Was diese Website über dich speichert, warum, wie lange und welche Rechte du hast. Kurz gesagt: so wenig wie möglich.',
+		'What this website stores about you, why, for how long and what rights you have. In short: as little as possible.'
+	)}
 />
 
 <LegalText>
