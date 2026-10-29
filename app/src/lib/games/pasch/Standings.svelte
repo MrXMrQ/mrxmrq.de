@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { StandingRow } from './types';
 
 	/**
@@ -12,13 +13,15 @@
 	<table>
 		<thead>
 			<tr>
-				<th scope="col">Platz</th>
-				<th scope="col">Name</th>
-				<th scope="col" title="gespielte Matches">Sp.</th>
-				<th scope="col" title="Siege und Niederlagen">S / N</th>
-				<th scope="col" title="ein Punkt pro gewonnenem Match">Turnier&shy;punkte</th>
-				<th scope="col" class="wide-only" title="Summe der Punkte auf den Spielzetteln">Spiel&shy;punkte</th>
-				<th scope="col" class="wide-only">Bestes Spiel</th>
+				<th scope="col">{tr('Platz', 'Place')}</th>
+				<th scope="col">{tr('Name', 'Name')}</th>
+				<th scope="col" title={tr('gespielte Matches', 'matches played')}>{tr('Sp.', 'P')}</th>
+				<th scope="col" title={tr('Siege und Niederlagen', 'wins and losses')}>{tr('S / N', 'W / L')}</th>
+				<th scope="col" title={tr('ein Punkt pro gewonnenem Match', 'one point per match won')}>{tr('Turnier­punkte', 'Tournament points')}</th>
+				<th scope="col" class="wide-only" title={tr('Summe der Punkte auf den Spielzetteln', 'sum of the points on the score sheets')}>
+					{tr('Spiel­punkte', 'Game points')}
+				</th>
+				<th scope="col" class="wide-only">{tr('Bestes Spiel', 'Best game')}</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -28,7 +31,7 @@
 					<td>
 						<span class="name">
 							<strong>{r.name}</strong>
-							{#if r.alive && !finished}<span class="chip small-chip">im Rennen</span>{/if}
+							{#if r.alive && !finished}<span class="chip small-chip">{tr('im Rennen', 'still in')}</span>{/if}
 						</span>
 					</td>
 					<td class="num">{r.played}</td>
@@ -42,9 +45,10 @@
 	</table>
 </div>
 <p class="soft legend">
-	Die Plätze ergibt der Turnierbaum. Turnierpunkte: 1 pro gewonnenem Match, ein Freilos zählt nicht. Spielpunkte sind die
-	Summe der Spielzettel und zählen getrennt. Reihenfolge der Tabelle: Platz (sonst der beste noch mögliche), dann Turnierpunkte,
-	dann Spielpunkte, dann Setzplatz.
+	{tr(
+		'Die Plätze ergibt der Turnierbaum. Turnierpunkte: 1 pro gewonnenem Match, ein Freilos zählt nicht. Spielpunkte sind die Summe der Spielzettel und zählen getrennt. Reihenfolge der Tabelle: Platz (sonst der beste noch mögliche), dann Turnierpunkte, dann Spielpunkte, dann Setzplatz.',
+		'The places come from the bracket. Tournament points: 1 per match won, a bye doesn’t count. Game points are the sum of the score sheets and count separately. Order of the table: place (else the best still possible), then tournament points, then game points, then seed.'
+	)}
 </p>
 
 <style>

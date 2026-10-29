@@ -27,6 +27,16 @@ export const i18n = {
 
 export const tr = (de: string, en: string): string => (i18n.lang === 'en' ? en : de);
 
+/**
+ * A table of texts that follows the language: texts({ left: ['ist gegangen', 'left'] }).left.
+ * The values are getters, so read them where they are shown (not once at module level).
+ */
+export function texts<K extends string>(pairs: Record<K, [string, string]>): Record<K, string> {
+	const out = {} as Record<K, string>;
+	for (const key in pairs) Object.defineProperty(out, key, { enumerable: true, get: () => tr(pairs[key][0], pairs[key][1]) });
+	return out;
+}
+
 /** the Intl locale of dates and numbers */
 export const locale = (): string => (i18n.lang === 'en' ? 'en-GB' : 'de-DE');
 

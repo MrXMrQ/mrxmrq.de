@@ -4,42 +4,45 @@
  */
 
 import type { Box, GameView, OutReason } from './types';
+import { i18n, texts } from '../../i18n.ts';
 
 export const UPPER: Box[] = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
 export const LOWER: Box[] = ['three_kind', 'four_kind', 'full_house', 'small_straight', 'large_straight', 'five_kind', 'chance'];
 export const BOX_COUNT = UPPER.length + LOWER.length;
 
 /** names and, for the lower section, what counts (the upper boxes say it themselves) */
+const box = (name: [string, string], hint: [string, string] = ['', '']) => texts({ name, hint });
+
 export const BOXES: Record<Box, { name: string; hint: string }> = {
-	ones: { name: 'Einser', hint: '' },
-	twos: { name: 'Zweier', hint: '' },
-	threes: { name: 'Dreier', hint: '' },
-	fours: { name: 'Vierer', hint: '' },
-	fives: { name: 'Fünfer', hint: '' },
-	sixes: { name: 'Sechser', hint: '' },
-	three_kind: { name: 'Dreierpasch', hint: '3 gleiche · Summe' },
-	four_kind: { name: 'Viererpasch', hint: '4 gleiche · Summe' },
-	full_house: { name: 'Full House', hint: '3 + 2 gleiche · 25' },
-	small_straight: { name: 'Kleine Straße', hint: '4 in Folge · 30' },
-	large_straight: { name: 'Große Straße', hint: '5 in Folge · 40' },
-	five_kind: { name: 'Fünferpasch', hint: '5 gleiche · 50' },
-	chance: { name: 'Chance', hint: 'Summe' }
+	ones: box(['Einser', 'Ones']),
+	twos: box(['Zweier', 'Twos']),
+	threes: box(['Dreier', 'Threes']),
+	fours: box(['Vierer', 'Fours']),
+	fives: box(['Fünfer', 'Fives']),
+	sixes: box(['Sechser', 'Sixes']),
+	three_kind: box(['Dreierpasch', 'Three of a kind'], ['3 gleiche · Summe', '3 the same · sum']),
+	four_kind: box(['Viererpasch', 'Four of a kind'], ['4 gleiche · Summe', '4 the same · sum']),
+	full_house: box(['Full House', 'Full house'], ['3 + 2 gleiche · 25', '3 + 2 the same · 25']),
+	small_straight: box(['Kleine Straße', 'Small straight'], ['4 in Folge · 30', '4 in a row · 30']),
+	large_straight: box(['Große Straße', 'Large straight'], ['5 in Folge · 40', '5 in a row · 40']),
+	five_kind: box(['Fünferpasch', 'Five of a kind'], ['5 gleiche · 50', '5 the same · 50']),
+	chance: box(['Chance', 'Chance'], ['Summe', 'sum'])
 };
 
-export const OUT_TEXT: Record<OutReason, string> = {
-	left: 'hat das Spiel verlassen',
-	removed: 'wurde vom Host herausgenommen',
-	abandoned: 'war zu lange nicht verbunden',
-	timeout: 'hat die Zugzeit überschritten'
-};
+export const OUT_TEXT: Record<OutReason, string> = texts({
+	left: ['hat das Spiel verlassen', 'left the game'],
+	removed: ['wurde vom Host herausgenommen', 'was removed by the host'],
+	abandoned: ['war zu lange nicht verbunden', 'was disconnected for too long'],
+	timeout: ['hat die Zugzeit überschritten', 'ran out of turn time']
+});
 
 /** the same, said to the player */
-export const OUT_TEXT_YOU: Record<OutReason, string> = {
-	left: 'hast das Spiel verlassen',
-	removed: 'wurdest vom Host herausgenommen',
-	abandoned: 'warst zu lange nicht verbunden',
-	timeout: 'hast die Zugzeit überschritten'
-};
+export const OUT_TEXT_YOU: Record<OutReason, string> = texts({
+	left: ['hast das Spiel verlassen', 'left the game'],
+	removed: ['wurdest vom Host herausgenommen', 'were removed by the host'],
+	abandoned: ['warst zu lange nicht verbunden', 'were disconnected for too long'],
+	timeout: ['hast die Zugzeit überschritten', 'ran out of turn time']
+});
 
 export const UPPER_BONUS_AT = 63;
 
@@ -54,7 +57,16 @@ export const PIPS: Record<number, number[]> = {
 	6: [0, 2, 3, 5, 6, 8]
 };
 
-export const FACE_NAMES = ['', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs'];
+export const faceName = (n: number) =>
+	[
+		['', ''],
+		['eins', 'one'],
+		['zwei', 'two'],
+		['drei', 'three'],
+		['vier', 'four'],
+		['fünf', 'five'],
+		['sechs', 'six']
+	][n]?.[i18n.lang === 'en' ? 1 : 0] ?? String(n);
 
 export type Change = 'start' | 'roll' | 'score' | 'fiveKind' | 'yourTurn' | 'out' | 'tiebreak' | 'end';
 

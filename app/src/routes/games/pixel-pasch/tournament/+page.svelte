@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { texts, tr } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -31,7 +32,7 @@
 	const you = $derived(view?.you ?? null);
 	const joined = $derived(you?.entrant != null);
 	const byId = $derived(new Map((view?.entrants ?? []).map((e) => [e.id, e])));
-	const STATUS = { lobby: 'Anmeldung offen', running: 'Läuft', finished: 'Beendet' };
+	const STATUS = texts({ lobby: ['Anmeldung offen', 'Sign-up open'], running: ['Läuft', 'Running'], finished: ['Beendet', 'Finished'] });
 
 	$effect(() => {
 		if (!account.ready) return;
@@ -46,7 +47,7 @@
 		problem = null;
 		knownGame = undefined;
 		if (!tid) {
-			problem = 'Hier fehlt der Code des Turniers.';
+			problem = tr('Hier fehlt der Code des Turniers.', 'The tournament’s code is missing here.');
 			return;
 		}
 		const s = new GameSocket(`/api/pasch/ws/tournament/${encodeURIComponent(tid)}`);
@@ -108,15 +109,15 @@
 </script>
 
 <svelte:head>
-	<title>{view ? `${view.name} · ` : ''}Pixel-Pasch-Turnier · mrxmrq</title>
+	<title>{view ? `${view.name} · ` : ''}{tr('Pixel-Pasch-Turnier', 'Pixel-Pasch tournament')} · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<GameShell {game} eyebrow={view ? `Turnier ${view.id} · ${STATUS[view.status]}` : 'Pixel-Pasch-Turnier'} jumps={false}>
+<GameShell {game} eyebrow={view ? `${tr('Turnier', 'Tournament')} ${view.id} · ${STATUS[view.status]}` : tr('Pixel-Pasch-Turnier', 'Pixel-Pasch tournament')} jumps={false}>
 	{#snippet status()}
 		{#if view}
-			<Stat label="Spieler" value="{view.entrants.length}/{view.max}" />
-			<Stat label="Modus" value="K.-o." />
+			<Stat label={tr('Spieler', 'Players')} value="{view.entrants.length}/{view.max}" />
+			<Stat label={tr('Modus', 'Mode')} value={tr('K.-o.', 'Knockout')} />
 		{/if}
 	{/snippet}
 
@@ -124,78 +125,83 @@
 		{#if problem || (socket?.closed && !view)}
 			<div class="box flat note" role="alert">
 				<p class="strong">{problem ?? socket?.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">Zur Pixel-Pasch-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">{tr('Zur Pixel-Pasch-Übersicht', 'To the Pixel-Pasch overview')}</a>
 			</div>
 		{:else if socket?.closed && view}
 			<div class="box flat note" role="alert">
 				<p class="strong">{socket.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">Zur Pixel-Pasch-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-pasch/">{tr('Zur Pixel-Pasch-Übersicht', 'To the Pixel-Pasch overview')}</a>
 			</div>
 		{:else if !view}
-			<div class="loading" aria-busy="true" aria-label="Wird geladen"><span class="skeleton"></span></div>
+			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}
 			<header class="box head">
 				<div>
 					<h2 class="title">{view.name}</h2>
-					<p class="soft">Host: {view.host} · 1 gegen 1 im K.-o.-System · Setzliste ausgelost</p>
+					<p class="soft">Host: {view.host} · {tr('1 gegen 1 im K.-o.-System · Setzliste ausgelost', '1 against 1, knockout · seeds drawn by lot')}</p>
 				</div>
 				{#if view.status === 'lobby'}
 					<div class="invite">
 						<p class="code">Code <span class="num">{view.id}</span></p>
-						<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? 'Link kopiert ✓' : 'Einladungslink kopieren'}</button>
+						<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? tr('Link kopiert ✓', 'Link copied ✓') : tr('Einladungslink kopieren', 'Copy invite link')}</button>
 					</div>
 				{/if}
 			</header>
 
 			{#if you?.game && view.status === 'running'}
 				<div class="box flat yours" data-tone="gold" role="status">
-					<p class="strong">Dein Spiel läuft! Jeder Zug hat 2 Minuten.</p>
-					<a class="btn small" data-tone="grass" href={playHref(you.game)}>Zum Tisch</a>
+					<p class="strong">{tr('Dein Spiel läuft! Jeder Zug hat 2 Minuten.', 'Your game is on! Every turn has 2 minutes.')}</p>
+					<a class="btn small" data-tone="grass" href={playHref(you.game)}>{tr('Zum Tisch', 'To the table')}</a>
 				</div>
 			{/if}
 
 			{#if view.status === 'lobby'}
 				<section class="box entrants" aria-labelledby="entrants-h">
-					<h3 id="entrants-h" class="eyebrow">Teilnehmer ({view.entrants.length} von {view.max})</h3>
+					<h3 id="entrants-h" class="eyebrow">{tr('Teilnehmer', 'Players')} ({view.entrants.length} {tr('von', 'of')} {view.max})</h3>
 					<ol>
 						{#each view.entrants as e (e.id)}
 							<li>
-								<span class="dot" class:on={e.online} title={e.online ? 'Gerade hier' : 'Nicht auf der Seite'}></span>
+								<span class="dot" class:on={e.online} title={e.online ? tr('Gerade hier', 'Here now') : tr('Nicht auf der Seite', 'Not on the page')}></span>
 								<strong>{e.name}</strong>
 								{#if e.name === view.host}<span class="chip">Host</span>{/if}
 								{#if you?.host && e.name !== view.host}
-									<button class="link" disabled={busy} onclick={() => act('kick', { entrant: e.id })}>Entfernen</button>
+									<button class="link" disabled={busy} onclick={() => act('kick', { entrant: e.id })}>{tr('Entfernen', 'Remove')}</button>
 								{/if}
 							</li>
 						{/each}
 						{#each { length: view.max - view.entrants.length }, i (i)}
-							<li class="free"><span class="dot"></span><span class="soft">frei</span></li>
+							<li class="free"><span class="dot"></span><span class="soft">{tr('frei', 'free')}</span></li>
 						{/each}
 					</ol>
 					<p class="soft small">
 						{view.entrants.length === 3
-							? 'Drei Spieler: Wer in der Auslosung Setzplatz 1 bekommt, hat ein Freilos und steht direkt im Finale. Der Verlierer des Halbfinales wird Dritter.'
+							? tr(
+									'Drei Spieler: Wer in der Auslosung Setzplatz 1 bekommt, hat ein Freilos und steht direkt im Finale. Der Verlierer des Halbfinales wird Dritter.',
+									'Three players: whoever draws seed 1 gets a bye and goes straight to the final. The loser of the semi-final comes third.'
+								)
 							: view.entrants.length === 4
-								? 'Vier Spieler: zwei Halbfinals, dann Finale und Spiel um Platz 3.'
+								? tr('Vier Spieler: zwei Halbfinals, dann Finale und Spiel um Platz 3.', 'Four players: two semi-finals, then the final and a third-place match.')
 								: view.entrants.length === 2
-									? 'Zwei Spieler: direkt das Finale.'
-									: 'Es braucht mindestens zwei Spieler.'}
-						Jedes Match ist ein ganzes Pixel-Pasch-Spiel. Bei Punktgleichstand entscheidet ein Stechen: beide würfeln einmal alle fünf
-						Würfel, die höhere Augensumme gewinnt.
+									? tr('Zwei Spieler: direkt das Finale.', 'Two players: straight to the final.')
+									: tr('Es braucht mindestens zwei Spieler.', 'It takes at least two players.')}
+						{tr(
+							'Jedes Match ist ein ganzes Pixel-Pasch-Spiel. Bei Punktgleichstand entscheidet ein Stechen: beide würfeln einmal alle fünf Würfel, die höhere Augensumme gewinnt.',
+							'Every match is a whole Pixel-Pasch game. A tie on points is decided by a tiebreak: both roll all five dice once, the higher sum wins.'
+						)}
 					</p>
 					<div class="actions">
 						{#if you?.host}
-							<button class="btn" data-tone="grass" disabled={busy || view.entrants.length < 2} onclick={() => act('start')}>Turnier starten</button>
-							<button class="btn small" disabled={busy} onclick={() => act('cancel')}>Absagen</button>
+							<button class="btn" data-tone="grass" disabled={busy || view.entrants.length < 2} onclick={() => act('start')}>{tr('Turnier starten', 'Start tournament')}</button>
+							<button class="btn small" disabled={busy} onclick={() => act('cancel')}>{tr('Absagen', 'Cancel')}</button>
 						{:else if joined}
-							<p class="soft">Du bist dabei. Der Host startet, wenn alle da sind.</p>
-							<button class="btn small" disabled={busy} onclick={() => act('leave')}>Abmelden</button>
+							<p class="soft">{tr('Du bist dabei. Der Host startet, wenn alle da sind.', 'You’re in. The host starts when everyone is here.')}</p>
+							<button class="btn small" disabled={busy} onclick={() => act('leave')}>{tr('Abmelden', 'Withdraw')}</button>
 						{:else if account.user}
 							<button class="btn" data-tone="grass" disabled={busy || view.entrants.length >= view.max} onclick={() => act('join')}>
-								{view.entrants.length >= view.max ? 'Turnier ist voll' : 'Mitspielen'}
+								{view.entrants.length >= view.max ? tr('Turnier ist voll', 'Tournament is full') : tr('Mitspielen', 'Join')}
 							</button>
 						{:else}
-							<a class="btn" href="/account/">Zum Mitspielen anmelden</a>
+							<a class="btn" href="/account/">{tr('Zum Mitspielen anmelden', 'Sign in to join')}</a>
 						{/if}
 					</div>
 					{#if actionError}<p class="error" role="alert">{actionError}</p>{/if}
@@ -204,7 +210,7 @@
 
 			{#if view.status === 'finished'}
 				<section class="box podium-box" aria-labelledby="podium-h">
-					<h3 id="podium-h" class="eyebrow">Siegerehrung</h3>
+					<h3 id="podium-h" class="eyebrow">{tr('Siegerehrung', 'Awards')}</h3>
 					<Podium entrants={view.entrants}>
 						{#snippet trophy(place)}<Die value={({ 1: 6, 2: 5, 3: 4 } as Record<number, number>)[place]} held={place === 1} small={place !== 1} index={place} />{/snippet}
 					</Podium>
@@ -213,12 +219,12 @@
 
 			{#if view.bracket}
 				<section class="box table-box" aria-labelledby="table-h">
-					<h3 id="table-h" class="eyebrow">Tabelle</h3>
+					<h3 id="table-h" class="eyebrow">{tr('Tabelle', 'Table')}</h3>
 					<Standings rows={view.standings} me={you?.entrant ?? null} finished={view.status === 'finished'} />
 				</section>
 
 				<section class="tree" aria-labelledby="bracket-h">
-					<h3 id="bracket-h" class="eyebrow">Turnierbaum</h3>
+					<h3 id="bracket-h" class="eyebrow">{tr('Turnierbaum', 'Bracket')}</h3>
 					<Bracket bracket={view.bracket} entrants={view.entrants} me={you?.entrant ?? null} {score}>
 						{#snippet details(m: PaschMatch)}
 							{#if m.games.length || m.playing}
@@ -227,7 +233,7 @@
 										<li>
 											<span>{name(g.seats[0])} {g.totals[0]} : {g.totals[1]} {name(g.seats[1])}</span>
 											{#if g.tiebreak}
-												<span class="soft">Stechen {g.tiebreak.map((r) => r.join(':')).join(', ')}</span>
+												<span class="soft">{tr('Stechen', 'Tiebreak')} {g.tiebreak.map((r) => r.join(':')).join(', ')}</span>
 											{/if}
 											{#each g.out as reason, i (i)}
 												{#if reason}<span class="soft">{name(g.seats[i])} {OUT_TEXT[reason]}</span>{/if}
@@ -236,9 +242,9 @@
 									{/each}
 									{#if m.playing}
 										<li class="now">
-											<span>{name(m.playing.seats[0])} gegen {name(m.playing.seats[1])} läuft</span>
+											<span>{tr(`${name(m.playing.seats[0])} gegen ${name(m.playing.seats[1])} läuft`, `${name(m.playing.seats[0])} against ${name(m.playing.seats[1])} on now`)}</span>
 											{#if you?.entrant != null}
-												<a href={playHref(m.playing.id)}>{m.playing.seats.includes(you.entrant) ? 'Zu deinem Spiel' : 'Zuschauen'}</a>
+												<a href={playHref(m.playing.id)}>{m.playing.seats.includes(you.entrant) ? tr('Zu deinem Spiel', 'To your game') : tr('Zuschauen', 'Watch')}</a>
 											{/if}
 										</li>
 									{/if}

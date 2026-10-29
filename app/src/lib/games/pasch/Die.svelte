@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { FACE_NAMES, PIPS } from './sheet';
+	import { tr } from '$lib/i18n';
+	import { faceName, PIPS } from './sheet';
 
 	/**
 	 * One pixel die: pips on a 3 × 3 grid, whole pixels at every size. A held die lifts and turns
@@ -26,7 +27,10 @@
 	} = $props();
 
 	const pips = $derived(PIPS[value] ?? []);
-	const label = $derived(value ? `Würfel ${index + 1}: ${FACE_NAMES[value]}${held ? ', gehalten' : ''}` : `Würfel ${index + 1}: noch nicht gewürfelt`);
+	const label = $derived(
+		`${tr('Würfel', 'Die')} ${index + 1}: ` +
+			(value ? `${faceName(value)}${held ? tr(', gehalten', ', held') : ''}` : tr('noch nicht gewürfelt', 'not rolled yet'))
+	);
 </script>
 
 {#if onclick}
