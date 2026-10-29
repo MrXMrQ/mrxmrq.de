@@ -1,10 +1,13 @@
 import { GAMES, gameHref } from './games';
+import { tr } from './i18n';
 import { projectHref } from './minecraft/api';
-import { registry } from './minecraft/registry';
+import { localized, registry } from './minecraft/registry';
 
 /**
  * Site navigation, shared by the header, the footer and the hub pages. A new page gets one
- * entry here (or in `GAMES`) and shows up everywhere it belongs.
+ * entry here (or in `GAMES`) and shows up everywhere it belongs. Texts in two languages are
+ * getters (`get label() { return tr(…) }`), so they follow the language switch; copy entries by
+ * reference, never with a spread (that would freeze the language).
  */
 export interface NavLink {
 	href: string;
@@ -52,8 +55,12 @@ export const SECTIONS: NavSection[] = [
 		items: [
 			...GAMES.map((g) => ({
 				href: gameHref(g.id),
-				label: g.name,
-				description: g.tagline,
+				get label() {
+					return g.name;
+				},
+				get description() {
+					return g.tagline;
+				},
 				icon: g.icon,
 				tone: g.tone,
 				planned: g.planned
@@ -62,14 +69,21 @@ export const SECTIONS: NavSection[] = [
 			{
 				href: '/games/downloads/',
 				label: 'Downloads',
-				description: 'Meine eigenen Spiele',
+				get description() {
+					return tr('Meine eigenen Spiele', 'My own games');
+				},
 				icon: 'fall',
 				tone: 'lava',
 				planned: true,
 				separate: true
 			}
 		],
-		all: { href: '/games/', label: 'Alle Games' }
+		all: {
+			href: '/games/',
+			get label() {
+				return tr('Alle Games', 'All games');
+			}
+		}
 	},
 	{
 		id: 'minecraft',
@@ -81,20 +95,28 @@ export const SECTIONS: NavSection[] = [
 		items: projects.slice(0, PROJECT_LIMIT).map((p) => ({
 			href: projectHref(p.slug),
 			label: p.name,
-			description: p.description,
+			get description() {
+				return localized(p, 'description', p.description);
+			},
 			tone: p.tone,
 			live: !p.archived
 		})),
 		all: {
 			href: '/minecraft/',
-			label: projects.length > PROJECT_LIMIT ? `Alle ${projects.length} Projekte` : 'Alle Projekte'
+			get label() {
+				return projects.length > PROJECT_LIMIT
+					? tr(`Alle ${projects.length} Projekte`, `All ${projects.length} projects`)
+					: tr('Alle Projekte', 'All projects');
+			}
 		}
 	},
 	{
 		id: 'pixel-link',
 		href: '/pixel-link/',
 		label: 'Pixel-Link',
-		description: 'Kurze Links für lange Adressen',
+		get description() {
+			return tr('Kurze Links für lange Adressen', 'Short links for long addresses');
+		},
 		tone: 'diamond',
 		icon: 'link',
 		banded: true,
@@ -105,7 +127,9 @@ export const SECTIONS: NavSection[] = [
 		id: 'pixel-kino',
 		href: '/pixel-kino/',
 		label: 'Pixel-Kino',
-		description: 'Videos zusammen schauen',
+		get description() {
+			return tr('Videos zusammen schauen', 'Watch videos together');
+		},
 		tone: 'lava',
 		icon: 'screen',
 		banded: true
@@ -115,16 +139,30 @@ export const SECTIONS: NavSection[] = [
 export const ACCOUNT: NavSection = {
 	id: 'account',
 	href: '/account/',
-	label: 'Konto',
-	description: 'Anmelden, Einstellungen, deine Daten',
+	get label() {
+		return tr('Konto', 'Account');
+	},
+	get description() {
+		return tr('Anmelden, Einstellungen, deine Daten', 'Sign in, settings, your data');
+	},
 	tone: 'sky',
 	icon: 'user',
 	banded: true
 };
 
 export const LEGAL: NavLink[] = [
-	{ href: '/impressum/', label: 'Impressum' },
-	{ href: '/datenschutz/', label: 'Datenschutz' }
+	{
+		href: '/impressum/',
+		get label() {
+			return tr('Impressum', 'Legal notice');
+		}
+	},
+	{
+		href: '/datenschutz/',
+		get label() {
+			return tr('Datenschutz', 'Privacy');
+		}
+	}
 ];
 
 /** The section a path belongs to (for highlighting and the page layout). */
@@ -144,6 +182,20 @@ export interface FooterGroup {
 
 /** Footer columns: the sections with submenus, then everything else under "Mehr". */
 export const FOOTER_GROUPS: FooterGroup[] = [
-	...SECTIONS.filter((s) => s.items).map((s) => ({ ...s, items: s.items ?? [] })),
-	{ id: 'more', label: 'Mehr', items: [...SECTIONS.filter((s) => !s.items), ACCOUNT, ...LEGAL] }
+	...SECTIONS.filter((s) => s.items).map((s) => ({
+		id: s.id,
+		href: s.href,
+		get label() {
+			return s.label;
+		},
+		items: s.items ?? [],
+		all: s.all
+	})),
+	{
+		id: 'more',
+		get label() {
+			return tr('Mehr', 'More');
+		},
+		items: [...SECTIONS.filter((s) => !s.items), ACCOUNT, ...LEGAL]
+	}
 ];

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
 	import { page } from '$app/state';
 	import logo from '$lib/assets/logo.svg';
 	import { footer } from '$lib/footer.svelte';
@@ -35,8 +36,8 @@
 			<!-- page context: one slim strip -->
 			<div class="context">
 				{#if ctx.links?.length}
-					<nav class="jump" aria-label="Auf dieser Seite">
-						<span class="label">Auf dieser Seite</span>
+					<nav class="jump" aria-label={tr("Auf dieser Seite", "On this page")}>
+						<span class="label">{tr("Auf dieser Seite", "On this page")}</span>
 						{#each ctx.links as link (link.href)}
 							<a href={link.href}>{link.label}</a>
 						{/each}
@@ -45,23 +46,23 @@
 
 				{#if ctx.slug && players.length}
 					<div class="players">
-						<ul class="heads" aria-label="Spieler">
+						<ul class="heads" aria-label={tr("Spieler", "Players")}>
 							{#each players.slice(0, HEAD_LIMIT) as p (p.uuid)}
 								<li>
-									<a href={playerHref(ctx.slug, p.name)} title={p.name} aria-label="Spielerseite von {p.name}">
+									<a href={playerHref(ctx.slug, p.name)} title={p.name} aria-label={tr(`Spielerseite von ${p.name}`, `Player page of ${p.name}`)}>
 										<PlayerHead uuid={p.uuid} name="" size={28} />
 									</a>
 								</li>
 							{/each}
 							{#if players.length > HEAD_LIMIT}
-								<li class="more num" title="Weitere Spieler über die Suche">+{players.length - HEAD_LIMIT}</li>
+								<li class="more num" title={tr("Weitere Spieler über die Suche", "More players via the search")}>+{players.length - HEAD_LIMIT}</li>
 							{/if}
 						</ul>
 						{#if players.length > 6}
 							<div class="search">
 								<label>
-									<span class="visually-hidden">Spieler suchen</span>
-									<input class="input" type="search" placeholder="Spieler suchen …" bind:value={query} />
+									<span class="visually-hidden">{tr("Spieler suchen", "Search players")}</span>
+									<input class="input" type="search" placeholder={tr("Spieler suchen …", "Search players …")} bind:value={query} />
 								</label>
 								{#if query.trim()}
 									<ul class="matches">
@@ -90,16 +91,16 @@
 					<img src={logo} alt="" width="28" height="28" />
 					<span>mrxmrq</span>
 				</a>
-				<p class="soft">Portfolio, Spiele und Minecraft-Server von MrXMrQ.</p>
+				<p class="soft">{tr("Portfolio, Spiele und Minecraft-Server von MrXMrQ.", "Portfolio, games and Minecraft servers by MrXMrQ.")}</p>
 				{#if OPERATOR.email}
 					<!-- the address of the Impressum (app/.env), never in the repository -->
 					<p class="soft small bugs">
-						Ist dir ein Bug aufgefallen? Schreib mir an <a href="mailto:{OPERATOR.email}?subject=Bug%20auf%20mrxmrq.de">{OPERATOR.email}</a>.
+						{tr("Ist dir ein Bug aufgefallen? Schreib mir an", "Found a bug? Write to me at")} <a href="mailto:{OPERATOR.email}?subject=Bug%20auf%20mrxmrq.de">{OPERATOR.email}</a>.
 					</p>
 				{/if}
 				{#if ctx?.updatedAt}
 					<p class="soft small">
-						Stats-Stand {new Date(ctx.updatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}
+						{tr('Stats-Stand', 'Stats as of')} {new Date(ctx.updatedAt).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}
 					</p>
 				{/if}
 			</div>
@@ -119,7 +120,7 @@
 									{#if item.live}
 										<span class="tag live">live</span>
 									{:else if item.planned}
-										<span class="tag">bald</span>
+										<span class="tag">{tr("bald", "soon")}</span>
 									{/if}
 								</a>
 							</li>
@@ -133,8 +134,8 @@
 		</div>
 
 		<div class="legal">
-			<p>© {year} MrXMrQ · Gebaut mit <span class="heart" aria-label="Liebe">♥</span> und viel zu vielen Pixeln</p>
-			<p class="soft">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit Mojang oder Microsoft verbunden.</p>
+			<p>© {year} MrXMrQ · {tr("Gebaut mit", "Built with")} <span class="heart" aria-label={tr("Liebe", "love")}>♥</span> {tr("und viel zu vielen Pixeln", "and far too many pixels")}</p>
+			<p class="soft">{tr("Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit Mojang oder Microsoft verbunden.", "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.")}</p>
 			<a class="top" href="#top">Nach oben ↑</a>
 		</div>
 	</div>

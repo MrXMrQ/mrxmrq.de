@@ -10,6 +10,12 @@
 				const theme = localStorage.getItem('theme');
 				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
 			} catch {}
+			// English visitors: the prerendered German page stays hidden until it has switched
+			// (src/lib/i18n.svelte.ts, +layout.svelte; layout.css shows it after 1.5s regardless)
+			try {
+				const lang = localStorage.getItem('lang') || (navigator.languages.some((l) => l.toLowerCase().startsWith('de')) ? 'de' : 'en');
+				if (lang === 'en') document.documentElement.classList.add('lang-wait');
+			} catch {}
 		</script>
 		<link rel="preload" href="%sveltekit.assets%/fonts/Monocraft.ttf" as="font" type="font/ttf" crossorigin />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />

@@ -140,7 +140,7 @@
 }
 
 /* the header wraps into two rows on tablets and phones (Header.svelte) */
-@media (max-width: 1030px) {
+@media (max-width: 1080px) {
 	:root {
 		--header-h: 112px;
 	}
@@ -279,6 +279,19 @@ select {
 :focus-visible {
 	outline: 3px solid var(--focus);
 	outline-offset: 3px;
+}
+
+/* English visitors: hidden until the German page has switched (app.html, +layout.svelte); shown
+   after 1.5s in any case, so a failed script never leaves an empty page */
+html.lang-wait body {
+	opacity: 0;
+	animation: lang-show 0s 1.5s forwards;
+}
+
+@keyframes lang-show {
+	to {
+		opacity: 1;
+	}
 }
 
 /* ---------- Utilities ---------- */
@@ -1000,5 +1013,10 @@ a.box:active {
 	::view-transition-new(*) {
 		animation: none !important;
 		transition: none !important;
+	}
+
+	/* no timed fallback without animations: show the page right away */
+	html.lang-wait body {
+		opacity: 1;
 	}
 }

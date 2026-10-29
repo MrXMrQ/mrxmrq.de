@@ -1,8 +1,8 @@
 {
 	"groups": [
-		{ "id": "craft-attack", "name": "Craft Attack", "description": "Die Craft-Attack-Staffeln", "tone": "grass" },
-		{ "id": "modded", "name": "Modded", "description": "Server mit Mods wie Fabric, Cobblemon oder Create", "tone": "amethyst" },
-		{ "id": "grind", "name": "Grinding", "description": "Skyblock und andere Grind-Projekte", "tone": "diamond" }
+		{ "id": "craft-attack", "name": "Craft Attack", "description": "Die Craft-Attack-Staffeln", "en": { "description": "The Craft Attack seasons" }, "tone": "grass" },
+		{ "id": "modded", "name": "Modded", "description": "Server mit Mods wie Fabric, Cobblemon oder Create", "en": { "description": "Servers with mods like Fabric, Cobblemon or Create" }, "tone": "amethyst" },
+		{ "id": "grind", "name": "Grinding", "description": "Skyblock und andere Grind-Projekte", "en": { "description": "Skyblock and other grinding projects" }, "tone": "diamond" }
 	],
 	"projects": [
 		{
@@ -10,6 +10,7 @@
 			"name": "Craft Attack 1",
 			"short": "CA1",
 			"description": "Paper 26.3 · Staffel 1",
+			"en": { "description": "Paper 26.3 · Season 1", "downloadNote": "Paper 26.3 · packed fresh every day" },
 			"group": "craft-attack",
 			"tone": "grass",
 			"world": "minecraft-craft-attack-1",
@@ -32,6 +33,7 @@
 			"highlights": ["playtime", "deaths"],
 			"download": false,
 			"downloadNote": "Fabric 1.21.10 · benötigt die Mods des Servers",
+			"en": { "downloadNote": "Fabric 1.21.10 · needs the server's mods" },
 			"archived": true
 		},
 		{
@@ -52,6 +54,7 @@
 			],
 			"download": true,
 			"downloadNote": "Fabric 1.21.1 · benötigt Cobblemon und die Mods des Servers",
+			"en": { "downloadNote": "Fabric 1.21.1 · needs Cobblemon and the server's mods" },
 			"archived": true
 		},
 		{
@@ -70,6 +73,7 @@
 			],
 			"download": true,
 			"downloadNote": "NeoForge 1.21.1 · benötigt Create und die Mods des Servers",
+			"en": { "downloadNote": "NeoForge 1.21.1 · needs Create and the server's mods" },
 			"archived": true
 		},
 		{
