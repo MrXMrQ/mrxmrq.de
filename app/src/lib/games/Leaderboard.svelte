@@ -93,6 +93,11 @@
 		if (column.kind === 'days') return value === 1 ? tr('1 Tag', '1 day') : tr(`${value ?? 0} Tage`, `${value ?? 0} days`);
 		return value == null ? '–' : String(value);
 	}
+
+	/** Widths of the value columns: counts are short, times, days and results need more room. */
+	function widths(board: BoardMeta): string {
+		return board.columns.map((c) => (c.kind === 'count' ? 'var(--count)' : 'var(--wide)')).join(' ');
+	}
 </script>
 
 {#if metaError}
@@ -131,7 +136,7 @@
 	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={st(group) ?? ''}>
 		{#each visible as board (board.id)}
 			{@const result = data[board.id]}
-			<section class="box board" aria-label={st(board.title)} use:reveal={!open[board.id]}>
+			<section class="box board" class:many={board.columns.length > 2} aria-label={st(board.title)} use:reveal={!open[board.id]}>
 				<header>
 					<span class="icon"><PixelIcon name={board.guests ? 'user' : board.columns[0]?.kind === 'days' ? 'star' : 'clock'} size={24} /></span>
 					<div>
@@ -150,11 +155,11 @@
 					{@const full = !!open[board.id]}
 					{@const rows = full ? result.rows : result.rows.slice(0, FIRST)}
 					{@const me = result.me ?? (full ? null : (result.rows.find((r) => r.me && r.rank > FIRST) ?? null))}
-					<div class="cols" aria-hidden="true" style:--n={board.columns.length}>
+					<div class="cols" aria-hidden="true" style:--values={widths(board)}>
 						<span></span><span>{tr('Name', 'Name')}</span>
 						{#each board.columns as column (column.key)}<span class="right">{st(column.label)}</span>{/each}
 					</div>
-					<ol style:--n={board.columns.length}>
+					<ol style:--values={widths(board)}>
 						{#each rows as row (row.rank)}
 							{@render line(board, row)}
 						{/each}
@@ -269,6 +274,9 @@
 	}
 
 	.board {
+		--wide: 6.5rem;
+		--count: 4.5rem;
+		container: board / inline-size;
 		padding: 16px;
 	}
 
@@ -307,7 +315,7 @@
 	li {
 		display: grid;
 		/* fixed value columns, so every row and the header line up */
-		grid-template-columns: 2rem minmax(0, 1fr) repeat(var(--n, 1), 6.5rem);
+		grid-template-columns: 2rem minmax(0, 1fr) var(--values, var(--wide));
 		align-items: center;
 		gap: 10px;
 	}
@@ -420,15 +428,40 @@
 
 	/* phones: narrower figures, so the name keeps its room */
 	@media (max-width: 480px) {
+		.board {
+			--wide: 5rem;
+			--count: 4rem;
+		}
+
 		.cols,
 		li {
-			grid-template-columns: 1.75rem minmax(0, 1fr) repeat(var(--n, 1), 5rem);
+			grid-template-columns: 1.75rem minmax(0, 1fr) var(--values, var(--wide));
 			gap: 8px;
 		}
 
 		.result {
 			white-space: normal;
 			line-height: 1.2;
+		}
+	}
+
+	/* three figures or more on a narrow board: the name gets its own line, the figures go below */
+	@container board (max-width: 430px) {
+		.many li {
+			row-gap: 0;
+			padding-block: 4px;
+		}
+
+		.many .rank {
+			grid-row: span 2;
+		}
+
+		.many .who {
+			grid-column: 2 / -1;
+		}
+
+		.many .who + .value {
+			grid-column-start: 3;
 		}
 	}
 
