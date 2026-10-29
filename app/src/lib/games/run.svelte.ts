@@ -1,5 +1,6 @@
 import { api, ApiError } from '$lib/account.svelte';
 import type { RunView } from './types';
+import { tr } from '$lib/i18n';
 
 /**
  * One game being played, kept in Svelte state: started or continued on the server, moves sent
@@ -115,7 +116,7 @@ export class GameRun<P> {
 	/** A move (guess, check, path, …): the server answers with the new view. */
 	async act<V extends RunView<P> = RunView<P>>(action: string, body: object = {}): Promise<V> {
 		const id = this.view?.run.id;
-		if (!id) throw new ApiError('Das Spiel ist noch nicht geladen.', 0);
+		if (!id) throw new ApiError(tr('Das Spiel ist noch nicht geladen.', 'The game hasn’t loaded yet.'), 0);
 		const view = await this.call(() => api<V>(`games/runs/${id}/${action}`, body, this.headers()));
 		this.set(view);
 		return view;

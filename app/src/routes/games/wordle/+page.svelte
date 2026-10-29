@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import { account, ApiError, errorText } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import { getGame } from '$lib/games';
@@ -35,9 +37,9 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '#game-title', label: 'Spiel' },
-			{ href: '#bestenlisten', label: 'Bestenlisten' },
-			{ href: '#statistik', label: 'Statistik' }
+			{ href: '#game-title', label: tr('Spiel', 'Game') },
+			{ href: '#bestenlisten', label: tr('Bestenlisten', 'Leaderboards') },
+			{ href: '#statistik', label: tr('Statistik', 'Statistics') }
 		]
 	}));
 
@@ -62,14 +64,14 @@
 
 	async function submit() {
 		if (!puzzle || !playing || run.busy) return;
-		if (typed.length < puzzle.length) return say('Zu kurz: fünf Buchstaben.');
+		if (typed.length < puzzle.length) return say(tr('Zu kurz: fünf Buchstaben.', 'Too short: five letters.'));
 		try {
 			const view = await run.act('guess', { word: typed });
 			typed = '';
 			message = null;
 			if (view.run.status !== 'playing') refresh++;
 		} catch (err) {
-			say(err instanceof ApiError && err.status === 422 ? 'Dieses Wort kennen wir nicht.' : errorText(err));
+			say(err instanceof ApiError && err.status === 422 ? tr('Dieses Wort kennen wir nicht.', 'We don’t know that word.') : errorText(err));
 		}
 	}
 
@@ -104,16 +106,19 @@
 
 <svelte:head>
 	<title>Wordle · Games · mrxmrq</title>
-	<meta name="description" content="Jeden Tag ein englisches Wort mit fünf Buchstaben, sechs Versuche. Mit Serien und Bestenlisten." />
+	<meta name="description" content={tr(
+			'Jeden Tag ein englisches Wort mit fünf Buchstaben, sechs Versuche. Mit Serien und Bestenlisten.',
+			'An English five-letter word every day, six tries. With streaks and leaderboards.'
+		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow={puzzle ? `Tägliches Rätsel #${puzzle.number}` : 'Tägliches Rätsel'}>
+<GameShell {game} eyebrow={puzzle ? tr(`Tägliches Rätsel #${puzzle.number}`, `Daily puzzle #${puzzle.number}`) : tr('Tägliches Rätsel', 'Daily puzzle')}>
 	{#snippet status()}
 		{#if puzzle}
-			<Stat label="Versuch" value="{Math.min(puzzle.guesses.length + (playing ? 1 : 0), puzzle.tries)}/{puzzle.tries}" />
-			<Stat label="Zeit" value={fmtTime(run.elapsed(ticker.now), false)} />
+			<Stat label={tr('Versuch', 'Guess')} value="{Math.min(puzzle.guesses.length + (playing ? 1 : 0), puzzle.tries)}/{puzzle.tries}" />
+			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
 			{#if run.view?.streak}
-				<Stat label="Serie" value={run.view.streak.current} tone="gold" />
+				<Stat label={tr('Serie', 'Streak')} value={run.view.streak.current} tone="gold" />
 			{/if}
 		{/if}
 	{/snippet}
@@ -126,28 +131,35 @@
 		{#if run.view && puzzle && !playing}
 			<ResultCard
 				{solved}
-				title={solved ? `In ${puzzle.guesses.length} von ${puzzle.tries}` : (puzzle.answer ?? '').toUpperCase()}
+				title={solved ? tr(`In ${puzzle.guesses.length} von ${puzzle.tries}`, `In ${puzzle.guesses.length} of ${puzzle.tries}`) : (puzzle.answer ?? '').toUpperCase()}
 				figures={[
-					{ label: 'Zeit', value: fmtTime(run.view.run.durationMs) },
-					...(run.view.streak ? [{ label: 'Serie', value: String(run.view.streak.current) }] : [])
+					{ label: tr('Zeit', 'Time'), value: fmtTime(run.view.run.durationMs) },
+					...(run.view.streak ? [{ label: tr('Serie', 'Streak'), value: String(run.view.streak.current) }] : [])
 				]}
 				untilNext={run.untilNext(ticker.now)}
 			>
-				{#if !solved}<p class="answer">Das Wort war <strong>{puzzle.answer?.toUpperCase()}</strong>.</p>{/if}
-				{#if run.view.run.guest}<p class="answer">Als Gast stehst du auf der Gäste-Bestenliste als „{run.view.run.guestName}“.</p>{/if}
+				{#if !solved}<p class="answer">{tr('Das Wort war', 'The word was')} <strong>{puzzle.answer?.toUpperCase()}</strong>.</p>{/if}
+				{#if run.view.run.guest}<p class="answer">
+						{tr('Als Gast stehst du auf der Gäste-Bestenliste als', 'As a guest you are on the guest leaderboard as')} „{st(run.view.run.guestName)}“.
+					</p>{/if}
 			</ResultCard>
 		{:else}
 			<section class="rules" aria-labelledby="rules-h">
-				<h2 id="rules-h" class="eyebrow">So geht's</h2>
-				<p>Errate das englische Wort mit fünf Buchstaben. Jeder Versuch muss ein echtes Wort sein.</p>
+				<h2 id="rules-h" class="eyebrow">{tr('So geht’s', 'How to play')}</h2>
+				<p>{tr('Errate das englische Wort mit fünf Buchstaben. Jeder Versuch muss ein echtes Wort sein.', 'Guess the five-letter English word. Every guess must be a real word.')}</p>
 				<ul>
-					<li><span class="key g"></span> richtiger Buchstabe an der richtigen Stelle</li>
-					<li><span class="key y"></span> kommt vor, aber woanders</li>
-					<li><span class="key b"></span> kommt nicht (öfter) vor</li>
+					<li><span class="key g"></span> {tr('richtiger Buchstabe an der richtigen Stelle', 'right letter in the right spot')}</li>
+					<li><span class="key y"></span> {tr('kommt vor, aber woanders', 'in the word, but elsewhere')}</li>
+					<li><span class="key b"></span> {tr('kommt nicht (öfter) vor', 'not in the word (again)')}</li>
 				</ul>
 				<p class="soft">
-					Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues. Die Zeit läuft ab dem Start.
-					{#if account.ready && !account.user}Als Gast zählt dein Ergebnis nur für die Gäste-Bestenliste.{/if}
+					{tr(
+						'Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues. Die Zeit läuft ab dem Start.',
+						'The same word for everyone, a new one every day at midnight. The time runs from the start.'
+					)}
+					{#if account.ready && !account.user}
+						{tr('Als Gast zählt dein Ergebnis nur für die Gäste-Bestenliste.', 'As a guest your result only counts for the guest leaderboard.')}
+					{/if}
 				</p>
 			</section>
 		{/if}
@@ -157,14 +169,14 @@
 		{#if loadError}
 			<div class="box flat problem" role="alert">
 				<p>{loadError}</p>
-				<button class="btn small" onclick={() => run.start().then(() => (loadError = null)).catch((e) => (loadError = errorText(e)))}>Nochmal</button>
+				<button class="btn small" onclick={() => run.start().then(() => (loadError = null)).catch((e) => (loadError = errorText(e)))}>{tr('Nochmal', 'Try again')}</button>
 			</div>
 		{:else if !puzzle}
-			<div class="loading" aria-busy="true" aria-label="Wird geladen"><span class="skeleton"></span></div>
+			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}
 			<Grid tries={puzzle.tries} length={puzzle.length} guesses={puzzle.guesses} marks={puzzle.marks} {typed} {shake} />
 			<p class="message" role="status">
-				{#if run.offline}Keine Verbindung, es geht gleich weiter …{:else}{message ?? ''}{/if}
+				{#if run.offline}{tr('Keine Verbindung, es geht gleich weiter …', 'No connection, back in a moment …')}{:else}{message ?? ''}{/if}
 			</p>
 			<Keyboard {states} disabled={!playing || run.busy} onkey={press} />
 		{/if}
@@ -175,8 +187,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
-				<p class="soft">Nur gelöste Rätsel zählen für die Zeit. Gleichstand: wer zuerst fertig war.</p>
+				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
+				<p class="soft">{tr('Nur gelöste Rätsel zählen für die Zeit. Gleichstand: wer zuerst fertig war.', 'Only solved puzzles count for the time. Tie: whoever finished first.')}</p>
 			</div>
 		</div>
 		<Leaderboard game="wordle" tone={game.tone} {refresh} run={run.view?.run.guest ? run.view.run.id : null} />
@@ -188,8 +200,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
-				<p class="soft">Serie, Bestzeit und wie oft du es in wie vielen Versuchen geschafft hast</p>
+				<h2 id="stats-h" class="h-band">{tr('Deine Statistik', 'Your statistics')}</h2>
+				<p class="soft">{tr('Serie, Bestzeit und wie oft du es in wie vielen Versuchen geschafft hast', 'Streak, best time and how often you made it in how many tries')}</p>
 			</div>
 		</div>
 		<PlayerStats game="wordle" tone="grass" {refresh}>
@@ -197,7 +209,7 @@
 				{#if stats.distribution}
 					{@const most = Math.max(1, ...stats.distribution)}
 					<div class="box flat dist" use:reveal>
-						<h3 class="eyebrow">Versuche bis zur Lösung</h3>
+						<h3 class="eyebrow">{tr('Versuche bis zur Lösung', 'Guesses to solve')}</h3>
 						<ol>
 							{#each stats.distribution as count, i (i)}
 								<li>

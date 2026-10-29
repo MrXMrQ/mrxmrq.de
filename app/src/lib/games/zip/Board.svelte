@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { step, touch, type ZipRules } from './logic';
 
 	/**
@@ -75,9 +76,11 @@
 
 	function label(cell: number) {
 		const n = rules.numbers.get(cell);
-		const where = `Zeile ${Math.floor(cell / rules.size) + 1}, Spalte ${(cell % rules.size) + 1}`;
+		const y = Math.floor(cell / rules.size) + 1;
+		const x = (cell % rules.size) + 1;
+		const where = tr(`Zeile ${y}, Spalte ${x}`, `Row ${y}, column ${x}`);
 		const at = shown.indexOf(cell);
-		return `${where}${n ? `, Zahl ${n}` : ''}${at >= 0 ? `, Schritt ${at + 1}` : ''}`;
+		return `${where}${n ? `, ${tr('Zahl', 'number')} ${n}` : ''}${at >= 0 ? `, ${tr('Schritt', 'step')} ${at + 1}` : ''}`;
 	}
 </script>
 
@@ -87,7 +90,10 @@
 	class:disabled
 	style:--size={rules.size}
 	role="application"
-	aria-label="Zip-Raster, {rules.size} mal {rules.size}. Pfeiltasten ziehen den Pfad, Rücktaste nimmt einen Schritt zurück."
+	aria-label={tr(
+		`Zip-Raster, ${rules.size} mal ${rules.size}. Pfeiltasten ziehen den Pfad, Rücktaste nimmt einen Schritt zurück.`,
+		`Zip grid, ${rules.size} by ${rules.size}. Arrow keys draw the path, Backspace takes a step back.`
+	)}
 	tabindex="0"
 	onpointerdown={down}
 	onpointermove={moveTo}

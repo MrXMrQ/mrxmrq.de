@@ -74,7 +74,7 @@
 												</a>
 											</li>
 										{:else}
-											<li class="soft">Niemand gefunden.</li>
+											<li class="soft">{tr('Niemand gefunden.', 'Nobody found.')}</li>
 										{/each}
 									</ul>
 								{/if}
@@ -136,7 +136,7 @@
 		<div class="legal">
 			<p>© {year} MrXMrQ · {tr("Gebaut mit", "Built with")} <span class="heart" aria-label={tr("Liebe", "love")}>♥</span> {tr("und viel zu vielen Pixeln", "and far too many pixels")}</p>
 			<p class="soft">{tr("Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit Mojang oder Microsoft verbunden.", "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.")}</p>
-			<a class="top" href="#top">Nach oben ↑</a>
+			<a class="top" href="#top">{tr('Nach oben ↑', 'Back to top ↑')}</a>
 		</div>
 	</div>
 </footer>

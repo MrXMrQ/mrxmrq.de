@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { KEY_ROWS, MARK_NAMES, type Mark } from './logic';
 
 	/** On-screen keyboard in the colours the letters have had so far. */
@@ -13,11 +14,11 @@
 	} = $props();
 </script>
 
-<div class="keyboard" role="group" aria-label="Tastatur">
+<div class="keyboard" role="group" aria-label={tr('Tastatur', 'Keyboard')}>
 	{#each KEY_ROWS as row, r (row)}
 		<div class="row">
 			{#if r === 2}
-				<button class="key wide" {disabled} onclick={() => onkey('Enter')}>Raten</button>
+				<button class="key wide" {disabled} onclick={() => onkey('Enter')}>{tr('Raten', 'Enter')}</button>
 			{/if}
 			{#each row as letter (letter)}
 				{@const mark = states[letter]}
@@ -29,7 +30,7 @@
 				>
 			{/each}
 			{#if r === 2}
-				<button class="key wide" {disabled} aria-label="Löschen" onclick={() => onkey('Backspace')}>←</button>
+				<button class="key wide" {disabled} aria-label={tr('Löschen', 'Delete')} onclick={() => onkey('Backspace')}>←</button>
 			{/if}
 		</div>
 	{/each}

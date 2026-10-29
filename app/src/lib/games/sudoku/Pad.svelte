@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	/** Number pad and tools: digits with how many are left, notes, erase, undo, redo. */
 	let {
 		counts,
@@ -27,13 +28,13 @@
 </script>
 
 <div class="pad">
-	<div class="digits" role="group" aria-label="Ziffern">
+	<div class="digits" role="group" aria-label={tr('Ziffern', 'Digits')}>
 		{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as d (d)}
 			<button
 				class="digit"
 				class:done={counts[d - 1] >= 9}
 				{disabled}
-				aria-label="{d}{notesMode ? ' als Notiz' : ''}, noch {Math.max(0, 9 - counts[d - 1])}"
+				aria-label={`${d}${notesMode ? tr(' als Notiz', ' as a note') : ''}, ${tr('noch', 'left:')} ${Math.max(0, 9 - counts[d - 1])}`}
 				onclick={() => ondigit(d)}
 			>
 				<span class="num">{d}</span>
@@ -41,13 +42,13 @@
 			</button>
 		{/each}
 	</div>
-	<div class="tools" role="group" aria-label="Werkzeuge">
+	<div class="tools" role="group" aria-label={tr('Werkzeuge', 'Tools')}>
 		<button class="tool" class:on={notesMode} aria-pressed={notesMode} {disabled} onclick={onnotes}>
-			Notizen <span class="state">{notesMode ? 'an' : 'aus'}</span>
+			{tr('Notizen', 'Notes')} <span class="state">{notesMode ? tr('an', 'on') : tr('aus', 'off')}</span>
 		</button>
-		<button class="tool" {disabled} onclick={onerase}>Löschen</button>
-		<button class="tool" disabled={disabled || !canUndo} onclick={onundo}>Zurück</button>
-		<button class="tool" disabled={disabled || !canRedo} onclick={onredo}>Vor</button>
+		<button class="tool" {disabled} onclick={onerase}>{tr('Löschen', 'Erase')}</button>
+		<button class="tool" disabled={disabled || !canUndo} onclick={onundo}>{tr('Zurück', 'Undo')}</button>
+		<button class="tool" disabled={disabled || !canRedo} onclick={onredo}>{tr('Vor', 'Redo')}</button>
 	</div>
 </div>
 

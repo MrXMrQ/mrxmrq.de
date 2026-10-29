@@ -66,7 +66,7 @@
 							{@const mine = today.games[game.id]}
 							<span class="today">
 								<span class="mark" class:done={mine.status === 'won'}>{mine.status ? (STATUS[mine.status] ?? tr('Heute offen', 'Open today')) : tr('Heute offen', 'Open today')}</span>
-								{#if mine.streak}<span class="streak">Serie {mine.streak}</span>{/if}
+								{#if mine.streak}<span class="streak">{tr('Serie', 'Streak')} {mine.streak}</span>{/if}
 							</span>
 						{/if}
 						<span class="foot">
@@ -85,7 +85,7 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="download-h" class="h-band">Zum Download</h2>
+				<h2 id="download-h" class="h-band">{tr('Zum Download', 'To download')}</h2>
 				<p class="soft">{tr('Meine eigenen Spiele für den Rechner', 'My own games for your computer')}</p>
 			</div>
 		</div>

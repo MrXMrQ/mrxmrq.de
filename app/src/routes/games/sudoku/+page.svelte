@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { account, ApiError, errorText } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import { getGame } from '$lib/games';
@@ -47,9 +48,9 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '#game-title', label: 'Spiel' },
-			{ href: '#bestenlisten', label: 'Bestenlisten' },
-			{ href: '#statistik', label: 'Statistik' }
+			{ href: '#game-title', label: tr('Spiel', 'Game') },
+			{ href: '#bestenlisten', label: tr('Bestenlisten', 'Leaderboards') },
+			{ href: '#statistik', label: tr('Statistik', 'Statistics') }
 		]
 	}));
 
@@ -128,8 +129,10 @@
 			const res = await run.act<RunView<SudokuPuzzle> & { wrong: number[] }>('check', { entries: grid.entries });
 			wrong = new Set(res.wrong);
 			message = res.wrong.length
-				? `${res.wrong.length === 1 ? 'Ein Feld ist' : `${res.wrong.length} Felder sind`} falsch (rot markiert).`
-				: 'Bisher alles richtig.';
+				? res.wrong.length === 1
+					? tr('Ein Feld ist falsch (rot markiert).', 'One cell is wrong (marked red).')
+					: tr(`${res.wrong.length} Felder sind falsch (rot markiert).`, `${res.wrong.length} cells are wrong (marked red).`)
+				: tr('Bisher alles richtig.', 'All correct so far.');
 		} catch (err) {
 			message = errorText(err);
 		}
@@ -141,7 +144,7 @@
 			const res = await run.act('solve', { entries: grid.entries });
 			if (res.run.status !== 'playing') refresh++;
 		} catch (err) {
-			message = err instanceof ApiError && err.status === 422 ? 'Noch nicht ganz richtig.' : errorText(err);
+			message = err instanceof ApiError && err.status === 422 ? tr('Noch nicht ganz richtig.', 'Not quite right yet.') : errorText(err);
 		}
 	}
 
@@ -193,22 +196,25 @@
 
 <svelte:head>
 	<title>Sudoku · Games · mrxmrq</title>
-	<meta name="description" content="Jeden Tag ein Sudoku für alle und freie Sudokus von leicht bis Experte. Mit Notizen, Serien und Bestenlisten." />
+	<meta name="description" content={tr(
+			'Jeden Tag ein Sudoku für alle und freie Sudokus von leicht bis Experte. Mit Notizen, Serien und Bestenlisten.',
+			'A Sudoku for everyone every day and free Sudokus from easy to expert. With notes, streaks and leaderboards.'
+		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow={mode === 'daily' ? 'Tägliches Rätsel' : 'Freies Sudoku'}>
+<GameShell {game} eyebrow={mode === 'daily' ? tr('Tägliches Rätsel', 'Daily puzzle') : tr('Freies Sudoku', 'Free Sudoku')}>
 	{#snippet status()}
 		{#if view && puzzle}
-			<Stat label="Stufe" value={DIFFICULTY_NAMES[puzzle.difficulty] ?? puzzle.difficulty} />
-			<Stat label="Zeit" value={fmtTime(run.elapsed(ticker.now), false)} />
-			<Stat label="Fehler" value={view.run.mistakes} />
-			{#if view.streak}<Stat label="Serie" value={view.streak.current} tone="gold" />{/if}
+			<Stat label={tr('Stufe', 'Level')} value={DIFFICULTY_NAMES[puzzle.difficulty] ?? puzzle.difficulty} />
+			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
+			<Stat label={tr('Fehler', 'Mistakes')} value={view.run.mistakes} />
+			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone="gold" />{/if}
 		{/if}
 	{/snippet}
 
 	{#snippet aside()}
-		<div class="modes" role="group" aria-label="Spielart">
-			<button class="mode" aria-pressed={mode === 'daily'} onclick={() => choose('daily')}>Tagesrätsel</button>
+		<div class="modes" role="group" aria-label={tr('Spielart', 'Kind of game')}>
+			<button class="mode" aria-pressed={mode === 'daily'} onclick={() => choose('daily')}>{tr('Tagesrätsel', 'Daily')}</button>
 			{#each LEVELS as l (l)}
 				<button class="mode" aria-pressed={mode === 'free' && level === l} onclick={() => choose('free', l)}>{DIFFICULTY_NAMES[l]}</button>
 			{/each}
@@ -217,17 +223,19 @@
 		{#if view && puzzle && !playing}
 			<ResultCard
 				solved={view.run.status === 'won'}
-				title={view.run.status === 'won' ? `${DIFFICULTY_NAMES[puzzle.difficulty]} geschafft` : 'Aufgegeben'}
+				title={view.run.status === 'won'
+					? tr(`${DIFFICULTY_NAMES[puzzle.difficulty]} geschafft`, `${DIFFICULTY_NAMES[puzzle.difficulty]} done`)
+					: tr('Aufgegeben', 'Given up')}
 				figures={[
-					{ label: 'Zeit', value: fmtTime(view.run.durationMs) },
-					{ label: 'Fehler', value: String(view.run.mistakes) },
-					{ label: 'Prüfungen', value: String(view.run.hints) }
+					{ label: tr('Zeit', 'Time'), value: fmtTime(view.run.durationMs) },
+					{ label: tr('Fehler', 'Mistakes'), value: String(view.run.mistakes) },
+					{ label: tr('Prüfungen', 'Checks'), value: String(view.run.hints) }
 				]}
 				untilNext={mode === 'daily' ? run.untilNext(ticker.now) : undefined}
 			>
-				{#if view.run.status !== 'won'}<p class="note">Die Lösung steht jetzt grau im Brett.</p>{/if}
+				{#if view.run.status !== 'won'}<p class="note">{tr('Die Lösung steht jetzt grau im Brett.', 'The solution is now shown in grey on the board.')}</p>{/if}
 				{#if mode === 'free'}
-					<button class="btn small" data-tone="sky" onclick={() => load({ new: true })}>Neues Sudoku</button>
+					<button class="btn small" data-tone="sky" onclick={() => load({ new: true })}>{tr('Neues Sudoku', 'New Sudoku')}</button>
 				{/if}
 			</ResultCard>
 		{:else if puzzle}
@@ -244,15 +252,17 @@
 				onredo={redo}
 			/>
 			<div class="actions">
-				<button class="btn small" data-tone="sky" disabled={run.busy} onclick={check}>Prüfen</button>
-				<button class="btn small" disabled={run.busy} onclick={giveUp}>{confirmGiveUp ? 'Wirklich?' : 'Aufgeben'}</button>
+				<button class="btn small" data-tone="sky" disabled={run.busy} onclick={check}>{tr('Prüfen', 'Check')}</button>
+				<button class="btn small" disabled={run.busy} onclick={giveUp}>{confirmGiveUp ? tr('Wirklich?', 'Really?') : tr('Aufgeben', 'Give up')}</button>
 				{#if mode === 'free'}
-					<button class="btn small" disabled={run.busy} onclick={() => load({ new: true })}>Neu</button>
+					<button class="btn small" disabled={run.busy} onclick={() => load({ new: true })}>{tr('Neu', 'New')}</button>
 				{/if}
 			</div>
 			<p class="hint soft">
-				Prüfen markiert falsche Felder und zählt sie als Fehler. Die Zeit läuft ab dem Start, auch in Pausen.
-				Tastatur: 1–9, Pfeile, Entf, N für Notizen.
+				{tr(
+					'Prüfen markiert falsche Felder und zählt sie als Fehler. Die Zeit läuft ab dem Start, auch in Pausen. Tastatur: 1–9, Pfeile, Entf, N für Notizen.',
+					'Check marks wrong cells and counts them as mistakes. The time runs from the start, also during breaks. Keyboard: 1–9, arrows, Delete, N for notes.'
+				)}
 			</p>
 		{/if}
 	{/snippet}
@@ -261,10 +271,10 @@
 		{#if loadError}
 			<div class="box flat problem" role="alert">
 				<p>{loadError}</p>
-				<button class="btn small" onclick={() => load()}>Nochmal</button>
+				<button class="btn small" onclick={() => load()}>{tr('Nochmal', 'Try again')}</button>
 			</div>
 		{:else if !puzzle}
-			<div class="loading" aria-busy="true" aria-label="Wird geladen"><span class="skeleton"></span></div>
+			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}
 			<Board
 				givens={puzzle.givens}
@@ -278,7 +288,7 @@
 				onselect={(i) => (selected = i)}
 			/>
 			<p class="message" role="status">
-				{#if run.offline}Keine Verbindung, es geht gleich weiter …{:else if saver.failed}Nicht gespeichert, wird wiederholt …{:else}{message ?? ''}{/if}
+				{#if run.offline}{tr('Keine Verbindung, es geht gleich weiter …', 'No connection, back in a moment …')}{:else if saver.failed}{tr('Nicht gespeichert, wird wiederholt …', 'Not saved, retrying …')}{:else}{message ?? ''}{/if}
 			</p>
 		{/if}
 	</div>
@@ -288,8 +298,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
-				<p class="soft">Tagesrätsel und freie Sudokus getrennt, jede Stufe für sich. Nur gelöste zählen.</p>
+				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
+				<p class="soft">{tr('Tagesrätsel und freie Sudokus getrennt, jede Stufe für sich. Nur gelöste zählen.', 'Daily puzzles and free Sudokus apart, each level on its own. Only solved ones count.')}</p>
 			</div>
 		</div>
 		<Leaderboard game="sudoku" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
@@ -301,17 +311,17 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
-				<p class="soft">Tagesrätsel-Serie und deine Bestzeiten je Stufe</p>
+				<h2 id="stats-h" class="h-band">{tr('Deine Statistik', 'Your statistics')}</h2>
+				<p class="soft">{tr('Tagesrätsel-Serie und deine Bestzeiten je Stufe', 'Daily streak and your best times per level')}</p>
 			</div>
 		</div>
 		<PlayerStats game="sudoku" tone="sky" {refresh}>
 			{#snippet extra(stats)}
 				{#if stats.free}
 					<div class="box flat levels" use:reveal>
-						<h3 class="eyebrow">Freie Sudokus</h3>
+						<h3 class="eyebrow">{tr('Freie Sudokus', 'Free Sudokus')}</h3>
 						<table>
-							<thead><tr><th>Stufe</th><th>Gelöst</th><th>Bestzeit</th></tr></thead>
+							<thead><tr><th>{tr('Stufe', 'Level')}</th><th>{tr('Gelöst', 'Solved')}</th><th>{tr('Bestzeit', 'Best time')}</th></tr></thead>
 							<tbody>
 								{#each LEVELS as l (l)}
 									{@const s = stats.free[l]}

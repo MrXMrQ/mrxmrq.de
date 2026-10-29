@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { api } from '$lib/account.svelte';
 	import type { WordleActivity } from '../types';
 
@@ -46,19 +47,21 @@
 		};
 	});
 
-	const LABELS: Record<string, string> = { g: 'grün', y: 'gelb', b: 'grau' };
+	const LABELS = $derived<Record<string, string>>({ g: tr('grün', 'green'), y: tr('gelb', 'yellow'), b: tr('grau', 'grey') });
 	const describe = (rows: string[]) =>
-		rows.length ? rows.map((r, i) => `Zeile ${i + 1}: ${[...r].map((m) => LABELS[m]).join(' ')}`).join('; ') : 'noch kein Versuch';
+		rows.length
+			? rows.map((r, i) => tr(`Zeile ${i + 1}`, `Row ${i + 1}`) + `: ${[...r].map((m) => LABELS[m]).join(' ')}`).join('; ')
+			: tr('noch kein Versuch', 'no guess yet');
 </script>
 
 <section class="panel" aria-labelledby="activity-h">
-	<h2 id="activity-h" class="eyebrow">Spielen gerade</h2>
+	<h2 id="activity-h" class="eyebrow">{tr('Spielen gerade', 'Playing now')}</h2>
 
 	{#if !activity}
-		<p class="quiet">{failed ? 'Gerade nicht erreichbar.' : 'Wird geladen …'}</p>
+		<p class="quiet">{failed ? tr('Gerade nicht erreichbar.', 'Can’t be reached right now.') : tr('Wird geladen …', 'Loading …')}</p>
 	{:else}
 		{#if activity.playing.length}
-			<ul aria-label="Spielen gerade">
+			<ul aria-label={tr('Spielen gerade', 'Playing now')}>
 				{#each activity.playing as player (player.name)}
 					<li>
 						<span class="who"><span class="dot pulse" aria-hidden="true"></span>{player.name}</span>
@@ -68,15 +71,15 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="quiet">Gerade spielt sonst niemand mit Konto.</p>
+			<p class="quiet">{tr('Gerade spielt sonst niemand mit Konto.', 'Nobody else with an account is playing right now.')}</p>
 		{/if}
 		{#if activity.guests}
-			<p class="quiet">{activity.guests === 1 ? 'Dazu 1 Gast' : `Dazu ${activity.guests} Gäste`}</p>
+			<p class="quiet">{activity.guests === 1 ? tr('Dazu 1 Gast', 'Plus 1 guest') : tr(`Dazu ${activity.guests} Gäste`, `Plus ${activity.guests} guests`)}</p>
 		{/if}
 
 		{#if activity.finished.length}
-			<h3 class="eyebrow done-h">Heute fertig</h3>
-			<ul aria-label="Heute fertig">
+			<h3 class="eyebrow done-h">{tr('Heute fertig', 'Done today')}</h3>
+			<ul aria-label={tr('Heute fertig', 'Done today')}>
 				{#each activity.finished as player (player.name)}
 					<li class="finished">
 						<span class="who">
@@ -84,13 +87,15 @@
 							{player.name}
 						</span>
 						{@render mini(player.rows)}
-						<span class="visually-hidden">{player.status === 'won' ? 'gelöst' : 'nicht gelöst'}, {describe(player.rows)}</span>
+						<span class="visually-hidden">{player.status === 'won' ? tr('gelöst', 'solved') : tr('nicht gelöst', 'not solved')}, {describe(player.rows)}</span>
 					</li>
 				{/each}
 			</ul>
 		{/if}
 	{/if}
-	<p class="note">Nur Farben, nie Buchstaben. Wer ohne Bestenlisten spielt, taucht hier nicht auf.</p>
+	<p class="note">
+	{tr('Nur Farben, nie Buchstaben. Wer ohne Bestenlisten spielt, taucht hier nicht auf.', 'Only colours, never letters. Whoever plays without leaderboards doesn’t show up here.')}
+</p>
 </section>
 
 {#snippet mini(rows: string[])}
