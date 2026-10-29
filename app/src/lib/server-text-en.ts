@@ -106,6 +106,7 @@ export const SERVER_EN: Record<string, string> = {
 	Versuche: 'Guesses',
 	Fehler: 'Mistakes',
 	Hinweise: 'Hints',
+	Prüfen: 'Checks',
 	Punkte: 'Points',
 	Ergebnis: 'Result',
 	Serie: 'Streak',

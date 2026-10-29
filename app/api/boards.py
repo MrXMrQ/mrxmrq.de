@@ -21,6 +21,8 @@ COLUMNS = {
     "attempts": {"label": "Versuche", "kind": "count", "sql": "attempts"},
     "mistakes": {"label": "Fehler", "kind": "count", "sql": "mistakes"},
     "hints": {"label": "Hinweise", "kind": "count", "sql": "hints"},
+    # Sudoku counts every press of its check button as a hint
+    "checks": {"label": "Prüfen", "kind": "count", "sql": "hints"},
     "score": {"label": "Punkte", "kind": "count", "sql": "score"},
     "result": {"label": "Ergebnis", "kind": "result", "sql": "status"},
     "current": {"label": "Serie", "kind": "days", "sql": "current"},
@@ -71,12 +73,12 @@ BOARDS: list[Board] = [
           order="duration_ms, attempts", daily_key="wordle:{day}", audience="guests"),
     _streak("wordle"),
     # ----- Sudoku -----
-    Board("sudoku-daily", "sudoku", "Tages-Sudoku", "Heute gelöst, nach Zeit", "Heute", ("time", "mistakes"),
+    Board("sudoku-daily", "sudoku", "Tages-Sudoku", "Heute gelöst, nach Zeit", "Heute", ("time", "mistakes", "checks"),
           order="duration_ms, mistakes", daily_key="sudoku:daily:{day}"),
-    Board("sudoku-daily-guests", "sudoku", "Gäste", "Tages-Sudoku ohne Konto", "Gäste", ("time", "mistakes"),
+    Board("sudoku-daily-guests", "sudoku", "Gäste", "Tages-Sudoku ohne Konto", "Gäste", ("time", "mistakes", "checks"),
           order="duration_ms, mistakes", daily_key="sudoku:daily:{day}", audience="guests"),
     *[
-        Board(f"sudoku-{level}", "sudoku", name, "Bestzeit je Spieler, freie Sudokus", "Bestzeiten", ("time", "mistakes"),
+        Board(f"sudoku-{level}", "sudoku", name, "Bestzeit je Spieler, freie Sudokus", "Bestzeiten", ("time", "mistakes", "checks"),
               order="duration_ms, mistakes", mode="free", difficulty=level, best_per_user=True)
         for level, name in (("easy", "Leicht"), ("medium", "Mittel"), ("hard", "Schwer"), ("expert", "Experte"))
     ],
