@@ -113,8 +113,10 @@
 		note = null;
 	}
 
+	/** keys work on the whole page while a ship is in hand (not while typing, e.g. the chat) */
 	function onkeydown(event: KeyboardEvent) {
-		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (locked || selected === null || event.ctrlKey || event.metaKey || event.altKey) return;
+		if ((event.target as HTMLElement).closest('input, select, textarea')) return;
 		if (event.key === 'r' || event.key === 'R') {
 			event.preventDefault();
 			rotate(event.shiftKey);
@@ -124,8 +126,9 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="placement" class:locked {onkeydown}>
+<svelte:window {onkeydown} />
+
+<div class="placement" class:locked>
 	<div class="dock" role="radiogroup" aria-label="Schiffe">
 		{#each FLEET as ship, i (ship.id)}
 			{@const placed = layout[i]}

@@ -618,7 +618,9 @@ Games outlive a deleted account (`ON DELETE SET NULL`, "Gelöschtes Konto"); sta
 
 Pixel look: water in lapis with a checker shade, steel hulls with stepped bow and stern, hits as lava squares, sunk ships as dark wrecks with a red cross, sightings as gold diamonds. Fresh cells animate once in pixel steps (a hit bursts, a miss ripples, a sunk ship shakes, scans flash), energy gains rise as a chip; `prefers-reduced-motion` keeps it still. Keyboard: arrow keys and Enter on the sea, R turns ships and lines, 1–3 choose an ability, Escape cancels.
 
-Placing: a ship from the dock is held by its bow, a placed one picked up where it was tapped; it turns in all four directions around that held part (a dark square on the sea): R or a right click clockwise, Shift+R back. The browser turns that into the server's form (first cell top or left plus `h`/`v`, `heldPlaced` in `rules.ts`), so the API is unchanged.
+Lobby setup: in Pixel-Ships mode it runs in two steps (tabs "1 Kommandant" and "2 Flotte"): first a short explanation of commanders, energy and costs and the three commander cards, then "Weiter" leads to the fleet with the ready/start buttons; the first tab stays open to change the commander. Classic mode shows only the fleet; a setup the server already has (ready before a reload) opens on the fleet.
+
+Placing: a ship from the dock is held by its bow, a placed one picked up where it was tapped; it turns in all four directions around that held part (a dark square on the sea): R or a right click clockwise, Shift+R back (the keys work anywhere on the page while a ship is in hand). The browser turns that into the server's form (first cell top or left plus `h`/`v`, `heldPlaced` in `rules.ts`), so the API is unchanged.
 
 ### Limits
 

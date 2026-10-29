@@ -12,7 +12,7 @@
 	import { again, compare, describe, OUT_TEXT } from '$lib/games/ships/events';
 	import Placement from '$lib/games/ships/Placement.svelte';
 	import {
-		ABILITIES, CHARACTER_IDS, COMMANDERS, complete, coverage, FLEET, label, MODES, TIERS, validLayout,
+		ABILITIES, CHARACTER_IDS, COMMANDERS, complete, coverage, ENERGY, FLEET, label, MODES, TIERS, validLayout,
 		type AbilityId, type CharacterId, type Dir, type Layout, type Placed, type Target
 	} from '$lib/games/ships/rules';
 	import Sea from '$lib/games/ships/Sea.svelte';
@@ -47,6 +47,9 @@
 	/** the fleet and commander of the last game in this browser */
 	let lastSetup = $state<{ fleet: Placed[]; character: CharacterId | null } | null>(null);
 	let setupFor = '';
+	/** Pixel-Ships mode sets up in two steps: the commander first, then ("Weiter") the fleet */
+	let stage = $state<'commander' | 'fleet'>('commander');
+	let setupEl = $state<HTMLElement>();
 
 	// ----- the game: aiming -----
 	let ability = $state<AbilityId | null>(null);
@@ -193,6 +196,8 @@
 		untrack(() => {
 			if (setupFor === l.id) return;
 			setupFor = l.id;
+			// a setup the server already has (ready before a reload) goes straight to the fleet
+			stage = l.setup ? 'fleet' : 'commander';
 			if (l.setup) {
 				layout = l.setup.fleet.map((p) => ({ ...p }));
 				character = l.setup.character;
@@ -279,6 +284,13 @@
 		} catch {
 			// only a convenience for the next game
 		}
+	}
+
+	/** on to the fleet; the top of the setup comes into view if it was scrolled away (phones) */
+	function toFleet() {
+		if (!character) return;
+		stage = 'fleet';
+		if (setupEl && setupEl.getBoundingClientRect().top < 0) setupEl.scrollIntoView({ block: 'start' });
 	}
 
 	function setupReady(l: LobbyView): boolean {
@@ -495,7 +507,7 @@
 	{@const host = l.you === 0}
 	{@const guest = l.players[1] ?? null}
 	{@const meReady = !host && l.players[l.you].ready}
-	{@const step = l.mode === 'tactics' ? 2 : 1}
+	{@const onFleet = l.mode === 'classic' || (stage === 'fleet' && character !== null)}
 	<section class="box panel lobby">
 		<div class="lobby-head">
 			<div>
@@ -552,23 +564,51 @@
 				{/if}
 			</div>
 
-			<div class="setup">
+			<div class="setup" bind:this={setupEl}>
 				{#if l.mode === 'tactics'}
-					<h3 class="step"><span class="n">1</span> Kommandant wählen</h3>
-					<p class="soft small">Dein Gegner sieht deine Wahl erst beim Start.</p>
+					<ol class="steps" aria-label="Aufstellung">
+						<li>
+							<button type="button" class="step" class:on={!onFleet} aria-current={!onFleet ? 'step' : undefined} onclick={() => (stage = 'commander')}>
+								<span class="n">1</span>
+								<span>Kommandant{#if character && onFleet}<span class="chosen">: {COMMANDERS[character].name}</span>{/if}</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" class="step" class:on={onFleet} aria-current={onFleet ? 'step' : undefined} disabled={!character} onclick={toFleet}>
+								<span class="n">2</span> Flotte
+							</button>
+						</li>
+					</ol>
+				{/if}
+				{#if !onFleet}
+					<div class="explain">
+						<h3 class="eyebrow">So funktionieren Kommandanten</h3>
+						<ul>
+							<li>Jeder Zug ist ein Schuss <strong>oder</strong> eine Fähigkeit deines Kommandanten. Trifft er, bist du nochmal dran.</li>
+							<li>Jede Aktion bringt +{ENERGY.action} Energie, höchstens {ENERGY.max}. Fähigkeiten kosten {TIERS.light.cost} (leicht), {TIERS.mid.cost} (mittel) oder {TIERS.ultimate.cost} (ultimativ).</li>
+							<li>Dein Gegner sieht deine Wahl erst beim Start.</li>
+						</ul>
+					</div>
 					<div class="cards" role="radiogroup" aria-label="Kommandant">
 						{#each CHARACTER_IDS as cid (cid)}
 							<Commander commander={COMMANDERS[cid]} compact selected={character === cid} disabled={meReady} onselect={() => (character = cid)} />
 						{/each}
 					</div>
+				{:else}
+					<Placement bind:layout locked={meReady} last={lastSetup?.fleet ?? null} />
 				{/if}
-				<h3 class="step"><span class="n">{step}</span> Flotte aufstellen</h3>
-				<Placement bind:layout locked={meReady} last={lastSetup?.fleet ?? null} />
 			</div>
 		</div>
 
 		<div class="actions">
-			{#if host}
+			{#if !onFleet}
+				<button class="btn" data-tone="grass" disabled={!character} onclick={toFleet}>Weiter: Flotte aufstellen →</button>
+				{#if host}
+					<button class="btn small" onclick={() => send('close')}>Lobby schließen</button>
+				{:else}
+					<button class="btn small" onclick={leaveLobby}>Lobby verlassen</button>
+				{/if}
+			{:else if host}
 				<button class="btn" data-tone="grass" disabled={!l.startable || !setupReady(l)} onclick={() => start(l)}>Spiel starten</button>
 				<button class="btn small" onclick={() => send('close')}>Lobby schließen</button>
 			{:else if meReady}
@@ -582,6 +622,7 @@
 		<p class="message" role="status">
 			{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …
 			{:else if conn?.error}{conn.error}
+			{:else if !onFleet}{character ? `${COMMANDERS[character].name} ist gewählt. Weiter zur Flotte.` : 'Wähle einen Kommandanten, dann stellst du deine Flotte auf.'}
 			{:else if !setupReady(l)}{l.mode === 'tactics' && !character ? 'Wähle einen Kommandanten und stell alle fünf Schiffe auf.' : 'Stell alle fünf Schiffe auf.'}
 			{:else if host && !guest}Sobald dein Gegner da und bereit ist, kannst du starten.
 			{:else if host && !l.startable}{guest?.name} stellt noch auf …
@@ -1025,14 +1066,42 @@
 		min-width: 0;
 	}
 
+	/* the two steps of the Pixel-Ships setup: commander, then fleet */
+	.steps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0 0 6px;
+		padding: 0 0 10px;
+		list-style: none;
+		box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--line) 18%, transparent);
+	}
+
 	.step {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		margin: 6px 0 0;
+		padding: 6px 12px 6px 6px;
+		border: 0;
+		background: transparent;
+		color: var(--ink-soft);
+		font: inherit;
 		font-size: 1rem;
 		font-weight: 800;
 		text-transform: uppercase;
+		cursor: pointer;
+		margin: 2px;
+	}
+
+	.step.on {
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+	}
+
+	.step:disabled {
+		cursor: default;
+		opacity: 0.55;
 	}
 
 	.step .n {
@@ -1040,11 +1109,37 @@
 		place-items: center;
 		width: 28px;
 		height: 28px;
-		background: var(--lapis);
+		background: color-mix(in srgb, var(--lapis) 45%, var(--paper-2));
 		color: #fff6e0;
 		box-shadow: var(--bevel);
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
+	}
+
+	.step.on .n {
+		background: var(--lapis);
+	}
+
+	.chosen {
+		text-transform: none;
+	}
+
+	.explain {
+		padding: 10px 14px;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin), inset 4px 0 0 var(--lapis);
+		margin: 2px;
+	}
+
+	.explain .eyebrow {
+		margin: 0 0 6px;
+	}
+
+	.explain ul {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+		padding-left: 18px;
 	}
 
 	.cards {

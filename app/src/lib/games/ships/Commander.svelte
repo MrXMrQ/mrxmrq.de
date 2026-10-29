@@ -116,7 +116,7 @@
 		text-transform: uppercase;
 	}
 
-	/* three side by side in the lobby: the name a step smaller, so the mark never covers it */
+	/* three side by side in the lobby: the name a step smaller */
 	.compact .cname {
 		font-size: var(--pix-2);
 		line-height: 18px;
@@ -125,6 +125,21 @@
 	.compact .portrait {
 		width: 40px;
 		height: 40px;
+	}
+
+	/* narrow cards: the mark gets its own row under portrait and name, so it never covers them */
+	.compact .top {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.compact .mark {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+
+	.who {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.role {
