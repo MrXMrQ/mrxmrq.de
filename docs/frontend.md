@@ -191,7 +191,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `src/lib/components/Sky` | day/night sky behind a page header (sun, clouds, moon, stars); one per page |
 | `src/lib/components/HeroBlocks` | floating pixel blocks on the right of a page header, three depths |
 | `src/lib/components/GamePreview` | static pixel picture of a game (cards, placeholder pages) |
-| `src/lib/games/GameShell` | playing area of a game: one screen high, compact header, side panels; sets `--room` for the board size; `nav={false}` leaves out the games row (the Pixel-Kino room) |
+| `src/lib/games/GameShell` | playing area of a game: one screen high, compact header (with the jumps to leaderboards and statistics beside the title, `jumps={false}` without), side panels; sets `--room` for the board size; `nav={false}` leaves out the games row (the Pixel-Kino room) |
 | `src/lib/games/Leaderboard`, `PlayerStats`, `ResultCard`, `Stat` | leaderboards from the API registry, own statistics, end of a game, header figures (see [games.md](games.md#frontend)) |
 | `src/lib/games/Switch` | on/off switch in the pixel look (a checkbox with `role="switch"`, label, hint, state as a word), e.g. "In der Liste offener Lobbys zeigen" |
 

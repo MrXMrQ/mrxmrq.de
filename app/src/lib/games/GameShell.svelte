@@ -27,7 +27,7 @@
 		/** the row of games above (off outside the games section) */
 		nav?: boolean;
 		eyebrow: string;
-		/** jumps to the leaderboards and statistics bands in the games row */
+		/** jumps to the leaderboards and statistics bands below, next to the title */
 		jumps?: boolean;
 		status?: Snippet;
 		side?: Snippet;
@@ -39,7 +39,7 @@
 	const NAV_H = $derived(nav ? 52 : 0);
 </script>
 
-{#if nav}<GameNav {game} height={NAV_H} {jumps} />{/if}
+{#if nav}<GameNav {game} height={NAV_H} />{/if}
 
 <section class="band stage" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
 	<Sky />
@@ -51,6 +51,12 @@
 					<p class="eyebrow">{eyebrow}</p>
 					<h1 id="game-title" class="name">{game.name}</h1>
 				</div>
+				{#if jumps}
+					<ul class="jumps">
+						<li><a href="#bestenlisten">Bestenlisten ↓</a></li>
+						<li><a href="#statistik">Statistik ↓</a></li>
+					</ul>
+				{/if}
 			</div>
 			{#if status}
 				<div class="status">{@render status()}</div>
@@ -106,8 +112,26 @@
 
 	.title {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 14px;
+		gap: 10px 14px;
+	}
+
+	/* the jumps sit beside the title, on narrow screens they wrap below it */
+	.jumps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+		margin: 0 0 0 10px;
+		padding: 0;
+		list-style: none;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.jumps a {
+		text-decoration: underline 2px;
+		text-underline-offset: 4px;
 	}
 
 	.ico {
