@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import { reveal } from '$lib/minecraft/reveal';
 	import { MODE_LABELS, REASONS } from './board';
 	import { playHref, profileHref } from './connection.svelte';
@@ -10,13 +12,17 @@
 	const total = $derived(profile.wins + profile.losses + profile.draws);
 	const pct = (n: number) => (total ? (100 * n) / total : 0);
 	const played = $derived(Object.values(profile.played).reduce((a, b) => a + (b ?? 0), 0));
-	const date = (ms: number) => new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-	const OUTCOME = { win: ['S', 'Sieg'], draw: ['R', 'Remis'], loss: ['N', 'Niederlage'] } as const;
-	const MEDALS = [
-		['1', 'gold', 'Turniersiege'],
-		['2', 'stone', 'Zweite Plätze'],
-		['3', 'lava', 'Dritte Plätze']
-	] as const;
+	const date = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+	const OUTCOME = $derived({
+		win: [tr('S', 'W'), tr('Sieg', 'Win')],
+		draw: [tr('R', 'D'), tr('Remis', 'Draw')],
+		loss: [tr('N', 'L'), tr('Niederlage', 'Loss')]
+	});
+	const MEDALS = $derived([
+		['1', 'gold', tr('Turniersiege', 'Tournament wins')],
+		['2', 'stone', tr('Zweite Plätze', 'Second places')],
+		['3', 'lava', tr('Dritte Plätze', 'Third places')]
+	] as const);
 	// the rating after each rated game, oldest first (from the latest games)
 	const curve = $derived(
 		profile.recent
@@ -36,49 +42,52 @@
 <div class="profile">
 	<div class="tiles">
 		<div class="box tile" data-tone="emerald" use:reveal>
-			<span class="label">Wertung</span>
+			<span class="label">{tr('Wertung', 'Rating')}</span>
 			<span class="value num">{profile.rating}</span>
-			<span class="hint">{profile.provisional ? `vorläufig, ${profile.games}/30 Partien` : 'Elo'}</span>
+			<span class="hint">{profile.provisional ? tr(`vorläufig, ${profile.games}/30 Partien`, `provisional, ${profile.games}/30 games`) : 'Elo'}</span>
 		</div>
 		<div class="box tile" use:reveal style:--i="1">
-			<span class="label">Beste Wertung</span>
+			<span class="label">{tr('Beste Wertung', 'Best rating')}</span>
 			<span class="value num">{profile.peak}</span>
-			<span class="hint">bisher erreicht</span>
+			<span class="hint">{tr('bisher erreicht', 'reached so far')}</span>
 		</div>
 		<div class="box tile" use:reveal style:--i="2">
-			<span class="label">Gewertete Partien</span>
+			<span class="label">{tr('Gewertete Partien', 'Rated games')}</span>
 			<span class="value num">{profile.games}</span>
-			<span class="hint">{played} Partien insgesamt</span>
+			<span class="hint">{tr(`${played} Partien insgesamt`, `${played} games in total`)}</span>
 		</div>
 		<div class="box tile" use:reveal style:--i="3">
-			<span class="label">Siegquote</span>
+			<span class="label">{tr('Siegquote', 'Win rate')}</span>
 			<span class="value num">{profile.winRate === null ? '–' : `${Math.round(profile.winRate * 100)} %`}</span>
-			<span class="hint">gewertet</span>
+			<span class="hint">{tr('gewertet', 'rated')}</span>
 		</div>
 	</div>
 
 	<div class="row">
 		<div class="box record" use:reveal>
-			<h3 class="eyebrow">Bilanz gewertet</h3>
-			<div class="bar" role="img" aria-label="{profile.wins} Siege, {profile.draws} Remis, {profile.losses} Niederlagen">
+			<h3 class="eyebrow">{tr('Bilanz gewertet', 'Rated record')}</h3>
+			<div class="bar" role="img" aria-label={tr(
+			`${profile.wins} Siege, ${profile.draws} Remis, ${profile.losses} Niederlagen`,
+			`${profile.wins} wins, ${profile.draws} draws, ${profile.losses} losses`
+		)}>
 				<span class="win" style:width="{pct(profile.wins)}%"></span>
 				<span class="draw" style:width="{pct(profile.draws)}%"></span>
 				<span class="loss" style:width="{pct(profile.losses)}%"></span>
 			</div>
 			<dl>
-				<div><dt>Siege</dt><dd class="num">{profile.wins}</dd></div>
-				<div><dt>Remis</dt><dd class="num">{profile.draws}</dd></div>
-				<div><dt>Niederlagen</dt><dd class="num">{profile.losses}</dd></div>
+				<div><dt>{tr('Siege', 'Wins')}</dt><dd class="num">{profile.wins}</dd></div>
+				<div><dt>{tr('Remis', 'Draws')}</dt><dd class="num">{profile.draws}</dd></div>
+				<div><dt>{tr('Niederlagen', 'Losses')}</dt><dd class="num">{profile.losses}</dd></div>
 			</dl>
 			{#if spark}
-				<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Wertungsverlauf der letzten gewerteten Partien">
+				<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label={tr('Wertungsverlauf der letzten gewerteten Partien', 'Rating over the last rated games')}>
 					<polyline points={spark.points} />
 				</svg>
-				<p class="soft small">Verlauf der letzten {curve.length} gewerteten Partien</p>
+				<p class="soft small">{tr(`Verlauf der letzten ${curve.length} gewerteten Partien`, `Over the last ${curve.length} rated games`)}</p>
 			{/if}
 		</div>
 		<div class="box medals" use:reveal style:--i="1">
-			<h3 class="eyebrow">Turniere</h3>
+			<h3 class="eyebrow">{tr('Turniere', 'Tournaments')}</h3>
 			<ul>
 				{#each MEDALS as [place, tone, label] (place)}
 					<li>
@@ -88,12 +97,17 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="soft small">{profile.played.tournament ?? 0} Turnierpartien · {profile.played.casual ?? 0} private Partien</p>
+			<p class="soft small">
+				{tr(
+					`${profile.played.tournament ?? 0} Turnierpartien · ${profile.played.casual ?? 0} private Partien`,
+					`${profile.played.tournament ?? 0} tournament games · ${profile.played.casual ?? 0} private games`
+				)}
+			</p>
 		</div>
 	</div>
 
 	<div class="box recent" use:reveal>
-		<h3 class="eyebrow">Letzte Partien</h3>
+		<h3 class="eyebrow">{tr('Letzte Partien', 'Last games')}</h3>
 		{#if profile.recent.length}
 			<ol>
 				{#each profile.recent as g (g.id)}
@@ -103,20 +117,22 @@
 							<span class="vs">
 								{#if g.opponent !== 'Gast' && g.opponent !== 'Privates Konto' && g.opponent !== 'Gelöschtes Konto'}
 									<a href={profileHref(g.opponent)}>{g.opponent}</a>
-								{:else}{g.opponent}{/if}
+								{:else}{st(g.opponent)}{/if}
 								{#if g.opponentRating}<span class="soft">({g.opponentRating})</span>{/if}
 							</span>
-							<span class="meta">{MODE_LABELS[g.mode]}{g.armageddon ? ' · Armageddon' : ''} · {REASONS[g.reason] ?? g.reason} · {g.moves} Halbzüge · {date(g.finishedMs)}</span>
+							<span class="meta">{MODE_LABELS[g.mode]}{g.armageddon ? ' · Armageddon' : ''} · {REASONS[g.reason] ?? g.reason} · {g.moves} {tr('Halbzüge', 'plies')} · {date(g.finishedMs)}</span>
 						</span>
 						<span class="delta num" class:up={(g.delta ?? 0) > 0} class:down={(g.delta ?? 0) < 0}>
 							{g.delta === null ? '' : `${g.delta > 0 ? '+' : g.delta < 0 ? '−' : '±'}${Math.abs(g.delta)}`}
 						</span>
-						{#if profile.own}<a class="watch" href={playHref(g.id)} aria-label="Partie gegen {g.opponent} ansehen">Ansehen</a>{/if}
+						{#if profile.own}<a class="watch" href={playHref(g.id)} aria-label={tr(`Partie gegen ${g.opponent} ansehen`, `View the game against ${g.opponent}`)}
+								>{tr('Ansehen', 'View')}</a
+							>{/if}
 					</li>
 				{/each}
 			</ol>
 		{:else}
-			<p class="soft">Noch keine beendete Partie.</p>
+			<p class="soft">{tr('Noch keine beendete Partie.', 'No finished game yet.')}</p>
 		{/if}
 	</div>
 </div>

@@ -5,6 +5,7 @@
  */
 
 import type { Color, GameView } from './types.ts';
+import { i18n, texts, tr } from '../../i18n.ts';
 
 /** One letter per square: PNBRQK white, pnbrqk black, '' empty. */
 export type Board = string[];
@@ -103,40 +104,50 @@ export function captured(board: Board, color: Color): { pieces: string[]; lead: 
 
 const GERMAN: Record<string, string> = { K: 'K', Q: 'D', R: 'T', B: 'L', N: 'S' };
 
-/** SAN with German piece letters (König, Dame, Turm, Läufer, Springer): Nf3 → Sf3, e8=Q → e8=D. */
-export const germanSan = (san: string) => san.replace(/[KQRBN]/g, (letter) => GERMAN[letter]);
+/** SAN with German piece letters in German (König, Dame, Turm, Läufer, Springer): Nf3 → Sf3, e8=Q → e8=D; English keeps it. */
+export const germanSan = (san: string) => (i18n.lang === 'en' ? san : san.replace(/[KQRBN]/g, (letter) => GERMAN[letter]));
 
-export const PIECE_NAMES: Record<string, string> = { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' };
+export const PIECE_NAMES: Record<string, string> = texts({
+	p: ['Bauer', 'pawn'],
+	n: ['Springer', 'knight'],
+	b: ['Läufer', 'bishop'],
+	r: ['Turm', 'rook'],
+	q: ['Dame', 'queen'],
+	k: ['König', 'king']
+});
 
 export function pieceLabel(piece: string): string {
 	const type = piece.toLowerCase();
+	if (i18n.lang === 'en') return `${colorOf(piece)} ${PIECE_NAMES[type]}`;
 	const color = colorOf(piece) === 'white' ? 'weiß' : 'schwarz';
 	return `${color}${type === 'q' ? 'e' : 'er'} ${PIECE_NAMES[type]}`;
 }
 
-export const REASONS: Record<string, string> = {
-	checkmate: 'Schachmatt',
-	stalemate: 'Patt',
-	insufficient: 'Zu wenig Material für ein Matt',
-	fifty: '50-Züge-Regel',
-	repetition: 'Dreifache Stellungswiederholung',
-	timeout: 'Zeit abgelaufen',
-	'timeout-draw': 'Zeit abgelaufen, aber kein Matt mehr möglich',
-	resign: 'Aufgegeben',
-	agreement: 'Remis vereinbart',
-	abandoned: 'Partie verlassen',
-	noshow: 'Nicht angetreten',
-	aborted: 'Abgebrochen',
-	'first-move': 'Erster Zug nicht rechtzeitig gemacht',
-	idle: 'Zu lange ohne Zug'
-};
+export const REASONS: Record<string, string> = texts({
+	checkmate: ['Schachmatt', 'Checkmate'],
+	stalemate: ['Patt', 'Stalemate'],
+	insufficient: ['Zu wenig Material für ein Matt', 'Not enough material to mate'],
+	fifty: ['50-Züge-Regel', '50-move rule'],
+	repetition: ['Dreifache Stellungswiederholung', 'Threefold repetition'],
+	timeout: ['Zeit abgelaufen', 'Time ran out'],
+	'timeout-draw': ['Zeit abgelaufen, aber kein Matt mehr möglich', 'Time ran out, but no mate possible'],
+	resign: ['Aufgegeben', 'Resigned'],
+	agreement: ['Remis vereinbart', 'Draw agreed'],
+	abandoned: ['Partie verlassen', 'Game abandoned'],
+	noshow: ['Nicht angetreten', 'Didn’t show up'],
+	aborted: ['Abgebrochen', 'Aborted'],
+	'first-move': ['Erster Zug nicht rechtzeitig gemacht', 'First move not made in time'],
+	idle: ['Zu lange ohne Zug', 'Too long without a move']
+});
 
 /** "Weiß gewinnt" / "Remis" / "Abgebrochen" and the reason. */
 export function resultText(game: Pick<GameView, 'status' | 'result' | 'reason' | 'white' | 'black'>): { title: string; reason: string } {
 	const reason = REASONS[game.reason ?? ''] ?? '';
-	if (game.status === 'aborted' || !game.result) return { title: 'Partie abgebrochen', reason: game.reason === 'aborted' ? 'Keine Wertung' : reason };
-	if (game.result === '1/2-1/2') return { title: 'Remis', reason };
-	return { title: `${game.result === '1-0' ? game.white.name : game.black.name} gewinnt`, reason };
+	if (game.status === 'aborted' || !game.result)
+		return { title: tr('Partie abgebrochen', 'Game aborted'), reason: game.reason === 'aborted' ? tr('Keine Wertung', 'Not rated') : reason };
+	if (game.result === '1/2-1/2') return { title: tr('Remis', 'Draw'), reason };
+	const winner = game.result === '1-0' ? game.white.name : game.black.name;
+	return { title: tr(`${winner} gewinnt`, `${winner} wins`), reason };
 }
 
 /** The outcome for one side: 'win', 'loss', 'draw' or null (aborted). */
@@ -159,20 +170,22 @@ export function clockText(ms: number): string {
 
 /** "10 + 5 · Schnellschach"; the kind follows the expected length of a game (base + 40 × increment). */
 export function timeLabel(key: string, kind = true): string {
-	if (key === 'none') return 'Ohne Uhr';
+	if (key === 'none') return tr('Ohne Uhr', 'No clock');
 	const [minutes, inc] = key.split('+').map(Number);
 	const estimate = minutes + (40 * inc) / 60;
-	const name = estimate < 3 ? 'Bullet' : estimate < 8 ? 'Blitz' : estimate < 25 ? 'Schnellschach' : 'Langpartie';
+	const name = estimate < 3 ? 'Bullet' : estimate < 8 ? 'Blitz' : estimate < 25 ? tr('Schnellschach', 'Rapid') : tr('Langpartie', 'Classical');
 	return kind ? `${minutes} + ${inc} · ${name}` : `${minutes} + ${inc}`;
 }
 
-export const MODE_LABELS: Record<string, string> = { casual: 'Privat', ranked: 'Gewertet', tournament: 'Turnier' };
+export const MODE_LABELS: Record<string, string> = texts({
+	casual: ['Privat', 'Private'],
+	ranked: ['Gewertet', 'Rated'],
+	tournament: ['Turnier', 'Tournament']
+});
 
 /** Time controls of private lobbies and tournaments (the server checks them again). */
 export const CASUAL_TIMES = ['1+0', '3+2', '5+3', '10+5', '15+10', '30+0', 'none'];
 export const TOURNAMENT_TIMES = ['3+2', '5+3', '10+5', '15+10'];
-export const COLOR_CHOICES = [
-	['white', 'Weiß'],
-	['random', 'Zufall'],
-	['black', 'Schwarz']
-] as const;
+const COLOR_NAMES = texts({ white: ['Weiß', 'White'], random: ['Zufall', 'Random'], black: ['Schwarz', 'Black'] });
+/** the colour choices of a lobby, with their names in the current language */
+export const colorChoices = () => (['white', 'random', 'black'] as const).map((key) => [key, COLOR_NAMES[key]] as const);

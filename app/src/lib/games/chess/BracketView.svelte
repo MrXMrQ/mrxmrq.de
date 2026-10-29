@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import Bracket from '../Bracket.svelte';
 	import { playHref } from './connection.svelte';
 	import type { Bracket as ChessBracket, BracketMatch, Entrant } from './types';
@@ -32,14 +33,21 @@
 			<ol class="games">
 				{#each m.games as g, i (g.id)}
 					<li>
-						<span>{g.armageddon ? 'Armageddon' : `Partie ${i + 1}`}: {byId.get(g.white)?.name} (W) {RESULT[g.result ?? ''] ?? ''} {byId.get(g.black)?.name} (S)</span>
+						<span
+							>{g.armageddon ? 'Armageddon' : tr(`Partie ${i + 1}`, `Game ${i + 1}`)}: {byId.get(g.white)?.name} ({tr('W', 'W')}) {RESULT[g.result ?? ''] ?? ''}
+							{byId.get(g.black)?.name} ({tr('S', 'B')})</span
+						>
 					</li>
 				{/each}
 				{#if m.playing}
 					<li class="now">
-						<span>{m.playing.armageddon ? 'Armageddon' : `Partie ${m.games.length + 1}`}: {byId.get(m.playing.white)?.name} (W) gegen {byId.get(m.playing.black)?.name} (S)</span>
+						<span
+							>{m.playing.armageddon ? 'Armageddon' : tr(`Partie ${m.games.length + 1}`, `Game ${m.games.length + 1}`)}: {byId.get(m.playing.white)?.name} ({tr('W', 'W')})
+							{tr('gegen', 'against')}
+							{byId.get(m.playing.black)?.name} ({tr('S', 'B')})</span
+						>
 						{#if me !== null}
-							<a href={playHref(m.playing.id)}>{me === m.playing.white || me === m.playing.black ? 'Zu deiner Partie' : 'Zuschauen'}</a>
+							<a href={playHref(m.playing.id)}>{me === m.playing.white || me === m.playing.black ? tr('Zu deiner Partie', 'To your game') : tr('Zuschauen', 'Watch')}</a>
 						{/if}
 					</li>
 				{/if}

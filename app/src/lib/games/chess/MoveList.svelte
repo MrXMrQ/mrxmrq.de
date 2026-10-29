@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { germanSan } from './board';
 
 	/**
@@ -18,7 +19,7 @@
 </script>
 
 <div class="moves">
-	<ol class="list" bind:this={list} aria-label="Züge">
+	<ol class="list" bind:this={list} aria-label={tr('Züge', 'Moves')}>
 		{#each rows as [white, black], i (i)}
 			<li>
 				<span class="no num">{i + 1}.</span>
@@ -28,14 +29,14 @@
 				{/if}
 			</li>
 		{:else}
-			<li class="empty">Noch keine Züge</li>
+			<li class="empty">{tr('Noch keine Züge', 'No moves yet')}</li>
 		{/each}
 	</ol>
-	<div class="steps" role="group" aria-label="Durch die Partie blättern">
-		<button onclick={() => onshow(0)} disabled={shown === 0} aria-label="Zum Anfang">«</button>
-		<button onclick={() => onshow(Math.max(0, shown - 1))} disabled={shown === 0} aria-label="Ein Zug zurück">‹</button>
-		<button onclick={() => onshow(Math.min(san.length, shown + 1))} disabled={shown === san.length} aria-label="Ein Zug vor">›</button>
-		<button onclick={() => onshow(san.length)} disabled={shown === san.length} aria-label="Zum aktuellen Zug">»</button>
+	<div class="steps" role="group" aria-label={tr('Durch die Partie blättern', 'Step through the game')}>
+		<button onclick={() => onshow(0)} disabled={shown === 0} aria-label={tr('Zum Anfang', 'To the start')}>«</button>
+		<button onclick={() => onshow(Math.max(0, shown - 1))} disabled={shown === 0} aria-label={tr('Ein Zug zurück', 'One move back')}>‹</button>
+		<button onclick={() => onshow(Math.min(san.length, shown + 1))} disabled={shown === san.length} aria-label={tr('Ein Zug vor', 'One move ahead')}>›</button>
+		<button onclick={() => onshow(san.length)} disabled={shown === san.length} aria-label={tr('Zum aktuellen Zug', 'To the current move')}>»</button>
 	</div>
 </div>
 

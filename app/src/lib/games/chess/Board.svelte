@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { colorOf, moveFor, pieceLabel, squareIndex, squareName, targetsBySquare, type Board } from './board';
 	import Piece from './Piece.svelte';
 	import type { Color } from './types';
@@ -156,24 +157,24 @@
 		const piece = board[i];
 		const parts = [squareName(i)];
 		if (piece) parts.push(pieceLabel(piece));
-		if (selected !== null && targets.get(selected)?.has(i)) parts.push(piece ? 'schlagen' : 'hierhin ziehen');
-		else if (selected === i) parts.push('ausgewählt');
+		if (selected !== null && targets.get(selected)?.has(i)) parts.push(piece ? tr('schlagen', 'capture') : tr('hierhin ziehen', 'move here'));
+		else if (selected === i) parts.push(tr('ausgewählt', 'selected'));
 		return parts.join(', ');
 	}
 
-	const PROMOTIONS = [
-		['q', 'Dame'],
-		['r', 'Turm'],
-		['b', 'Läufer'],
-		['n', 'Springer']
-	];
+	const PROMOTIONS = $derived([
+		['q', tr('Dame', 'Queen')],
+		['r', tr('Turm', 'Rook')],
+		['b', tr('Läufer', 'Bishop')],
+		['n', tr('Springer', 'Knight')]
+	]);
 </script>
 
 <div class="frame" bind:clientWidth={width}>
 	<div
 		class="board"
 		role="grid"
-		aria-label="Schachbrett"
+		aria-label={tr('Schachbrett', 'Chessboard')}
 		tabindex="-1"
 		bind:this={grid}
 		style:--sq="{sq}px"
@@ -213,7 +214,7 @@
 		{/each}
 
 		{#if promotion && mover}
-			<div class="promotion" role="dialog" aria-label="Umwandlung: wähle die neue Figur">
+			<div class="promotion" role="dialog" aria-label={tr('Umwandlung: wähle die neue Figur', 'Promotion: pick the new piece')}>
 				{#each PROMOTIONS as [type, name] (type)}
 					<button class="promo" onclick={() => promote(type)} aria-label={name}>
 						<Piece piece={mover === 'white' ? type.toUpperCase() : type} />

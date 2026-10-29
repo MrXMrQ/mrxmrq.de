@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { texts, tr } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -9,7 +10,7 @@
 		CASUAL_TIMES,
 		captured,
 		clockText,
-		COLOR_CHOICES,
+		colorChoices,
 		kingSquare,
 		MODE_LABELS,
 		outcomeFor,
@@ -101,7 +102,7 @@
 		resultOpen = true;
 		confirmResign = false;
 		if (!gid) {
-			problem = 'Hier fehlt der Code der Partie.';
+			problem = tr('Hier fehlt der Code der Partie.', 'The game’s code is missing here.');
 			return;
 		}
 		try {
@@ -239,28 +240,28 @@
 		shown = Math.max(0, Math.min(view.position.ply, at));
 	}
 
-	const COLOR_TEXT: Record<string, string> = { white: 'Weiß', black: 'Schwarz', random: 'Zufall' };
+	const COLOR_TEXT: Record<string, string> = texts({ white: ['Weiß', 'white'], black: ['Schwarz', 'black'], random: ['Zufall', 'a random colour'] });
 </script>
 
 <svelte:window {onkeydown} />
 
 <svelte:head>
-	<title>{myTurn ? '● Du bist am Zug · ' : ''}Schach · mrxmrq</title>
+	<title>{myTurn ? tr('● Du bist am Zug · ', '● Your move · ') : ''}{tr('Schach', 'Chess')} · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <GameShell
 	{game}
 	eyebrow={view
-		? `${MODE_LABELS[view.mode]}${view.mode === 'tournament' && view.rated ? ' · gewertet' : ''}${view.armageddon ? ' · Armageddon' : ''}`
+		? `${MODE_LABELS[view.mode]}${view.mode === 'tournament' && view.rated ? tr(' · gewertet', ' · rated') : ''}${view.armageddon ? ' · Armageddon' : ''}`
 		: lobby
 			? `Lobby ${lobby.id}`
-			: 'Online-Schach'}
+			: tr('Online-Schach', 'Online chess')}
 	jumps={false}
 >
 	{#snippet status()}
 		{#if view?.timeControl}
-			<Stat label="Bedenkzeit" value={`${view.timeControl.base.white / 60000}+${view.timeControl.inc / 1000}`} />
+			<Stat label={tr('Bedenkzeit', 'Time control')} value={`${view.timeControl.base.white / 60000}+${view.timeControl.inc / 1000}`} />
 		{/if}
 		{#if view}<Stat label="Zug" value={Math.floor(view.position.ply / 2) + 1} />{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
@@ -270,21 +271,21 @@
 		{#if problem}
 			<div class="box flat note" role="alert">
 				<p class="strong">{problem}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/chess/">Zur Schach-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/chess/">{tr('Zur Schach-Übersicht', 'To the chess overview')}</a>
 			</div>
 		{:else if info && !view && !lobby}
 			{@render invitation(info)}
 		{:else if conn?.closed && !view && !lobby && !info}
 			<div class="box flat note" role="alert">
 				<p class="strong">{conn.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/chess/">Zur Schach-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/chess/">{tr('Zur Schach-Übersicht', 'To the chess overview')}</a>
 			</div>
 		{:else if lobby}
 			{@render waitingRoom(lobby)}
 		{:else if view}
 			{@render arena(view)}
 		{:else}
-			<div class="loading" aria-busy="true" aria-label="Verbinde"><span class="skeleton"></span></div>
+			<div class="loading" aria-busy="true" aria-label={tr('Verbinde', 'Connecting')}><span class="skeleton"></span></div>
 		{/if}
 	</div>
 </GameShell>
@@ -292,61 +293,72 @@
 {#snippet invitation(invite: LobbyInfo)}
 	<section class="box panel">
 		{#if invite.status === 'open'}
-			<p class="eyebrow">Einladung</p>
-			<h2 class="title">{invite.host} fordert dich heraus</h2>
+			<p class="eyebrow">{tr('Einladung', 'Invitation')}</p>
+			<h2 class="title">{tr(`${invite.host} fordert dich heraus`, `${invite.host} challenges you`)}</h2>
 			<p class="soft">
-				{timeLabel(invite.time ?? 'none')} · {invite.host} spielt {COLOR_TEXT[invite.color ?? 'random']} · privat, ohne Wertung
+				{timeLabel(invite.time ?? 'none')} · {tr(
+					`${invite.host} spielt ${COLOR_TEXT[invite.color ?? 'random']} · privat, ohne Wertung`,
+					`${invite.host} plays ${COLOR_TEXT[invite.color ?? 'random']} · private, unrated`
+				)}
 			</p>
 			<form class="join" onsubmit={join}>
 				{#if account.user}
-					<p class="soft small">Du spielst als <strong>{account.user.name}</strong>.</p>
+					<p class="soft small">{tr('Du spielst als', 'You play as')} <strong>{account.user.name}</strong>.</p>
 				{:else}
 					<label>
-						<span>Dein Name</span>
+						<span>{tr('Dein Name', 'Your name')}</span>
 						<input class="input" bind:value={name} required minlength="2" maxlength="16" autocomplete="nickname" />
 					</label>
 				{/if}
-				<button class="btn" data-tone="grass" disabled={joining}>Annehmen</button>
+				<button class="btn" data-tone="grass" disabled={joining}>{tr('Annehmen', 'Accept')}</button>
 				{#if joinError}<p class="error" role="alert">{joinError}</p>{/if}
 			</form>
-			{#if !account.user}<p class="soft small">Ohne Konto spielst du als Gast. Gewertete Partien und Turniere gibt es mit <a href="/account/">Konto</a>.</p>{/if}
+			{#if !account.user}
+				<p class="soft small">
+					{tr('Ohne Konto spielst du als Gast. Gewertete Partien und Turniere gibt es mit', 'Without an account you play as a guest. Rated games and tournaments come with an')}
+					<a href="/account/">{tr('Konto', 'account')}</a>.
+				</p>
+			{/if}
 		{:else if invite.status === 'full'}
-			<h2 class="title">Die Lobby ist schon voll</h2>
-			<p class="soft">{invite.host} hat schon einen Gegner.</p>
+			<h2 class="title">{tr('Die Lobby ist schon voll', 'The lobby is already full')}</h2>
+			<p class="soft">{tr(`${invite.host} hat schon einen Gegner.`, `${invite.host} already has an opponent.`)}</p>
 		{:else}
-			<h2 class="title">Diese Partie ist privat</h2>
-			<p class="soft">Nur die beiden Spieler können sie sehen.</p>
+			<h2 class="title">{tr('Diese Partie ist privat', 'This game is private')}</h2>
+			<p class="soft">{tr('Nur die beiden Spieler können sie sehen.', 'Only the two players can see it.')}</p>
 		{/if}
-		<a class="btn small" href="/games/chess/">Zur Schach-Übersicht</a>
+		<a class="btn small" href="/games/chess/">{tr('Zur Schach-Übersicht', 'To the chess overview')}</a>
 	</section>
 {/snippet}
 
 {#snippet waitingRoom(l: NonNullable<typeof lobby>)}
 	{@const host = l.you === 'host'}
 	<section class="box panel">
-		<p class="eyebrow">Private Lobby · ohne Wertung</p>
+		<p class="eyebrow">{tr('Private Lobby · ohne Wertung', 'Private lobby · unrated')}</p>
 		<h2 class="title">
-			{#if host}{l.guest ? `${l.guest.name} ist da` : 'Warte auf deinen Gegner'}{:else}Partie gegen {l.host.name}{/if}
+			{#if host}{l.guest ? tr(`${l.guest.name} ist da`, `${l.guest.name} is here`) : tr('Warte auf deinen Gegner', 'Waiting for your opponent')}{:else}{tr(
+					`Partie gegen ${l.host.name}`,
+					`Game against ${l.host.name}`
+				)}{/if}
 		</h2>
 
 		{#if host}
 			<div class="invite">
 				<p class="code">Code <span class="num">{l.id}</span></p>
-				<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? 'Link kopiert ✓' : 'Einladungslink kopieren'}</button>
+				<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? tr('Link kopiert ✓', 'Link copied ✓') : tr('Einladungslink kopieren', 'Copy invite link')}</button>
 			</div>
 		{/if}
 
 		<div class="settings">
 			<label>
-				<span>Bedenkzeit</span>
+				<span>{tr('Bedenkzeit', 'Time control')}</span>
 				<select class="input" value={l.time} disabled={!host} onchange={(e) => send('settings', { time: e.currentTarget.value })}>
 					{#each CASUAL_TIMES as key (key)}<option value={key}>{timeLabel(key)}</option>{/each}
 				</select>
 			</label>
 			<fieldset>
-				<legend>{host ? 'Du spielst' : `${l.host.name} spielt`}</legend>
+				<legend>{host ? tr('Du spielst', 'You play') : tr(`${l.host.name} spielt`, `${l.host.name} plays`)}</legend>
 				<div class="choices">
-					{#each COLOR_CHOICES as [value, text] (value)}
+					{#each colorChoices() as [value, text] (value)}
 						<label class="choice" class:on={l.color === value}>
 							<input
 								class="visually-hidden"
@@ -373,28 +385,31 @@
 				{#if l.guest}
 					<span class="dot" class:on={l.guest.connected}></span>
 					<strong>{l.guest.name}</strong>
-					{#if l.guest.guest}<span class="soft">Gast</span>{/if}
-					<span class="chip" class:ready={l.ready}>{l.ready ? 'Bereit' : 'Noch nicht bereit'}</span>
-					{#if host}<button class="link" onclick={() => send('kick')}>Entfernen</button>{/if}
+					{#if l.guest.guest}<span class="soft">{tr('Gast', 'Guest')}</span>{/if}
+					<span class="chip" class:ready={l.ready}>{l.ready ? tr('Bereit', 'Ready') : tr('Noch nicht bereit', 'Not ready yet')}</span>
+					{#if host}<button class="link" onclick={() => send('kick')}>{tr('Entfernen', 'Remove')}</button>{/if}
 				{:else}
-					<span class="dot"></span><span class="soft">Noch frei, schick deinem Gegner den Link oder den Code.</span>
+					<span class="dot"></span><span class="soft">{tr('Noch frei, schick deinem Gegner den Link oder den Code.', 'Still free, send your opponent the link or the code.')}</span>
 				{/if}
 			</li>
 		</ul>
 
 		<div class="actions">
 			{#if host}
-				<button class="btn" data-tone="grass" disabled={!l.guest || !l.ready || !l.guest.connected} onclick={() => send('start')}>Partie starten</button>
-				<button class="btn small" onclick={() => send('close')}>Lobby schließen</button>
+				<button class="btn" data-tone="grass" disabled={!l.guest || !l.ready || !l.guest.connected} onclick={() => send('start')}>{tr('Partie starten', 'Start game')}</button>
+				<button class="btn small" onclick={() => send('close')}>{tr('Lobby schließen', 'Close lobby')}</button>
 			{:else}
 				<button class="btn" data-tone={l.ready ? 'gold' : 'grass'} onclick={() => send('ready', { ready: !l.ready })}>
-					{l.ready ? 'Doch nicht bereit' : 'Bereit'}
+					{l.ready ? tr('Doch nicht bereit', 'Not ready after all') : tr('Bereit', 'Ready')}
 				</button>
-				<button class="btn small" onclick={leaveLobby}>Lobby verlassen</button>
+				<button class="btn small" onclick={leaveLobby}>{tr('Lobby verlassen', 'Leave lobby')}</button>
 			{/if}
 		</div>
 		<p class="message" role="status">
-			{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …{:else if conn?.error}{conn.error}{:else if host && l.guest && !l.ready}Sobald {l.guest.name} bereit ist, kannst du starten.{:else if !host && l.ready}Warte, bis {l.host.name} startet …{/if}
+			{#if conn?.status === 'reconnecting'}{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}{:else if conn?.error}{conn.error}{:else if host && l.guest && !l.ready}{tr(
+				`Sobald ${l.guest.name} bereit ist, kannst du starten.`,
+				`As soon as ${l.guest.name} is ready, you can start.`
+			)}{:else if !host && l.ready}{tr(`Warte, bis ${l.host.name} startet …`, `Waiting for ${l.host.name} to start …`)}{/if}
 		</p>
 	</section>
 {/snippet}
@@ -406,24 +421,32 @@
 				<p class="strong">{result?.title}</p>
 				<p class="soft">{result?.reason}</p>
 			{:else if conn?.status === 'reconnecting'}
-				<p class="strong warn">Verbindung weg, verbinde neu …</p>
-				<p class="soft">Deine Uhr läuft weiter.</p>
+				<p class="strong warn">{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}</p>
+				<p class="soft">{tr('Deine Uhr läuft weiter.', 'Your clock keeps running.')}</p>
 			{:else if me === null}
-				<p class="strong">Du schaust zu</p>
-				<p class="soft">{v.position.turn === 'white' ? v.white.name : v.black.name} ist am Zug.</p>
-			{:else if v.opponentGrace !== null}
-				<p class="strong warn">{opponentName} ist nicht mehr verbunden</p>
-				<p class="soft">Kommt {opponentName} nicht zurück, gewinnst du in <span class="num">{clockText(Math.max(0, v.opponentGrace - since)).replace(/\.\d$/, '')}</span>.</p>
-			{:else if v.firstMove !== null}
-				<p class="strong">{myTurn ? 'Dein erster Zug' : `${opponentName} macht den ersten Zug`}</p>
+				<p class="strong">{tr('Du schaust zu', 'You’re watching')}</p>
 				<p class="soft">
-					Noch <span class="num">{Math.ceil(Math.max(0, v.firstMove - since) / 1000)}</span> s{v.mode === 'tournament'
-						? ', sonst ist die Partie verloren.'
-						: ', sonst wird die Partie abgebrochen.'}
+					{tr(
+						`${v.position.turn === 'white' ? v.white.name : v.black.name} ist am Zug.`,
+						`${v.position.turn === 'white' ? v.white.name : v.black.name} to move.`
+					)}
+				</p>
+			{:else if v.opponentGrace !== null}
+				<p class="strong warn">{tr(`${opponentName} ist nicht mehr verbunden`, `${opponentName} is no longer connected`)}</p>
+				<p class="soft">
+					{tr(`Kommt ${opponentName} nicht zurück, gewinnst du in`, `If ${opponentName} doesn’t come back, you win in`)}
+					<span class="num">{clockText(Math.max(0, v.opponentGrace - since)).replace(/\.\d$/, '')}</span>.
+				</p>
+			{:else if v.firstMove !== null}
+				<p class="strong">{myTurn ? tr('Dein erster Zug', 'Your first move') : tr(`${opponentName} macht den ersten Zug`, `${opponentName} makes the first move`)}</p>
+				<p class="soft">
+					{tr('Noch', 'Still')} <span class="num">{Math.ceil(Math.max(0, v.firstMove - since) / 1000)}</span> s{v.mode === 'tournament'
+						? tr(', sonst ist die Partie verloren.', ', or the game is lost.')
+						: tr(', sonst wird die Partie abgebrochen.', ', or the game is aborted.')}
 				</p>
 			{:else}
-				<p class="strong">{myTurn ? 'Du bist am Zug' : `${opponentName} ist am Zug`}</p>
-				{#if v.position.check}<p class="soft">Schach!</p>{:else if !live}<p class="soft">Du siehst eine frühere Stellung.</p>{/if}
+				<p class="strong">{myTurn ? tr('Du bist am Zug', 'Your move') : tr(`${opponentName} ist am Zug`, `${opponentName} to move`)}</p>
+				{#if v.position.check}<p class="soft">{tr('Schach!', 'Check!')}</p>{:else if !live}<p class="soft">{tr('Du siehst eine frühere Stellung.', 'You’re looking at an earlier position.')}</p>{/if}
 			{/if}
 			{#if conn?.error && !past}<p class="error">{conn.error}</p>{/if}
 		</div>
@@ -447,23 +470,23 @@
 						<h2 class="title">{result.title}</h2>
 						{#if me && v[me].delta !== null}
 							{@const delta = v[me].delta ?? 0}
-							<p class="rating">Wertung <span class="num">{(v[me].rating ?? 0) + delta}</span> <strong>({delta >= 0 ? '+' : '−'}{Math.abs(delta)})</strong></p>
+							<p class="rating">{tr('Wertung', 'Rating')} <span class="num">{(v[me].rating ?? 0) + delta}</span> <strong>({delta >= 0 ? '+' : '−'}{Math.abs(delta)})</strong></p>
 						{/if}
 						<div class="actions">
 							{#if v.mode === 'casual' && me && !past && v.rematch}
 								{#if v.rematch[me]}
-									<span class="chip">Revanche angefragt …</span>
+									<span class="chip">{tr('Revanche angefragt …', 'Rematch asked …')}</span>
 								{:else}
 									<button class="btn small" data-tone="grass" onclick={() => send('rematch')}>
-										{v.rematch[me === 'white' ? 'black' : 'white'] ? 'Revanche annehmen' : 'Revanche'}
+										{v.rematch[me === 'white' ? 'black' : 'white'] ? tr('Revanche annehmen', 'Accept rematch') : tr('Revanche', 'Rematch')}
 									</button>
 								{/if}
 							{:else if v.mode === 'ranked' && me}
-								<a class="btn small" data-tone="grass" href="/games/chess/#gewertet">Neue Partie suchen</a>
+								<a class="btn small" data-tone="grass" href="/games/chess/#gewertet">{tr('Neue Partie suchen', 'Find a new game')}</a>
 							{:else if v.tournament}
-								<a class="btn small" data-tone="grass" href={tournamentHref(v.tournament)}>Zum Turnier</a>
+								<a class="btn small" data-tone="grass" href={tournamentHref(v.tournament)}>{tr('Zum Turnier', 'To the tournament')}</a>
 							{/if}
-							<button class="btn small" onclick={() => (resultOpen = false)}>Brett ansehen</button>
+							<button class="btn small" onclick={() => (resultOpen = false)}>{tr('Brett ansehen', 'View the board')}</button>
 						</div>
 					</div>
 				{/if}
@@ -486,44 +509,52 @@
 				<div class="controls">
 					{#if v.drawOffer && v.drawOffer !== me}
 						<div class="offer box flat" data-tone="gold">
-							<p class="strong">{opponentName} bietet Remis an</p>
+							<p class="strong">{tr(`${opponentName} bietet Remis an`, `${opponentName} offers a draw`)}</p>
 							<div class="actions">
-								<button class="btn small" data-tone="grass" onclick={() => send('draw-answer', { accept: true })}>Annehmen</button>
-								<button class="btn small" onclick={() => send('draw-answer', { accept: false })}>Ablehnen</button>
+								<button class="btn small" data-tone="grass" onclick={() => send('draw-answer', { accept: true })}>{tr('Annehmen', 'Accept')}</button>
+								<button class="btn small" onclick={() => send('draw-answer', { accept: false })}>{tr('Ablehnen', 'Decline')}</button>
 							</div>
 						</div>
 					{/if}
 					{#if confirmResign}
 						<div class="offer box flat" data-tone="redstone">
-							<p class="strong">Wirklich aufgeben?</p>
+							<p class="strong">{tr('Wirklich aufgeben?', 'Really resign?')}</p>
 							<div class="actions">
-								<button class="btn small" data-tone="redstone" onclick={() => send('resign')}>Ja, aufgeben</button>
-								<button class="btn small" onclick={() => (confirmResign = false)}>Weiterspielen</button>
+								<button class="btn small" data-tone="redstone" onclick={() => send('resign')}>{tr('Ja, aufgeben', 'Yes, resign')}</button>
+								<button class="btn small" onclick={() => (confirmResign = false)}>{tr('Weiterspielen', 'Keep playing')}</button>
 							</div>
 						</div>
 					{:else}
 						<div class="buttons">
 							{#if v.canAbort}
-								<button class="btn small" onclick={() => send('abort')}>Abbrechen</button>
+								<button class="btn small" onclick={() => send('abort')}>{tr('Abbrechen', 'Abort')}</button>
 							{/if}
 							<button class="btn small" disabled={!v.canOffer} onclick={() => send('draw-offer')}>
-								{v.drawOffer === me ? 'Remis angeboten' : 'Remis anbieten'}
+								{v.drawOffer === me ? tr('Remis angeboten', 'Draw offered') : tr('Remis anbieten', 'Offer a draw')}
 							</button>
-							<button class="btn small" onclick={() => (confirmResign = true)}>Aufgeben</button>
+							<button class="btn small" onclick={() => (confirmResign = true)}>{tr('Aufgeben', 'Resign')}</button>
 						</div>
 					{/if}
-					{#if v.canAbort}<p class="soft small">Abbrechen geht, bis beide gezogen haben: ohne Ergebnis{v.rated ? ' und ohne Wertung' : ''}.</p>{/if}
+					{#if v.canAbort}
+						<p class="soft small">
+							{tr('Abbrechen geht, bis beide gezogen haben: ohne Ergebnis', 'You can abort until both have moved: no result')}{v.rated ? tr(' und ohne Wertung', ' and no rating') : ''}.
+						</p>
+					{/if}
 				</div>
 			{:else if !active && result && !resultOpen}
-				<button class="btn small" onclick={() => (resultOpen = true)}>Ergebnis zeigen</button>
+				<button class="btn small" onclick={() => (resultOpen = true)}>{tr('Ergebnis zeigen', 'Show result')}</button>
 			{/if}
 			<MoveList san={v.position.san} shown={ply} onshow={(p) => (shown = p === v.position.ply ? null : p)} />
 			<p class="soft small facts">
-				{v.mode === 'ranked' ? 'Gewertet' : `${MODE_LABELS[v.mode]}${v.rated ? ', gewertet' : ', ohne Wertung'}`}{v.timeControl
+				{v.mode === 'ranked'
+					? tr('Gewertet', 'Rated')
+					: `${MODE_LABELS[v.mode]}${v.rated ? tr(', gewertet', ', rated') : tr(', ohne Wertung', ', unrated')}`}{v.timeControl
 					? ` · ${timeLabel(`${v.timeControl.base.white / 60000}+${v.timeControl.inc / 1000}`)}`
-					: ' · ohne Uhr'}{v.armageddon ? ' · Armageddon: Schwarz hat weniger Zeit, ein Remis gewinnt für Schwarz' : ''}
+					: tr(' · ohne Uhr', ' · no clock')}{v.armageddon
+					? tr(' · Armageddon: Schwarz hat weniger Zeit, ein Remis gewinnt für Schwarz', ' · Armageddon: Black has less time, a draw wins for Black')
+					: ''}
 			</p>
-			{#if v.tournament && (!active || me === null)}<a class="btn small" href={tournamentHref(v.tournament)}>Zum Turnier</a>{/if}
+			{#if v.tournament && (!active || me === null)}<a class="btn small" href={tournamentHref(v.tournament)}>{tr('Zum Turnier', 'To the tournament')}</a>{/if}
 		</div>
 	</div>
 {/snippet}
