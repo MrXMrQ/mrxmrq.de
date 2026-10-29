@@ -598,8 +598,10 @@
 	}
 
 	.account-label {
-		/* long names (up to 16) end in "…" so the header stays one row; the full name is in the title */
-		max-width: 7ch;
+		/* always 7 characters wide (Monocraft is monospaced): "Konto", "Account" and a name take the
+		   same room, so switching the language never moves the tabs; long names (up to 16) end in "…",
+		   the full name is in the title */
+		width: 7ch;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

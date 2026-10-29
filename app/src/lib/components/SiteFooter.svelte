@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Both from '$lib/components/Both.svelte';
 	import { locale, tr } from '$lib/i18n';
 	import { page } from '$app/state';
 	import logo from '$lib/assets/logo.svg';
@@ -29,6 +30,8 @@
 
 	const year = new Date().getFullYear();
 </script>
+
+{#snippet mail()}<a href="mailto:{OPERATOR.email}?subject=Bug%20auf%20mrxmrq.de">{OPERATOR.email}</a>{/snippet}
 
 <footer class="band teeth site-foot" data-tone="ender">
 	<div class="wrap">
@@ -91,11 +94,19 @@
 					<img src={logo} alt="" width="28" height="28" />
 					<span>mrxmrq</span>
 				</a>
-				<p class="soft">{tr('Portfolio, Spiele und Minecraft-Server von MrXMrQ.', 'Portfolio, games and Minecraft servers by MrXMrQ.')}</p>
+				<p class="soft">
+					<Both>
+						{#snippet de()}Portfolio, Spiele und Minecraft-Server von MrXMrQ.{/snippet}
+						{#snippet en()}Portfolio, games and Minecraft servers by MrXMrQ.{/snippet}
+					</Both>
+				</p>
 				{#if OPERATOR.email}
 					<!-- the address of the Impressum (app/.env), never in the repository -->
 					<p class="soft small bugs">
-						{tr('Ist dir ein Bug aufgefallen? Schreib mir an', 'Found a bug? Write to me at')} <a href="mailto:{OPERATOR.email}?subject=Bug%20auf%20mrxmrq.de">{OPERATOR.email}</a>.
+						<Both>
+							{#snippet de()}Ist dir ein Bug aufgefallen? Schreib mir an {@render mail()}.{/snippet}
+							{#snippet en()}Found a bug? Write to me at {@render mail()}.{/snippet}
+						</Both>
 					</p>
 				{/if}
 				{#if ctx?.updatedAt}
@@ -134,9 +145,24 @@
 		</div>
 
 		<div class="legal">
-			<p>© {year} MrXMrQ · {tr('Gebaut mit', 'Built with')} <span class="heart" aria-label={tr('Liebe', 'love')}>♥</span> {tr('und viel zu vielen Pixeln', 'and far too many pixels')}</p>
-			<p class="soft">{tr('Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit Mojang oder Microsoft verbunden.', 'Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.')}</p>
-			<a class="top" href="#top">{tr('Nach oben ↑', 'Back to top ↑')}</a>
+			<p>
+				<Both>
+					{#snippet de()}© {year} MrXMrQ · Gebaut mit <span class="heart" aria-label="Liebe">♥</span> und viel zu vielen Pixeln{/snippet}
+					{#snippet en()}© {year} MrXMrQ · Built with <span class="heart" aria-label="love">♥</span> and far too many pixels{/snippet}
+				</Both>
+			</p>
+			<p class="soft">
+				<Both>
+					{#snippet de()}Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit Mojang oder Microsoft verbunden.{/snippet}
+					{#snippet en()}Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.{/snippet}
+				</Both>
+			</p>
+			<a class="top" href="#top">
+				<Both>
+					{#snippet de()}Nach oben ↑{/snippet}
+					{#snippet en()}Back to top ↑{/snippet}
+				</Both>
+			</a>
 		</div>
 	</div>
 </footer>
