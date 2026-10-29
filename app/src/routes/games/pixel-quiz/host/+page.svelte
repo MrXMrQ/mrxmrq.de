@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { i18n, tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import { goto } from '$app/navigation';
 	import { account, api, ApiError, errorText } from '$lib/account.svelte';
 	import { getGame } from '$lib/games';
@@ -47,16 +49,16 @@
 		if (!next) return;
 		choice = 'own';
 		if (next.size > UPLOAD_MAX) {
-			fileError = 'Die Datei ist größer als 20 MB.';
+			fileError = tr('Die Datei ist größer als 20 MB.', 'The file is larger than 20 MB.');
 			return;
 		}
 		file = next;
 		if (next.name.toLowerCase().endsWith('.json')) {
 			try {
 				preview = check(JSON.parse(await next.text()));
-				if (preview.images.length) fileError = 'Dieses Board braucht Bilder: bitte die JSON mit den Bildern als ZIP hochladen.';
+				if (preview.images.length) fileError = tr('Dieses Board braucht Bilder: bitte die JSON mit den Bildern als ZIP hochladen.', 'This board needs pictures: please upload the JSON with the pictures as a ZIP.');
 			} catch {
-				fileError = 'Das ist kein gültiges JSON.';
+				fileError = tr('Das ist kein gültiges JSON.', 'That isn’t valid JSON.');
 			}
 		}
 	}
@@ -77,17 +79,17 @@
 				body: file
 			});
 		} catch {
-			throw new ApiError('Der Server ist gerade nicht erreichbar. Bitte versuch es gleich nochmal.', 0);
+			throw new ApiError(tr('Der Server ist gerade nicht erreichbar. Bitte versuch es gleich nochmal.', 'The server can’t be reached right now. Please try again in a moment.'), 0);
 		}
 		const data = await res.json().catch(() => ({}));
-		if (!res.ok) throw new ApiError(data.error ?? 'Das Board konnte nicht geladen werden.', res.status);
+		if (!res.ok) throw new ApiError(data.error ?? tr('Das Board konnte nicht geladen werden.', 'The board couldn’t be loaded.'), res.status);
 		return data.board;
 	}
 
 	async function create(event: SubmitEvent) {
 		event.preventDefault();
 		if (choice === 'own' && (!file || fileError || preview?.problems.length)) {
-			error = 'Bitte erst ein gültiges Board auswählen.';
+			error = tr('Bitte erst ein gültiges Board auswählen.', 'Please pick a valid board first.');
 			return;
 		}
 		busy = true;
@@ -115,22 +117,31 @@
 </script>
 
 <svelte:head>
-	<title>Lobby hosten · Pixel-Quiz · mrxmrq</title>
+	<title>{tr('Lobby hosten', 'Host a lobby')} · Pixel-Quiz · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<GameShell {game} eyebrow="Lobby hosten" jumps={false}>
+<GameShell {game} eyebrow={tr('Lobby hosten', 'Host a lobby')} jumps={false}>
 	{#snippet aside()}
 		<section class="rules" aria-labelledby="host-h">
-			<h2 id="host-h" class="eyebrow">Als Host</h2>
+			<h2 id="host-h" class="eyebrow">{tr('Als Host', 'As the host')}</h2>
 			<ul>
-				<li>Du moderierst: nur du siehst die Antworten.</li>
+				{#if i18n.lang === 'en'}
+					<li>You moderate: only you see the answers.</li>
+					<li>You click the question the player calls and reveal it. Before that you choose whether they answer first or everyone may buzz right away.</li>
+					<li>Whoever may answer gets a countdown: the picker on reveal, the others on buzzing. It only shows the time; you can pause, reset or cancel it.</li>
+					<li>Then you judge: right or wrong. Only you open the buzzer for everyone. “Close question” turns the buzzer off and shows everyone the solution; after that you close it for good.</li>
+				{:else}
+					<li>Du moderierst: nur du siehst die Antworten.</li>
 				<li>Du klickst die Frage an, die der Spieler ansagt, und deckst sie auf. Vorher wählst du, ob er zuerst antwortet oder gleich alle buzzern dürfen.</li>
 				<li>Wer antworten darf, bekommt einen Countdown: der Wähler beim Aufdecken, die anderen beim Buzzern. Er zeigt nur die Zeit; du kannst ihn anhalten, zurücksetzen oder abbrechen.</li>
 				<li>Danach bewertest du: richtig oder falsch. Nur du gibst den Buzzer für alle frei. „Frage schließen“ schaltet den Buzzer ab und zeigt allen die Lösung, danach schließt du sie endgültig.</li>
+				{/if}
 			</ul>
-			<p class="soft small">Die Lobby schließt, wenn du sie 2 Minuten verlässt. Hochgeladene Boards und Bilder werden dann gelöscht.</p>
-			<a class="back" href="/games/pixel-quiz/">← Zu den Lobbys</a>
+			<p class="soft small">
+				{tr('Die Lobby schließt, wenn du sie 2 Minuten verlässt. Hochgeladene Boards und Bilder werden dann gelöscht.', 'The lobby closes when you leave it for 2 minutes. Uploaded boards and pictures are deleted then.')}
+			</p>
+			<a class="back" href="/games/pixel-quiz/">{tr('← Zu den Lobbys', '← To the lobbies')}</a>
 		</section>
 	{/snippet}
 
@@ -139,23 +150,23 @@
 			<div class="loading" aria-busy="true"><span class="skeleton"></span></div>
 		{:else if !account.user}
 			<div class="box flat">
-				<p class="strong">Zum Hosten brauchst du ein Konto.</p>
-				<p class="soft small">Mitspielen geht auch ohne, über die Lobby-Liste.</p>
-				<a class="btn small" data-tone="sky" href="/account/">Zum Konto →</a>
+				<p class="strong">{tr('Zum Hosten brauchst du ein Konto.', 'To host you need an account.')}</p>
+				<p class="soft small">{tr('Mitspielen geht auch ohne, über die Lobby-Liste.', 'Playing works without one, from the lobby list.')}</p>
+				<a class="btn small" data-tone="sky" href="/account/">{tr('Zum Konto →', 'To your account →')}</a>
 			</div>
 		{:else}
 			<form class="box" onsubmit={create}>
 				<div class="fields">
 					<label>
-						<span>Name der Lobby</span>
+						<span>{tr('Name der Lobby', 'Lobby name')}</span>
 						<input class="input" bind:value={name} required minlength="2" maxlength="40" />
 					</label>
 					<label>
-						<span>Passwort <small>(optional)</small></span>
-						<input class="input" type="text" bind:value={password} maxlength="64" autocomplete="off" placeholder="ohne Passwort offen" />
+						<span>{tr('Passwort', 'Password')} <small>({tr('optional', 'optional')})</small></span>
+						<input class="input" type="text" bind:value={password} maxlength="64" autocomplete="off" placeholder={tr('ohne Passwort offen', 'open without a password')} />
 					</label>
 					<label>
-						<span>Spieler</span>
+						<span>{tr('Spieler', 'Players')}</span>
 						<select class="input" bind:value={maxPlayers}>
 							{#each [2, 3, 4, 5, 6] as n (n)}<option value={n}>bis {n}</option>{/each}
 						</select>
@@ -163,10 +174,12 @@
 				</div>
 
 				<fieldset class="times">
-					<legend>Countdown <small>(gilt für das ganze Spiel)</small></legend>
-					{@render presets_('Antwortzeit', 'wenn der Wähler zuerst antwortet', ANSWER_TIMES, answerTime, (s) => (answerTime = s))}
-					{@render presets_('Nach dem Buzzern', 'wenn jemand anderes gebuzzert hat', BUZZER_TIMES, buzzerTime, (s) => (buzzerTime = s))}
-					<p class="soft small">Läuft die Zeit ab, passiert nichts von selbst: du entscheidest. Ändern geht nur mit einer neuen Lobby.</p>
+					<legend>Countdown <small>({tr('gilt für das ganze Spiel', 'for the whole game')})</small></legend>
+					{@render presets_(tr('Antwortzeit', 'Answer time'), tr('wenn der Wähler zuerst antwortet', 'when the picker answers first'), ANSWER_TIMES, answerTime, (s) => (answerTime = s))}
+					{@render presets_(tr('Nach dem Buzzern', 'After a buzz'), tr('wenn jemand anderes gebuzzert hat', 'when someone else buzzed'), BUZZER_TIMES, buzzerTime, (s) => (buzzerTime = s))}
+					<p class="soft small">
+						{tr('Läuft die Zeit ab, passiert nichts von selbst: du entscheidest. Ändern geht nur mit einer neuen Lobby.', 'When the time runs out nothing happens by itself: you decide. Changing it takes a new lobby.')}
+					</p>
 				</fieldset>
 
 				<fieldset class="boards">
@@ -175,8 +188,8 @@
 					{#each presets as preset (preset.id)}
 						<label class="option" class:on={choice === preset.id}>
 							<input type="radio" name="board" value={preset.id} bind:group={choice} />
-							<span class="option-name">{preset.name}</span>
-							<span class="option-meta">{preset.rounds.length} Runden · {round1(preset)}</span>
+							<span class="option-name">{st(preset.name)}</span>
+							<span class="option-meta">{preset.rounds.length} {tr('Runden', 'rounds')} · {round1(preset)}</span>
 						</label>
 					{/each}
 					<label
@@ -188,8 +201,8 @@
 						ondrop={onDrop}
 					>
 						<input type="radio" name="board" value="own" bind:group={choice} />
-						<span class="option-name">Eigenes Board</span>
-						<span class="option-meta">JSON oder ZIP (mit Bildern) hierher ziehen oder auswählen</span>
+						<span class="option-name">{tr('Eigenes Board', 'Your own board')}</span>
+						<span class="option-meta">{tr('JSON oder ZIP (mit Bildern) hierher ziehen oder auswählen', 'Drag a JSON or ZIP (with pictures) here or choose one')}</span>
 						<input
 							class="file"
 							type="file"
@@ -204,18 +217,18 @@
 							{#if preview}
 								<p class="strong">{preview.name}</p>
 								{#each preview.rounds as round, r (r)}
-									<p class="small">Runde {r + 1}: {round.map((c) => `${c.name} (${c.questions})`).join(' · ')}</p>
+									<p class="small">{tr('Runde', 'Round')} {r + 1}: {round.map((c) => `${c.name} (${c.questions})`).join(' · ')}</p>
 								{/each}
 								{#each preview.problems.slice(0, 6) as problem (problem)}<p class="error">{problem}</p>{/each}
-								{#if preview.problems.length > 6}<p class="error">… und {preview.problems.length - 6} weitere</p>{/if}
+								{#if preview.problems.length > 6}<p class="error">{tr(`… und ${preview.problems.length - 6} weitere`, `… and ${preview.problems.length - 6} more`)}</p>{/if}
 							{:else if file && !fileError}
-								<p class="small">Die ZIP wird beim Erstellen geprüft.</p>
+								<p class="small">{tr('Die ZIP wird beim Erstellen geprüft.', 'The ZIP is checked when the lobby is created.')}</p>
 							{/if}
 						</div>
 					{/if}
 				</fieldset>
 
-				<button class="btn" data-tone={game.tone} disabled={busy || !presets.length}>{busy ? 'Wird eröffnet …' : 'Lobby eröffnen'}</button>
+				<button class="btn" data-tone={game.tone} disabled={busy || !presets.length}>{busy ? tr('Wird eröffnet …', 'Opening …') : tr('Lobby eröffnen', 'Open lobby')}</button>
 				{#if error}<p class="error" role="alert">{error}</p>{/if}
 			</form>
 		{/if}

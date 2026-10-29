@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import { goto } from '$app/navigation';
 	import { getGame } from '$lib/games';
 	import { unlockAudio } from '$lib/games/beep';
@@ -39,7 +41,14 @@
 	const host = $derived(info?.role === 'host');
 	const picker = $derived(play?.players.find((p) => p.id === play.turn)?.name ?? null);
 	const ranking = $derived(play ? [...play.players].sort((a, b) => b.score - a.score) : []);
-	const timesLine = $derived(play ? `Countdown: ${play.times.answer} s Antwortzeit · ${play.times.buzzer} s nach dem Buzzern` : '');
+	const timesLine = $derived(
+		play
+			? tr(
+					`Countdown: ${play.times.answer} s Antwortzeit · ${play.times.buzzer} s nach dem Buzzern`,
+					`Countdown: ${play.times.answer} s answer time · ${play.times.buzzer} s after a buzz`
+				)
+			: ''
+	);
 
 	$effect(() => {
 		if (play?.results) finalResults = play.results;
@@ -70,9 +79,12 @@
 		const hear = await canHear();
 		jingleNote =
 			hear === 'blocked'
-				? 'Der Browser hält den Ton zurück: tippe einmal auf die Seite, dann hörst du den Jingle beim nächsten Mal.'
+				? tr(
+						'Der Browser hält den Ton zurück: tippe einmal auf die Seite, dann hörst du den Jingle beim nächsten Mal.',
+						'The browser is holding the sound back: tap the page once, then you’ll hear the jingle next time.'
+					)
 				: hear === 'muted' && host
-					? 'Der Jingle läuft bei den anderen; bei dir ist der Ton aus.'
+					? tr('Der Jingle läuft bei den anderen; bei dir ist der Ton aus.', 'The jingle plays for the others; your sound is off.')
 					: null;
 	}
 
@@ -176,14 +188,14 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<GameShell {game} eyebrow={info ? `Lobby ${info.lobby.id} · ${info.lobby.board}` : 'Pixel-Quiz'} jumps={false}>
+<GameShell {game} eyebrow={info ? `Lobby ${info.lobby.id} · ${st(info.lobby.board)}` : 'Pixel-Quiz'} jumps={false}>
 	{#snippet status()}
 		{#if play}
 			{#if play.phase !== 'lobby' && play.phase !== 'end'}
-				<Stat label="Runde" value="{play.round + 1}/{play.rounds}" />
-				{#if play.multiplier > 1}<Stat label="Punkte" value="×{play.multiplier}" tone="gold" />{/if}
+				<Stat label={tr('Runde', 'Round')} value="{play.round + 1}/{play.rounds}" />
+				{#if play.multiplier > 1}<Stat label={tr('Punkte', 'Points')} value="×{play.multiplier}" tone="gold" />{/if}
 			{/if}
-			{#if picker && play.phase === 'board'}<Stat label="Wählt" value={picker} tone="diamond" />{/if}
+			{#if picker && play.phase === 'board'}<Stat label={tr('Wählt', 'Picking')} value={picker} tone="diamond" />{/if}
 		{/if}
 		{#if info}
 			<MediaToggle kind="camera" on={cameras?.on ?? false} onclick={toggleCamera} />
@@ -194,45 +206,48 @@
 	<div class="play">
 		{#if missing}
 			<div class="box flat note">
-				<p class="strong">Du bist in dieser Lobby nicht dabei.</p>
-				<p class="soft">Tritt über die Lobby-Liste bei.</p>
-				<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/">Zu den Lobbys</a>
+				<p class="strong">{tr('Du bist in dieser Lobby nicht dabei.', 'You’re not in this lobby.')}</p>
+				<p class="soft">{tr('Tritt über die Lobby-Liste bei.', 'Join from the lobby list.')}</p>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/">{tr('Zu den Lobbys', 'To the lobbies')}</a>
 			</div>
 		{:else if conn?.closed}
 			<div class="box flat note" role="alert">
 				<p class="strong">{conn.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/">Zu den Lobbys</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/">{tr('Zu den Lobbys', 'To the lobbies')}</a>
 			</div>
 			{#if finalResults}<Results results={finalResults} you={info?.you ?? ''} />{/if}
 		{:else if !info || !play}
-			<div class="loading" aria-busy="true" aria-label="Verbinde"><span class="skeleton"></span></div>
+			<div class="loading" aria-busy="true" aria-label={tr('Verbinde', 'Connecting')}><span class="skeleton"></span></div>
 		{:else}
 			<div class="stage-area">
 				{#if play.phase === 'lobby'}
 					<section class="box waiting">
 						<h2 class="title">{info.lobby.name}</h2>
 						<p class="soft">
-							Board: <strong>{info.lobby.board}</strong> · {play.players.length}/{info.lobby.maxPlayers} Spieler
-							{#if info.lobby.locked}· mit Passwort{/if}
+							Board: <strong>{st(info.lobby.board)}</strong> · {play.players.length}/{info.lobby.maxPlayers}
+							{tr('Spieler', 'players')}
+							{#if info.lobby.locked}· {tr('mit Passwort', 'with password')}{/if}
 						</p>
 						<p class="soft small">{timesLine}</p>
 						{#if host}
-							<p>Deine Freunde finden die Lobby unter Games → Pixel-Quiz. Sobald alle da sind, startest du.</p>
+							<p>{tr('Deine Freunde finden die Lobby unter Games → Pixel-Quiz. Sobald alle da sind, startest du.', 'Your friends find the lobby under Games → Pixel-Quiz. Once everyone is here, you start.')}</p>
 							<div class="actions">
-								<button class="btn" data-tone="grass" disabled={!play.players.length} onclick={() => conn?.action('start')}>Spiel starten</button>
-								<button class="btn small" onclick={copyInvite}>{copied ? 'Link kopiert ✓' : 'Link kopieren'}</button>
+								<button class="btn" data-tone="grass" disabled={!play.players.length} onclick={() => conn?.action('start')}>{tr('Spiel starten', 'Start game')}</button>
+								<button class="btn small" onclick={copyInvite}>{copied ? tr('Link kopiert ✓', 'Link copied ✓') : tr('Link kopieren', 'Copy link')}</button>
 							</div>
-							<p class="soft small">Der Start-Jingle unten spielt nur Musik für alle, das Spiel startet erst mit „Spiel starten“.</p>
+							<p class="soft small">
+								{tr('Der Start-Jingle unten spielt nur Musik für alle, das Spiel startet erst mit „Spiel starten“.', 'The start jingle below only plays music for everyone; the game starts with “Start game”.')}
+							</p>
 						{:else}
-							<p>Warte, bis {info.lobby.hostSeat.name} das Spiel startet …</p>
-							<button class="btn small" onclick={leave}>Lobby verlassen</button>
+							<p>{tr(`Warte, bis ${info.lobby.hostSeat.name} das Spiel startet …`, `Waiting for ${info.lobby.hostSeat.name} to start the game …`)}</p>
+							<button class="btn small" onclick={leave}>{tr('Lobby verlassen', 'Leave lobby')}</button>
 						{/if}
 					</section>
 				{:else if play.phase === 'board'}
 					<p class="banner">
-						{#if host}Klick die Frage an, die <strong>{picker}</strong> ansagt.
-						{:else if play.turn === info.you}Du bist dran: sag deine Frage an!
-						{:else}<strong>{picker}</strong> wählt eine Frage.{/if}
+						{#if host}{tr('Klick die Frage an, die', 'Click the question that')} <strong>{picker}</strong> {tr('ansagt.', 'calls.')}
+						{:else if play.turn === info.you}{tr('Du bist dran: sag deine Frage an!', 'Your turn: call your question!')}
+						{:else}<strong>{picker}</strong> {tr('wählt eine Frage.', 'is picking a question.')}{/if}
 					</p>
 					<Board board={play.board} {host} onpick={(cat, q) => conn?.action('pick', { cat, q })} />
 				{:else if play.phase === 'question' && play.question}
@@ -258,15 +273,15 @@
 					</div>
 				{:else if play.phase === 'round-end'}
 					<section class="box waiting">
-						<p class="eyebrow">Zwischenstand</p>
-						<h2 class="title">Runde {play.round + 1} vorbei</h2>
+						<p class="eyebrow">{tr('Zwischenstand', 'Standings')}</p>
+						<h2 class="title">{tr(`Runde ${play.round + 1} vorbei`, `Round ${play.round + 1} over`)}</h2>
 						{@render standings()}
 						{#if host}
 							<button class="btn" data-tone="grass" onclick={() => conn?.action('next-round')}>
-								{play.round + 1 < play.rounds ? 'Runde 2 starten (doppelte Punkte)' : 'Zum Ergebnis'}
+								{play.round + 1 < play.rounds ? tr('Runde 2 starten (doppelte Punkte)', 'Start round 2 (double points)') : tr('Zum Ergebnis', 'To the result')}
 							</button>
 						{:else}
-							<p class="soft">Gleich geht's weiter.</p>
+							<p class="soft">{tr('Gleich geht’s weiter.', 'More in a moment.')}</p>
 						{/if}
 					</section>
 				{:else if play.phase === 'end'}
@@ -274,31 +289,31 @@
 						{#snippet actions()}
 							{#if host}
 								<button class="btn" data-tone="grass" onclick={() => conn?.action('again')}>Nochmal spielen</button>
-								<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/host/">Neue Lobby</a>
+								<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/host/">{tr('Neue Lobby', 'New lobby')}</a>
 							{:else}
-								<p class="soft small wait">Der Host kann mit euch nochmal spielen.</p>
+								<p class="soft small wait">{tr('Der Host kann mit euch nochmal spielen.', 'The host can play with you again.')}</p>
 							{/if}
-							<a class="btn small" href="/games/pixel-quiz/">Zu den Lobbys</a>
+							<a class="btn small" href="/games/pixel-quiz/">{tr('Zu den Lobbys', 'To the lobbies')}</a>
 						{/snippet}
 					</Results>
 				{/if}
 			</div>
 
 			{#if host && play.phase !== 'end'}
-				<div class="host-bar" role="group" aria-label="Spiel">
+				<div class="host-bar" role="group" aria-label={tr('Spiel', 'Game')}>
 					{#if play.phase !== 'lobby'}<span class="times soft small">{timesLine}</span>{/if}
 					<button class="btn small" data-tone="amethyst" disabled={jinglePlaying} onclick={sendJingle}>
-						{jinglePlaying ? 'Jingle läuft ♪' : 'Start-Jingle abspielen'}
+						{jinglePlaying ? tr('Jingle läuft ♪', 'Jingle playing ♪') : tr('Start-Jingle abspielen', 'Play start jingle')}
 					</button>
 					{#if play.phase === 'board' || play.phase === 'question'}
-						<ConfirmButton label="Spiel beenden" confirm="Wirklich beenden?" onconfirm={() => conn?.action('end')} />
+						<ConfirmButton label={tr('Spiel beenden', 'End game')} confirm={tr('Wirklich beenden?', 'Really end?')} onconfirm={() => conn?.action('end')} />
 					{/if}
 				</div>
 			{/if}
 			{#if jingleNote}<p class="note-line soft small" role="status">{jingleNote}</p>{/if}
 
 			<p class="message" role="status">
-				{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …{:else if conn?.error}{conn.error}{:else if cameras?.error}{cameras.error}{/if}
+				{#if conn?.status === 'reconnecting'}{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}{:else if conn?.error}{conn.error}{:else if cameras?.error}{cameras.error}{/if}
 			</p>
 
 			<Contestants state={info} streams={cameras?.streams ?? {}} onkick={(id) => conn?.action('kick', { player: id })} />

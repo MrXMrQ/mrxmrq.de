@@ -1,5 +1,6 @@
 import { GameSocket } from '../socket.svelte';
 import type { QuizEvent, QuizState } from './types';
+import { tr } from '$lib/i18n';
 
 /**
  * The WebSocket of one quiz seat: sends the token first, keeps the latest state and passes
@@ -24,7 +25,7 @@ export class QuizConnection extends GameSocket {
 			if (msg.type === 'state') this.state = msg as unknown as QuizState;
 			else if (msg.type === 'event') this.onEvent(msg as unknown as QuizEvent);
 			else if (msg.type === 'signal') this.onSignal(String(msg.from), msg.data as Record<string, unknown>);
-			else if (msg.type === 'kicked') this.end('Der Host hat dich aus der Lobby genommen.');
+			else if (msg.type === 'kicked') this.end(tr('Der Host hat dich aus der Lobby genommen.', 'The host removed you from the lobby.'));
 		};
 	}
 

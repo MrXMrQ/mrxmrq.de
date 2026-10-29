@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 	import Podium from '../Podium.svelte';
 	import { podiumEntrants, winnerLine } from './flow';
@@ -38,7 +39,7 @@
 </script>
 
 <section class="box results" aria-labelledby="results-h">
-	<p class="eyebrow">Endstand</p>
+	<p class="eyebrow">{tr('Endstand', 'Final score')}</p>
 	<h2 id="results-h" class="title">{winnerLine(results)}</h2>
 
 	{#if results.length}
@@ -53,15 +54,15 @@
 		</Podium>
 
 		<table class="table">
-			<caption class="visually-hidden">Alle Plätze mit Punkten pro Runde</caption>
+			<caption class="visually-hidden">{tr('Alle Plätze mit Punkten pro Runde', 'All places with points per round')}</caption>
 			<thead>
 				<tr>
-					<th scope="col">Platz</th>
-					<th scope="col">Name</th>
+					<th scope="col">{tr('Platz', 'Place')}</th>
+					<th scope="col">{tr('Name', 'Name')}</th>
 					{#if rounds > 1}
-						{#each { length: rounds } as _, r (r)}<th scope="col" class="n">Runde {r + 1}</th>{/each}
+						{#each { length: rounds } as _, r (r)}<th scope="col" class="n">{tr('Runde', 'Round')} {r + 1}</th>{/each}
 					{/if}
-					<th scope="col" class="n">Punkte</th>
+					<th scope="col" class="n">{tr('Punkte', 'Points')}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -77,9 +78,9 @@
 				{/each}
 			</tbody>
 		</table>
-		{#if tied}<p class="soft small">Gleiche Punkte, gleicher Platz: der nächste Platz fällt dann weg.</p>{/if}
+		{#if tied}<p class="soft small">{tr('Gleiche Punkte, gleicher Platz: der nächste Platz fällt dann weg.', 'Equal points, equal place: the next place is skipped then.')}</p>{/if}
 	{:else}
-		<p class="soft">Niemand ist bis zum Ende geblieben.</p>
+		<p class="soft">{tr('Niemand ist bis zum Ende geblieben.', 'Nobody stayed until the end.')}</p>
 	{/if}
 
 	{#if actions}<div class="actions">{@render actions()}</div>{/if}
