@@ -230,7 +230,7 @@
 							{#if shipsSeats.get(l.id)}
 								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>{tr('Zurück', 'Back')}</a>
 							{:else if l.status === 'full'}
-								<span class="chip">voll</span>
+								<span class="chip">{tr('voll', 'full')}</span>
 							{:else}
 								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>{tr('Mitspielen', 'Join')}</a>
 							{/if}

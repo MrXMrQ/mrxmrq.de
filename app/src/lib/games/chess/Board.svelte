@@ -220,7 +220,7 @@
 						<Piece piece={mover === 'white' ? type.toUpperCase() : type} />
 					</button>
 				{/each}
-				<button class="cancel" onclick={() => (promotion = null)}>Abbrechen</button>
+				<button class="cancel" onclick={() => (promotion = null)}>{tr('Abbrechen', 'Cancel')}</button>
 			</div>
 		{/if}
 	</div>

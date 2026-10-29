@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -132,11 +133,11 @@
 </script>
 
 <svelte:head>
-	<title>{room ? `${room.room.name} · ` : ''}Pixel-Kino · mrxmrq</title>
+	<title>{room ? `${st(room.room.name)} · ` : ''}Pixel-Kino · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<GameShell {game} nav={false} eyebrow={room ? `${tr('Raum', 'Room')} ${room.room.id} · ${room.room.name}` : 'Watch Together'} jumps={false}>
+<GameShell {game} nav={false} eyebrow={room ? `${tr('Raum', 'Room')} ${room.room.id} · ${st(room.room.name)}` : 'Watch Together'} jumps={false}>
 	{#snippet status()}
 		{#if room}
 			<Stat label={tr('Raum', 'Room')} value={room.room.id} />

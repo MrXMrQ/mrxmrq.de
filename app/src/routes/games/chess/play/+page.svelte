@@ -263,7 +263,7 @@
 		{#if view?.timeControl}
 			<Stat label={tr('Bedenkzeit', 'Time control')} value={`${view.timeControl.base.white / 60000}+${view.timeControl.inc / 1000}`} />
 		{/if}
-		{#if view}<Stat label="Zug" value={Math.floor(view.position.ply / 2) + 1} />{/if}
+		{#if view}<Stat label={tr('Zug', 'Move')} value={Math.floor(view.position.ply / 2) + 1} />{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
 

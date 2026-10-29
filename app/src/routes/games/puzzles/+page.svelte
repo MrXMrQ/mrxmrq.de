@@ -153,8 +153,8 @@
 			</section>
 			{#if puzzle}
 				<div class="actions">
-					<button class="btn small" disabled={!playing || !path.length} onclick={() => change(path.slice(0, -1))}>Zurück</button>
-					<button class="btn small" disabled={!playing || !path.length} onclick={() => change([])}>Neu anfangen</button>
+					<button class="btn small" disabled={!playing || !path.length} onclick={() => change(path.slice(0, -1))}>{tr('Zurück', 'Undo')}</button>
+					<button class="btn small" disabled={!playing || !path.length} onclick={() => change([])}>{tr('Neu anfangen', 'Start over')}</button>
 					<button class="btn small" data-tone="pink" disabled={!playing || run.busy} onclick={hint}>{tr('Hinweis', 'Hint')}</button>
 					<button class="btn small" disabled={!playing || run.busy} onclick={giveUp}>{confirmGiveUp ? tr('Wirklich?', 'Really?') : tr('Aufgeben', 'Give up')}</button>
 				</div>

@@ -50,7 +50,7 @@
 
 <section class="band teeth tight" aria-labelledby="more-h">
 	<div class="wrap">
-		<h2 id="more-h" class="eyebrow" use:reveal>Auch in Arbeit</h2>
+		<h2 id="more-h" class="eyebrow" use:reveal>{tr('Auch in Arbeit', 'Also in the works')}</h2>
 		<ul class="others" use:reveal>
 			{#each others as other (other.id)}
 				<li>

@@ -53,7 +53,7 @@
 		{#if question.hints.length}
 			<div class="hints">
 				{#each question.hints as hint, i (hint)}
-					<img src={hint} alt="Hinweis {i + 1}" class:veiled={host && !question.solved && i >= question.hintsShown} />
+					<img src={hint} alt={`${tr('Hinweis', 'Hint')} ${i + 1}`} class:veiled={host && !question.solved && i >= question.hintsShown} />
 				{/each}
 			</div>
 		{/if}

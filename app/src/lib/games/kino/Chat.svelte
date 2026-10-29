@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { locale, tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import { tick } from 'svelte';
 	import type { KinoConnection } from './connection.svelte';
 
@@ -43,7 +44,7 @@
 					<p>{item.text}</p>
 				</li>
 			{:else}
-				<li class="notice">{item.text}</li>
+				<li class="notice">{st(item.text)}</li>
 			{/if}
 		{:else}
 			<li class="notice">{tr('Noch still hier. Sag Hallo!', 'Quiet so far. Say hello!')}</li>
@@ -51,7 +52,7 @@
 	</ol>
 	<form onsubmit={send}>
 		<label class="visually-hidden" for="chat-input">{tr('Nachricht', 'Message')}</label>
-		<input id="chat-input" class="input" type="text" autocomplete="off" maxlength={MAX} placeholder="Nachricht …" bind:value={text} />
+		<input id="chat-input" class="input" type="text" autocomplete="off" maxlength={MAX} placeholder={tr('Nachricht …', 'Message …')} bind:value={text} />
 		<button class="btn small" type="submit" disabled={!text.trim()}>{tr('Senden', 'Send')}</button>
 	</form>
 </section>

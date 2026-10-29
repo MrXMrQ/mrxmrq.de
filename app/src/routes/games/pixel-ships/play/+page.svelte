@@ -461,7 +461,7 @@
 >
 	{#snippet status()}
 		{#if view && active}
-			<Stat label="Zug" value={view.turns + 1} />
+			<Stat label={tr('Zug', 'Turn')} value={view.turns + 1} />
 			{#if them}<Stat label={tr('Gegner schwimmt', 'Enemy afloat')} value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
 		{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
@@ -896,11 +896,11 @@
 							<p class="small">{tr(`Dann gewinnt ${opponent.name}.`, `Then ${opponent.name} wins.`)}</p>
 							<div class="actions">
 								<button class="btn small" data-tone="redstone" onclick={() => { send('leave'); confirmLeave = false; }}>{tr('Ja, aufgeben', 'Yes, give up')}</button>
-								<button class="btn small" onclick={() => (confirmLeave = false)}>Weiterspielen</button>
+								<button class="btn small" onclick={() => (confirmLeave = false)}>{tr('Weiterspielen', 'Keep playing')}</button>
 							</div>
 						</div>
 					{:else}
-						<button class="btn small" onclick={() => (confirmLeave = true)}>Aufgeben</button>
+						<button class="btn small" onclick={() => (confirmLeave = true)}>{tr('Aufgeben', 'Give up')}</button>
 					{/if}
 				</div>
 			{/if}

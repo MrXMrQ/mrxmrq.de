@@ -27,7 +27,7 @@
 				<li class:gone={!p.connected}>
 					<span class="name">
 						{p.name}
-						{#if p.id === room.you}<small>(du)</small>{/if}
+						{#if p.id === room.you}<small>{tr('(du)', '(you)')}</small>{/if}
 					</span>
 					<span class="tags">
 						{#if p.host}<span class="tag host">Host</span>{/if}

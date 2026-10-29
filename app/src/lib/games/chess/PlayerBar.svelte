@@ -38,7 +38,7 @@
 		<p class="name">
 			<span class="dot" class:on={side.connected} title={side.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
 			<span class="text">{side.name}</span>
-			{#if you}<span class="chip you">Du</span>{/if}
+			{#if you}<span class="chip you">{tr('Du', 'You')}</span>{/if}
 			{#if side.guest}<span class="chip">{tr('Gast', 'Guest')}</span>{/if}
 			<span class="visually-hidden">{side.connected ? tr('verbunden', 'connected') : tr('nicht verbunden', 'not connected')}</span>
 		</p>
@@ -59,7 +59,7 @@
 		</p>
 	</div>
 	{#if clock !== null}
-		<span class="clock num" class:running class:low role="timer" aria-label="Uhr {side.name}: {clockText(clock)}">{clockText(clock)}</span>
+		<span class="clock num" class:running class:low role="timer" aria-label={`${tr('Uhr', 'Clock')} ${side.name}: ${clockText(clock)}`}>{clockText(clock)}</span>
 	{/if}
 </div>
 

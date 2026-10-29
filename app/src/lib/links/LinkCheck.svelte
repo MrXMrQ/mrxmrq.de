@@ -100,7 +100,7 @@
 					<button class="btn small" type="button" onclick={() => (reported = 'no')}>{tr('Abbrechen', 'Cancel')}</button>
 				</div>
 			{:else if result.state !== 'blocked'}
-				<button class="link-btn" type="button" onclick={() => (reported = 'asking')}>Link melden …</button>
+				<button class="link-btn" type="button" onclick={() => (reported = 'asking')}>{tr('Link melden …', 'Report link …')}</button>
 			{/if}
 		</div>
 	{/if}

@@ -288,7 +288,7 @@
 					<Results results={play.results ?? []} you={info.you}>
 						{#snippet actions()}
 							{#if host}
-								<button class="btn" data-tone="grass" onclick={() => conn?.action('again')}>Nochmal spielen</button>
+								<button class="btn" data-tone="grass" onclick={() => conn?.action('again')}>{tr('Nochmal spielen', 'Play again')}</button>
 								<a class="btn small" data-tone={game.tone} href="/games/pixel-quiz/host/">{tr('Neue Lobby', 'New lobby')}</a>
 							{:else}
 								<p class="soft small wait">{tr('Der Host kann mit euch nochmal spielen.', 'The host can play with you again.')}</p>

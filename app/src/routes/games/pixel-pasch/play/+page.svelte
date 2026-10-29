@@ -577,7 +577,7 @@
 						{/if}
 					{:else if active && v.phase === 'tiebreak' && myTurn}
 						<div class="roll-row">
-							<button class="btn" data-tone="gold" onclick={() => conn?.tiebreak()}>Im Stechen würfeln</button>
+							<button class="btn" data-tone="gold" onclick={() => conn?.tiebreak()}>{tr('Im Stechen würfeln', 'Roll in the tiebreak')}</button>
 						</div>
 					{/if}
 				</div>
@@ -621,11 +621,11 @@
 									</p>
 							<div class="actions">
 								<button class="btn small" data-tone="redstone" onclick={leaveGame}>{tr('Ja, aufhören', 'Yes, stop')}</button>
-								<button class="btn small" onclick={() => (confirmLeave = false)}>Weiterspielen</button>
+								<button class="btn small" onclick={() => (confirmLeave = false)}>{tr('Weiterspielen', 'Keep playing')}</button>
 							</div>
 						</div>
 					{:else}
-						<button class="btn small" onclick={() => (confirmLeave = true)}>Spiel verlassen</button>
+						<button class="btn small" onclick={() => (confirmLeave = true)}>{tr('Spiel verlassen', 'Leave game')}</button>
 					{/if}
 					{#if v.mode === 'casual' && v.host === me && v.players.length > 1}
 						{@const removable = v.players.filter((p) => p.seat !== me && !p.out)}

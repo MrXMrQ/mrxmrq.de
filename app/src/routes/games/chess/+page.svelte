@@ -143,7 +143,12 @@
 				<li>{tr('Wer länger als 60 Sekunden weg ist, während der Gegner wartet, verliert die Partie.', 'Whoever is gone for more than 60 seconds while the opponent waits loses the game.')}</li>
 				<li>{tr('Wiederholung, 50-Züge-Regel und zu wenig Material sind automatisch Remis.', 'Repetition, the 50-move rule and insufficient material are draws automatically.')}</li>
 			</ul>
-			<p class="soft">Nur gewertete Partien verändern deine Elo-Zahl, private und Turnierpartien nicht (außer bei gewerteten Turnieren).</p>
+			<p class="soft">
+				{tr(
+					'Nur gewertete Partien verändern deine Elo-Zahl, private und Turnierpartien nicht (außer bei gewerteten Turnieren).',
+					'Only rated games change your Elo, private and tournament games don’t (except in rated tournaments).'
+				)}
+			</p>
 		</section>
 	{/snippet}
 

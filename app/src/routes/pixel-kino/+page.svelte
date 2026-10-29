@@ -138,7 +138,7 @@
 				<p class="muted">{tr('Mit dem Einladungslink geht es direkt in den Raum. Oder hier den Code eingeben:', 'The invite link takes you straight into the room. Or enter the code here:')}</p>
 				<form class="form code" onsubmit={join}>
 					<label class="field">
-						<span>Raum-Code</span>
+						<span>{tr('Raum-Code', 'Room code')}</span>
 						<input class="input" bind:value={code} maxlength="200" placeholder="z. B. K7QH2M" autocomplete="off" spellcheck="false" />
 					</label>
 					<button class="btn small" disabled={!code.trim()}>{tr('Beitreten', 'Join')}</button>

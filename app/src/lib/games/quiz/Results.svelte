@@ -69,7 +69,7 @@
 				{#each results as r (r.id)}
 					<tr class:me={r.id === you} class:first={r.place === 1}>
 						<td><span class="rank num">{r.place}</span></td>
-						<td class="who">{r.name}{r.id === you ? ' (du)' : ''}{#if r.tied}<span class="tie">geteilt</span>{/if}</td>
+						<td class="who">{r.name}{r.id === you ? tr(' (du)', ' (you)') : ''}{#if r.tied}<span class="tie">{tr('geteilt', 'shared')}</span>{/if}</td>
 						{#if rounds > 1}
 							{#each { length: rounds } as _, i (i)}<td class="n num soft">{r.rounds[i] ?? 0}</td>{/each}
 						{/if}
