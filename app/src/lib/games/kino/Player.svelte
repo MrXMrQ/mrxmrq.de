@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import MediaToggle from '../MediaToggle.svelte';
 	import type { KinoConnection } from './connection.svelte';
 	import { expectedPosition, needsSeek, PAUSED_TOLERANCE, syncText } from './sync';
@@ -42,7 +43,7 @@
 	const host = $derived(conn.isHost);
 	/** the room plays but this player stands (starting, refused, ended early) */
 	const standing = $derived(!!pb?.playing && ytState !== YT_STATE.PLAYING && ytState !== YT_STATE.BUFFERING);
-	const sync = $derived(standing ? { text: needsClick ? 'wartet auf Klick' : 'startet …', tone: 'gold' } : syncText(reportState(), drift, true));
+	const sync = $derived(standing ? { text: needsClick ? tr('wartet auf Klick', 'waiting for a click') : tr('startet …', 'starting …'), tone: 'gold' } : syncText(reportState(), drift, true));
 
 	$effect(() => {
 		consent = storedConsent();
@@ -274,57 +275,61 @@
 
 	{#if !video}
 		<div class="card">
-			<p class="h">Noch kein Video</p>
-			<p>{host ? 'Füg unten einen YouTube-Link ein.' : 'Der Host wählt gleich eins aus.'}</p>
+			<p class="h">{tr('Noch kein Video', 'No video yet')}</p>
+			<p>{host ? tr('Füg unten einen YouTube-Link ein.', 'Paste a YouTube link below.') : tr('Der Host wählt gleich eins aus.', 'The host will choose one in a moment.')}</p>
 		</div>
 	{:else if !consent}
 		<div class="card consent">
-			<p class="h">Video von YouTube</p>
+			<p class="h">{tr('Video von YouTube', 'Video from YouTube')}</p>
 			{#if video.title}<p class="title">„{video.title}“</p>{/if}
 			<p class="small">
-				Das Video kommt von YouTube (Google). Erst wenn du es lädst, verbindet sich dein Browser mit YouTube; dabei
-				erhält Google deine IP-Adresse und kann Daten in deinem Browser speichern. Mehr in der
-				<a href="/datenschutz/#pixel-kino">Datenschutzerklärung</a>.
+				{tr(
+					'Das Video kommt von YouTube (Google). Erst wenn du es lädst, verbindet sich dein Browser mit YouTube; dabei erhält Google deine IP-Adresse und kann Daten in deinem Browser speichern. Mehr in der',
+					'The video comes from YouTube (Google). Only when you load it does your browser connect to YouTube; Google then gets your IP address and can store data in your browser. More in the'
+				)}
+				<a href="/datenschutz/#pixel-kino">{tr('Datenschutzerklärung', 'privacy policy (German)')}</a>.
 			</p>
-			<label class="check remember"><input type="checkbox" bind:checked={remember} /> Auf diesem Gerät merken</label>
-			<button class="btn" data-tone="lava" type="button" onclick={agree}>YouTube laden</button>
-			<p class="small soft">Ohne YouTube bleibst du im Raum und kannst chatten.</p>
+			<label class="check remember"><input type="checkbox" bind:checked={remember} /> {tr('Auf diesem Gerät merken', 'Remember on this device')}</label>
+			<button class="btn" data-tone="lava" type="button" onclick={agree}>{tr('YouTube laden', 'Load YouTube')}</button>
+			<p class="small soft">{tr('Ohne YouTube bleibst du im Raum und kannst chatten.', 'Without YouTube you stay in the room and can chat.')}</p>
 		</div>
 	{:else if error}
 		<div class="card problem" role="alert">
-			<p class="h">Geht hier nicht</p>
+			<p class="h">{tr('Geht hier nicht', 'Doesn’t work here')}</p>
 			<p>{error}</p>
-			<p class="small soft">Du bleibst im Raum{host ? '; wähl ein anderes Video' : ''}.</p>
+			<p class="small soft">{tr('Du bleibst im Raum', 'You stay in the room')}{host ? tr('; wähl ein anderes Video', '; choose another video') : ''}.</p>
 		</div>
 	{:else if phase !== 'ready'}
-		<div class="card"><p class="h">YouTube lädt …</p></div>
+		<div class="card"><p class="h">{tr('YouTube lädt …', 'YouTube is loading …')}</p></div>
 	{:else if needsClick}
 		<button class="card start" type="button" onclick={startByHand}>
-			<span class="h">▶ Mitschauen</span>
-			<span class="small">Dein Browser startet Videos erst nach einem Klick.</span>
+			<span class="h">▶ {tr('Mitschauen', 'Watch along')}</span>
+			<span class="small">{tr('Dein Browser startet Videos erst nach einem Klick.', 'Your browser only starts videos after a click.')}</span>
 		</button>
 	{/if}
 </div>
 
 <div class="bar">
 	{#if video && consent && phase === 'ready' && !error}
-		<span class="chip sync" data-tone={sync.tone} title={drift === null ? 'Abstand zum Raum' : `Abstand zum Raum: ${drift >= 0 ? '+' : '−'}${Math.abs(drift).toFixed(2)} s`}>
+		<span class="chip sync" data-tone={sync.tone} title={drift === null
+						? tr('Abstand zum Raum', 'Offset from the room')
+						: `${tr('Abstand zum Raum', 'Offset from the room')}: ${drift >= 0 ? '+' : '−'}${Math.abs(drift).toFixed(2)} s`}>
 			<span class="dot" style:--dot="var(--tone)"></span>{ytState === YT_STATE.BUFFERING ? 'puffert' : sync.text}
 		</span>
 		{#if mutedByBrowser}
-			<button class="btn small" data-tone="gold" type="button" onclick={soundOn}>Ton einschalten</button>
+			<button class="btn small" data-tone="gold" type="button" onclick={soundOn}>{tr('Ton einschalten', 'Turn sound on')}</button>
 		{:else}
 			<MediaToggle kind="sound" on={!muted} onclick={toggleMute} />
 			<label class="volume">
-				<span class="visually-hidden">Lautstärke</span>
+				<span class="visually-hidden">{tr('Lautstärke', 'Volume')}</span>
 				<input type="range" min="0" max="100" step="5" value={volume} oninput={setVolume} />
 			</label>
 		{/if}
-		<button class="btn small" type="button" onclick={fullscreen}>Vollbild</button>
-		<button class="btn small" type="button" title="Sofort auf den Stand des Raums springen" onclick={() => { lastSeek = 0; drift = null; apply(); }}>Sync</button>
+		<button class="btn small" type="button" onclick={fullscreen}>{tr('Vollbild', 'Full screen')}</button>
+		<button class="btn small" type="button" title={tr('Sofort auf den Stand des Raums springen', 'Jump to the room’s position right away')} onclick={() => { lastSeek = 0; drift = null; apply(); }}>Sync</button>
 	{/if}
 	{#if consent}
-		<button class="link" type="button" onclick={withdraw}>YouTube ausschalten</button>
+		<button class="link" type="button" onclick={withdraw}>{tr('YouTube ausschalten', 'Turn YouTube off')}</button>
 	{/if}
 </div>
 

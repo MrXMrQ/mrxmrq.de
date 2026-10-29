@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { KinoConnection } from './connection.svelte';
 	import { syncText } from './sync';
 
@@ -19,7 +20,7 @@
 
 {#if room}
 	<section class="people" aria-labelledby="people-h">
-		<h2 id="people-h" class="eyebrow">Im Raum · {room.people.length}/{room.room.max}</h2>
+		<h2 id="people-h" class="eyebrow">{tr('Im Raum', 'In the room')} · {room.people.length}/{room.room.max}</h2>
 		<ul>
 			{#each room.people as p (p.id)}
 				{@const s = syncText(p.player, p.drift, p.connected)}
@@ -30,20 +31,22 @@
 					</span>
 					<span class="tags">
 						{#if p.host}<span class="tag host">Host</span>{/if}
-						{#if p.guest}<span class="tag">Gast</span>{/if}
-						<span class="tag state" data-tone={s.tone} title={p.error ? `Fehler ${p.error}` : undefined}>{s.text}</span>
+						{#if p.guest}<span class="tag">{tr('Gast', 'Guest')}</span>{/if}
+						<span class="tag state" data-tone={s.tone} title={p.error ? `${tr('Fehler', 'Error')} ${p.error}` : undefined}>{s.text}</span>
 					</span>
 					{#if host && p.id !== room.you}
 						<span class="acts">
-							<button type="button" class="mini" onclick={() => (asking = { id: p.id, what: 'host' })}>Host machen</button>
-							<button type="button" class="mini" onclick={() => (asking = { id: p.id, what: 'kick' })}>Entfernen</button>
+							<button type="button" class="mini" onclick={() => (asking = { id: p.id, what: 'host' })}>{tr('Host machen', 'Make host')}</button>
+							<button type="button" class="mini" onclick={() => (asking = { id: p.id, what: 'kick' })}>{tr('Entfernen', 'Remove')}</button>
 						</span>
 					{/if}
 					{#if asking?.id === p.id}
-						<span class="ask" role="alertdialog" aria-label="Bestätigen">
-							{asking.what === 'host' ? `${p.name} wird Host, du schaust mit.` : `${p.name} aus dem Raum nehmen?`}
-							<button type="button" class="mini yes" onclick={confirm}>Ja</button>
-							<button type="button" class="mini" onclick={() => (asking = null)}>Nein</button>
+						<span class="ask" role="alertdialog" aria-label={tr('Bestätigen', 'Confirm')}>
+							{asking.what === 'host'
+								? tr(`${p.name} wird Host, du schaust mit.`, `${p.name} becomes host, you watch along.`)
+								: tr(`${p.name} aus dem Raum nehmen?`, `Remove ${p.name} from the room?`)}
+							<button type="button" class="mini yes" onclick={confirm}>{tr('Ja', 'Yes')}</button>
+							<button type="button" class="mini" onclick={() => (asking = null)}>{tr('Nein', 'No')}</button>
 						</span>
 					{/if}
 				</li>

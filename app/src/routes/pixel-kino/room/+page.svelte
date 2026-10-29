@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -34,7 +35,7 @@
 	const watching = $derived(room?.people.filter((p) => p.connected).length ?? 0);
 	const invite = $derived(id ? `${page.url.origin}${roomHref(id)}` : '');
 	const statusText = $derived(
-		!room ? '–' : room.room.status === 'waiting' ? 'Wartet' : conn?.playback?.playing ? 'Läuft' : 'Pause'
+		!room ? '–' : room.room.status === 'waiting' ? tr('Wartet', 'Waiting') : conn?.playback?.playing ? tr('Läuft', 'Playing') : tr('Pause', 'Paused')
 	);
 
 	// the room comes from ?r= (only known in the browser: the page is prerendered)
@@ -50,7 +51,7 @@
 		info = null;
 		problem = null;
 		if (!rid) {
-			problem = 'Hier fehlt der Code des Raums.';
+			problem = tr('Hier fehlt der Code des Raums.', 'The room’s code is missing here.');
 			return;
 		}
 		try {
@@ -135,11 +136,11 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<GameShell {game} nav={false} eyebrow={room ? `Raum ${room.room.id} · ${room.room.name}` : 'Watch Together'} jumps={false}>
+<GameShell {game} nav={false} eyebrow={room ? `${tr('Raum', 'Room')} ${room.room.id} · ${room.room.name}` : 'Watch Together'} jumps={false}>
 	{#snippet status()}
 		{#if room}
-			<Stat label="Raum" value={room.room.id} />
-			<Stat label="Schauen" value={watching} />
+			<Stat label={tr('Raum', 'Room')} value={room.room.id} />
+			<Stat label={tr('Schauen', 'Watching')} value={watching} />
 			<Stat label="Status" value={statusText} tone={conn?.playback?.playing ? 'grass' : undefined} />
 		{/if}
 	{/snippet}
@@ -149,27 +150,31 @@
 			<div class="side">
 				<div class="connection" class:bad={conn.status !== 'open'} role="status">
 					<span class="dot"></span>
-					{conn.status === 'open' ? 'Verbunden' : conn.status === 'reconnecting' ? 'Verbindung weg, versuche es neu …' : 'Verbinde …'}
+					{conn.status === 'open'
+						? tr('Verbunden', 'Connected')
+						: conn.status === 'reconnecting'
+							? tr('Verbindung weg, versuche es neu …', 'Connection lost, retrying …')
+							: tr('Verbinde …', 'Connecting …')}
 				</div>
 				<div class="invite">
-					<p class="eyebrow">Einladen</p>
-					<p class="soft small">Schick den Link an alle, die mitschauen sollen (bis {room.room.max}).</p>
-					<CopyButton text={invite} label="Link kopieren" />
+					<p class="eyebrow">{tr('Einladen', 'Invite')}</p>
+					<p class="soft small">{tr(`Schick den Link an alle, die mitschauen sollen (bis ${room.room.max}).`, `Send the link to everyone who should watch along (up to ${room.room.max}).`)}</p>
+					<CopyButton text={invite} label={tr('Link kopieren', 'Copy link')} />
 				</div>
 				<People {conn} />
 				<Chat {conn} />
 				<div class="exit">
 					{#if host}
 						{#if confirmClose}
-							<p class="small">Raum für alle schließen?</p>
-							<button class="btn small" data-tone="redstone" type="button" onclick={closeRoom}>Ja, schließen</button>
-							<button class="btn small" type="button" onclick={() => (confirmClose = false)}>Nein</button>
+							<p class="small">{tr('Raum für alle schließen?', 'Close the room for everyone?')}</p>
+							<button class="btn small" data-tone="redstone" type="button" onclick={closeRoom}>{tr('Ja, schließen', 'Yes, close')}</button>
+							<button class="btn small" type="button" onclick={() => (confirmClose = false)}>{tr('Nein', 'No')}</button>
 						{:else}
-							<button class="btn small" type="button" onclick={() => (confirmClose = true)}>Raum schließen</button>
+							<button class="btn small" type="button" onclick={() => (confirmClose = true)}>{tr('Raum schließen', 'Close room')}</button>
 						{/if}
 					{/if}
-					<button class="btn small" type="button" onclick={leave}>Raum verlassen</button>
-					{#if host}<p class="soft small hint">Verlässt du den Raum, wird jemand anderes Host.</p>{/if}
+					<button class="btn small" type="button" onclick={leave}>{tr('Raum verlassen', 'Leave room')}</button>
+					{#if host}<p class="soft small hint">{tr('Verlässt du den Raum, wird jemand anderes Host.', 'If you leave the room, someone else becomes host.')}</p>{/if}
 				</div>
 			</div>
 		{/if}
@@ -179,12 +184,12 @@
 		{#if problem}
 			<div class="box flat note" role="alert">
 				<p>{problem}</p>
-				<a class="btn small" href={KINO_HREF}>Zum Pixel-Kino</a>
+				<a class="btn small" href={KINO_HREF}>{tr('Zum Pixel-Kino', 'To Pixel-Kino')}</a>
 			</div>
 		{:else if conn?.closed && !conn.noSeat}
 			<div class="box flat note" role="status">
 				<p><strong>{conn.closed}</strong></p>
-				<a class="btn small" data-tone={game.tone} href={KINO_HREF}>Zum Pixel-Kino</a>
+				<a class="btn small" data-tone={game.tone} href={KINO_HREF}>{tr('Zum Pixel-Kino', 'To Pixel-Kino')}</a>
 			</div>
 		{:else if info}
 			{@render invitation(info)}
@@ -200,26 +205,32 @@
 
 {#snippet invitation(invite: RoomInfo)}
 	<section class="box invitation" aria-labelledby="invite-h">
-		<p class="eyebrow">Einladung ins Pixel-Kino</p>
+		<p class="eyebrow">{tr('Einladung ins Pixel-Kino', 'Invitation to Pixel-Kino')}</p>
 		<h2 id="invite-h" class="h3">{invite.name}</h2>
 		<p class="soft">
-			{invite.host ? `${invite.host} ist Host` : 'Gerade ohne Host'} · {invite.count} von {invite.max} im Raum
+			{invite.host ? tr(`${invite.host} ist Host`, `${invite.host} is host`) : tr('Gerade ohne Host', 'No host right now')} · {tr(
+				`${invite.count} von ${invite.max} im Raum`,
+				`${invite.count} of ${invite.max} in the room`
+			)}
 		</p>
 		{#if invite.count >= invite.max}
-			<p class="error">Der Raum ist voll.</p>
+			<p class="error">{tr('Der Raum ist voll.', 'The room is full.')}</p>
 		{:else}
 			<form class="form" onsubmit={join}>
 				{#if account.user}
-					<p>Du schaust als <strong>{account.user.name}</strong> mit.</p>
+					<p>{tr('Du schaust als', 'You watch as')} <strong>{account.user.name}</strong>{tr(' mit', '')}.</p>
 				{:else}
 					<label class="field">
-						<span>Dein Name</span>
+						<span>{tr('Dein Name', 'Your name')}</span>
 						<input class="input" bind:value={name} minlength="2" maxlength="16" autocomplete="nickname" required aria-invalid={joinError?.field === 'name'} />
 					</label>
-					<p class="soft small">Ohne Konto: dein Name gilt nur für diesen Raum. <a href="/account/">Anmelden</a></p>
+					<p class="soft small">
+					{tr('Ohne Konto: dein Name gilt nur für diesen Raum.', 'Without an account your name only counts for this room.')}
+					<a href="/account/">{tr('Anmelden', 'Sign in')}</a>
+				</p>
 				{/if}
 				{#if joinError}<p class="error" role="alert">{joinError.text}</p>{/if}
-				<button class="btn" data-tone={game.tone} disabled={joining || (!account.user && name.trim().length < 2)}>Beitreten</button>
+				<button class="btn" data-tone={game.tone} disabled={joining || (!account.user && name.trim().length < 2)}>{tr('Beitreten', 'Join')}</button>
 			</form>
 		{/if}
 	</section>

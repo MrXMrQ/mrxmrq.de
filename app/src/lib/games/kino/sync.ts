@@ -1,4 +1,5 @@
 import type { Playback } from './types';
+import { tr } from '../../i18n.ts';
 
 /**
  * The browser's estimate of the server's clock. Each sample is a round trip (sent and received on
@@ -61,11 +62,11 @@ export function timeText(seconds: number): string {
 
 /** How the sync of a person reads in the list. */
 export function syncText(player: string, drift: number | null, connected: boolean): { text: string; tone: string } {
-	if (!connected) return { text: 'getrennt', tone: 'dirt' };
-	if (player === 'error') return { text: 'Fehler', tone: 'redstone' };
-	if (player === 'consent') return { text: 'YouTube aus', tone: 'sky' };
-	if (player === 'buffering' || player === 'loading') return { text: 'lädt', tone: 'gold' };
-	if (player === 'muted') return { text: 'stumm', tone: 'gold' };
+	if (!connected) return { text: tr('getrennt', 'disconnected'), tone: 'dirt' };
+	if (player === 'error') return { text: tr('Fehler', 'error'), tone: 'redstone' };
+	if (player === 'consent') return { text: tr('YouTube aus', 'YouTube off'), tone: 'sky' };
+	if (player === 'buffering' || player === 'loading') return { text: tr('lädt', 'loading'), tone: 'gold' };
+	if (player === 'muted') return { text: tr('stumm', 'muted'), tone: 'gold' };
 	if (drift !== null && Math.abs(drift) > PLAYING_TOLERANCE * 2) return { text: `${drift > 0 ? '+' : '−'}${Math.abs(drift).toFixed(1)} s`, tone: 'lava' };
-	return { text: 'synchron', tone: 'grass' };
+	return { text: tr('synchron', 'in sync'), tone: 'grass' };
 }

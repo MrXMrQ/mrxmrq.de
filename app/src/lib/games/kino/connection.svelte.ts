@@ -2,6 +2,7 @@ import { SeatStore } from '../seats';
 import { GameSocket } from '../socket.svelte';
 import { Clock } from './sync';
 import type { ChatMessage, FeedItem, Playback, PlayerState, RoomState } from './types';
+import { tr } from '$lib/i18n';
 
 /** Seat tokens of rooms (guests and hosts); accounts also sit down by their session. */
 export const kinoSeats = new SeatStore<string>('kino:seats');
@@ -68,7 +69,7 @@ export class KinoConnection extends GameSocket {
 					if (msg.seat === false) this.noSeat = true;
 					break;
 				case 'kicked':
-					this.end('Der Host hat dich aus dem Raum genommen.');
+					this.end(tr('Der Host hat dich aus dem Raum genommen.', 'The host removed you from the room.'));
 					break;
 			}
 		};

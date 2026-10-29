@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
 	import { tick } from 'svelte';
 	import type { KinoConnection } from './connection.svelte';
 
@@ -9,7 +10,7 @@
 	let text = $state('');
 	let list = $state<HTMLOListElement>();
 
-	const time = (at: number) => new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+	const time = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 	// new lines scroll into view, unless someone scrolled up to read
 	$effect(() => {
@@ -45,13 +46,13 @@
 				<li class="notice">{item.text}</li>
 			{/if}
 		{:else}
-			<li class="notice">Noch still hier. Sag Hallo!</li>
+			<li class="notice">{tr('Noch still hier. Sag Hallo!', 'Quiet so far. Say hello!')}</li>
 		{/each}
 	</ol>
 	<form onsubmit={send}>
-		<label class="visually-hidden" for="chat-input">Nachricht</label>
+		<label class="visually-hidden" for="chat-input">{tr('Nachricht', 'Message')}</label>
 		<input id="chat-input" class="input" type="text" autocomplete="off" maxlength={MAX} placeholder="Nachricht …" bind:value={text} />
-		<button class="btn small" type="submit" disabled={!text.trim()}>Senden</button>
+		<button class="btn small" type="submit" disabled={!text.trim()}>{tr('Senden', 'Send')}</button>
 	</form>
 </section>
 

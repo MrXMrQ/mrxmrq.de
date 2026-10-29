@@ -4,6 +4,8 @@
  * here bypasses YouTube's rules: videos whose owners forbid embedding show YouTube's refusal.
  */
 
+import { tr } from '../../i18n.ts';
+
 export const CONSENT_KEY = 'kino:youtube';
 
 /** The part of the API this site uses. */
@@ -96,20 +98,20 @@ export function createPlayer(YT: YTNamespace, element: HTMLElement, videoId: str
 export function errorText(code: string | number | null): string {
 	switch (String(code)) {
 		case '2':
-			return 'Dieser Link führt zu keinem gültigen Video.';
+			return tr('Dieser Link führt zu keinem gültigen Video.', 'This link doesn’t lead to a valid video.');
 		case '5':
-			return 'Dein Browser kann dieses Video nicht abspielen.';
+			return tr('Dein Browser kann dieses Video nicht abspielen.', 'Your browser can’t play this video.');
 		case '100':
-			return 'Das Video gibt es nicht (mehr) oder es ist privat.';
+			return tr('Das Video gibt es nicht (mehr) oder es ist privat.', 'The video doesn’t exist (anymore) or is private.');
 		case '101':
 		case '150':
-			return 'Wer das Video hochgeladen hat, erlaubt das Abspielen auf anderen Seiten nicht.';
+			return tr('Wer das Video hochgeladen hat, erlaubt das Abspielen auf anderen Seiten nicht.', 'The uploader doesn’t allow playing it on other sites.');
 		case '153':
-			return 'YouTube hat den Player abgelehnt. Lade die Seite neu.';
+			return tr('YouTube hat den Player abgelehnt. Lade die Seite neu.', 'YouTube refused the player. Reload the page.');
 		case 'script':
-			return 'YouTube ist gerade nicht erreichbar (oder ein Blocker verhindert es).';
+			return tr('YouTube ist gerade nicht erreichbar (oder ein Blocker verhindert es).', 'YouTube can’t be reached right now (or a blocker prevents it).');
 		default:
-			return 'Das Video lässt sich gerade nicht abspielen.';
+			return tr('Das Video lässt sich gerade nicht abspielen.', 'The video can’t be played right now.');
 	}
 }
 
