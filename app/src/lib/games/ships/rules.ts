@@ -73,6 +73,40 @@ export function fits(layout: Layout, index: number, cell: number, dir: Dir): boo
 	return cells.every((c) => !taken.has(c));
 }
 
+// ---------- the ship in hand ----------
+
+/** where a ship in hand points from the part it is held by: right, down, left, up (clockwise) */
+export type Heading = 0 | 1 | 2 | 3;
+const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+
+/**
+ * The cells of a ship of `size` held by its part `grab` at `cell` and pointing to `heading`, part by
+ * part; null for a part off the sea. Turning the heading turns the ship around the held part.
+ */
+export function heldCells(cell: number, heading: Heading, size: number, grab: number): (number | null)[] {
+	const [dx, dy] = STEPS[heading];
+	const x0 = cell % SIZE;
+	const y0 = Math.floor(cell / SIZE);
+	return Array.from({ length: size }, (_, i) => {
+		const x = x0 + (i - grab) * dx;
+		const y = y0 + (i - grab) * dy;
+		return x >= 0 && x < SIZE && y >= 0 && y < SIZE ? y * SIZE + x : null;
+	});
+}
+
+/** A held ship as the server takes it (first cell top or left, direction), null if it sticks out. */
+export function heldPlaced(cell: number, heading: Heading, size: number, grab: number): Placed | null {
+	const cells = heldCells(cell, heading, size, grab);
+	if (cells.some((c) => c === null)) return null;
+	return { cell: Math.min(...(cells as number[])), dir: heading % 2 === 0 ? 'h' : 'v' };
+}
+
+/** How a placed ship is held when it is picked up at one of its cells: by that part, as it lies. */
+export function holdAt(placed: Placed, size: number, cell: number): { heading: Heading; grab: number } {
+	const cells = shipCells(placed.cell, placed.dir, size) ?? [];
+	return { heading: placed.dir === 'h' ? 0 : 1, grab: Math.max(0, cells.indexOf(cell)) };
+}
+
 export const complete = (layout: Layout): layout is Placed[] =>
 	layout.length === FLEET.length && layout.every((p, i) => p !== null && fits(layout, i, p.cell, p.dir));
 

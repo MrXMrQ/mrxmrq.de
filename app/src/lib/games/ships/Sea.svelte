@@ -46,7 +46,8 @@
 		/** cells already chosen (the first cell of a Doppelschuss) */
 		selected?: number[];
 		/** a ship being placed */
-		ghost?: { cells: number[]; ok: boolean } | null;
+		/** the ship in hand while placing; `pivot` is the part it is held by (and turns around) */
+		ghost?: { cells: number[]; pivot?: number; ok: boolean } | null;
 		fresh?: number[];
 		cursor?: number | null;
 		interactive?: boolean;
@@ -178,6 +179,7 @@
 					class:picked={sets.selected.has(c)}
 					class:ghost={sets.ghost.has(c)}
 					class:ghost-bad={sets.ghost.has(c) && ghost && !ghost.ok}
+					class:pivot={sets.ghost.has(c) && ghost?.pivot === c}
 					class:fresh={sets.fresh.has(c)}
 					class:cursor={interactive && cursor === c}
 					class:blocked={interactive && blocked?.(c)}
@@ -467,6 +469,16 @@
 	.ghost-bad::before {
 		background: color-mix(in srgb, var(--redstone) 55%, transparent);
 		box-shadow: inset 0 0 0 2px var(--redstone);
+	}
+
+	/* the part the ship is held by: a square in its middle */
+	.pivot::after {
+		content: '';
+		position: absolute;
+		inset: 34%;
+		z-index: 3;
+		background: var(--on-tone);
+		box-shadow: 0 0 0 2px var(--white);
 	}
 
 	/* the keyboard's cell, only while the sea has keyboard focus */

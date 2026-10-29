@@ -618,6 +618,8 @@ Games outlive a deleted account (`ON DELETE SET NULL`, "Gelöschtes Konto"); sta
 
 Pixel look: water in lapis with a checker shade, steel hulls with stepped bow and stern, hits as lava squares, sunk ships as dark wrecks with a red cross, sightings as gold diamonds. Fresh cells animate once in pixel steps (a hit bursts, a miss ripples, a sunk ship shakes, scans flash), energy gains rise as a chip; `prefers-reduced-motion` keeps it still. Keyboard: arrow keys and Enter on the sea, R turns ships and lines, 1–3 choose an ability, Escape cancels.
 
+Placing: a ship from the dock is held by its bow, a placed one picked up where it was tapped; it turns in all four directions around that held part (a dark square on the sea): R or a right click clockwise, Shift+R back. The browser turns that into the server's form (first cell top or left plus `h`/`v`, `heldPlaced` in `rules.ts`), so the API is unchanged.
+
 ### Limits
 
 - Two players per game, no spectators, no tournaments, no chat (voice happens in Discord).
