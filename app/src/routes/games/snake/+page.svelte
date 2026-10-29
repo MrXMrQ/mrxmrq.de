@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { account, api, errorText } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import { getGame } from '$lib/games';
@@ -41,9 +42,9 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '#game-title', label: 'Spiel' },
-			{ href: '#bestenlisten', label: 'Bestenlisten' },
-			{ href: '#statistik', label: 'Statistik' }
+			{ href: '#game-title', label: tr('Spiel', 'Game') },
+			{ href: '#bestenlisten', label: tr('Bestenlisten', 'Leaderboards') },
+			{ href: '#statistik', label: tr('Statistik', 'Statistics') }
 		]
 	}));
 
@@ -239,15 +240,18 @@
 
 <svelte:head>
 	<title>Snake · Games · mrxmrq</title>
-	<meta name="description" content="Snake im Browser: Äpfel fressen, schneller werden. Mit Konto auf der Bestenliste, vom Server nachgespielt." />
+	<meta name="description" content={tr(
+			'Snake im Browser: Äpfel fressen, schneller werden. Mit Konto auf der Bestenliste, vom Server nachgespielt.',
+			'Snake in the browser: eat apples, get faster. With an account on the leaderboard, replayed by the server.'
+		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow="Endlos">
+<GameShell {game} eyebrow={tr('Endlos', 'Endless')}>
 	{#snippet status()}
-		<Stat label="Punkte" value={score} />
-		<Stat label="Zeit" value={fmtTime(duration, false)} />
-		<Stat label="Tempo" value="{tickMs(score)} ms" />
-		<Stat label="Bestwert" value={best ?? '–'} tone="gold" />
+		<Stat label={tr('Punkte', 'Score')} value={score} />
+		<Stat label={tr('Zeit', 'Time')} value={fmtTime(duration, false)} />
+		<Stat label={tr('Tempo', 'Speed')} value="{tickMs(score)} ms" />
+		<Stat label={tr('Bestwert', 'Best')} value={best ?? '–'} tone="gold" />
 	{/snippet}
 
 	{#snippet aside()}
@@ -255,31 +259,31 @@
 			<ResultCard
 				solved={saved !== 'failed'}
 				label="Game over"
-				title="{score} {score === 1 ? 'Apfel' : 'Äpfel'}"
+				title={`${score} ${score === 1 ? tr('Apfel', 'apple') : tr('Äpfel', 'apples')}`}
 				figures={[
-					{ label: 'Zeit', value: fmtTime(duration) },
-					{ label: 'Bestwert', value: String(best ?? score) }
+					{ label: tr('Zeit', 'Time'), value: fmtTime(duration) },
+					{ label: tr('Bestwert', 'Best'), value: String(best ?? score) }
 				]}
 			>
 				<p class="note">
-					{#if saved === 'counted'}Vom Server nachgespielt und gezählt.
-					{:else if saved === 'local'}Ohne Konto zählt die Runde nur in diesem Browser.
-					{:else if saved === 'failed'}Die Runde konnte nicht gezählt werden.
-					{:else}Wird gezählt …{/if}
+					{#if saved === 'counted'}{tr('Vom Server nachgespielt und gezählt.', 'Replayed and counted by the server.')}
+					{:else if saved === 'local'}{tr('Ohne Konto zählt die Runde nur in diesem Browser.', 'Without an account the round only counts in this browser.')}
+					{:else if saved === 'failed'}{tr('Die Runde konnte nicht gezählt werden.', 'The round couldn’t be counted.')}
+					{:else}{tr('Wird gezählt …', 'Counting …')}{/if}
 				</p>
-				<button class="btn small" data-tone="grass" onclick={begin}>Nochmal</button>
+				<button class="btn small" data-tone="grass" onclick={begin}>{tr('Nochmal', 'Again')}</button>
 			</ResultCard>
 		{:else}
 			<section class="rules" aria-labelledby="rules-h">
-				<h2 id="rules-h" class="eyebrow">So geht's</h2>
-				<p>Friss die roten Äpfel. Mit jedem wirst du länger und schneller. Wand oder eigener Schwanz: vorbei.</p>
+				<h2 id="rules-h" class="eyebrow">{tr('So geht’s', 'How to play')}</h2>
+				<p>{tr('Friss die roten Äpfel. Mit jedem wirst du länger und schneller. Wand oder eigener Schwanz: vorbei.', 'Eat the red apples. Each one makes you longer and faster. A wall or your own tail: game over.')}</p>
 				<ul>
-					<li><kbd>←↑↓→</kbd> oder <kbd>WASD</kbd> lenken, auf dem Handy wischen</li>
-					<li><kbd>Leertaste</kbd> oder <kbd>P</kbd> pausiert</li>
+					<li><kbd>←↑↓→</kbd> {tr('oder', 'or')} <kbd>WASD</kbd> {tr('lenken, auf dem Handy wischen', 'steer, swipe on a phone')}</li>
+					<li><kbd>{tr('Leertaste', 'Space')}</kbd> {tr('oder', 'or')} <kbd>P</kbd> {tr('pausiert', 'pauses')}</li>
 				</ul>
 				<p class="soft">
-					{#if account.user}Deine Lenkbewegungen gehen am Ende an den Server, der die Runde nachspielt.
-					{:else}Ohne Konto bleibt dein Bestwert in diesem Browser.{/if}
+					{#if account.user}{tr('Deine Lenkbewegungen gehen am Ende an den Server, der die Runde nachspielt.', 'At the end your moves go to the server, which replays the round.')}
+					{:else}{tr('Ohne Konto bleibt dein Bestwert in diesem Browser.', 'Without an account your best stays in this browser.')}{/if}
 				</p>
 			</section>
 		{/if}
@@ -287,32 +291,32 @@
 
 	<div class="play">
 		<div class="field">
-			<canvas bind:this={canvas} aria-label="Spielfeld, {score} Punkte" {onpointerdown} {onpointerup}></canvas>
+			<canvas bind:this={canvas} aria-label={tr(`Spielfeld, ${score} Punkte`, `Board, ${score} points`)} {onpointerdown} {onpointerup}></canvas>
 			{#if phase !== 'running'}
 				<div class="overlay">
 					{#if phase === 'paused'}
-						<p class="big">Pause</p>
-						<button class="btn" data-tone="grass" onclick={resume}>Weiter</button>
+						<p class="big">{tr('Pause', 'Paused')}</p>
+						<button class="btn" data-tone="grass" onclick={resume}>{tr('Weiter', 'Resume')}</button>
 					{:else if phase === 'starting'}
-						<p class="big">Los gleich …</p>
+						<p class="big">{tr('Los gleich …', 'Get ready …')}</p>
 					{:else if phase === 'ready'}
-						<p class="big">Bereit?</p>
+						<p class="big">{tr('Bereit?', 'Ready?')}</p>
 						<button class="btn" data-tone="grass" onclick={begin}>Start</button>
-						<p class="small">oder Enter</p>
+						<p class="small">{tr('oder Enter', 'or Enter')}</p>
 					{:else}
 						<p class="big">Game over</p>
-						<button class="btn" data-tone="grass" onclick={begin}>Nochmal</button>
+						<button class="btn" data-tone="grass" onclick={begin}>{tr('Nochmal', 'Again')}</button>
 					{/if}
 				</div>
 			{/if}
 		</div>
 		<p class="message" role="status">{message ?? ''}</p>
-		<div class="pad" aria-label="Steuerung">
-			<button aria-label="Hoch" onclick={() => turn('u')}>↑</button>
-			<button aria-label="Links" onclick={() => turn('l')}>←</button>
-			<button aria-label={phase === 'running' ? 'Pause' : 'Weiter'} onclick={togglePause}>❚❚</button>
-			<button aria-label="Rechts" onclick={() => turn('r')}>→</button>
-			<button aria-label="Runter" onclick={() => turn('d')}>↓</button>
+		<div class="pad" aria-label={tr('Steuerung', 'Controls')}>
+			<button aria-label={tr('Hoch', 'Up')} onclick={() => turn('u')}>↑</button>
+			<button aria-label={tr('Links', 'Left')} onclick={() => turn('l')}>←</button>
+			<button aria-label={phase === 'running' ? tr('Pause', 'Pause') : tr('Weiter', 'Resume')} onclick={togglePause}>❚❚</button>
+			<button aria-label={tr('Rechts', 'Right')} onclick={() => turn('r')}>→</button>
+			<button aria-label={tr('Runter', 'Down')} onclick={() => turn('d')}>↓</button>
 		</div>
 	</div>
 </GameShell>
@@ -321,8 +325,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
-				<p class="soft">Bestwert je Spieler. Jede Runde spielt der Server aus deinen Eingaben nach.</p>
+				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
+				<p class="soft">{tr('Bestwert je Spieler. Jede Runde spielt der Server aus deinen Eingaben nach.', 'Best score per player. The server replays every round from your inputs.')}</p>
 			</div>
 		</div>
 		<Leaderboard game="snake" tone={game.tone} {refresh} />
@@ -334,25 +338,28 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
-				<p class="soft">Runden, Bestwert und deine letzten Versuche</p>
+				<h2 id="stats-h" class="h-band">{tr('Deine Statistik', 'Your statistics')}</h2>
+				<p class="soft">{tr('Runden, Bestwert und deine letzten Versuche', 'Rounds, best score and your last tries')}</p>
 			</div>
 		</div>
-		<PlayerStats game="snake" tone="grass" {refresh} guestNote="Ohne Konto bleibt dein Bestwert in diesem Browser und kommt nicht auf die Bestenliste.">
+		<PlayerStats game="snake" tone="grass" {refresh} guestNote={tr(
+				'Ohne Konto bleibt dein Bestwert in diesem Browser und kommt nicht auf die Bestenliste.',
+				'Without an account your best stays in this browser and doesn’t get on the leaderboard.'
+			)}>
 			{#snippet extra(stats)}
 				{#if stats.snake}
 					<div class="grid tiles" use:reveal>
-						<div class="box flat"><p class="eyebrow">Runden</p><p class="num big">{stats.snake.games}</p></div>
-						<div class="box flat"><p class="eyebrow">Bestwert</p><p class="num big">{stats.snake.bestScore ?? '–'}</p></div>
-						<div class="box flat"><p class="eyebrow">Längste</p><p class="num big">{fmtTime(stats.snake.longestMs, false)}</p></div>
-						<div class="box flat"><p class="eyebrow">Schnitt</p><p class="num big">{stats.snake.averageScore ?? '–'}</p></div>
+						<div class="box flat"><p class="eyebrow">{tr('Runden', 'Rounds')}</p><p class="num big">{stats.snake.games}</p></div>
+						<div class="box flat"><p class="eyebrow">{tr('Bestwert', 'Best')}</p><p class="num big">{stats.snake.bestScore ?? '–'}</p></div>
+						<div class="box flat"><p class="eyebrow">{tr('Längste', 'Longest')}</p><p class="num big">{fmtTime(stats.snake.longestMs, false)}</p></div>
+						<div class="box flat"><p class="eyebrow">{tr('Schnitt', 'Average')}</p><p class="num big">{stats.snake.averageScore ?? '–'}</p></div>
 					</div>
 					{#if stats.snake.recent.length}
 						<div class="box flat recent" use:reveal>
-							<h3 class="eyebrow">Letzte Runden</h3>
+							<h3 class="eyebrow">{tr('Letzte Runden', 'Last rounds')}</h3>
 							<ol>
 								{#each stats.snake.recent as round (round.at)}
-									<li><span class="num">{round.score}</span> Äpfel in {fmtTime(round.durationMs, false)}</li>
+									<li><span class="num">{round.score}</span> {tr('Äpfel in', 'apples in')} {fmtTime(round.durationMs, false)}</li>
 								{/each}
 							</ol>
 						</div>

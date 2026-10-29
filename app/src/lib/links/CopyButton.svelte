@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	/** Copies `text` and says so for two seconds. */
-	let { text, label = 'Kopieren', tone }: { text: string; label?: string; tone?: string } = $props();
+	let { text, label, tone }: { text: string; label?: string; tone?: string } = $props();
 
 	let copied = $state<'idle' | 'done' | 'failed'>('idle');
 	let timer: ReturnType<typeof setTimeout>;
@@ -27,7 +28,7 @@
 
 <button class="btn small" class:done={copied === 'done'} type="button" data-tone={tone} onclick={copy}>
 	<PixelIcon name="link" size={16} />
-	<span aria-live="polite">{copied === 'done' ? 'Kopiert!' : copied === 'failed' ? 'Ging nicht' : label}</span>
+	<span aria-live="polite">{copied === 'done' ? tr('Kopiert!', 'Copied!') : copied === 'failed' ? tr('Ging nicht', 'Didn’t work') : (label ?? tr('Kopieren', 'Copy'))}</span>
 </button>
 
 <style>

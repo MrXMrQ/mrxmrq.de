@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { i18n, tr } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -12,8 +13,8 @@
 	import { again, compare, describe, OUT_TEXT } from '$lib/games/ships/events';
 	import Placement from '$lib/games/ships/Placement.svelte';
 	import {
-		ABILITIES, CHARACTER_IDS, COMMANDERS, complete, coverage, FLEET, label, MODES, TIERS, validLayout,
-		type AbilityId, type CharacterId, type Dir, type Layout, type Placed, type Target
+		ABILITIES, CHARACTER_IDS, COMMANDERS, complete, coverage, ENERGY, FLEET, label, MODES, TIERS, validLayout,
+		type Ability, type AbilityId, type CharacterId, type Dir, type Layout, type Placed, type Target
 	} from '$lib/games/ships/rules';
 	import Sea from '$lib/games/ships/Sea.svelte';
 	import { isMuted, setMuted, sounds } from '$lib/games/ships/sounds';
@@ -47,6 +48,9 @@
 	/** the fleet and commander of the last game in this browser */
 	let lastSetup = $state<{ fleet: Placed[]; character: CharacterId | null } | null>(null);
 	let setupFor = '';
+	/** Pixel-Ships mode sets up in two steps: the commander first, then ("Weiter") the fleet */
+	let stage = $state<'commander' | 'fleet'>('commander');
+	let setupEl = $state<HTMLElement>();
 
 	// ----- the game: aiming -----
 	let ability = $state<AbilityId | null>(null);
@@ -96,10 +100,10 @@
 	const refusal = $derived.by(() => {
 		if (!selected || !covered.length) return null;
 		if (selected.attack) {
-			if (selected.target === 'pair' && covered.some((c) => shot.has(c))) return 'Auf dieses Feld hast du schon geschossen.';
-			if (covered.every((c) => shot.has(c))) return 'Hier hast du schon überall geschossen.';
+			if (selected.target === 'pair' && covered.some((c) => shot.has(c))) return tr('Auf dieses Feld hast du schon geschossen.', 'You already shot at this cell.');
+			if (covered.every((c) => shot.has(c))) return tr('Hier hast du schon überall geschossen.', 'You already shot everywhere here.');
 		} else if (selected.target !== 'none' && covered.every((c) => known.has(c))) {
-			return 'Über diese Felder weißt du schon alles.';
+			return tr('Über diese Felder weißt du schon alles.', 'You already know everything about these cells.');
 		}
 		return null;
 	});
@@ -142,7 +146,7 @@
 			lastSetup = null;
 		}
 		if (!gid) {
-			problem = 'Hier fehlt der Code des Spiels.';
+			problem = tr('Hier fehlt der Code des Spiels.', 'The game’s code is missing here.');
 			return;
 		}
 		const token = shipsSeats.get(gid);
@@ -193,6 +197,8 @@
 		untrack(() => {
 			if (setupFor === l.id) return;
 			setupFor = l.id;
+			// a setup the server already has (ready before a reload) goes straight to the fleet
+			stage = l.setup ? 'fleet' : 'commander';
 			if (l.setup) {
 				layout = l.setup.fleet.map((p) => ({ ...p }));
 				character = l.setup.character;
@@ -279,6 +285,13 @@
 		} catch {
 			// only a convenience for the next game
 		}
+	}
+
+	/** on to the fleet; the top of the setup comes into view if it was scrolled away (phones) */
+	function toFleet() {
+		if (!character) return;
+		stage = 'fleet';
+		if (setupEl && setupEl.getBoundingClientRect().top < 0) setupEl.scrollIntoView({ block: 'start' });
 	}
 
 	function setupReady(l: LobbyView): boolean {
@@ -409,9 +422,21 @@
 		return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`;
 	};
 
+	/** "Salve bei C4: 4 Felder beschießen." */
+	function aimText(a: Ability, t: Target, cells: number[]): string {
+		const where =
+			a.target === 'pair'
+				? tr(`auf ${cells.map(label).join(' und ')}`, `at ${cells.map(label).join(' and ')}`)
+				: tr(`bei ${label(t.cell ?? 0)}`, `at ${label(t.cell ?? 0)}`);
+		const n = cells.length;
+		const de = `${n} ${n === 1 ? 'Feld' : 'Felder'} ${a.attack ? 'beschießen' : 'aufklären, kein Schuss'}`;
+		const en = `${a.attack ? 'fire at' : 'scout'} ${n} ${n === 1 ? 'cell' : 'cells'}${a.attack ? '' : ', no shot'}`;
+		return `${a.name} ${where}: ${tr(de, en)}.`;
+	}
+
 	function headline(v: GameView): string {
-		if (v.status === 'aborted') return 'Spiel abgebrochen';
-		return v.players[v.you].place === 1 ? 'Du gewinnst!' : `${v.players[1 - v.you].name} gewinnt`;
+		if (v.status === 'aborted') return tr('Spiel abgebrochen', 'Game aborted');
+		return v.players[v.you].place === 1 ? tr('Du gewinnst!', 'You win!') : tr(`${v.players[1 - v.you].name} gewinnt`, `${v.players[1 - v.you].name} wins`);
 	}
 
 	const accuracy = (p: PlayerView) => (p.shots ? `${Math.round((100 * p.hits) / p.shots)} %` : '–');
@@ -421,19 +446,23 @@
 <svelte:window {onkeydown} />
 
 <svelte:head>
-	<title>{myTurn ? '● Du bist dran · ' : ''}Pixel-Ships · mrxmrq</title>
+	<title>{myTurn ? tr('● Du bist dran · ', '● Your turn · ') : ''}Pixel-Ships · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <GameShell
 	{game}
-	eyebrow={view ? `Modus ${MODES[view.mode].name}` : lobby ? `Lobby ${lobby.id}` : 'Seeschlacht zu zweit'}
+	eyebrow={view
+		? tr(`Modus ${MODES[view.mode].name}`, `${MODES[view.mode].name} mode`)
+		: lobby
+			? `Lobby ${lobby.id}`
+			: tr('Seeschlacht zu zweit', 'Naval battle for two')}
 	jumps={false}
 >
 	{#snippet status()}
 		{#if view && active}
-			<Stat label="Zug" value={view.turns + 1} />
-			{#if them}<Stat label="Gegner schwimmt" value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
+			<Stat label={tr('Zug', 'Turn')} value={view.turns + 1} />
+			{#if them}<Stat label={tr('Gegner schwimmt', 'Enemy afloat')} value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
 		{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
@@ -442,21 +471,21 @@
 		{#if problem}
 			<div class="box flat note" role="alert">
 				<p class="strong">{problem}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/pixel-ships/">Zur Pixel-Ships-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-ships/">{tr('Zur Pixel-Ships-Übersicht', 'To the Pixel-Ships overview')}</a>
 			</div>
 		{:else if info && !view && !lobby}
 			{@render invitation(info)}
 		{:else if conn?.closed && !view && !lobby && !info}
 			<div class="box flat note" role="alert">
 				<p class="strong">{conn.closed}</p>
-				<a class="btn small" data-tone={game.tone} href="/games/pixel-ships/">Zur Pixel-Ships-Übersicht</a>
+				<a class="btn small" data-tone={game.tone} href="/games/pixel-ships/">{tr('Zur Pixel-Ships-Übersicht', 'To the Pixel-Ships overview')}</a>
 			</div>
 		{:else if lobby}
 			{@render waitingRoom(lobby)}
 		{:else if view}
 			{@render arena(view)}
 		{:else}
-			<div class="loading" aria-busy="true" aria-label="Verbinde"><span class="skeleton"></span><span class="skeleton"></span></div>
+			<div class="loading" aria-busy="true" aria-label={tr('Verbinde', 'Connecting')}><span class="skeleton"></span><span class="skeleton"></span></div>
 		{/if}
 	</div>
 </GameShell>
@@ -465,29 +494,36 @@
 	<section class="box panel narrow">
 		{#if invite.status === 'open'}
 			<p class="eyebrow">Einladung · {invite.mode ? MODES[invite.mode].name : ''}</p>
-			<h2 class="title">{invite.host} fordert dich heraus</h2>
-			<p class="soft">{invite.mode ? MODES[invite.mode].short : ''}. Du stellst deine Flotte gleich in der Lobby auf.</p>
+			<h2 class="title">{tr(`${invite.host} fordert dich heraus`, `${invite.host} challenges you`)}</h2>
+			<p class="soft">
+				{invite.mode ? MODES[invite.mode].short : ''}. {tr('Du stellst deine Flotte gleich in der Lobby auf.', 'You place your fleet in the lobby next.')}
+			</p>
 			<form class="join" onsubmit={join}>
 				{#if account.user}
-					<p class="soft small">Du spielst als <strong>{account.user.name}</strong>.</p>
+					<p class="soft small">{tr('Du spielst als', 'You play as')} <strong>{account.user.name}</strong>.</p>
 				{:else}
 					<label>
-						<span>Dein Name</span>
+						<span>{tr('Dein Name', 'Your name')}</span>
 						<input class="input" bind:value={name} required minlength="2" maxlength="16" autocomplete="nickname" />
 					</label>
 				{/if}
-				<button class="btn" data-tone="grass" disabled={joining}>Mitspielen</button>
+				<button class="btn" data-tone="grass" disabled={joining}>{tr('Mitspielen', 'Join')}</button>
 				{#if joinError}<p class="error" role="alert">{joinError}</p>{/if}
 			</form>
-			{#if !account.user}<p class="soft small">Ohne Konto spielst du als Gast. Statistik gibt es mit <a href="/account/">Konto</a>.</p>{/if}
+			{#if !account.user}
+				<p class="soft small">
+					{tr('Ohne Konto spielst du als Gast. Statistik gibt es mit', 'Without an account you play as a guest. Statistics come with an')}
+					<a href="/account/">{tr('Konto', 'account')}</a>.
+				</p>
+			{/if}
 		{:else if invite.status === 'full'}
-			<h2 class="title">Die Lobby ist voll</h2>
-			<p class="soft">{invite.host} hat schon einen Gegner.</p>
+			<h2 class="title">{tr('Die Lobby ist voll', 'The lobby is full')}</h2>
+			<p class="soft">{tr(`${invite.host} hat schon einen Gegner.`, `${invite.host} already has an opponent.`)}</p>
 		{:else}
-			<h2 class="title">Das Spiel läuft schon</h2>
-			<p class="soft">Nur die beiden Spieler sehen es. Frag nach der nächsten Runde.</p>
+			<h2 class="title">{tr('Das Spiel läuft schon', 'The game is already on')}</h2>
+			<p class="soft">{tr('Nur die beiden Spieler sehen es. Frag nach der nächsten Runde.', 'Only the two players see it. Ask about the next round.')}</p>
 		{/if}
-		<a class="btn small" href="/games/pixel-ships/">Zur Pixel-Ships-Übersicht</a>
+		<a class="btn small" href="/games/pixel-ships/">{tr('Zur Pixel-Ships-Übersicht', 'To the Pixel-Ships overview')}</a>
 	</section>
 {/snippet}
 
@@ -495,16 +531,20 @@
 	{@const host = l.you === 0}
 	{@const guest = l.players[1] ?? null}
 	{@const meReady = !host && l.players[l.you].ready}
-	{@const step = l.mode === 'tactics' ? 2 : 1}
+	{@const onFleet = l.mode === 'classic' || (stage === 'fleet' && character !== null)}
 	<section class="box panel lobby">
 		<div class="lobby-head">
 			<div>
 				<p class="eyebrow">Lobby · {MODES[l.mode].name}</p>
-				<h2 class="title">{host ? (guest ? `Gegen ${guest.name}` : 'Warte auf deinen Gegner') : `Gegen ${l.players[0].name}`}</h2>
+				<h2 class="title">{host
+						? guest
+							? tr(`Gegen ${guest.name}`, `Against ${guest.name}`)
+							: tr('Warte auf deinen Gegner', 'Waiting for your opponent')
+						: tr(`Gegen ${l.players[0].name}`, `Against ${l.players[0].name}`)}</h2>
 			</div>
 			<div class="invite">
 				<p class="code">Code <span class="num">{l.id}</span></p>
-				<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? 'Link kopiert ✓' : 'Einladungslink kopieren'}</button>
+				<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? tr('Link kopiert ✓', 'Link copied ✓') : tr('Einladungslink kopieren', 'Copy invite link')}</button>
 			</div>
 		</div>
 
@@ -513,18 +553,18 @@
 				<ul class="seats">
 					{#each l.players as p, i (p.name)}
 						<li>
-							<span class="dot" class:on={p.connected} title={p.connected ? 'Verbunden' : 'Nicht verbunden'}></span>
+							<span class="dot" class:on={p.connected} title={p.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
 							<strong>{p.name}</strong>
-							{#if p.host}<span class="soft">Host</span>{:else if p.guest}<span class="soft">Gast</span>{/if}
-							{#if i === l.you}<span class="soft">(du)</span>{/if}
-							{#if !p.host}<span class="chip" class:ready={p.ready}>{p.ready ? 'Bereit' : 'Stellt auf …'}</span>{/if}
-							{#if host && !p.host}<button class="link" onclick={() => send('kick')}>Entfernen</button>{/if}
+							{#if p.host}<span class="soft">Host</span>{:else if p.guest}<span class="soft">{tr('Gast', 'Guest')}</span>{/if}
+							{#if i === l.you}<span class="soft">{tr('(du)', '(you)')}</span>{/if}
+							{#if !p.host}<span class="chip" class:ready={p.ready}>{p.ready ? tr('Bereit', 'Ready') : tr('Stellt auf …', 'Setting up …')}</span>{/if}
+							{#if host && !p.host}<button class="link" onclick={() => send('kick')}>{tr('Entfernen', 'Remove')}</button>{/if}
 						</li>
 					{/each}
-					{#if !guest}<li class="free"><span class="dot"></span><span class="soft">Platz frei: schick den Link</span></li>{/if}
+					{#if !guest}<li class="free"><span class="dot"></span><span class="soft">{tr('Platz frei: schick den Link', 'Seat free: send the link')}</span></li>{/if}
 				</ul>
 				{#if host}
-					<div class="mode-switch" role="radiogroup" aria-label="Modus">
+					<div class="mode-switch" role="radiogroup" aria-label={tr('Modus', 'Mode')}>
 						{#each Object.entries(MODES) as [mid, m] (mid)}
 							<button
 								type="button"
@@ -541,53 +581,100 @@
 					</div>
 					<Switch
 						checked={l.public}
-						label="In der Liste offener Lobbys zeigen"
-						hint="Mit deinem Namen und dem Modus, bis das Spiel startet."
-						on="Sichtbar"
-						off="Privat"
+						label={tr('In der Liste offener Lobbys zeigen', 'Show in the list of open lobbies')}
+						hint={tr('Mit deinem Namen und dem Modus, bis das Spiel startet.', 'With your name and the mode, until the game starts.')}
+						on={tr('Sichtbar', 'Visible')}
+						off={tr('Privat', 'Private')}
 						onchange={(on) => send('public', { public: on })}
 					/>
 				{:else}
-					<p class="soft small">Den Modus wählt {l.players[0].name}. Ändert er sich, bestätigst du neu.</p>
+					<p class="soft small">
+						{tr(
+							`Den Modus wählt ${l.players[0].name}. Ändert er sich, bestätigst du neu.`,
+							`${l.players[0].name} picks the mode. If it changes, you confirm again.`
+						)}
+					</p>
 				{/if}
 			</div>
 
-			<div class="setup">
+			<div class="setup" bind:this={setupEl}>
 				{#if l.mode === 'tactics'}
-					<h3 class="step"><span class="n">1</span> Kommandant wählen</h3>
-					<p class="soft small">Dein Gegner sieht deine Wahl erst beim Start.</p>
-					<div class="cards" role="radiogroup" aria-label="Kommandant">
+					<ol class="steps" aria-label={tr('Aufstellung', 'Setup')}>
+						<li>
+							<button type="button" class="step" class:on={!onFleet} aria-current={!onFleet ? 'step' : undefined} onclick={() => (stage = 'commander')}>
+								<span class="n">1</span>
+								<span>{tr('Kommandant', 'Commander')}{#if character && onFleet}<span class="chosen">: {COMMANDERS[character].name}</span>{/if}</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" class="step" class:on={onFleet} aria-current={onFleet ? 'step' : undefined} disabled={!character} onclick={toFleet}>
+								<span class="n">2</span> {tr('Flotte', 'Fleet')}
+							</button>
+						</li>
+					</ol>
+				{/if}
+				{#if !onFleet}
+					<div class="explain">
+						<h3 class="eyebrow">{tr('So funktionieren Kommandanten', 'How commanders work')}</h3>
+						<ul>
+							{#if i18n.lang === 'en'}
+								<li>Every turn is a shot <strong>or</strong> an ability of your commander. If it hits, you go again.</li>
+							{:else}
+								<li>Jeder Zug ist ein Schuss <strong>oder</strong> eine Fähigkeit deines Kommandanten. Trifft er, bist du nochmal dran.</li>
+							{/if}
+							<li>
+								{tr(
+									`Jede Aktion bringt +${ENERGY.action} Energie, höchstens ${ENERGY.max}. Fähigkeiten kosten ${TIERS.light.cost} (leicht), ${TIERS.mid.cost} (mittel) oder ${TIERS.ultimate.cost} (ultimativ).`,
+									`Every action brings +${ENERGY.action} energy, at most ${ENERGY.max}. Abilities cost ${TIERS.light.cost} (light), ${TIERS.mid.cost} (medium) or ${TIERS.ultimate.cost} (ultimate).`
+								)}
+							</li>
+							<li>{tr('Dein Gegner sieht deine Wahl erst beim Start.', 'Your opponent only sees your choice at the start.')}</li>
+						</ul>
+					</div>
+					<div class="cards" role="radiogroup" aria-label={tr('Kommandant', 'Commander')}>
 						{#each CHARACTER_IDS as cid (cid)}
 							<Commander commander={COMMANDERS[cid]} compact selected={character === cid} disabled={meReady} onselect={() => (character = cid)} />
 						{/each}
 					</div>
+				{:else}
+					<Placement bind:layout locked={meReady} last={lastSetup?.fleet ?? null} />
 				{/if}
-				<h3 class="step"><span class="n">{step}</span> Flotte aufstellen</h3>
-				<Placement bind:layout locked={meReady} last={lastSetup?.fleet ?? null} />
 			</div>
 		</div>
 
 		<div class="actions">
-			{#if host}
-				<button class="btn" data-tone="grass" disabled={!l.startable || !setupReady(l)} onclick={() => start(l)}>Spiel starten</button>
-				<button class="btn small" onclick={() => send('close')}>Lobby schließen</button>
+			{#if !onFleet}
+				<button class="btn" data-tone="grass" disabled={!character} onclick={toFleet}>{tr('Weiter: Flotte aufstellen →', 'Next: place your fleet →')}</button>
+				{#if host}
+					<button class="btn small" onclick={() => send('close')}>{tr('Lobby schließen', 'Close lobby')}</button>
+				{:else}
+					<button class="btn small" onclick={leaveLobby}>{tr('Lobby verlassen', 'Leave lobby')}</button>
+				{/if}
+			{:else if host}
+				<button class="btn" data-tone="grass" disabled={!l.startable || !setupReady(l)} onclick={() => start(l)}>{tr('Spiel starten', 'Start game')}</button>
+				<button class="btn small" onclick={() => send('close')}>{tr('Lobby schließen', 'Close lobby')}</button>
 			{:else if meReady}
-				<button class="btn" data-tone="gold" onclick={() => ready(l, false)}>Doch nicht bereit</button>
-				<button class="btn small" onclick={leaveLobby}>Lobby verlassen</button>
+				<button class="btn" data-tone="gold" onclick={() => ready(l, false)}>{tr('Doch nicht bereit', 'Not ready after all')}</button>
+				<button class="btn small" onclick={leaveLobby}>{tr('Lobby verlassen', 'Leave lobby')}</button>
 			{:else}
-				<button class="btn" data-tone="grass" disabled={!setupReady(l)} onclick={() => ready(l, true)}>Bereit</button>
-				<button class="btn small" onclick={leaveLobby}>Lobby verlassen</button>
+				<button class="btn" data-tone="grass" disabled={!setupReady(l)} onclick={() => ready(l, true)}>{tr('Bereit', 'Ready')}</button>
+				<button class="btn small" onclick={leaveLobby}>{tr('Lobby verlassen', 'Leave lobby')}</button>
 			{/if}
 		</div>
 		<p class="message" role="status">
-			{#if conn?.status === 'reconnecting'}Verbindung weg, verbinde neu …
+			{#if conn?.status === 'reconnecting'}{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}
 			{:else if conn?.error}{conn.error}
-			{:else if !setupReady(l)}{l.mode === 'tactics' && !character ? 'Wähle einen Kommandanten und stell alle fünf Schiffe auf.' : 'Stell alle fünf Schiffe auf.'}
-			{:else if host && !guest}Sobald dein Gegner da und bereit ist, kannst du starten.
-			{:else if host && !l.startable}{guest?.name} stellt noch auf …
-			{:else if host}Alles bereit: Spiel starten!
-			{:else if meReady}Warte, bis {l.players[0].name} startet …
-			{:else}Alles steht? Dann „Bereit“.{/if}
+			{:else if !onFleet}{character
+					? tr(`${COMMANDERS[character].name} ist gewählt. Weiter zur Flotte.`, `${COMMANDERS[character].name} is chosen. On to the fleet.`)
+					: tr('Wähle einen Kommandanten, dann stellst du deine Flotte auf.', 'Pick a commander, then you place your fleet.')}
+			{:else if !setupReady(l)}{l.mode === 'tactics' && !character
+					? tr('Wähle einen Kommandanten und stell alle fünf Schiffe auf.', 'Pick a commander and place all five ships.')
+					: tr('Stell alle fünf Schiffe auf.', 'Place all five ships.')}
+			{:else if host && !guest}{tr('Sobald dein Gegner da und bereit ist, kannst du starten.', 'As soon as your opponent is here and ready, you can start.')}
+			{:else if host && !l.startable}{tr(`${guest?.name} stellt noch auf …`, `${guest?.name} is still setting up …`)}
+			{:else if host}{tr('Alles bereit: Spiel starten!', 'All ready: start the game!')}
+			{:else if meReady}{tr(`Warte, bis ${l.players[0].name} startet …`, `Waiting for ${l.players[0].name} to start …`)}
+			{:else}{tr('Alles steht? Dann „Bereit“.', 'All set? Then “Ready”.')}{/if}
 		</p>
 	</section>
 {/snippet}
@@ -595,7 +682,7 @@
 {#snippet fleetList(p: PlayerView, label_: string)}
 	<ul class="fleet" aria-label={label_}>
 		{#each p.fleet as s (s.id)}
-			<li class:sunk={s.sunk} title={s.sunk ? 'versenkt' : 'schwimmt'}>
+			<li class:sunk={s.sunk} title={s.sunk ? tr('versenkt', 'sunk') : tr('schwimmt', 'afloat')}>
 				<span class="hull" aria-hidden="true">{#each { length: s.size }, k (k)}<span></span>{/each}</span>
 				<span class="sname">{FLEET.find((f) => f.id === s.id)?.name}</span>
 			</li>
@@ -613,17 +700,50 @@
 			{:else}
 				<div class="status box flat" class:mine={myTurn} role="status" aria-live="polite">
 					{#if conn?.status === 'reconnecting'}
-						<p class="strong warn">Verbindung weg, verbinde neu …</p>
-						<p class="soft">Dein Platz bleibt, solange du schnell zurück bist.</p>
+						<p class="strong warn">{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}</p>
+						<p class="soft">{tr('Dein Platz bleibt, solange du schnell zurück bist.', 'Your seat stays as long as you’re back quickly.')}</p>
 					{:else if myTurn}
-						<p class="strong">{selected ? `${selected.name}: ${selected.target === 'none' ? 'bestätigen' : selected.target === 'pair' && first === null ? 'erstes Feld wählen' : selected.target === 'pair' && !target ? 'zweites Feld wählen' : target ? 'bestätigen' : 'Ziel wählen'}` : again(v) ? 'Treffer! Du bist nochmal dran' : 'Du bist dran: schieß auf ein Feld'}</p>
-						<p class="soft">{selected ? selected.rule : tactics ? 'Oder setz statt des Schusses eine Fähigkeit ein.' : `Das Meer von ${opponent.name}, Feld für Feld.`}</p>
+						<p class="strong">
+							{selected
+								? `${selected.name}: ${
+										selected.target === 'none'
+											? tr('bestätigen', 'confirm')
+											: selected.target === 'pair' && first === null
+												? tr('erstes Feld wählen', 'pick the first cell')
+												: selected.target === 'pair' && !target
+													? tr('zweites Feld wählen', 'pick the second cell')
+													: target
+														? tr('bestätigen', 'confirm')
+														: tr('Ziel wählen', 'pick a target')
+									}`
+								: again(v)
+									? tr('Treffer! Du bist nochmal dran', 'Hit! You go again')
+									: tr('Du bist dran: schieß auf ein Feld', 'Your turn: fire at a cell')}
+						</p>
+						<p class="soft">
+							{selected
+								? selected.rule
+								: tactics
+									? tr('Oder setz statt des Schusses eine Fähigkeit ein.', 'Or use an ability instead of the shot.')
+									: tr(`Das Meer von ${opponent.name}, Feld für Feld.`, `${opponent.name}’s sea, cell by cell.`)}
+						</p>
 					{:else}
-						<p class="strong">{opponent.name} ist am Zug</p>
-						<p class="soft">{v.log.at(-1)?.again ? `Treffer, ${opponent.name} ist nochmal dran …` : tactics ? 'Ein Schuss oder eine Fähigkeit …' : 'zielt …'}</p>
+						<p class="strong">{tr(`${opponent.name} ist am Zug`, `${opponent.name}’s turn`)}</p>
+						<p class="soft">
+							{v.log.at(-1)?.again
+								? tr(`Treffer, ${opponent.name} ist nochmal dran …`, `Hit, ${opponent.name} goes again …`)
+								: tactics
+									? tr('Ein Schuss oder eine Fähigkeit …', 'A shot or an ability …')
+									: tr('zielt …', 'aiming …')}
+						</p>
 					{/if}
 					{#if grace !== null && !myTurn}
-						<p class="warn small">{opponent.name} ist nicht verbunden. Ohne Rückkehr verliert {opponent.name} in {seconds(grace)}.</p>
+						<p class="warn small">
+							{tr(
+								`${opponent.name} ist nicht verbunden. Ohne Rückkehr verliert ${opponent.name} in ${seconds(grace)}.`,
+								`${opponent.name} is not connected. Without coming back, ${opponent.name} loses in ${seconds(grace)}.`
+							)}
+						</p>
 					{/if}
 					{#if conn?.error}<p class="error">{conn.error}</p>{/if}
 				</div>
@@ -631,8 +751,8 @@
 
 			<section class="sea-box target" class:aiming={myTurn} aria-labelledby="sea-them">
 				<div class="sea-head">
-					<h3 id="sea-them" class="eyebrow">Meer von {opponent.name}</h3>
-					{#if v.sea.chart}<span class="chip">Lagekarte</span>{/if}
+					<h3 id="sea-them" class="eyebrow">{tr(`Meer von ${opponent.name}`, `${opponent.name}’s sea`)}</h3>
+					{#if v.sea.chart}<span class="chip">{tr('Lagekarte', 'Sea chart')}</span>{/if}
 				</div>
 				<Sea
 					name="Meer von {opponent.name}"
@@ -653,8 +773,10 @@
 					onhover={(c) => (hover = c)}
 				/>
 				<div class="legend soft small" aria-hidden="true">
-					<span><i class="lg hit"></i>Treffer</span><span><i class="lg miss"></i>Wasser</span><span><i class="lg wreck"></i>versenkt</span>
-					{#if tactics}<span><i class="lg seen"></i>gesichtet</span><span><i class="lg clear"></i>kein Schiff</span>{/if}
+					<span><i class="lg hit"></i>{tr('Treffer', 'hit')}</span><span><i class="lg miss"></i>{tr('Wasser', 'water')}</span><span
+						><i class="lg wreck"></i>{tr('versenkt', 'sunk')}</span
+					>
+					{#if tactics}<span><i class="lg seen"></i>{tr('gesichtet', 'sighted')}</span><span><i class="lg clear"></i>{tr('kein Schiff', 'no ship')}</span>{/if}
 				</div>
 			</section>
 
@@ -669,9 +791,9 @@
 							<h3 id="cmd-h" class="cname">{commander.name}</h3>
 							<span class="role">{commander.role}</span>
 						</div>
-						<Energy energy={me_.energy} gain={gain.value} key={gain.key} label="Deine Energie" />
+						<Energy energy={me_.energy} gain={gain.value} key={gain.key} label={tr('Deine Energie', 'Your energy')} />
 					</div>
-					<div class="abilities" role="group" aria-label="Fähigkeiten">
+					<div class="abilities" role="group" aria-label={tr('Fähigkeiten', 'Abilities')}>
 						{#each commander.abilities as a, i (a.id)}
 							{@const used = !!(a.once && v.used[a.id])}
 							{@const affordable = canAfford(a.id)}
@@ -690,8 +812,12 @@
 									<span class="cost num">{a.cost}</span>
 								</span>
 								<span class="ab-name">{a.name}</span>
-								<span class="kind">{a.attack ? 'Angriff' : 'Aufklärung'}</span>
-								<span class="ab-short">{used ? 'schon eingesetzt' : affordable ? a.short : `noch ${a.cost - (me_.energy ?? 0)} Energie`}</span>
+								<span class="kind">{a.attack ? tr('Angriff', 'Attack') : tr('Aufklärung', 'Scouting')}</span>
+								<span class="ab-short">{used
+										? tr('schon eingesetzt', 'already used')
+										: affordable
+											? a.short
+											: tr(`noch ${a.cost - (me_.energy ?? 0)} Energie`, `${a.cost - (me_.energy ?? 0)} more energy`)}</span>
 								<kbd class="key" aria-hidden="true">{i + 1}</kbd>
 							</button>
 						{/each}
@@ -700,14 +826,14 @@
 						<div class="aim" role="status">
 							<p class="small strong">
 								{#if refusal}{refusal}
-								{:else if target && selected.target === 'none'}{selected.name}: das ganze Meer, kein Schuss.
-								{:else if target}{selected.name} {selected.target === 'pair' ? `auf ${covered.map(label).join(' und ')}` : `bei ${label(target.cell ?? 0)}`}: {covered.length} {covered.length === 1 ? 'Feld' : 'Felder'} {selected.attack ? 'beschießen' : 'aufklären, kein Schuss'}.
-								{:else}{selected.short}. {selected.target === 'line' ? 'Drehen mit R oder dem Knopf.' : ''}{/if}
+								{:else if target && selected.target === 'none'}{selected.name}: {tr('das ganze Meer, kein Schuss.', 'the whole sea, no shot.')}
+								{:else if target}{aimText(selected, target, covered)}
+								{:else}{selected.short}. {selected.target === 'line' ? tr('Drehen mit R oder dem Knopf.', 'Turn with R or the button.') : ''}{/if}
 							</p>
 							<div class="aim-actions">
-								{#if selected.target === 'line'}<button type="button" class="btn small" onclick={rotate}>{dir === 'h' ? 'Waagrecht' : 'Senkrecht'} ↻</button>{/if}
-								<button type="button" class="btn small" data-tone={selected.attack ? 'redstone' : 'gold'} disabled={!target || !!refusal || sent} onclick={confirm}>Bestätigen</button>
-								<button type="button" class="btn small" onclick={cancelAim}>Abbrechen</button>
+								{#if selected.target === 'line'}<button type="button" class="btn small" onclick={rotate}>{dir === 'h' ? tr('Waagrecht', 'Across') : tr('Senkrecht', 'Down')} ↻</button>{/if}
+								<button type="button" class="btn small" data-tone={selected.attack ? 'redstone' : 'gold'} disabled={!target || !!refusal || sent} onclick={confirm}>{tr('Bestätigen', 'Confirm')}</button>
+								<button type="button" class="btn small" onclick={cancelAim}>{tr('Abbrechen', 'Cancel')}</button>
 							</div>
 						</div>
 					{/if}
@@ -716,8 +842,12 @@
 
 			<section class="sea-box own" aria-labelledby="sea-me">
 				<div class="sea-head">
-					<h3 id="sea-me" class="eyebrow">Dein Meer</h3>
-					{#if v.own.charted}<span class="chip" title="Dein Gegner kennt die Zahl deiner Schiffsteile je Zeile und Spalte">kartiert</span>{/if}
+					<h3 id="sea-me" class="eyebrow">{tr('Dein Meer', 'Your sea')}</h3>
+					{#if v.own.charted}
+						<span class="chip" title={tr('Dein Gegner kennt die Zahl deiner Schiffsteile je Zeile und Spalte', 'Your opponent knows the number of your ship parts per row and column')}
+							>{tr('kartiert', 'charted')}</span
+						>
+					{/if}
 				</div>
 				<Sea
 					name="Dein Meer"
@@ -727,10 +857,10 @@
 					scanned={v.own.scanned}
 					fresh={fresh.own}
 				/>
-				{#if v.own.scanned.length}<p class="soft small scan-note"><i class="lg scanned"></i>Ecke: hier hat dein Gegner aufgeklärt</p>{/if}
+				{#if v.own.scanned.length}<p class="soft small scan-note"><i class="lg scanned"></i>{tr('Ecke: hier hat dein Gegner aufgeklärt', 'Corner: your opponent scouted here')}</p>{/if}
 			</section>
 
-			<section class="box flat players" aria-label="Flotten">
+			<section class="box flat players" aria-label={tr('Flotten', 'Fleets')}>
 				{#each [opponent, me_] as p (p.seat)}
 					<div class="pl">
 						<div class="pl-head">
@@ -739,17 +869,17 @@
 							{/if}
 							<strong>{p.seat === v.you ? 'Du' : p.name}</strong>
 							{#if p.character}<span class="soft small">{COMMANDERS[p.character].name}</span>{/if}
-							<span class="dot" class:on={p.connected} title={p.connected ? 'Verbunden' : 'Nicht verbunden'}></span>
-							{#if p.seat !== v.you && p.energy !== null}<span class="small num their-energy" title="Energie">⚡{p.energy}</span>{/if}
+							<span class="dot" class:on={p.connected} title={p.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
+							{#if p.seat !== v.you && p.energy !== null}<span class="small num their-energy" title={tr('Energie', 'Energy')}>⚡{p.energy}</span>{/if}
 						</div>
-						{@render fleetList(p, p.seat === v.you ? 'Deine Flotte' : `Flotte von ${p.name}`)}
+						{@render fleetList(p, p.seat === v.you ? tr('Deine Flotte', 'Your fleet') : tr(`Flotte von ${p.name}`, `${p.name}’s fleet`))}
 					</div>
 				{/each}
 			</section>
 
 			{#if v.log.length}
 				<section class="box flat log" aria-labelledby="log-h">
-					<h3 id="log-h" class="eyebrow">Logbuch</h3>
+					<h3 id="log-h" class="eyebrow">{tr('Logbuch', 'Log')}</h3>
 					<ol>
 						{#each [...v.log].reverse().slice(0, 6) as e (`${e.turn}:${e.kind}:${e.seat}`)}
 							<li class:mine={e.seat === v.you}>{describe(e, v)}</li>
@@ -762,15 +892,15 @@
 				<div class="controls">
 					{#if confirmLeave}
 						<div class="offer box flat" data-tone="redstone">
-							<p class="strong">Wirklich aufgeben?</p>
-							<p class="small">Dann gewinnt {opponent.name}.</p>
+							<p class="strong">{tr('Wirklich aufgeben?', 'Really give up?')}</p>
+							<p class="small">{tr(`Dann gewinnt ${opponent.name}.`, `Then ${opponent.name} wins.`)}</p>
 							<div class="actions">
-								<button class="btn small" data-tone="redstone" onclick={() => { send('leave'); confirmLeave = false; }}>Ja, aufgeben</button>
-								<button class="btn small" onclick={() => (confirmLeave = false)}>Weiterspielen</button>
+								<button class="btn small" data-tone="redstone" onclick={() => { send('leave'); confirmLeave = false; }}>{tr('Ja, aufgeben', 'Yes, give up')}</button>
+								<button class="btn small" onclick={() => (confirmLeave = false)}>{tr('Weiterspielen', 'Keep playing')}</button>
 							</div>
 						</div>
 					{:else}
-						<button class="btn small" onclick={() => (confirmLeave = true)}>Aufgeben</button>
+						<button class="btn small" onclick={() => (confirmLeave = true)}>{tr('Aufgeben', 'Give up')}</button>
 					{/if}
 				</div>
 			{/if}
@@ -781,36 +911,50 @@
 {#snippet results(v: GameView)}
 	{@const won = v.players[v.you].place === 1}
 	<section class="box results" class:won data-tone={won ? 'gold' : undefined} aria-labelledby="result-h">
-		<p class="eyebrow">{v.status === 'aborted' ? 'Ohne Ergebnis' : v.reason === 'forfeit' ? 'Vorzeitig beendet' : 'Flotte versenkt'}</p>
+		<p class="eyebrow">{v.status === 'aborted'
+				? tr('Ohne Ergebnis', 'No result')
+				: v.reason === 'forfeit'
+					? tr('Vorzeitig beendet', 'Ended early')
+					: tr('Flotte versenkt', 'Fleet sunk')}</p>
 		<h2 id="result-h" class="title">{headline(v)}</h2>
 		{#if v.status === 'finished'}
 			{@const loser = v.players.find((p) => p.place === 2)}
-			{#if v.reason === 'forfeit' && loser?.out}<p class="small">{loser.seat === v.you ? 'Du' : loser.name} {loser.seat === v.you ? (loser.out === 'left' ? 'hast aufgegeben' : 'warst zu lange nicht verbunden') : OUT_TEXT[loser.out]}.</p>{/if}
+			{#if v.reason === 'forfeit' && loser?.out}<p class="small">{loser.seat === v.you ? tr('Du', 'You') : loser.name}
+					{loser.seat === v.you
+						? loser.out === 'left'
+							? tr('hast aufgegeben', 'gave up')
+							: tr('warst zu lange nicht verbunden', 'were disconnected for too long')
+						: OUT_TEXT[loser.out]}.</p>{/if}
 			<table class="duel">
-				<thead><tr><th></th>{#each v.players as p (p.seat)}<th scope="col">{p.seat === v.you ? 'Du' : p.name}</th>{/each}</tr></thead>
+				<thead><tr><th></th>{#each v.players as p (p.seat)}<th scope="col">{p.seat === v.you ? tr('Du', 'You') : p.name}</th>{/each}</tr></thead>
 				<tbody>
-					<tr><th scope="row">Schüsse</th>{#each v.players as p (p.seat)}<td class="num">{p.shots}</td>{/each}</tr>
-					<tr><th scope="row">Treffer</th>{#each v.players as p (p.seat)}<td class="num">{p.hits} ({accuracy(p)})</td>{/each}</tr>
-					<tr><th scope="row">Versenkt</th>{#each v.players as p (p.seat)}<td class="num">{v.players[1 - p.seat].fleet.filter((s) => s.sunk).length}</td>{/each}</tr>
+					<tr><th scope="row">{tr('Schüsse', 'Shots')}</th>{#each v.players as p (p.seat)}<td class="num">{p.shots}</td>{/each}</tr>
+					<tr><th scope="row">{tr('Treffer', 'Hits')}</th>{#each v.players as p (p.seat)}<td class="num">{p.hits} ({accuracy(p)})</td>{/each}</tr>
+					<tr><th scope="row">{tr('Versenkt', 'Sunk')}</th>{#each v.players as p (p.seat)}<td class="num">{v.players[1 - p.seat].fleet.filter((s) => s.sunk).length}</td>{/each}</tr>
 					{#if v.mode === 'tactics'}
-						<tr><th scope="row">Fähigkeiten</th>{#each v.players as p (p.seat)}<td class="num">{p.abilities}</td>{/each}</tr>
+						<tr><th scope="row">{tr('Fähigkeiten', 'Abilities')}</th>{#each v.players as p (p.seat)}<td class="num">{p.abilities}</td>{/each}</tr>
 					{/if}
 				</tbody>
 			</table>
-			<p class="small">Oben siehst du jetzt die ganze Flotte von {v.players[1 - v.you].name}.</p>
+			<p class="small">
+				{tr(
+					`Oben siehst du jetzt die ganze Flotte von ${v.players[1 - v.you].name}.`,
+					`Above you now see all of ${v.players[1 - v.you].name}’s fleet.`
+				)}
+			</p>
 		{/if}
 		<!-- what comes next: the main way on first and large, the way back small beside it -->
 		<div class="next">
 			{#if !past}
 				{#if v.host === v.you}
-					<button class="btn" data-tone="grass" onclick={() => send('rematch')}>{v.rematch ? 'Zur neuen Runde' : 'Neue Runde'}</button>
+					<button class="btn" data-tone="grass" onclick={() => send('rematch')}>{v.rematch ? tr('Zur neuen Runde', 'To the new round') : tr('Neue Runde', 'New round')}</button>
 				{:else if v.rematch}
-					<a class="btn" data-tone="grass" href={playHref(v.rematch)}>Zur neuen Runde</a>
+					<a class="btn" data-tone="grass" href={playHref(v.rematch)}>{tr('Zur neuen Runde', 'To the new round')}</a>
 				{:else}
-					<span class="chip waiting">Neue Runde startet {v.players[v.host].name}</span>
+					<span class="chip waiting">{tr(`Neue Runde startet ${v.players[v.host].name}`, `${v.players[v.host].name} starts the new round`)}</span>
 				{/if}
 			{/if}
-			<a class="btn small" href="/games/pixel-ships/">Zur Übersicht</a>
+			<a class="btn small" href="/games/pixel-ships/">{tr('Zur Übersicht', 'To the overview')}</a>
 		</div>
 	</section>
 {/snippet}
@@ -1025,14 +1169,42 @@
 		min-width: 0;
 	}
 
+	/* the two steps of the Pixel-Ships setup: commander, then fleet */
+	.steps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0 0 6px;
+		padding: 0 0 10px;
+		list-style: none;
+		box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--line) 18%, transparent);
+	}
+
 	.step {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		margin: 6px 0 0;
+		padding: 6px 12px 6px 6px;
+		border: 0;
+		background: transparent;
+		color: var(--ink-soft);
+		font: inherit;
 		font-size: 1rem;
 		font-weight: 800;
 		text-transform: uppercase;
+		cursor: pointer;
+		margin: 2px;
+	}
+
+	.step.on {
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+	}
+
+	.step:disabled {
+		cursor: default;
+		opacity: 0.55;
 	}
 
 	.step .n {
@@ -1040,11 +1212,37 @@
 		place-items: center;
 		width: 28px;
 		height: 28px;
-		background: var(--lapis);
+		background: color-mix(in srgb, var(--lapis) 45%, var(--paper-2));
 		color: #fff6e0;
 		box-shadow: var(--bevel);
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
+	}
+
+	.step.on .n {
+		background: var(--lapis);
+	}
+
+	.chosen {
+		text-transform: none;
+	}
+
+	.explain {
+		padding: 10px 14px;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin), inset 4px 0 0 var(--lapis);
+		margin: 2px;
+	}
+
+	.explain .eyebrow {
+		margin: 0 0 6px;
+	}
+
+	.explain ul {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+		padding-left: 18px;
 	}
 
 	.cards {

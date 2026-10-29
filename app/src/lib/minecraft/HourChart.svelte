@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { fmtDuration } from './format';
 
 	/** Minutes played per hour of the day as 24 pixel bars. */
@@ -7,13 +8,16 @@
 	const max = $derived(Math.max(1, ...hours));
 	const best = $derived(hours.indexOf(Math.max(...hours)));
 	const label = $derived(
-		`Spielzeit nach Uhrzeit. Am meisten zwischen ${best} und ${(best + 1) % 24} Uhr.`
+		tr(
+			`Spielzeit nach Uhrzeit. Am meisten zwischen ${best} und ${(best + 1) % 24} Uhr.`,
+			`Play time by hour of day. Most between ${best}:00 and ${(best + 1) % 24}:00.`
+		)
 	);
 </script>
 
 <div class="chart" role="img" aria-label={label}>
 	{#each hours as minutes, hour (hour)}
-		<div class="col" class:best={hour === best && minutes > 0} title="{hour}–{(hour + 1) % 24} Uhr: {fmtDuration(minutes * 60)}">
+		<div class="col" class:best={hour === best && minutes > 0} title={`${hour}–${(hour + 1) % 24}${tr(' Uhr', ':00')}: ${fmtDuration(minutes * 60)}`}>
 			<span class="bar" style:--h={minutes / max} style:--i={hour}></span>
 			<span class="hour num">{hour % 3 === 0 ? hour : ''}</span>
 		</div>

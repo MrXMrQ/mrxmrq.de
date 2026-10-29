@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import Die from './Die.svelte';
 
@@ -64,7 +65,7 @@
 	});
 </script>
 
-<div class="tray" role="group" aria-label="Würfel">
+<div class="tray" role="group" aria-label={tr('Würfel', 'Dice')}>
 	{#each dice as value, i (i)}
 		<Die
 			value={flicker[i] ?? value}

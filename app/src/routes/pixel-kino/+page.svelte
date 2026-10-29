@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { account, api, ApiError, errorText } from '$lib/account.svelte';
 	import { kinoSeats, roomHref } from '$lib/games/kino/connection.svelte';
@@ -7,12 +8,37 @@
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 
-	const STEPS = [
-		{ icon: 'screen', tone: 'lava', text: 'Raum eröffnen (mit Konto) und den Einladungslink teilen. Mitschauen geht auch als Gast.' },
-		{ icon: 'controller', tone: 'gold', text: 'Der Host wählt ein YouTube-Video und steuert: Start, Pause, Spulen. Alle anderen Player folgen.' },
-		{ icon: 'clock', tone: 'emerald', text: 'Wer kurz weg ist oder neu lädt, landet wieder an der richtigen Stelle.' },
-		{ icon: 'user', tone: 'sky', text: 'Ist der Host länger als 30 Sekunden weg, übernimmt, wer am längsten im Raum ist.' }
-	];
+	const STEPS = $derived([
+		{
+			icon: 'screen',
+			tone: 'lava',
+			text: tr(
+				'Raum eröffnen (mit Konto) und den Einladungslink teilen. Mitschauen geht auch als Gast.',
+				'Open a room (with an account) and share the invite link. Guests can watch along too.'
+			)
+		},
+		{
+			icon: 'controller',
+			tone: 'gold',
+			text: tr(
+				'Der Host wählt ein YouTube-Video und steuert: Start, Pause, Spulen. Alle anderen Player folgen.',
+				'The host picks a YouTube video and is in control: play, pause, seek. Everyone else’s player follows.'
+			)
+		},
+		{
+			icon: 'clock',
+			tone: 'emerald',
+			text: tr('Wer kurz weg ist oder neu lädt, landet wieder an der richtigen Stelle.', 'Whoever is gone briefly or reloads lands back at the right spot.')
+		},
+		{
+			icon: 'user',
+			tone: 'sky',
+			text: tr(
+				'Ist der Host länger als 30 Sekunden weg, übernimmt, wer am längsten im Raum ist.',
+				'If the host is gone for more than 30 seconds, whoever has been in the room longest takes over.'
+			)
+		}
+	]);
 
 	let name = $state('');
 	let url = $state('');
@@ -47,7 +73,10 @@
 	<title>Pixel-Kino · mrxmrq</title>
 	<meta
 		name="description"
-		content="Pixel-Kino: YouTube-Videos zusammen schauen. Raum eröffnen, Link teilen, der Host steuert für alle, mit Chat. Gäste ohne Konto willkommen."
+		content={tr(
+			'Pixel-Kino: YouTube-Videos zusammen schauen. Raum eröffnen, Link teilen, der Host steuert für alle, mit Chat. Gäste ohne Konto willkommen.',
+			'Pixel-Kino: watch YouTube videos together. Open a room, share the link, the host is in control for everyone, with chat. Guests without an account welcome.'
+		)}
 	/>
 </svelte:head>
 
@@ -55,7 +84,10 @@
 	tone="lava"
 	eyebrow="Watch Together"
 	title="Pixel-Kino"
-	lead="Videos zusammen schauen, egal wo ihr seid: Raum eröffnen, Link teilen, und alle sehen dieselbe Stelle im selben Moment. Mit Chat daneben."
+	lead={tr(
+		'Videos zusammen schauen, egal wo ihr seid: Raum eröffnen, Link teilen, und alle sehen dieselbe Stelle im selben Moment. Mit Chat daneben.',
+		'Watch videos together wherever you are: open a room, share the link, and everyone sees the same moment at the same time. With chat beside it.'
+	)}
 />
 
 <section class="band teeth" data-band="night" aria-labelledby="start-h">
@@ -63,24 +95,24 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="start-h" class="h-band">Los geht's</h2>
-				<p class="soft">Eigenen Raum eröffnen oder bei Freunden einsteigen.</p>
+				<h2 id="start-h" class="h-band">{tr('Los geht’s', 'Let’s go')}</h2>
+				<p class="soft">{tr('Eigenen Raum eröffnen oder bei Freunden einsteigen.', 'Open your own room or join friends.')}</p>
 			</div>
 		</div>
 
 		<div class="modes">
 			<section class="box mode" aria-labelledby="new-h" use:reveal>
-				<h3 id="new-h" class="h3">Raum eröffnen</h3>
+				<h3 id="new-h" class="h3">{tr('Raum eröffnen', 'Open a room')}</h3>
 				{#if !account.ready}
 					<div class="skeleton form-skel"></div>
 				{:else if account.user}
 					<form class="form" onsubmit={create}>
 						<label class="field">
-							<span>Name des Raums <small>(optional)</small></span>
-							<input class="input" maxlength="40" placeholder="Kino von {account.user.name}" bind:value={name} aria-invalid={error?.field === 'name'} />
+							<span>{tr('Name des Raums', 'Room name')} <small>({tr('optional', 'optional')})</small></span>
+							<input class="input" maxlength="40" placeholder={tr(`Kino von ${account.user.name}`, `${account.user.name}’s cinema`)} bind:value={name} aria-invalid={error?.field === 'name'} />
 						</label>
 						<label class="field">
-							<span>Erstes Video <small>(optional, YouTube-Link)</small></span>
+							<span>{tr('Erstes Video', 'First video')} <small>({tr('optional, YouTube-Link', 'optional, YouTube link')})</small></span>
 							<input
 								class="input"
 								inputmode="url"
@@ -93,23 +125,23 @@
 							/>
 						</label>
 						{#if error}<p class="error" role="alert">{error.text}</p>{/if}
-						<button class="btn" data-tone="lava" disabled={busy}>Raum eröffnen</button>
+						<button class="btn" data-tone="lava" disabled={busy}>{tr('Raum eröffnen', 'Open a room')}</button>
 					</form>
 				{:else}
-					<p class="muted">Zum Eröffnen brauchst du ein Konto: nur ein Name und ein Passwort. Mitschauen geht auch ohne.</p>
-					<a class="btn" data-tone="lava" href="/account/">Zum Konto</a>
+					<p class="muted">{tr('Zum Eröffnen brauchst du ein Konto: nur ein Name und ein Passwort. Mitschauen geht auch ohne.', 'To open one you need an account: just a name and a password. Watching works without.')}</p>
+					<a class="btn" data-tone="lava" href="/account/">{tr('Zum Konto', 'To your account')}</a>
 				{/if}
 			</section>
 
 			<section class="box mode" aria-labelledby="join-h" use:reveal style:--i="1">
-				<h3 id="join-h" class="h3">Raum beitreten</h3>
-				<p class="muted">Mit dem Einladungslink geht es direkt in den Raum. Oder hier den Code eingeben:</p>
+				<h3 id="join-h" class="h3">{tr('Raum beitreten', 'Join a room')}</h3>
+				<p class="muted">{tr('Mit dem Einladungslink geht es direkt in den Raum. Oder hier den Code eingeben:', 'The invite link takes you straight into the room. Or enter the code here:')}</p>
 				<form class="form code" onsubmit={join}>
 					<label class="field">
-						<span>Raum-Code</span>
+						<span>{tr('Raum-Code', 'Room code')}</span>
 						<input class="input" bind:value={code} maxlength="200" placeholder="z. B. K7QH2M" autocomplete="off" spellcheck="false" />
 					</label>
-					<button class="btn small" disabled={!code.trim()}>Beitreten</button>
+					<button class="btn small" disabled={!code.trim()}>{tr('Beitreten', 'Join')}</button>
 				</form>
 			</section>
 		</div>
@@ -120,8 +152,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="how-h" class="h-band">So geht's</h2>
-				<p class="soft">Einer steuert, alle schauen dasselbe.</p>
+				<h2 id="how-h" class="h-band">{tr('So geht’s', 'How it works')}</h2>
+				<p class="soft">{tr('Einer steuert, alle schauen dasselbe.', 'One is in control, everyone watches the same.')}</p>
 			</div>
 		</div>
 		<div class="how">
@@ -136,10 +168,12 @@
 			<div class="box flat youtube" use:reveal style:--i="1">
 				<p class="eyebrow">YouTube</p>
 				<p>
-					Die Videos kommen von YouTube. Der Player lädt erst, wenn du im Raum zustimmst; vorher geht keine Anfrage an
-					Google. Manche Videos dürfen nicht auf anderen Seiten laufen, das entscheidet YouTube.
+					{tr(
+						'Die Videos kommen von YouTube. Der Player lädt erst, wenn du im Raum zustimmst; vorher geht keine Anfrage an Google. Manche Videos dürfen nicht auf anderen Seiten laufen, das entscheidet YouTube.',
+						'The videos come from YouTube. The player only loads once you agree in the room; before that no request goes to Google. Some videos may not play on other sites, YouTube decides that.'
+					)}
 				</p>
-				<a href="/datenschutz/#pixel-kino">Mehr in der Datenschutzerklärung</a>
+				<a href="/datenschutz/#pixel-kino">{tr('Mehr in der Datenschutzerklärung', 'More in the privacy policy (German)')}</a>
 			</div>
 		</div>
 	</div>

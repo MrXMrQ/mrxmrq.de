@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { box, col, row } from './logic';
 
 	/**
@@ -36,13 +37,15 @@
 
 	function label(i: number) {
 		const value = entries[i];
-		const where = `Zeile ${row(i) + 1}, Spalte ${col(i) + 1}`;
-		if (givens[i] !== '0') return `${where}: ${value}, vorgegeben`;
+		const where = tr(`Zeile ${row(i) + 1}, Spalte ${col(i) + 1}`, `Row ${row(i) + 1}, column ${col(i) + 1}`);
+		if (givens[i] !== '0') return `${where}: ${value}, ${tr('vorgegeben', 'given')}`;
 		if (value === '0') {
 			const marks = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => notes[i] & (1 << (d - 1)));
-			return marks.length ? `${where}: leer, Notizen ${marks.join(' ')}` : `${where}: leer`;
+			return marks.length
+				? `${where}: ${tr('leer, Notizen', 'empty, notes')} ${marks.join(' ')}`
+				: `${where}: ${tr('leer', 'empty')}`;
 		}
-		const problems = [conflicts.has(i) && 'Konflikt', wrong.has(i) && 'falsch'].filter(Boolean).join(', ');
+		const problems = [conflicts.has(i) && tr('Konflikt', 'conflict'), wrong.has(i) && tr('falsch', 'wrong')].filter(Boolean).join(', ');
 		return `${where}: ${value}${problems ? `, ${problems}` : ''}`;
 	}
 </script>

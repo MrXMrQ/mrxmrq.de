@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { QuizGame } from './types';
 
 	/** The board of the current round: categories and their values; the host picks by clicking. */
@@ -26,7 +27,7 @@
 					class:host
 					role="gridcell"
 					disabled={!host || question.used}
-					aria-label="{category.name}, {question.value} Punkte{question.used ? ', gespielt' : ''}"
+					aria-label={`${category.name}, ${question.value} ${tr('Punkte', 'points')}${question.used ? tr(', gespielt', ', played') : ''}`}
 					onclick={() => onpick(c, q)}
 				>
 					{#if !question.used}<span class="value">{question.value}</span>{/if}

@@ -35,7 +35,7 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, sc
 - `also`: further path prefixes of a section (Pixel-Link's `/s/`, where its status pages appear)
 - `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server; `separate: true` draws a line above an item in the header menu (Downloads below the browser games)
 
-Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Five tabs, logo and buttons need about 1100px in one row, so the header steps down: up to 1160px the account button shows only its icon (above that a name is cut at 7 characters, the full one in the title), up to 1060px the tabs move closer, up to 1030px the tabs get their own centred row under logo and buttons (dropdowns stay; `--header-h` in `layout.css` is 112px from here down), up to 760px the phone version: no dropdowns, the hub pages `/games/` and `/minecraft/` list everything, the tab strip scrolls sideways and keeps the current tab in view (only the strip moves).
+Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Five tabs, logo, the theme and language buttons and the account need about 1200px in one row, so the header steps down: up to 1210px the account button shows only its icon (above that a name is cut at 7 characters, the full one in the title), up to 1110px the tabs move closer, up to 1080px the tabs get their own centred row under logo and buttons (dropdowns stay; `--header-h` in `layout.css` is 112px from here down), up to 760px the phone version: no dropdowns, the hub pages `/games/` and `/minecraft/` list everything, the tab strip scrolls sideways and keeps the current tab in view (only the strip moves).
 
 ### Footer
 
@@ -53,10 +53,23 @@ The context is set in an effect, so only in the browser (prerendered pages never
 ### Adding a Page
 
 1. Create `src/routes/<name>/+page.svelte`; use `PageHero` (plain pages) or `McHero` + bands (`.band`) for the title block and the content.
-2. Add it to `src/lib/nav.ts`: a new section, an item of an existing one, or a link under "Mehr". Header and footer pick it up.
+2. Add it to `src/lib/nav.ts`: a new section, an item of an existing one, or a link under "Mehr". Header and footer pick it up. Write every visible text in both languages (`tr('…', '…')`, see [Languages](#languages-german--english)).
 3. Links inside the site should end with `/` (`trailingSlash: 'always'`). Asset paths are absolute (`paths.relative: false` in `vite.config.ts`), because nginx serves the Pixel-Link status pages under other addresses.
 
 **A new game:** add it to `GAMES` in `src/lib/games.ts` with `planned: true`; it appears in the header menu, the footer and on `/games/`, and `routes/games/[game]` serves its "kommt bald" page. Once it is built, create `src/routes/games/<id>/+page.svelte` (with `GameShell`, `Leaderboard` and `PlayerStats` from `src/lib/games/`) and set `planned: false`. The server side is described in [games.md](games.md#frontend).
+
+### Languages (German / English)
+
+German is the site's language, English the second one. The **DE/EN** button in the header (next to the sky button) switches and stores the choice in `localStorage` (`lang`); without a choice the browser's languages decide (German if any of them is German, otherwise English). The legal pages stay German, the binding version; English visitors get a note above them.
+
+- **How it works:** every page is prerendered in German. `+layout.svelte` switches to the visitor's language right after hydration (so the prerendered HTML and the first render always match). For English visitors an inline script in `app.html` sets `html.lang-wait`, which keeps the page invisible until the switch (at most 1.5 s, see `layout.css`), so German never flashes. `document.documentElement.lang` follows the language.
+- **Texts sit where they are used**, both languages side by side: `tr('Spiel starten', 'Start game')` from `src/lib/i18n.ts`. It reads the language state (a `SvelteMap`, so plain `.ts` modules and the node tests can use it), so templates, `$derived` values and getters update on a switch. A string computed once (module level, a message stored in a variable) keeps the language it was made in; that is fine for messages, not for labels.
+- **Tables of texts** (module-level constants): `texts({ left: ['ist gegangen', 'left'] })` gives an object whose values are getters; `withTexts({ id, tone }, { label: [de, en] })` adds fixed fields. Never copy such objects with a spread (`{ ...obj }` freezes the language); `Object.assign` onto them or keep the reference. Larger records use getters (`get name() { return tr(…) }`, see `games.ts`, `nav.ts`, `ships/rules.ts`).
+- **Nothing around it may move on a switch:** header and footer keep their size in both languages. The account label in the header is always 7 characters wide; footer texts of different length sit in `Both` (`src/lib/components/Both.svelte`), which stacks both versions in one place and hides the other one, so the box has the size of the longer. Use it wherever a switch would otherwise shift a layout.
+- **Dates and numbers:** `locale()` gives `de-DE` or `en-GB` for `Intl` and `toLocale…String`; never hard-code `'de-DE'`.
+- **English text style:** typographic apostrophes (`don’t`) and quotes (“…”), so the strings need no escaping.
+- **Texts from the API** (errors, refusals, close reasons, board titles and columns, guest names "Gast · …") stay German on the server. `st(text)` from `src/lib/server-text.ts` translates them in the browser from `src/lib/server-text-en.ts`: first the exact text, then patterns for texts with names or numbers. `errorText()` and the game sockets (`socket.svelte.ts`) apply it on their own; data shown elsewhere is wrapped in `st()`. **A new or changed message in `app/api` needs its English line in `server-text-en.ts`**, otherwise it shows in German.
+- **Minecraft:** the names of metrics, boards and extras come from the exporter in German and follow the language through `st()` (`localize` in `minecraft/api.ts`); project and group texts have an `en` entry in `projects.json` (`localized()` in `registry.ts`). Block, item, mob and advancement names and death messages are written by the exporter from `minecraft-de.json` and stay German for now.
 
 ## Design System
 
@@ -124,6 +137,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `.chip` (+ `.dot`, `.dot.pulse`) | small label / status pill |
 | `.btn` (+ `data-tone`) | button or link button |
 | `.input` | text input |
+| `.check` | label around a checkbox and its text; every checkbox (and radio) has the same pixel look from `layout.css`: white square with a thin notched outline, checked grass with a pixel tick (radio: grass square). On/off settings use `Switch` (`src/lib/games/Switch.svelte`) instead |
 | `.grid` | responsive grid; minimum column width via `--min` |
 | `.swatch` | small coloured pixel square in `--tone` |
 | `.skeleton` | loading placeholder with shimmer |
@@ -191,7 +205,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 | `src/lib/components/Sky` | day/night sky behind a page header (sun, clouds, moon, stars); one per page |
 | `src/lib/components/HeroBlocks` | floating pixel blocks on the right of a page header, three depths |
 | `src/lib/components/GamePreview` | static pixel picture of a game (cards, placeholder pages) |
-| `src/lib/games/GameShell` | playing area of a game: one screen high, compact header, side panels; sets `--room` for the board size; `nav={false}` leaves out the games row (the Pixel-Kino room) |
+| `src/lib/games/GameShell` | playing area of a game: one screen high, compact header (with the jumps to leaderboards and statistics beside the title, `jumps={false}` without), side panels; sets `--room` for the board size; `nav={false}` leaves out the games row (the Pixel-Kino room) |
 | `src/lib/games/Leaderboard`, `PlayerStats`, `ResultCard`, `Stat` | leaderboards from the API registry, own statistics, end of a game, header figures (see [games.md](games.md#frontend)) |
 | `src/lib/games/Switch` | on/off switch in the pixel look (a checkbox with `role="switch"`, label, hint, state as a word), e.g. "In der Liste offener Lobbys zeigen" |
 
@@ -199,5 +213,6 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 
 - "Alle Statistiken" on the player page has four tabs like Minecraft's statistics screen: Allgemein (custom stats as cards, grouped by unit because the values are not comparable: Aktionen, Strecken, Zeiten, Schaden; the longest group on the left), Blöcke & Items (one `StatTable` with Abgebaut, Hergestellt, Benutzt, Verbraucht, Aufgesammelt, Fallen gelassen and any unknown category as columns), Kreaturen (Erledigt, Erledigt von) and Erfolge.
 - "Noch mehr Zahlen" (extras): the same `StatTile`s as the stats, one per number in its tone with an icon (`EXTRA_ICONS`), counting up, with the rank as hint.
+- Stat labels in `labels.ts` are `[German, English]` pairs.
 - Blocks, items and mobs get their German name from the player file (`names`, written by the exporter from `minecraft-de.json`). Unknown ids (e.g. from mods) are shown with a readable name derived from the id (`create:andesite_alloy` → `Andesite Alloy`).
 - To translate another stat, add it to `CUSTOM_LABELS` in `labels.ts` (mod stats with their full id to `MOD_LABELS`).

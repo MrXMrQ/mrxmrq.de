@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { i18n, tr } from '$lib/i18n';
 	export interface Column {
 		id: string;
 		label: string;
@@ -50,8 +51,8 @@
 		const by = sortBy;
 		return [...list].sort((a, b) =>
 			by === 'name'
-				? a.label.localeCompare(b.label, 'de')
-				: (b.values[by] ?? 0) - (a.values[by] ?? 0) || total(b) - total(a) || a.label.localeCompare(b.label, 'de')
+				? a.label.localeCompare(b.label, i18n.lang)
+				: (b.values[by] ?? 0) - (a.values[by] ?? 0) || total(b) - total(a) || a.label.localeCompare(b.label, i18n.lang)
 		);
 	});
 	const visible = $derived(sorted.slice(0, pages * pageSize));
@@ -65,14 +66,14 @@
 <div class="box table-box" class:narrow={columns.length <= 3}>
 	<div class="toolbar">
 		<label>
-			<span class="visually-hidden">{noun} suchen</span>
-			<input class="input" type="search" placeholder="Suchen …" bind:value={query} oninput={() => (pages = 1)} />
+			<span class="visually-hidden">{tr(`${noun} suchen`, `Search ${noun}`)}</span>
+			<input class="input" type="search" placeholder={tr('Suchen …', 'Search …')} bind:value={query} oninput={() => (pages = 1)} />
 		</label>
 		<span class="total">{fmtNumber(sorted.length)} {noun}</span>
 	</div>
 
 	<!-- phones: one column at a time -->
-	<div class="picker" role="group" aria-label="Spalte wählen">
+	<div class="picker" role="group" aria-label={tr('Spalte wählen', 'Choose column')}>
 		{#each columns as col (col.id)}
 			<button class="pick" data-tone={col.tone} aria-pressed={sortBy === col.id} onclick={() => sort(col.id)}>{col.label}</button>
 		{/each}
@@ -108,7 +109,7 @@
 			<button class="btn small more" onclick={() => pages++}>Mehr anzeigen ({fmtNumber(sorted.length - visible.length)})</button>
 		{/if}
 	{:else}
-		<p class="empty">Nichts gefunden.</p>
+		<p class="empty">{tr('Nichts gefunden.', 'Nothing found.')}</p>
 	{/if}
 </div>
 

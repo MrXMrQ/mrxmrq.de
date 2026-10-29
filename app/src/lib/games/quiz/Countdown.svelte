@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { clock, secondsLeft, TIMER_LABELS } from './flow';
 	import type { QuizTimer } from './types';
 
@@ -52,7 +53,7 @@
 	// at 0 it looks run out at once; the server's state follows a moment later
 	const status = $derived(running && left <= 0 ? 'expired' : timer.status);
 	const last = $derived(running && left > 0 && secondsLeft(left) <= 3);
-	const kind = $derived(timer.kind === 'answer' ? 'Antwortzeit' : 'Buzzer-Zeit');
+	const kind = $derived(timer.kind === 'answer' ? tr('Antwortzeit', 'Answer time') : tr('Buzzer-Zeit', 'Buzzer time'));
 </script>
 
 <div
@@ -60,7 +61,7 @@
 	class:big
 	class:last
 	role="timer"
-	aria-label="{kind} für {name}: {status === 'cancelled' ? 'abgebrochen' : `${clock(left)}, ${TIMER_LABELS[status]}`}"
+	aria-label={`${kind} ${tr('für', 'for')} ${name}: ${status === 'cancelled' ? tr('abgebrochen', 'cancelled') : `${clock(left)}, ${TIMER_LABELS[status]}`}`}
 >
 	<div class="top" aria-hidden="true">
 		<span class="who">{kind} · {name}</span>

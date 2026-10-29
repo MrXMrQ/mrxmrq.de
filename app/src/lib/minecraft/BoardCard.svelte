@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { playerHref } from './api';
 	import { fmtMetric } from './format';
 	import PixelIcon from './PixelIcon.svelte';
@@ -44,7 +45,7 @@
 			{/each}
 		</ol>
 	{:else}
-		<p class="empty">Noch keiner.</p>
+		<p class="empty">{tr('Noch keiner.', 'Nobody yet.')}</p>
 	{/if}
 </section>
 

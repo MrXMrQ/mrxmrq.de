@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { MARK_NAMES, type Mark } from './logic';
 
 	/** The six rows: guesses with their marks, the word being typed, empty rows. */
@@ -27,13 +28,16 @@
 	);
 
 	function label(row: { word: string; marks: string; kind: string }, r: number) {
-		if (row.kind !== 'done') return row.kind === 'current' ? `Zeile ${r + 1}, Eingabe: ${row.word || 'leer'}` : `Zeile ${r + 1}, leer`;
+		if (row.kind !== 'done')
+			return row.kind === 'current'
+				? tr(`Zeile ${r + 1}, Eingabe: ${row.word || 'leer'}`, `Row ${r + 1}, typing: ${row.word || 'empty'}`)
+				: tr(`Zeile ${r + 1}, leer`, `Row ${r + 1}, empty`);
 		const letters = [...row.word].map((l, i) => `${l.toUpperCase()} ${MARK_NAMES[row.marks[i] as Mark]}`);
-		return `Zeile ${r + 1}: ${letters.join(', ')}`;
+		return tr(`Zeile ${r + 1}: ${letters.join(', ')}`, `Row ${r + 1}: ${letters.join(', ')}`);
 	}
 </script>
 
-<div class="grid" style:--length={length} role="group" aria-label="Rateversuche">
+<div class="grid" style:--length={length} role="group" aria-label={tr('Rateversuche', 'Guesses')}>
 	{#each rows as row, r (r)}
 		<div class="row" class:shake={shake && row.kind === 'current'} role="img" aria-label={label(row, r)}>
 			{#each { length }, i (i)}

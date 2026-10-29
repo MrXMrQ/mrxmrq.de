@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { errorText } from '$lib/account.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 	import { checkLink, reportLink } from './api';
@@ -19,7 +20,7 @@
 		result = null;
 		reported = 'no';
 		if (!code) {
-			error = 'Gib einen Kurzlink wie mrxmrq.de/s/abc2345 oder nur den Code ein.';
+			error = tr('Gib einen Kurzlink wie mrxmrq.de/s/abc2345 oder nur den Code ein.', 'Enter a short link like mrxmrq.de/s/abc2345 or just the code.');
 			return;
 		}
 		busy = true;
@@ -58,7 +59,7 @@
 <div class="check box" use:reveal>
 	<form onsubmit={check}>
 		<label class="field">
-			<span>Kurzlink oder Code</span>
+			<span>{tr('Kurzlink oder Code', 'Short link or code')}</span>
 			<span class="row">
 				<input
 					class="input"
@@ -69,7 +70,7 @@
 					placeholder="mrxmrq.de/s/…"
 					bind:value={text}
 				/>
-				<button class="btn small" type="submit" disabled={busy || !text.trim()}>Prüfen</button>
+				<button class="btn small" type="submit" disabled={busy || !text.trim()}>{tr('Prüfen', 'Check')}</button>
 			</span>
 		</label>
 	</form>
@@ -84,22 +85,22 @@
 				<span class="sticker" data-tone={look.tone}>{look.label}</span>
 			</p>
 			{#if result.target}
-				<p class="to">führt zu <strong>{displayUrl(result.target)}</strong></p>
-				<p class="muted fine">Prüf die Domain, bevor du irgendwo Passwörter oder Zahlungsdaten eingibst.</p>
+				<p class="to">{tr('führt zu', 'leads to')} <strong>{displayUrl(result.target)}</strong></p>
+				<p class="muted fine">{tr('Prüf die Domain, bevor du irgendwo Passwörter oder Zahlungsdaten eingibst.', 'Check the domain before you enter passwords or payment details anywhere.')}</p>
 			{:else}
-				<p class="to">{look.hint}: der Link leitet gerade nirgendwohin weiter.</p>
+				<p class="to">{look.hint}: {tr('der Link leitet gerade nirgendwohin weiter.', 'the link doesn’t redirect anywhere right now.')}</p>
 			{/if}
 
 			{#if reported === 'done'}
-				<p class="ok">Danke, die Meldung ist angekommen. Wir sehen uns den Link an.</p>
+				<p class="ok">{tr('Danke, die Meldung ist angekommen. Wir sehen uns den Link an.', 'Thanks, the report arrived. We’ll look at the link.')}</p>
 			{:else if reported === 'asking'}
 				<div class="ask">
-					<p>Führt der Link zu Phishing, Schadsoftware, Betrug oder Spam? Dann melde ihn, wir prüfen und sperren ihn.</p>
-					<button class="btn small" data-tone="redstone" type="button" disabled={busy} onclick={report}>Link melden</button>
-					<button class="btn small" type="button" onclick={() => (reported = 'no')}>Abbrechen</button>
+					<p>{tr('Führt der Link zu Phishing, Schadsoftware, Betrug oder Spam? Dann melde ihn, wir prüfen und sperren ihn.', 'Does the link lead to phishing, malware, fraud or spam? Then report it; we’ll check and block it.')}</p>
+					<button class="btn small" data-tone="redstone" type="button" disabled={busy} onclick={report}>{tr('Link melden', 'Report link')}</button>
+					<button class="btn small" type="button" onclick={() => (reported = 'no')}>{tr('Abbrechen', 'Cancel')}</button>
 				</div>
 			{:else if result.state !== 'blocked'}
-				<button class="link-btn" type="button" onclick={() => (reported = 'asking')}>Link melden …</button>
+				<button class="link-btn" type="button" onclick={() => (reported = 'asking')}>{tr('Link melden …', 'Report link …')}</button>
 			{/if}
 		</div>
 	{/if}

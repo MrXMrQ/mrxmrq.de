@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { ApiError, errorText } from '$lib/account.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
@@ -63,12 +64,12 @@
 	{@const url = shortUrl(origin, created)}
 	<div class="box result" data-tone="diamond" role="status" use:reveal>
 		<div class="text">
-			<p class="eyebrow">Dein Kurzlink ist fertig</p>
+			<p class="eyebrow">{tr('Dein Kurzlink ist fertig', 'Your short link is ready')}</p>
 			<a class="short mono" href={created.path} target="_blank" rel="noopener">{url.replace(/^https?:\/\//, '')}</a>
 			<p class="to">→ <span>{displayUrl(created.target)}</span></p>
 			<div class="actions">
-				<CopyButton text={url} label="Link kopieren" />
-				<button class="btn small" type="button" onclick={another}>Noch einen</button>
+				<CopyButton text={url} label={tr('Link kopieren', 'Copy link')} />
+				<button class="btn small" type="button" onclick={another}>{tr('Noch einen', 'Another one')}</button>
 			</div>
 		</div>
 		<QrCode text={url} name={created.code} />
@@ -76,7 +77,7 @@
 {:else}
 	<form class="box form" onsubmit={submit} novalidate use:reveal>
 		<label class="field">
-			<span>Lange Adresse</span>
+			<span>{tr('Lange Adresse', 'Long address')}</span>
 			<input
 				bind:this={urlInput}
 				class="input big"
@@ -95,7 +96,7 @@
 
 		<div class="row">
 			<label class="field alias">
-				<span>Wunschname <small>(optional)</small></span>
+				<span>{tr('Wunschname', 'Custom name')} <small>({tr('optional', 'optional')})</small></span>
 				<span class="prefixed">
 					<span class="prefix mono" aria-hidden="true">/s/</span>
 					<input
@@ -104,19 +105,19 @@
 						autocomplete="off"
 						spellcheck="false"
 						maxlength="32"
-						placeholder="zufällig"
+						placeholder={tr('zufällig', 'random')}
 						bind:value={alias}
 						aria-invalid={error?.field === 'alias'}
 						aria-describedby="alias-hint"
 					/>
 				</span>
-				<small id="alias-hint" class="hint">3–32 Zeichen: Buchstaben, Ziffern, - und _</small>
+				<small id="alias-hint" class="hint">{tr('3–32 Zeichen: Buchstaben, Ziffern, - und _', '3–32 characters: letters, digits, - and _')}</small>
 			</label>
 
 			<div class="field expiry">
 				<label class="check">
 					<input type="checkbox" bind:checked={expires} onchange={toggleExpiry} />
-					<span>Läuft ab</span>
+					<span>{tr('Läuft ab', 'Expires')}</span>
 				</label>
 				{#if expires}
 					<input
@@ -125,11 +126,11 @@
 						min={minExpiry()}
 						required
 						bind:value={expiresAt}
-						aria-label="Ablaufdatum"
+						aria-label={tr('Ablaufdatum', 'Expiry date')}
 						aria-invalid={error?.field === 'expiresAt'}
 					/>
 				{:else}
-					<small class="hint">Ohne Datum gilt der Link, bis du ihn ausschaltest oder löschst.</small>
+					<small class="hint">{tr('Ohne Datum gilt der Link, bis du ihn ausschaltest oder löschst.', 'Without a date the link works until you turn it off or delete it.')}</small>
 				{/if}
 			</div>
 		</div>
@@ -138,14 +139,20 @@
 
 		<div class="submit">
 			<button class="btn" data-tone="diamond" type="submit" disabled={busy || !target.trim() || full}>
-				<PixelIcon name="link" size={16} /> Kürzen
+				<PixelIcon name="link" size={16} /> {tr('Kürzen', 'Shorten')}
 			</button>
 			{#if quota}
 				<small class="muted">
 					{#if full}
-						Grenze erreicht: höchstens {quota.perDay} neue Links in 24 Stunden und {quota.max} insgesamt.
+						{tr(
+							`Grenze erreicht: höchstens ${quota.perDay} neue Links in 24 Stunden und ${quota.max} insgesamt.`,
+							`Limit reached: at most ${quota.perDay} new links in 24 hours and ${quota.max} in total.`
+						)}
 					{:else}
-						Heute noch {quota.perDay - quota.today} von {quota.perDay} · {quota.total} von {quota.max} Links
+						{tr(
+							`Heute noch ${quota.perDay - quota.today} von ${quota.perDay} · ${quota.total} von ${quota.max} Links`,
+							`${quota.perDay - quota.today} of ${quota.perDay} left today · ${quota.total} of ${quota.max} links`
+						)}
 					{/if}
 				</small>
 			{/if}
@@ -215,20 +222,6 @@
 	.hint {
 		color: var(--ink-soft);
 		font-size: 0.85rem;
-	}
-
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 24px;
-	}
-
-	.check input {
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--ink);
 	}
 
 	.submit {

@@ -1,10 +1,22 @@
 /** Wordle helpers for the page: keyboard colours. */
 
+import { tr } from '../../i18n.ts';
+
 export type Mark = 'g' | 'y' | 'b';
 
 export const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
-export const MARK_NAMES: Record<Mark, string> = { g: 'richtig', y: 'woanders im Wort', b: 'nicht im Wort' };
+export const MARK_NAMES: Record<Mark, string> = {
+	get g() {
+		return tr('richtig', 'correct');
+	},
+	get y() {
+		return tr('woanders im Wort', 'elsewhere in the word');
+	},
+	get b() {
+		return tr('nicht im Wort', 'not in the word');
+	}
+};
 
 const RANK: Record<Mark, number> = { b: 1, y: 2, g: 3 };
 

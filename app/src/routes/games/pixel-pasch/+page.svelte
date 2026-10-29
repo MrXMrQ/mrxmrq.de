@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale, tr } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { account, api, errorText } from '$lib/account.svelte';
 	import { getGame } from '$lib/games';
@@ -100,38 +101,54 @@
 		}
 	}
 
-	const date = (ms: number) => new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-	const MEDALS = [
-		['1', 'gold', 'Turniersiege'],
-		['2', 'silver', 'Zweite Plätze'],
-		['3', 'lava', 'Dritte Plätze']
-	] as const;
+	const date = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+	const MEDALS = $derived([
+		['1', 'gold', tr('Turniersiege', 'Tournament wins')],
+		['2', 'silver', tr('Zweite Plätze', 'Second places')],
+		['3', 'lava', tr('Dritte Plätze', 'Third places')]
+	] as const);
 </script>
 
 <svelte:head>
 	<title>Pixel-Pasch · Games · mrxmrq</title>
-	<meta name="description" content="Pixel-Pasch, Würfeln mit Freunden: Lobbys für bis zu vier Spieler, Gäste ohne Konto, K.-o.-Turniere mit Siegertreppchen. Der Server würfelt und rechnet." />
+	<meta name="description" content={tr(
+			'Pixel-Pasch, Würfeln mit Freunden: Lobbys für bis zu vier Spieler, Gäste ohne Konto, K.-o.-Turniere mit Siegertreppchen. Der Server würfelt und rechnet.',
+			'Pixel-Pasch, dice with friends: lobbies for up to four players, guests without an account, knockout tournaments with a podium. The server rolls and counts.'
+		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow="Würfeln mit Freunden" jumps={false}>
+<GameShell {game} eyebrow={tr('Würfeln mit Freunden', 'Dice with friends')} jumps={false}>
 	{#snippet status()}
-		{#if me?.best}<Stat label="Dein Bestes" value={me.best} tone={game.tone} />{/if}
-		<Stat label="Spiele laufen" value={overview?.playing ?? '–'} />
-		<Stat label="Offene Lobbys" value={lobbies?.length ?? '–'} />
+		{#if me?.best}<Stat label={tr('Dein Bestes', 'Your best')} value={me.best} tone={game.tone} />{/if}
+		<Stat label={tr('Spiele laufen', 'Games running')} value={overview?.playing ?? '–'} />
+		<Stat label={tr('Offene Lobbys', 'Open lobbies')} value={lobbies?.length ?? '–'} />
 	{/snippet}
 
 	{#snippet aside()}
 		<section class="rules" aria-labelledby="rules-h">
-			<h2 id="rules-h" class="eyebrow">So wird gespielt</h2>
+			<h2 id="rules-h" class="eyebrow">{tr('So wird gespielt', 'How it’s played')}</h2>
 			<ul>
-				<li>Bis zu dreimal würfeln, dazwischen beliebige Würfel halten. Dann ein freies Feld eintragen, notfalls mit 0.</li>
-				<li>Oben zählen die passenden Augen. Ab 63 Punkten oben gibt es 35 dazu.</li>
-				<li>Jeder weitere Fünferpasch bringt 50 extra und ist ein Joker: zuerst in sein Feld oben, sonst in ein freies Feld unten (volle Punkte).</li>
-				<li>Nach 13 Runden gewinnt die höchste Summe; Gleichstand teilt sich den Platz.</li>
+				<li>
+					{tr(
+						'Bis zu dreimal würfeln, dazwischen beliebige Würfel halten. Dann ein freies Feld eintragen, notfalls mit 0.',
+						'Roll up to three times, holding any dice in between. Then fill in a free box, with 0 if need be.'
+					)}
+				</li>
+				<li>{tr('Oben zählen die passenden Augen. Ab 63 Punkten oben gibt es 35 dazu.', 'The upper section counts the matching pips. From 63 points up there you get 35 extra.')}</li>
+				<li>
+					{tr(
+						'Jeder weitere Fünferpasch bringt 50 extra und ist ein Joker: zuerst in sein Feld oben, sonst in ein freies Feld unten (volle Punkte).',
+						'Every further five of a kind brings 50 extra and is a joker: first into its upper box, otherwise into a free lower box (full points).'
+					)}
+				</li>
+				<li>{tr('Nach 13 Runden gewinnt die höchste Summe; Gleichstand teilt sich den Platz.', 'After 13 rounds the highest total wins; a tie shares the place.')}</li>
 			</ul>
 			<h2 class="eyebrow">Fair Play</h2>
 			<p class="soft">
-				Der Server würfelt und rechnet jeden Punkt. Wer am Zug ist und 90 Sekunden nicht verbunden ist, scheidet aus. Im Turnier hat jeder Zug 2 Minuten.
+				{tr(
+					'Der Server würfelt und rechnet jeden Punkt. Wer am Zug ist und 90 Sekunden nicht verbunden ist, scheidet aus. Im Turnier hat jeder Zug 2 Minuten.',
+					'The server rolls and counts every point. Whoever is on turn and disconnected for 90 seconds is out. In a tournament every turn has 2 minutes.'
+				)}
 			</p>
 		</section>
 	{/snippet}
@@ -141,15 +158,20 @@
 			<div class="box flat running" data-tone="gold">
 				{#each me.active as running (running.id)}
 					<p>
-						<strong>{running.mode === 'tournament' ? 'Dein Turnierspiel' : 'Dein Spiel'} mit {running.players.filter((n) => n !== me.name).join(', ') || 'dir allein'} läuft.</strong>
-						<a class="btn small" data-tone="grass" href={playHref(running.id)}>Weiterspielen</a>
+						<strong>
+							{running.mode === 'tournament' ? tr('Dein Turnierspiel', 'Your tournament game') : tr('Dein Spiel', 'Your game')}
+							{tr('mit', 'with')}
+							{running.players.filter((n) => n !== me.name).join(', ') || tr('dir allein', 'just you')}
+							{tr('läuft.', 'is on.')}
+						</strong>
+						<a class="btn small" data-tone="grass" href={playHref(running.id)}>{tr('Weiterspielen', 'Continue')}</a>
 					</p>
 				{/each}
 				{#if me.lobby}
-					<p><strong>Deine Lobby ist offen.</strong> <a class="btn small" data-tone="grass" href={playHref(me.lobby)}>Zur Lobby</a></p>
+					<p><strong>{tr('Deine Lobby ist offen.', 'Your lobby is open.')}</strong> <a class="btn small" data-tone="grass" href={playHref(me.lobby)}>{tr('Zur Lobby', 'To the lobby')}</a></p>
 				{/if}
 				{#if me.tournament}
-					<p><strong>Du bist in einem Turnier.</strong> <a class="btn small" data-tone="grass" href={tournamentHref(me.tournament)}>Zum Turnier</a></p>
+					<p><strong>{tr('Du bist in einem Turnier.', 'You’re in a tournament.')}</strong> <a class="btn small" data-tone="grass" href={tournamentHref(me.tournament)}>{tr('Zum Turnier', 'To the tournament')}</a></p>
 				{/if}
 			</div>
 		{/if}
@@ -157,55 +179,60 @@
 
 		<section class="box mode" aria-labelledby="friends-h">
 			<div class="mode-head">
-				<h2 id="friends-h" class="h3">Mit Freunden</h2>
-				<span class="chip">1 bis 4 Spieler</span>
+				<h2 id="friends-h" class="h3">{tr('Mit Freunden', 'With friends')}</h2>
+				<span class="chip">{tr('1 bis 4 Spieler', '1 to 4 players')}</span>
 			</div>
-			<p class="soft">Lobby öffnen, Link schicken, losspielen. Deine Mitspieler brauchen kein Konto.</p>
+			<p class="soft">{tr('Lobby öffnen, Link schicken, losspielen. Deine Mitspieler brauchen kein Konto.', 'Open a lobby, send the link, start playing. The others need no account.')}</p>
 			{#if account.user}
 				<form class="form" onsubmit={createLobby}>
 					<Switch
 						bind:checked={listed}
-						label="In der Liste offener Lobbys zeigen"
-						hint="Dann sieht jeder deinen Namen und kann beitreten. Sonst nur mit Code oder Link."
-						on="Sichtbar"
-						off="Privat"
+						label={tr('In der Liste offener Lobbys zeigen', 'Show in the list of open lobbies')}
+						hint={tr('Dann sieht jeder deinen Namen und kann beitreten. Sonst nur mit Code oder Link.', 'Then everyone sees your name and can join. Otherwise only with the code or link.')}
+						on={tr('Sichtbar', 'Visible')}
+						off={tr('Privat', 'Private')}
 					/>
-					<button class="btn" data-tone={game.tone} disabled={busy === 'lobby'}>Lobby erstellen</button>
+					<button class="btn" data-tone={game.tone} disabled={busy === 'lobby'}>{tr('Lobby erstellen', 'Create lobby')}</button>
 					{#if formError.lobby}<p class="error" role="alert">{formError.lobby}</p>{/if}
 				</form>
 			{:else if account.ready}
-				<p class="soft small">Zum Erstellen brauchst du ein <a href="/account/">Konto</a>, mitspielen geht auch so.</p>
+				<p class="soft small">
+					{tr('Zum Erstellen brauchst du ein', 'To create one you need an')} <a href="/account/">{tr('Konto', 'account')}</a>{tr(', mitspielen geht auch so.', '; joining works without.')}
+				</p>
 			{/if}
 			<form class="form code" onsubmit={(e) => joinCode(e, 'game')}>
 				<label>
-					<span>Einladungscode</span>
+					<span>{tr('Einladungscode', 'Invite code')}</span>
 					<input class="input" bind:value={code} maxlength="8" placeholder="z. B. K7QH2M" autocomplete="off" spellcheck="false" />
 				</label>
-				<button class="btn small" disabled={!code.trim()}>Beitreten</button>
+				<button class="btn small" disabled={!code.trim()}>{tr('Beitreten', 'Join')}</button>
 			</form>
 		</section>
 
 		<section class="box mode" aria-labelledby="open-h">
 			<div class="mode-head">
-				<h2 id="open-h" class="h3">Offene Lobbys</h2>
-				<span class="chip">öffentlich</span>
+				<h2 id="open-h" class="h3">{tr('Offene Lobbys', 'Open lobbies')}</h2>
+				<span class="chip">{tr('öffentlich', 'public')}</span>
 			</div>
 			{#if !lobbies}
 				<span class="skeleton line"></span>
 			{:else if !lobbies.length}
-				<p class="soft">Gerade wartet keine öffentliche Lobby. {account.user ? 'Mach doch eine auf.' : ''}</p>
+				<p class="soft">
+					{tr('Gerade wartet keine öffentliche Lobby.', 'No public lobby is waiting right now.')}
+					{account.user ? tr('Mach doch eine auf.', 'Why not open one?') : ''}
+				</p>
 			{:else}
 				<ul class="lobbies">
 					{#each lobbies as l (l.id)}
 						<li>
-							<span class="lhost"><strong>{l.host}</strong> <span class="soft">lädt ein</span></span>
-							<span class="num count" title="Spieler">{l.count}/{l.max}</span>
+							<span class="lhost"><strong>{l.host}</strong> <span class="soft">{tr('lädt ein', 'invites')}</span></span>
+							<span class="num count" title={tr('Spieler', 'Players')}>{l.count}/{l.max}</span>
 							{#if paschSeats.get(l.id)}
-								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>Zurück</a>
+								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>{tr('Zurück', 'Back')}</a>
 							{:else if l.status === 'full'}
-								<span class="chip">voll</span>
+								<span class="chip">{tr('voll', 'full')}</span>
 							{:else}
-								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>Mitspielen</a>
+								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>{tr('Mitspielen', 'Join')}</a>
 							{/if}
 						</li>
 					{/each}
@@ -215,32 +242,40 @@
 
 		<section class="box mode" aria-labelledby="cup-h">
 			<div class="mode-head">
-				<h2 id="cup-h" class="h3">Turnier</h2>
-				<span class="chip">2 bis 4 Spieler</span>
+				<h2 id="cup-h" class="h3">{tr('Turnier', 'Tournament')}</h2>
+				<span class="chip">{tr('2 bis 4 Spieler', '2 to 4 players')}</span>
 			</div>
 			<p class="soft">
-				1 gegen 1 im K.-o.-System: Halbfinale, Finale und Spiel um Platz 3. Bei drei Spielern hat der ausgeloste Erste ein Freilos. Mit Tabelle und Siegertreppchen.
+				{tr(
+					'1 gegen 1 im K.-o.-System: Halbfinale, Finale und Spiel um Platz 3. Bei drei Spielern hat der ausgeloste Erste ein Freilos. Mit Tabelle und Siegertreppchen.',
+					'1 against 1, knockout: semi-finals, final and a third-place match. With three players the first one drawn gets a bye. With a table and a podium.'
+				)}
 			</p>
 			{#if me?.tournament}
-				<a class="btn" data-tone="grass" href={tournamentHref(me.tournament)}>Zu deinem Turnier</a>
+				<a class="btn" data-tone="grass" href={tournamentHref(me.tournament)}>{tr('Zu deinem Turnier', 'To your tournament')}</a>
 			{:else if account.user}
 				<form class="form" onsubmit={createCup}>
 					<label class="wide">
-						<span>Name</span>
-						<input class="input" bind:value={cupName} required minlength="2" maxlength="40" placeholder="Würfelabend" />
+						<span>{tr('Name', 'Name')}</span>
+						<input class="input" bind:value={cupName} required minlength="2" maxlength="40" placeholder={tr('Würfelabend', 'Dice night')} />
 					</label>
-					<button class="btn" data-tone={game.tone} disabled={busy === 'cup'}>Turnier erstellen</button>
+					<button class="btn" data-tone={game.tone} disabled={busy === 'cup'}>{tr('Turnier erstellen', 'Create tournament')}</button>
 					{#if formError.cup}<p class="error" role="alert">{formError.cup}</p>{/if}
 				</form>
 			{:else if account.ready}
-				<p class="soft small">Turniere gibt es mit <a href="/account/">Konto</a>, damit Ergebnisse und Plätze dir gehören.</p>
+				<p class="soft small">
+					{tr('Turniere gibt es mit', 'Tournaments come with an')} <a href="/account/">{tr('Konto', 'account')}</a>{tr(
+						', damit Ergebnisse und Plätze dir gehören.',
+						', so results and places belong to you.'
+					)}
+				</p>
 			{/if}
 			<form class="form code" onsubmit={(e) => joinCode(e, 'cup')}>
 				<label>
-					<span>Turniercode</span>
+					<span>{tr('Turniercode', 'Tournament code')}</span>
 					<input class="input" bind:value={cupCode} maxlength="8" autocomplete="off" spellcheck="false" />
 				</label>
-				<button class="btn small" disabled={!cupCode.trim()}>Ansehen</button>
+				<button class="btn small" disabled={!cupCode.trim()}>{tr('Ansehen', 'View')}</button>
 			</form>
 		</section>
 	</div>
@@ -250,19 +285,21 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="boards-h" class="h-band">Bestenliste</h2>
-				<p class="soft">Das beste vollständige Spiel jedes Kontos. Gleichstand: wer es zuerst geschafft hat.</p>
+				<h2 id="boards-h" class="h-band">{tr('Bestenliste', 'Leaderboard')}</h2>
+				<p class="soft">{tr('Das beste vollständige Spiel jedes Kontos. Gleichstand: wer es zuerst geschafft hat.', 'The best complete game of every account. Tie: whoever made it first.')}</p>
 			</div>
 		</div>
 		<div class="box ranking" use:reveal={false}>
 			{#if !board}
 				<span class="skeleton line"></span>
 			{:else if !board.length}
-				<p class="soft">Noch hat niemand ein Spiel zu Ende gewürfelt. Sei die erste Zeile!</p>
+				<p class="soft">{tr('Noch hat niemand ein Spiel zu Ende gewürfelt. Sei die erste Zeile!', 'Nobody has rolled a game to the end yet. Be the first row!')}</p>
 			{:else}
 				<table>
 					<thead>
-						<tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Punkte</th><th scope="col" class="wide-only">Fünferpasch</th><th scope="col" class="wide-only">Am</th></tr>
+						<tr><th scope="col">#</th><th scope="col">{tr('Name', 'Name')}</th><th scope="col">{tr('Punkte', 'Points')}</th><th scope="col" class="wide-only"
+								>{tr('Fünferpasch', 'Five of a kind')}</th
+							><th scope="col" class="wide-only">{tr('Am', 'On')}</th></tr>
 					</thead>
 					<tbody>
 						{#each board as row, i (row.name)}
@@ -286,39 +323,39 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
-				<p class="soft">Spiele, Siege, Punkte und Turnierplätze</p>
+				<h2 id="stats-h" class="h-band">{tr('Deine Statistik', 'Your statistics')}</h2>
+				<p class="soft">{tr('Spiele, Siege, Punkte und Turnierplätze', 'Games, wins, points and tournament places')}</p>
 			</div>
 		</div>
 		{#if me}
 			<div class="profile">
 				<div class="tiles">
 					<div class="box tile" data-tone="gold" use:reveal>
-						<span class="label">Bestes Spiel</span>
+						<span class="label">{tr('Bestes Spiel', 'Best game')}</span>
 						<span class="value num">{me.best ?? '–'}</span>
-						<span class="hint">vollständige Zettel</span>
+						<span class="hint">{tr('vollständige Zettel', 'complete sheets')}</span>
 					</div>
 					<div class="box tile" use:reveal style:--i="1">
-						<span class="label">Schnitt</span>
-						<span class="value num">{me.average === null ? '–' : me.average.toLocaleString('de-DE')}</span>
-						<span class="hint">Punkte pro Spiel</span>
+						<span class="label">{tr('Schnitt', 'Average')}</span>
+						<span class="value num">{me.average === null ? '–' : me.average.toLocaleString(locale())}</span>
+						<span class="hint">{tr('Punkte pro Spiel', 'points per game')}</span>
 					</div>
 					<div class="box tile" use:reveal style:--i="2">
-						<span class="label">Spiele</span>
+						<span class="label">{tr('Spiele', 'Games')}</span>
 						<span class="value num">{me.games}</span>
-						<span class="hint">{me.wins} gewonnen{me.forfeits ? `, ${me.forfeits} verlassen` : ''}</span>
+						<span class="hint">{tr(`${me.wins} gewonnen`, `${me.wins} won`)}{me.forfeits ? tr(`, ${me.forfeits} verlassen`, `, ${me.forfeits} left`) : ''}</span>
 					</div>
 					<div class="box tile" use:reveal style:--i="3">
-						<span class="label">Fünferpasch</span>
+						<span class="label">{tr('Fünferpasch', 'Five of a kind')}</span>
 						<span class="value num">{me.fiveKinds}</span>
-						<span class="hint">fünf gleiche gewürfelt</span>
+						<span class="hint">{tr('fünf gleiche gewürfelt', 'five the same rolled')}</span>
 					</div>
 				</div>
 				<div class="row">
 					<div class="box" use:reveal>
-						<h3 class="eyebrow">Letzte Spiele</h3>
+						<h3 class="eyebrow">{tr('Letzte Spiele', 'Last games')}</h3>
 						{#if !me.recent.length}
-							<p class="soft">Noch keine beendeten Spiele.</p>
+							<p class="soft">{tr('Noch keine beendeten Spiele.', 'No finished games yet.')}</p>
 						{:else}
 							<ul class="recent">
 								{#each me.recent as g (g.id)}
@@ -326,9 +363,14 @@
 									<li>
 										<span class="place num" data-place={mine?.place}>{mine?.place ?? '–'}</span>
 										<span class="who">
-											<strong>{mine?.total ?? '–'} Punkte</strong>
+											<strong>{mine?.total ?? '–'} {tr('Punkte', 'points')}</strong>
 											<span class="soft small">
-												{g.players.length === 1 ? 'allein' : `gegen ${g.players.filter((p) => !p.you).map((p) => `${p.name} (${p.total})`).join(', ')}`}{g.mode === 'tournament' ? ' · Turnier' : ''}
+												{g.players.length === 1
+													? tr('allein', 'alone')
+													: `${tr('gegen', 'against')} ${g.players
+															.filter((p) => !p.you)
+															.map((p) => `${p.name} (${p.total})`)
+															.join(', ')}`}{g.mode === 'tournament' ? tr(' · Turnier', ' · tournament') : ''}
 											</span>
 										</span>
 										<span class="soft small">{date(g.finishedMs)}</span>
@@ -338,7 +380,7 @@
 						{/if}
 					</div>
 					<div class="box medals" use:reveal style:--i="1">
-						<h3 class="eyebrow">Turnierplätze</h3>
+						<h3 class="eyebrow">{tr('Turnierplätze', 'Tournament places')}</h3>
 						<ul>
 							{#each MEDALS as [place, tone, label] (place)}
 								<li>
@@ -353,8 +395,13 @@
 			</div>
 		{:else if account.ready && !account.user}
 			<div class="box flat" use:reveal>
-				<p>Mit einem Konto siehst du hier deine besten Spiele, deinen Schnitt, deine Fünferpasche und Turnierplätze.</p>
-				<a class="btn small" href="/account/">Zum Konto</a>
+				<p>
+					{tr(
+						'Mit einem Konto siehst du hier deine besten Spiele, deinen Schnitt, deine Fünferpasche und Turnierplätze.',
+						'With an account you see your best games, your average, your fives of a kind and tournament places here.'
+					)}
+				</p>
+				<a class="btn small" href="/account/">{tr('Zum Konto', 'To your account')}</a>
 			</div>
 		{:else}
 			<span class="skeleton line"></span>

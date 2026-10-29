@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { i18n, texts, tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import { goto } from '$app/navigation';
 	import { account, api, errorText } from '$lib/account.svelte';
 	import { getGame } from '$lib/games';
@@ -88,48 +90,56 @@
 		URL.revokeObjectURL(url);
 	}
 
-	const STATUS = { waiting: 'Wartet', playing: 'Läuft', ended: 'Vorbei' };
+	const STATUS = texts({ waiting: ['Wartet', 'Waiting'], playing: ['Läuft', 'Playing'], ended: ['Vorbei', 'Over'] });
 </script>
 
 <svelte:head>
 	<title>Pixel-Quiz · Games · mrxmrq</title>
-	<meta name="description" content="Die Quizshow für deine Freunde: Lobby hosten, Board wählen, buzzern. Mit eigenen Boards und optionaler Kamera." />
+	<meta name="description" content={tr(
+			'Die Quizshow für deine Freunde: Lobby hosten, Board wählen, buzzern. Mit eigenen Boards und optionaler Kamera.',
+			'The quiz show for your friends: host a lobby, pick a board, buzz. With your own boards and an optional camera.'
+		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow="Quizshow" jumps={false}>
+<GameShell {game} eyebrow={tr('Quizshow', 'Quiz show')} jumps={false}>
 	{#snippet status()}
-		<Stat label="Offene Lobbys" value={lobbies?.length ?? '–'} />
+		<Stat label={tr('Offene Lobbys', 'Open lobbies')} value={lobbies?.length ?? '–'} />
 	{/snippet}
 
 	{#snippet aside()}
 		<section class="rules" aria-labelledby="rules-h">
-			<h2 id="rules-h" class="eyebrow">So geht's</h2>
+			<h2 id="rules-h" class="eyebrow">{tr('So geht’s', 'How to play')}</h2>
 			<ol>
-				<li>Einer hostet und moderiert: Er liest vor, bewertet und zeigt am Ende die Lösung.</li>
-				<li>Reihum wählt ein Spieler eine Frage. Je mehr Punkte, desto schwerer.</li>
-				<li>Wer wählt, antwortet zuerst, bis der Host den Buzzer für alle freigibt. Dann antwortet, wer zuerst buzzert. Falsch kostet die Hälfte der Punkte.</li>
-				<li>In Runde 2 zählt alles doppelt.</li>
+				<li>{tr('Einer hostet und moderiert: Er liest vor, bewertet und zeigt am Ende die Lösung.', 'One person hosts and moderates: reads out, judges and shows the solution at the end.')}</li>
+				<li>{tr('Reihum wählt ein Spieler eine Frage. Je mehr Punkte, desto schwerer.', 'Players take turns picking a question. The more points, the harder.')}</li>
+				<li>
+					{tr(
+						'Wer wählt, antwortet zuerst, bis der Host den Buzzer für alle freigibt. Dann antwortet, wer zuerst buzzert. Falsch kostet die Hälfte der Punkte.',
+						'Whoever picks answers first, until the host opens the buzzer for everyone. Then whoever buzzes first answers. Wrong costs half the points.'
+					)}
+				</li>
+				<li>{tr('In Runde 2 zählt alles doppelt.', 'In round 2 everything counts double.')}</li>
 			</ol>
-			<p class="soft">Geredet wird im Discord, hier gibt es Board, Buzzer und auf Wunsch eure Kamerabilder.</p>
+			<p class="soft">{tr('Geredet wird im Discord, hier gibt es Board, Buzzer und auf Wunsch eure Kamerabilder.', 'You talk on Discord; here you get the board, the buzzer and, if you like, your webcams.')}</p>
 			{#if account.user}
-				<a class="btn" data-tone={game.tone} href="/games/pixel-quiz/host/">Lobby hosten</a>
+				<a class="btn" data-tone={game.tone} href="/games/pixel-quiz/host/">{tr('Lobby hosten', 'Host a lobby')}</a>
 			{:else if account.ready}
-				<a class="btn" href="/account/">Zum Hosten anmelden</a>
-				<p class="soft small">Mitspielen geht auch ohne Konto.</p>
+				<a class="btn" href="/account/">{tr('Zum Hosten anmelden', 'Sign in to host')}</a>
+				<p class="soft small">{tr('Mitspielen geht auch ohne Konto.', 'Playing works without an account too.')}</p>
 			{/if}
 		</section>
 	{/snippet}
 
 	<div class="list">
-		<h2 class="eyebrow">Offene Lobbys</h2>
+		<h2 class="eyebrow">{tr('Offene Lobbys', 'Open lobbies')}</h2>
 		{#if loadError && !lobbies}
 			<p class="box flat note" role="alert">{loadError}</p>
 		{:else if !lobbies}
 			<div class="loading" aria-busy="true"><span class="skeleton"></span><span class="skeleton"></span></div>
 		{:else if !lobbies.length}
 			<div class="box flat empty">
-				<p>Gerade ist keine Lobby offen.</p>
-				<p class="soft small">{account.user ? 'Hoste doch eine für deine Freunde.' : 'Wer ein Konto hat, kann eine hosten.'}</p>
+				<p>{tr('Gerade ist keine Lobby offen.', 'No lobby is open right now.')}</p>
+				<p class="soft small">{account.user ? tr('Hoste doch eine für deine Freunde.', 'Why not host one for your friends?') : tr('Wer ein Konto hat, kann eine hosten.', 'Anyone with an account can host one.')}</p>
 			</div>
 		{:else}
 			<ul>
@@ -139,15 +149,16 @@
 						<div class="top">
 							<div class="info">
 								<p class="title">
-									{#if lobby.locked}<span class="lock" title="Mit Passwort"><PixelIcon name="shield" size={16} /><span class="visually-hidden">Mit Passwort</span></span>{/if}
+									{#if lobby.locked}<span class="lock" title={tr('Mit Passwort', 'With password')}
+										><PixelIcon name="shield" size={16} /><span class="visually-hidden">{tr('Mit Passwort', 'With password')}</span></span>{/if}
 									{lobby.name}
 								</p>
-								<p class="meta">Host: {lobby.host} · Board: {lobby.board}</p>
+								<p class="meta">Host: {lobby.host} · Board: {st(lobby.board)}</p>
 							</div>
 							<span class="chip status {lobby.status}">{STATUS[lobby.status]}</span>
-							<span class="num count" title="Spieler">{lobby.players}/{lobby.maxPlayers}</span>
+							<span class="num count" title={tr('Spieler', 'Players')}>{lobby.players}/{lobby.maxPlayers}</span>
 							{#if mine}
-								<a class="btn small" data-tone={game.tone} href={playHref(lobby.id)}>Zurück ins Spiel</a>
+								<a class="btn small" data-tone={game.tone} href={playHref(lobby.id)}>{tr('Zurück ins Spiel', 'Back to the game')}</a>
 							{:else}
 								<button
 									class="btn small"
@@ -156,27 +167,27 @@
 									aria-expanded={joining === lobby.id}
 									onclick={() => open(lobby)}
 								>
-									{lobby.status !== 'waiting' ? 'Läuft' : lobby.players >= lobby.maxPlayers ? 'Voll' : 'Beitreten'}
+									{lobby.status !== 'waiting' ? tr('Läuft', 'Playing') : lobby.players >= lobby.maxPlayers ? tr('Voll', 'Full') : tr('Beitreten', 'Join')}
 								</button>
 							{/if}
 						</div>
 						{#if joining === lobby.id}
 							<form class="join" onsubmit={(e) => join(e, lobby)}>
 								{#if account.user}
-									<p class="soft small">Du spielst als <strong>{account.user.name}</strong>.</p>
+									<p class="soft small">{tr('Du spielst als', 'You play as')} <strong>{account.user.name}</strong>.</p>
 								{:else}
 									<label>
-										<span>Dein Name</span>
+										<span>{tr('Dein Name', 'Your name')}</span>
 										<input class="input" bind:value={name} required minlength="2" maxlength="16" autocomplete="nickname" />
 									</label>
 								{/if}
 								{#if lobby.locked}
 									<label>
-										<span>Passwort</span>
+										<span>{tr('Passwort', 'Password')}</span>
 										<input class="input" type="password" bind:value={password} required autocomplete="off" />
 									</label>
 								{/if}
-								<button class="btn small" data-tone="grass" disabled={busy}>Los geht's</button>
+								<button class="btn small" data-tone="grass" disabled={busy}>{tr('Los geht’s', 'Let’s go')}</button>
 								{#if joinError}<p class="error" role="alert">{joinError}</p>{/if}
 							</form>
 						{/if}
@@ -191,19 +202,26 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="format-h" class="h-band">Eigenes Board</h2>
-				<p class="soft">Als Host kannst du statt eines Presets dein eigenes Board hochladen.</p>
+				<h2 id="format-h" class="h-band">{tr('Eigenes Board', 'Your own board')}</h2>
+				<p class="soft">{tr('Als Host kannst du statt eines Presets dein eigenes Board hochladen.', 'As a host you can upload your own board instead of a preset.')}</p>
 			</div>
 		</div>
 		<div class="format">
 			<div class="box" use:reveal>
 				<ul class="facts">
+					{#if i18n.lang === 'en'}
+					<li><strong>1 or 2 rounds</strong>, each with 2–6 categories of 3–5 questions. Default: 6 × 4.</li>
+					<li><strong>Points</strong> rise with the difficulty, round 2 counts double automatically.</li>
+					<li><strong>Types:</strong> <code>text</code>, <code>image</code> (with <code>image_main</code>) and <code>mix</code> (plus <code>hints</code>).</li>
+					<li><strong>Pictures</strong> (PNG, JPEG, WebP, GIF, up to 2 MB each) go into a ZIP with the JSON. They are deleted with the lobby.</li>
+				{:else}
 					<li><strong>1 oder 2 Runden</strong>, je 2–6 Kategorien mit 3–5 Fragen. Standard: 6 × 4.</li>
 					<li><strong>Punkte</strong> steigen mit der Schwierigkeit, Runde 2 zählt automatisch doppelt.</li>
 					<li><strong>Typen:</strong> <code>text</code>, <code>image</code> (mit <code>image_main</code>) und <code>mix</code> (dazu <code>hints</code>).</li>
 					<li><strong>Bilder</strong> (PNG, JPEG, WebP, GIF, je bis 2 MB) packst du mit der JSON in eine ZIP. Sie werden mit der Lobby gelöscht.</li>
+				{/if}
 				</ul>
-				<button class="btn" data-tone={game.tone} onclick={download}>Vorlage herunterladen</button>
+				<button class="btn" data-tone={game.tone} onclick={download}>{tr('Vorlage herunterladen', 'Download template')}</button>
 			</div>
 			<pre class="box code" use:reveal style:--i="1"><code>{`{
   "board_name": "Mein Quiz",

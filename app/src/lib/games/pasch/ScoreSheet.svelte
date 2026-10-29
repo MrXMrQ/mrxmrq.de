@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { BOXES, LOWER, OUT_TEXT, UPPER, UPPER_BONUS_AT } from './sheet';
 	import type { Box, LastEvent, PlayerView } from './types';
 
@@ -50,17 +51,17 @@
 
 <div class="wrap-sheet">
 	<table class="sheet" style:--cols={players.length}>
-		<caption class="visually-hidden">Spielzettel</caption>
+		<caption class="visually-hidden">{tr('Spielzettel', 'Score sheet')}</caption>
 		<thead>
 			<tr>
-				<th scope="col" class="label-col">Feld</th>
+				<th scope="col" class="label-col">{tr('Feld', 'Box')}</th>
 				{#each players as p (p.seat)}
 					<th scope="col" class="player" class:turn={p.seat === turn} class:me={p.seat === you} class:out={!!p.out}>
 						<span class="who">
-							<span class="dot" class:on={p.connected} title={p.connected ? 'Verbunden' : 'Nicht verbunden'}></span>
+							<span class="dot" class:on={p.connected} title={p.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
 							<span class="pname" title={p.name}>{p.name}</span>
 						</span>
-						{#if p.seat === turn}<span class="tag">am Zug</span>{:else if p.out}<span class="tag out-tag" title={OUT_TEXT[p.out]}>raus</span>{:else if p.seat === you}<span class="tag you">du</span>{/if}
+						{#if p.seat === turn}<span class="tag">{tr('am Zug', 'on turn')}</span>{:else if p.out}<span class="tag out-tag" title={OUT_TEXT[p.out]}>{tr('raus', 'out')}</span>{:else if p.seat === you}<span class="tag you">{tr('du', 'you')}</span>{/if}
 					</th>
 				{/each}
 			</tr>
@@ -68,24 +69,24 @@
 		<tbody>
 			{#each UPPER as box (box)}{@render row(box)}{/each}
 			<tr class="sum">
-				<th scope="row">Summe oben</th>
+				<th scope="row">{tr('Summe oben', 'Upper total')}</th>
 				{#each players as p (p.seat)}<td class="num" class:turn={p.seat === turn}>{p.upper}</td>{/each}
 			</tr>
 			<tr class="sum bonus">
-				<th scope="row">Bonus <span class="hint">ab {UPPER_BONUS_AT}: +35</span></th>
+				<th scope="row">Bonus <span class="hint">{tr('ab', 'from')} {UPPER_BONUS_AT}: +35</span></th>
 				{#each players as p (p.seat)}
 					<td class="num" class:turn={p.seat === turn} class:got={p.bonus > 0}>
-						{#if p.bonus}+{p.bonus}{:else}<span class="need" title="noch {Math.max(0, UPPER_BONUS_AT - p.upper)} bis zum Bonus">{p.upper}/{UPPER_BONUS_AT}</span>{/if}
+						{#if p.bonus}+{p.bonus}{:else}<span class="need" title={tr(`noch ${Math.max(0, UPPER_BONUS_AT - p.upper)} bis zum Bonus`, `${Math.max(0, UPPER_BONUS_AT - p.upper)} more to the bonus`)}>{p.upper}/{UPPER_BONUS_AT}</span>{/if}
 					</td>
 				{/each}
 			</tr>
 			{#each LOWER as box (box)}{@render row(box)}{/each}
 			<tr class="sum">
-				<th scope="row">Fünferpasch-Bonus <span class="hint">je weiterer +50</span></th>
+				<th scope="row">{tr('Fünferpasch-Bonus', 'Five of a kind bonus')} <span class="hint">{tr('je weiterer +50', '+50 each further one')}</span></th>
 				{#each players as p (p.seat)}<td class="num" class:turn={p.seat === turn}>{p.fiveKindBonus ? `+${p.fiveKindBonus}` : '–'}</td>{/each}
 			</tr>
 			<tr class="total">
-				<th scope="row">Gesamt</th>
+				<th scope="row">{tr('Gesamt', 'Total')}</th>
 				{#each players as p (p.seat)}<td class="num" class:turn={p.seat === turn}>{p.total}</td>{/each}
 			</tr>
 		</tbody>
@@ -110,13 +111,19 @@
 						class="pick"
 						class:zero={option === 0}
 						class:confirm={confirm === box}
-						aria-label="{BOXES[box].name}: {option === 0 ? (confirm === box ? 'wirklich streichen? Nochmal tippen' : 'streichen') : `${option} Punkte eintragen`}"
+						aria-label={`${BOXES[box].name}: ${
+									option === 0
+										? confirm === box
+											? tr('wirklich streichen? Nochmal tippen', 'really cross out? Tap again')
+											: tr('streichen', 'cross out')
+										: tr(`${option} Punkte eintragen`, `score ${option} points`)
+								}`}
 						onclick={() => pick(box)}
 					>
-						{confirm === box ? 'Sicher?' : option}
+						{confirm === box ? tr('Sicher?', 'Sure?') : option}
 					</button>
 				{:else if option !== undefined}
-					<span class="maybe" title="wäre {option}">{option}</span>
+					<span class="maybe" title={tr(`wäre ${option}`, `would be ${option}`)}>{option}</span>
 				{/if}
 			</td>
 		{/each}

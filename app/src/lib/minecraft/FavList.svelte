@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { fmtNumber } from './format';
 	import PixelIcon from './PixelIcon.svelte';
 	import { reveal } from './reveal';
@@ -35,7 +36,7 @@
 			{/each}
 		</ol>
 	{:else}
-		<p class="empty">Noch nichts {verb}.</p>
+		<p class="empty">{tr(`Noch nichts ${verb}.`, `Nothing ${verb} yet.`)}</p>
 	{/if}
 </section>
 

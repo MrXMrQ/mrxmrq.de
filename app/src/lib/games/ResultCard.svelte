@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 	import { fmtCountdown } from './format';
 
@@ -24,7 +25,7 @@
 </script>
 
 <section class="box result" data-tone={solved ? 'grass' : 'redstone'} aria-live="polite">
-	<p class="eyebrow">{label ?? (solved ? 'Gelöst' : 'Nicht gelöst')}</p>
+	<p class="eyebrow">{label ?? (solved ? tr('Gelöst', 'Solved') : tr('Nicht gelöst', 'Not solved'))}</p>
 	<h2 class="title">{title}</h2>
 	{#if figures.length}
 		<dl>
@@ -38,7 +39,7 @@
 	{/if}
 	{@render children?.()}
 	{#if untilNext !== undefined}
-		<p class="next">Neues Rätsel in <span class="num">{fmtCountdown(untilNext)}</span></p>
+		<p class="next">{tr('Neues Rätsel in', 'New puzzle in')} <span class="num">{fmtCountdown(untilNext)}</span></p>
 	{/if}
 </section>
 

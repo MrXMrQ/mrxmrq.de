@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	/**
 	 * The sound or camera switch of a multiplayer game: a pixel speaker with sound waves (or a red
 	 * cross) or a pixel camera (or struck through), and the state as text. Switching on lets the
@@ -18,7 +19,9 @@
 	const LENS = rects([[2, 3, 2, 3]]);
 	const SLASH = rects([[0, 0, 1, 1], [1, 1, 1, 1], [2, 2, 1, 1], [3, 3, 1, 1], [4, 4, 1, 1], [5, 5, 1, 1], [6, 6, 1, 1], [7, 7, 1, 1]]);
 
-	const label = $derived(kind === 'sound' ? (on ? 'Ton an' : 'Ton aus') : on ? 'Kamera an' : 'Kamera aus');
+	const label = $derived(
+		kind === 'sound' ? (on ? tr('Ton an', 'Sound on') : tr('Ton aus', 'Sound off')) : on ? tr('Kamera an', 'Camera on') : tr('Kamera aus', 'Camera off')
+	);
 	/** a new key after every switch: the animation plays again */
 	let flips = $state(0);
 </script>
@@ -28,7 +31,13 @@
 	class="toggle"
 	class:off={!on}
 	aria-pressed={on}
-	title={kind === 'sound' ? (on ? 'Ton ausschalten' : 'Ton einschalten') : on ? 'Kamera ausschalten' : 'Kamera einschalten'}
+	title={kind === 'sound'
+		? on
+			? tr('Ton ausschalten', 'Turn sound off')
+			: tr('Ton einschalten', 'Turn sound on')
+		: on
+			? tr('Kamera ausschalten', 'Turn camera off')
+			: tr('Kamera einschalten', 'Turn camera on')}
 	onclick={() => {
 		flips++;
 		onclick();

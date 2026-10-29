@@ -1,15 +1,16 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { account, api, ApiError, errorText, type User } from '$lib/account.svelte';
 	import RecoveryCode from './RecoveryCode.svelte';
 
 	/** Login, sign-up and password reset with the recovery code (logged-out visitors). */
 
 	type Mode = 'login' | 'register' | 'recover';
-	const MODES: { id: Mode; label: string }[] = [
-		{ id: 'login', label: 'Anmelden' },
-		{ id: 'register', label: 'Registrieren' },
-		{ id: 'recover', label: 'Passwort vergessen' }
-	];
+	const MODES: { id: Mode; label: string }[] = $derived([
+		{ id: 'login', label: tr('Anmelden', 'Sign in') },
+		{ id: 'register', label: tr('Registrieren', 'Sign up') },
+		{ id: 'recover', label: tr('Passwort vergessen', 'Forgot password') }
+	]);
 
 	let mode = $state<Mode>('login');
 	let name = $state('');
@@ -41,9 +42,9 @@
 		event.preventDefault();
 		error = '';
 		field = undefined;
-		if (mode !== 'login' && password !== repeat) return fail('Die Passwörter stimmen nicht überein.', 'repeat');
-		if (mode !== 'login' && password.length < 10) return fail('Das Passwort braucht mindestens 10 Zeichen.', 'password');
-		if (mode === 'register' && !adult) return fail('Ein Konto gibt es erst ab 18 Jahren.', 'adult');
+		if (mode !== 'login' && password !== repeat) return fail(tr('Die Passwörter stimmen nicht überein.', 'The passwords don’t match.'), 'repeat');
+		if (mode !== 'login' && password.length < 10) return fail(tr('Das Passwort braucht mindestens 10 Zeichen.', 'The password needs at least 10 characters.'), 'password');
+		if (mode === 'register' && !adult) return fail(tr('Ein Konto gibt es erst ab 18 Jahren.', 'Accounts are only for people 18 and over.'), 'adult');
 
 		busy = true;
 		try {
@@ -68,7 +69,7 @@
 	<RecoveryCode code={pending.code} name={pending.user.name} onDone={() => (account.user = pending?.user ?? null)} />
 {:else}
 	<div class="box auth">
-		<div class="modes" role="group" aria-label="Was möchtest du tun?">
+		<div class="modes" role="group" aria-label={tr('Was möchtest du tun?', 'What would you like to do?')}>
 			{#each MODES as m (m.id)}
 				<button type="button" class="mode" aria-pressed={mode === m.id} onclick={() => switchTo(m.id)}>{m.label}</button>
 			{/each}
@@ -76,11 +77,11 @@
 
 		<form onsubmit={submit} novalidate>
 			{#if mode === 'recover'}
-				<p class="intro">Mit deinem Wiederherstellungscode setzt du ein neues Passwort.</p>
+				<p class="intro">{tr('Mit deinem Wiederherstellungscode setzt du ein neues Passwort.', 'With your recovery code you set a new password.')}</p>
 			{/if}
 
 			<label class="field">
-				<span>Benutzername</span>
+				<span>{tr('Benutzername', 'Username')}</span>
 				<input
 					class="input"
 					name="username"
@@ -92,12 +93,12 @@
 					aria-invalid={invalid('name')}
 					bind:value={name}
 				/>
-				{#if mode === 'register'}<small>3–16 Zeichen: Buchstaben, Ziffern oder _. Erscheint auf den Bestenlisten.</small>{/if}
+				{#if mode === 'register'}<small>{tr('3–16 Zeichen: Buchstaben, Ziffern oder _. Erscheint auf den Bestenlisten.', '3–16 characters: letters, digits or _. Shown on the leaderboards.')}</small>{/if}
 			</label>
 
 			{#if mode === 'recover'}
 				<label class="field">
-					<span>Wiederherstellungscode</span>
+					<span>{tr('Wiederherstellungscode', 'Recovery code')}</span>
 					<input
 						class="input mono-input"
 						autocomplete="off"
@@ -111,7 +112,7 @@
 			{/if}
 
 			<label class="field">
-				<span>{mode === 'recover' ? 'Neues Passwort' : 'Passwort'}</span>
+				<span>{mode === 'recover' ? tr('Neues Passwort', 'New password') : tr('Passwort', 'Password')}</span>
 				<input
 					class="input"
 					type="password"
@@ -121,12 +122,12 @@
 					aria-invalid={invalid('password')}
 					bind:value={password}
 				/>
-				{#if mode !== 'login'}<small>Mindestens 10 Zeichen. Am besten ein Passwort-Manager.</small>{/if}
+				{#if mode !== 'login'}<small>{tr('Mindestens 10 Zeichen. Am besten ein Passwort-Manager.', 'At least 10 characters. A password manager is best.')}</small>{/if}
 			</label>
 
 			{#if mode !== 'login'}
 				<label class="field">
-					<span>Passwort wiederholen</span>
+					<span>{tr('Passwort wiederholen', 'Repeat password')}</span>
 					<input
 						class="input"
 						type="password"
@@ -142,18 +143,27 @@
 			{#if mode === 'register'}
 				<label class="check" class:invalid={field === 'adult'}>
 					<input type="checkbox" bind:checked={adult} />
-					Ich bin mindestens 18 Jahre alt.
+					{tr('Ich bin mindestens 18 Jahre alt.', 'I am at least 18 years old.')}
 				</label>
 				<p class="note">
-					Wir speichern nur deinen Namen und dein Passwort als Hash, keine E-Mail-Adresse. Mehr dazu in der
-					<a href="/datenschutz/">Datenschutzerklärung</a>.
+					{tr(
+						'Wir speichern nur deinen Namen und dein Passwort als Hash, keine E-Mail-Adresse. Mehr dazu in der',
+						'We only store your name and your password as a hash, no email address. More in the'
+					)}
+					<a href="/datenschutz/">{tr('Datenschutzerklärung', 'privacy policy (German)')}</a>.
 				</p>
 			{/if}
 
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 			<button class="btn" data-tone="sky" type="submit" disabled={busy}>
-				{busy ? 'Moment …' : mode === 'login' ? 'Anmelden' : mode === 'register' ? 'Konto anlegen' : 'Passwort setzen'}
+				{busy
+					? tr('Moment …', 'One moment …')
+					: mode === 'login'
+						? tr('Anmelden', 'Sign in')
+						: mode === 'register'
+							? tr('Konto anlegen', 'Create account')
+							: tr('Passwort setzen', 'Set password')}
 			</button>
 		</form>
 	</div>
@@ -240,23 +250,12 @@
 		text-transform: uppercase;
 	}
 
-	.check {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		font-weight: 650;
-	}
-
-	.check input {
-		width: 20px;
-		height: 20px;
-		margin: 2px 0 0;
-		flex: none;
-		accent-color: var(--ink);
-	}
-
 	.check.invalid {
 		color: var(--redstone);
+	}
+
+	.check.invalid input {
+		box-shadow: 0 -2px 0 0 var(--redstone), 0 2px 0 0 var(--redstone), -2px 0 0 0 var(--redstone), 2px 0 0 0 var(--redstone);
 	}
 
 	.error {

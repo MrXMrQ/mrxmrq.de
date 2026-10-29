@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { KinoConnection } from './connection.svelte';
 	import { expectedPosition, timeText } from './sync';
 
@@ -79,7 +80,7 @@
 				max={duration}
 				step="1"
 				value={dragging ?? position}
-				aria-label="Spulen"
+				aria-label={tr('Spulen', 'Seek')}
 				disabled={!video}
 				oninput={(e) => (dragging = Number(e.currentTarget.value))}
 				onchange={commitSeek}
@@ -96,17 +97,17 @@
 				<button class="btn" data-tone="lava" type="button" onclick={() => conn.control('pause')}>Pause</button>
 			{:else}
 				<button class="btn" data-tone="grass" type="button" disabled={!video} onclick={() => conn.control('play')}>
-					{waiting ? 'Vorstellung starten' : 'Abspielen'}
+					{waiting ? tr('Vorstellung starten', 'Start the show') : tr('Abspielen', 'Play')}
 				</button>
 			{/if}
-			<button class="btn small" type="button" disabled={!video} onclick={() => skip(-10)} aria-label="10 Sekunden zurück">−10 s</button>
-			<button class="btn small" type="button" disabled={!video} onclick={() => skip(10)} aria-label="10 Sekunden vor">+10 s</button>
-			<button class="btn small" type="button" disabled={!video} onclick={() => conn.control('seek', 0)}>Von vorn</button>
+			<button class="btn small" type="button" disabled={!video} onclick={() => skip(-10)} aria-label={tr('10 Sekunden zurück', '10 seconds back')}>−10 s</button>
+			<button class="btn small" type="button" disabled={!video} onclick={() => skip(10)} aria-label={tr('10 Sekunden vor', '10 seconds ahead')}>+10 s</button>
+			<button class="btn small" type="button" disabled={!video} onclick={() => conn.control('seek', 0)}>{tr('Von vorn', 'From the start')}</button>
 		</div>
 
 		<form class="url" onsubmit={setVideo}>
 			<label>
-				<span class="visually-hidden">YouTube-Link</span>
+				<span class="visually-hidden">{tr('YouTube-Link', 'YouTube link')}</span>
 				<input
 					class="input"
 					type="text"
@@ -114,22 +115,22 @@
 					spellcheck="false"
 					autocomplete="off"
 					maxlength="500"
-					placeholder="YouTube-Link, z. B. https://youtu.be/…"
+					placeholder={tr('YouTube-Link, z. B. https://youtu.be/…', 'YouTube link, e.g. https://youtu.be/…')}
 					bind:value={url}
 					aria-invalid={!!urlError}
 				/>
 			</label>
-			<button class="btn small" type="submit" disabled={!url.trim()}>{video ? 'Video wechseln' : 'Video wählen'}</button>
+			<button class="btn small" type="submit" disabled={!url.trim()}>{video ? tr('Video wechseln', 'Change video') : tr('Video wählen', 'Choose video')}</button>
 			{#if urlError}<p class="error" role="alert">{urlError}</p>{/if}
 		</form>
 	{:else}
 		<p class="follow soft">
 			{#if !video}
-				Der Host wählt gleich ein Video.
+				{tr('Der Host wählt gleich ein Video.', 'The host will choose a video in a moment.')}
 			{:else if waiting}
-				Die Vorstellung beginnt, sobald der Host startet.
+				{tr('Die Vorstellung beginnt, sobald der Host startet.', 'The show begins as soon as the host starts.')}
 			{:else}
-				Der Host steuert, dein Player folgt ihm.
+				{tr('Der Host steuert, dein Player folgt ihm.', 'The host is in control, your player follows.')}
 			{/if}
 		</p>
 	{/if}

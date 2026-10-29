@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { TIERS, type Commander } from './rules';
 
@@ -24,7 +25,7 @@
 			<span class="cname">{commander.name}</span>
 			<span class="role">{commander.role}</span>
 		</span>
-		{#if onselect}<span class="mark" aria-hidden="true">{selected ? 'Gewählt' : 'Wählen'}</span>{/if}
+		{#if onselect}<span class="mark" aria-hidden="true">{selected ? tr('Gewählt', 'Chosen') : tr('Wählen', 'Choose')}</span>{/if}
 	</span>
 	{#if !compact}<span class="style">{commander.style}</span>{/if}
 	<span class="abilities">
@@ -33,7 +34,7 @@
 				<span class="aname">
 					<span class="tier" data-tier={a.tier}>{TIERS[a.tier].name}</span>
 					<strong>{a.name}</strong>
-					<span class="cost" title="{a.cost} Energie" aria-label="{a.cost} Energie">
+					<span class="cost" title={tr(`${a.cost} Energie`, `${a.cost} energy`)} aria-label={tr(`${a.cost} Energie`, `${a.cost} energy`)}>
 						{#each { length: a.cost }, i (i)}<span class="bolt"></span>{/each}
 					</span>
 				</span>
@@ -116,7 +117,7 @@
 		text-transform: uppercase;
 	}
 
-	/* three side by side in the lobby: the name a step smaller, so the mark never covers it */
+	/* three side by side in the lobby: the name a step smaller */
 	.compact .cname {
 		font-size: var(--pix-2);
 		line-height: 18px;
@@ -125,6 +126,21 @@
 	.compact .portrait {
 		width: 40px;
 		height: 40px;
+	}
+
+	/* narrow cards: the mark gets its own row under portrait and name, so it never covers them */
+	.compact .top {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.compact .mark {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+
+	.who {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.role {

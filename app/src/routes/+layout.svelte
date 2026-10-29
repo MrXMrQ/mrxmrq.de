@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { loadAccount } from '$lib/account.svelte';
+	import { preferredLang, setLang } from '$lib/i18n';
 	// imported (not in static/) so it is bundled with the build and never served stale from a cache
 	import logo from '$lib/assets/logo.svg';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
@@ -14,6 +15,13 @@
 
 	// who is logged in (the pages are static, so this is only known in the browser)
 	onMount(loadAccount);
+
+	// the language: pages are prerendered in German, English switches after hydration (no
+	// mismatch); app.html hid the page meanwhile for English visitors
+	onMount(() => {
+		setLang(preferredLang(), false);
+		tick().then(() => document.documentElement.classList.remove('lang-wait'));
+	});
 
 	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
 	const banded = $derived(!!sectionOf(page.url.pathname)?.banded);

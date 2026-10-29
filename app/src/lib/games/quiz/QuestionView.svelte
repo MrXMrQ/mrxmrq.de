@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import Countdown from './Countdown.svelte';
 	import { buzzerLabel, modeLabel, statusLine } from './flow';
 	import type { QuizPlayer, QuizQuestion } from './types';
@@ -42,17 +43,17 @@
 		{#if question.text}
 			<p id="q-h" class="text" class:veiled={host && !question.revealed}>{question.text}</p>
 		{:else if !question.revealed}
-			<p id="q-h" class="text placeholder" aria-label="Frage noch verdeckt">████ ███████ ██ ████ ██████ ███ ████████?</p>
+			<p id="q-h" class="text placeholder" aria-label={tr('Frage noch verdeckt', 'Question still hidden')}>████ ███████ ██ ████ ██████ ███ ████████?</p>
 		{/if}
 		{#if question.image}
-			<img class="main" class:veiled={host && !question.revealed} src={question.image} alt="Bild zur Frage" />
+			<img class="main" class:veiled={host && !question.revealed} src={question.image} alt={tr('Bild zur Frage', 'Picture for the question')} />
 		{:else if question.type !== 'text' && !question.revealed}
 			<span class="main placeholder-img" aria-hidden="true"></span>
 		{/if}
 		{#if question.hints.length}
 			<div class="hints">
 				{#each question.hints as hint, i (hint)}
-					<img src={hint} alt="Hinweis {i + 1}" class:veiled={host && !question.solved && i >= question.hintsShown} />
+					<img src={hint} alt={`${tr('Hinweis', 'Hint')} ${i + 1}`} class:veiled={host && !question.solved && i >= question.hintsShown} />
 				{/each}
 			</div>
 		{/if}
@@ -62,13 +63,13 @@
 		<Countdown timer={question.timer} name={nameOf(question.timer.player)} {ontick} />
 	{/if}
 	<p class="status" class:hot={status.hot} aria-live="polite">{status.text}</p>
-	{#if wrong.length}<p class="wrong">Falsch: {wrong.join(', ')}</p>{/if}
+	{#if wrong.length}<p class="wrong">{tr('Falsch:', 'Wrong:')} {wrong.join(', ')}</p>{/if}
 	{#if question.solved}
-		<p class="solution" aria-live="polite"><span>Lösung</span> {question.answer}</p>
+		<p class="solution" aria-live="polite"><span>{tr('Lösung', 'Solution')}</span> {question.answer}</p>
 	{/if}
 
 	{#if host}
-		{#if !question.solved}<p class="answer"><span>Antwort</span> {question.answer}</p>{/if}
+		{#if !question.solved}<p class="answer"><span>{tr('Antwort', 'Answer')}</span> {question.answer}</p>{/if}
 	{:else}
 		<button class="buzzer" disabled={!canBuzz} onclick={onbuzz} aria-keyshortcuts="Space">
 			<span class="label">Buzz</span>

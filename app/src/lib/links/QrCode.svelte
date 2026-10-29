@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import qrcode from 'qrcode-generator';
 
 	/** QR code of a short link as pixel squares, with downloads as SVG and PNG. Always dark on
@@ -49,7 +50,7 @@
 </script>
 
 <figure class="qr">
-	<svg viewBox="0 0 {size} {size}" shape-rendering="crispEdges" role="img" aria-label="QR-Code für {text}">
+	<svg viewBox="0 0 {size} {size}" shape-rendering="crispEdges" role="img" aria-label={tr(`QR-Code für ${text}`, `QR code for ${text}`)}>
 		<rect width={size} height={size} fill={PAPER} />
 		<path fill={INK} d={path} />
 	</svg>

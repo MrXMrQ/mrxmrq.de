@@ -4,12 +4,26 @@
 
 	/**
 	 * Second navigation row of the game pages, right below the site header: every game (in the
-	 * order of GAMES) and, where a game has them, jumps to its leaderboards and statistics. It keeps its place while the
-	 * page changes between games (own view-transition-name). Not sticky: it never covers the game.
+	 * order of GAMES). It keeps its place while the page changes between games (own
+	 * view-transition-name). Not sticky: it never covers the game. Where the games don't fit, the
+	 * row scrolls sideways and fades out at the edge that has more.
 	 */
-	let { game, height, jumps = true }: { game: Pick<Game, 'id'>; height: number; jumps?: boolean } = $props();
+	let { game, height }: { game: Pick<Game, 'id'>; height: number } = $props();
 
 	let list = $state<HTMLUListElement>();
+	let more = $state({ left: false, right: false });
+
+	function measure() {
+		if (!list) return;
+		more = { left: list.scrollLeft > 1, right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1 };
+	}
+
+	$effect(() => {
+		if (!list) return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(list);
+		return () => observer.disconnect();
+	});
 
 	// phones: the row scrolls sideways; show the current game without moving the page
 	$effect(() => {
@@ -18,12 +32,13 @@
 		const chip = current.getBoundingClientRect();
 		const row = list.getBoundingClientRect();
 		list.scrollLeft += chip.left - row.left - (row.width - chip.width) / 2;
+		measure();
 	});
 </script>
 
 <nav class="game-nav" style:--nav-h="{height}px" aria-label="Games">
 	<div class="wrap row">
-		<ul class="games" bind:this={list}>
+		<ul class="games" class:more-left={more.left} class:more-right={more.right} bind:this={list} onscroll={measure}>
 			{#each GAMES as other (other.id)}
 				<li>
 					<a class="chip" data-tone={other.tone} href={gameHref(other.id)} aria-current={other.id === game.id ? 'page' : undefined}>
@@ -33,12 +48,6 @@
 				</li>
 			{/each}
 		</ul>
-		{#if jumps}
-			<ul class="jumps">
-				<li><a href="#bestenlisten">Bestenlisten ↓</a></li>
-				<li><a href="#statistik">Statistik ↓</a></li>
-			</ul>
-		{/if}
 	</div>
 </nav>
 
@@ -53,8 +62,6 @@
 	.row {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
 		height: 100%;
 	}
 
@@ -79,6 +86,19 @@
 		display: none;
 	}
 
+	/* more games beyond the edge: fade it out */
+	.games.more-right {
+		mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+	}
+
+	.games.more-left {
+		mask-image: linear-gradient(90deg, transparent, #000 48px);
+	}
+
+	.games.more-left.more-right {
+		mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+	}
+
 	.chip {
 		min-height: 34px;
 		font-weight: 700;
@@ -88,24 +108,5 @@
 		background: var(--tone);
 		color: var(--tone-fg);
 		box-shadow: var(--bevel), var(--outline-thin);
-	}
-
-	.jumps {
-		flex: none;
-		gap: 16px;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	.jumps a {
-		text-decoration: underline 2px;
-		text-underline-offset: 4px;
-	}
-
-	/* phones: the games need the room; the jumps are in the footer strip too */
-	@media (max-width: 720px) {
-		.jumps {
-			display: none;
-		}
 	}
 </style>

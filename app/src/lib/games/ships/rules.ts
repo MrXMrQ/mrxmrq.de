@@ -2,10 +2,12 @@
  * Pixel-Ships in the browser: the fleet, placing it, and the commanders with their abilities and
  * what they cover. The server (app/api/shipsrules.py) is the referee; this file only mirrors its
  * geometry for the placement and the previews while aiming (rules.test.ts checks the same cases
- * as test_ships.py), and holds the texts.
+ * as test_ships.py), and holds the texts (getters in both languages, see i18n.ts).
  *
  * Cells are numbered 0 … 99 row by row (cell = y * 10 + x), shown as columns A–J and rows 1–10.
  */
+
+import { tr } from '../../i18n.ts';
 
 export const SIZE = 10;
 export const CELLS = SIZE * SIZE;
@@ -16,12 +18,20 @@ export const columnLabel = (x: number) => COLUMNS[x];
 
 export type ShipId = 'carrier' | 'battleship' | 'cruiser' | 'submarine' | 'destroyer';
 
+const ship = (id: ShipId, size: number, de: string, en: string) => ({
+	id,
+	size,
+	get name() {
+		return tr(de, en);
+	}
+});
+
 export const FLEET: { id: ShipId; name: string; size: number }[] = [
-	{ id: 'carrier', name: 'Träger', size: 5 },
-	{ id: 'battleship', name: 'Schlachtschiff', size: 4 },
-	{ id: 'cruiser', name: 'Kreuzer', size: 3 },
-	{ id: 'submarine', name: 'U-Boot', size: 3 },
-	{ id: 'destroyer', name: 'Zerstörer', size: 2 }
+	ship('carrier', 5, 'Träger', 'Carrier'),
+	ship('battleship', 4, 'Schlachtschiff', 'Battleship'),
+	ship('cruiser', 3, 'Kreuzer', 'Cruiser'),
+	ship('submarine', 3, 'U-Boot', 'Submarine'),
+	ship('destroyer', 2, 'Zerstörer', 'Destroyer')
 ];
 
 export const shipName = (id: string) => FLEET.find((s) => s.id === id)?.name ?? id;
@@ -38,9 +48,21 @@ export interface Placed {
 export type Layout = (Placed | null)[];
 
 export const MODES = {
-	classic: { name: 'Klassisch', short: 'Nur Schüsse, wie auf Papier' },
-	tactics: { name: 'Pixel-Ships', short: 'Mit Kommandanten, Energie und Fähigkeiten' }
-} as const;
+	classic: {
+		get name() {
+			return tr('Klassisch', 'Classic');
+		},
+		get short() {
+			return tr('Nur Schüsse, wie auf Papier', 'Only shots, like on paper');
+		}
+	},
+	tactics: {
+		name: 'Pixel-Ships',
+		get short() {
+			return tr('Mit Kommandanten, Energie und Fähigkeiten', 'With commanders, energy and abilities');
+		}
+	}
+};
 export type Mode = keyof typeof MODES;
 
 export const ENERGY = { action: 1, max: 10 };
@@ -71,6 +93,40 @@ export function fits(layout: Layout, index: number, cell: number, dir: Dir): boo
 	if (!cells) return false;
 	const taken = occupied(layout, index);
 	return cells.every((c) => !taken.has(c));
+}
+
+// ---------- the ship in hand ----------
+
+/** where a ship in hand points from the part it is held by: right, down, left, up (clockwise) */
+export type Heading = 0 | 1 | 2 | 3;
+const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+
+/**
+ * The cells of a ship of `size` held by its part `grab` at `cell` and pointing to `heading`, part by
+ * part; null for a part off the sea. Turning the heading turns the ship around the held part.
+ */
+export function heldCells(cell: number, heading: Heading, size: number, grab: number): (number | null)[] {
+	const [dx, dy] = STEPS[heading];
+	const x0 = cell % SIZE;
+	const y0 = Math.floor(cell / SIZE);
+	return Array.from({ length: size }, (_, i) => {
+		const x = x0 + (i - grab) * dx;
+		const y = y0 + (i - grab) * dy;
+		return x >= 0 && x < SIZE && y >= 0 && y < SIZE ? y * SIZE + x : null;
+	});
+}
+
+/** A held ship as the server takes it (first cell top or left, direction), null if it sticks out. */
+export function heldPlaced(cell: number, heading: Heading, size: number, grab: number): Placed | null {
+	const cells = heldCells(cell, heading, size, grab);
+	if (cells.some((c) => c === null)) return null;
+	return { cell: Math.min(...(cells as number[])), dir: heading % 2 === 0 ? 'h' : 'v' };
+}
+
+/** How a placed ship is held when it is picked up at one of its cells: by that part, as it lies. */
+export function holdAt(placed: Placed, size: number, cell: number): { heading: Heading; grab: number } {
+	const cells = shipCells(placed.cell, placed.dir, size) ?? [];
+	return { heading: placed.dir === 'h' ? 0 : 1, grab: Math.max(0, cells.indexOf(cell)) };
 }
 
 export const complete = (layout: Layout): layout is Placed[] =>
@@ -112,9 +168,24 @@ export type AbilityId = 'spyglass' | 'sector' | 'recon' | 'double' | 'salvo' | '
 export type Tier = 'light' | 'mid' | 'ultimate';
 
 export const TIERS: Record<Tier, { name: string; cost: number }> = {
-	light: { name: 'Leicht', cost: 2 },
-	mid: { name: 'Mittel', cost: 4 },
-	ultimate: { name: 'Ultimativ', cost: 8 }
+	light: {
+		get name() {
+			return tr('Leicht', 'Light');
+		},
+		cost: 2
+	},
+	mid: {
+		get name() {
+			return tr('Mittel', 'Medium');
+		},
+		cost: 4
+	},
+	ultimate: {
+		get name() {
+			return tr('Ultimativ', 'Ultimate');
+		},
+		cost: 8
+	}
 };
 
 export interface Ability {
@@ -148,46 +219,85 @@ export interface Commander {
 	abilities: [Ability, Ability, Ability];
 }
 
-const ability = (a: Omit<Ability, 'cost'>): Ability => ({ ...a, cost: TIERS[a.tier].cost });
+/** both languages of a text: [German, English] */
+type Both = [string, string];
+
+// the texts become getters, so cards and buttons follow the language switch
+const ability = ({
+	name,
+	short,
+	rule,
+	...a
+}: Omit<Ability, 'cost' | 'name' | 'short' | 'rule'> & { name: Both; short: Both; rule: Both }): Ability => ({
+	...a,
+	cost: TIERS[a.tier].cost,
+	get name() {
+		return tr(...name);
+	},
+	get short() {
+		return tr(...short);
+	},
+	get rule() {
+		return tr(...rule);
+	}
+});
 
 export const COMMANDERS: Record<CharacterId, Commander> = {
 	scout: {
 		id: 'scout',
-		name: 'Möwe',
-		role: 'Aufklärung',
+		get name() {
+			return tr('Möwe', 'Gull');
+		},
+		get role() {
+			return tr('Aufklärung', 'Scouting');
+		},
 		tone: 'sky',
 		icon: 'gull',
-		style: 'Sieht, wo andere raten. Ihre Fähigkeiten schießen nie, sie zeigen genau, wo sich ein Schuss lohnt.',
+		get style() {
+			return tr('Sieht, wo andere raten. Ihre Fähigkeiten schießen nie, sie zeigen genau, wo sich ein Schuss lohnt.', 'Sees where others guess. Her abilities never shoot, they show exactly where a shot is worth it.');
+		},
 		abilities: [
-			ability({ id: 'spyglass', character: 'scout', tier: 'light', name: 'Fernglas', attack: false, target: 'cell', shape: 'cross', short: 'Kreuz aus 5 Feldern aufklären', rule: 'Ein Feld und seine vier Nachbarn: zeigt genau, auf welchen ein Schiffsteil liegt.' }),
-			ability({ id: 'sector', character: 'scout', tier: 'mid', name: 'Sektorscan', attack: false, target: 'cell', shape: 'square3', short: '3 × 3 Felder aufklären', rule: '3 × 3 Felder um ein Feld: zeigt genau, auf welchen ein Schiffsteil liegt.' }),
-			ability({ id: 'recon', character: 'scout', tier: 'ultimate', name: 'Luftaufklärung', attack: false, target: 'cell', shape: 'square5', short: '5 × 5 Felder aufklären', rule: '5 × 5 Felder um ein Feld: zeigt genau, auf welchen ein Schiffsteil liegt.' })
+			ability({ id: 'spyglass', character: 'scout', tier: 'light', name: ['Fernglas', 'Spyglass'], attack: false, target: 'cell', shape: 'cross', short: ['Kreuz aus 5 Feldern aufklären', 'Scout a cross of 5 cells'], rule: ['Ein Feld und seine vier Nachbarn: zeigt genau, auf welchen ein Schiffsteil liegt.', 'A cell and its four neighbours: shows exactly which of them hold a ship part.'] }),
+			ability({ id: 'sector', character: 'scout', tier: 'mid', name: ['Sektorscan', 'Sector scan'], attack: false, target: 'cell', shape: 'square3', short: ['3 × 3 Felder aufklären', 'Scout 3 × 3 cells'], rule: ['3 × 3 Felder um ein Feld: zeigt genau, auf welchen ein Schiffsteil liegt.', '3 × 3 cells around a cell: shows exactly which of them hold a ship part.'] }),
+			ability({ id: 'recon', character: 'scout', tier: 'ultimate', name: ['Luftaufklärung', 'Air recon'], attack: false, target: 'cell', shape: 'square5', short: ['5 × 5 Felder aufklären', 'Scout 5 × 5 cells'], rule: ['5 × 5 Felder um ein Feld: zeigt genau, auf welchen ein Schiffsteil liegt.', '5 × 5 cells around a cell: shows exactly which of them hold a ship part.'] })
 		]
 	},
 	gunner: {
 		id: 'gunner',
-		name: 'Donner',
-		role: 'Artillerie',
+		get name() {
+			return tr('Donner', 'Thunder');
+		},
+		get role() {
+			return tr('Artillerie', 'Artillery');
+		},
 		tone: 'redstone',
 		icon: 'cannon',
-		style: 'Schießt lieber öfter. Mehr Schüsse in einem Zug, aber kein Blick unter Wasser.',
+		get style() {
+			return tr('Schießt lieber öfter. Mehr Schüsse in einem Zug, aber kein Blick unter Wasser.', 'Would rather shoot more often. More shots in one turn, but no look under water.');
+		},
 		abilities: [
-			ability({ id: 'double', character: 'gunner', tier: 'light', name: 'Doppelschuss', attack: true, target: 'pair', short: 'Zwei Felder beschießen', rule: 'Zwei beliebige Felder, auf die du noch nicht geschossen hast, auf einmal beschießen.' }),
-			ability({ id: 'salvo', character: 'gunner', tier: 'mid', name: 'Salve', attack: true, target: 'line', length: 4, short: 'Linie aus 4 Feldern beschießen', rule: 'Vier Felder in einer Linie nach rechts oder unten beschießen (am Rand weniger). Schon beschossene Felder zählen nicht doppelt.' }),
-			ability({ id: 'barrage', character: 'gunner', tier: 'ultimate', name: 'Sperrfeuer', attack: true, target: 'cell', shape: 'square3', short: '3 × 3 Felder beschießen', rule: '3 × 3 Felder um ein Feld auf einmal beschießen. Schon beschossene Felder zählen nicht doppelt.' })
+			ability({ id: 'double', character: 'gunner', tier: 'light', name: ['Doppelschuss', 'Double shot'], attack: true, target: 'pair', short: ['Zwei Felder beschießen', 'Fire at two cells'], rule: ['Zwei beliebige Felder, auf die du noch nicht geschossen hast, auf einmal beschießen.', 'Fire at any two cells you haven’t shot at yet, at once.'] }),
+			ability({ id: 'salvo', character: 'gunner', tier: 'mid', name: ['Salve', 'Salvo'], attack: true, target: 'line', length: 4, short: ['Linie aus 4 Feldern beschießen', 'Fire at a line of 4 cells'], rule: ['Vier Felder in einer Linie nach rechts oder unten beschießen (am Rand weniger). Schon beschossene Felder zählen nicht doppelt.', 'Fire at four cells in a line to the right or down (fewer at the edge). Cells already shot at don’t count twice.'] }),
+			ability({ id: 'barrage', character: 'gunner', tier: 'ultimate', name: ['Sperrfeuer', 'Barrage'], attack: true, target: 'cell', shape: 'square3', short: ['3 × 3 Felder beschießen', 'Fire at 3 × 3 cells'], rule: ['3 × 3 Felder um ein Feld auf einmal beschießen. Schon beschossene Felder zählen nicht doppelt.', 'Fire at 3 × 3 cells around a cell at once. Cells already shot at don’t count twice.'] })
 		]
 	},
 	navigator: {
 		id: 'navigator',
-		name: 'Kompass',
-		role: 'Navigation',
+		get name() {
+			return tr('Kompass', 'Compass');
+		},
+		get role() {
+			return tr('Navigation', 'Navigation');
+		},
 		tone: 'amethyst',
 		icon: 'compass',
-		style: 'Denkt in Linien und Zahlen. Peilt quer über das Meer und lässt dich die Flotte erschließen.',
+		get style() {
+			return tr('Denkt in Linien und Zahlen. Peilt quer über das Meer und lässt dich die Flotte erschließen.', 'Thinks in lines and numbers. Takes bearings across the sea and lets you work out the fleet.');
+		},
 		abilities: [
-			ability({ id: 'bearing', character: 'navigator', tier: 'light', name: 'Peilung', attack: false, target: 'line', ray: true, short: 'Eine Zeile oder Spalte anpeilen', rule: 'Eine ganze Zeile oder Spalte, von beiden Rändern aus: zeigt Wasser bis zum ersten Schiffsteil und dieses Teil.' }),
-			ability({ id: 'crossbearing', character: 'navigator', tier: 'mid', name: 'Kreuzpeilung', attack: false, target: 'cell', ray: true, short: 'Zeile und Spalte von allen Rändern', rule: 'Zeile und Spalte eines Feldes, von allen vier Rändern aus: zeigt Wasser bis zum ersten Schiffsteil und dieses Teil.' }),
-			ability({ id: 'chart', character: 'navigator', tier: 'ultimate', name: 'Lagekarte', attack: false, target: 'none', once: true, short: 'Schiffsteile je Zeile und Spalte', rule: 'Zeigt für jede Zeile und jede Spalte, wie viele Schiffsteile dort liegen; leere Zeilen und Spalten werden zu Wasser. Einmal pro Spiel.' })
+			ability({ id: 'bearing', character: 'navigator', tier: 'light', name: ['Peilung', 'Bearing'], attack: false, target: 'line', ray: true, short: ['Eine Zeile oder Spalte anpeilen', 'Take a bearing along a row or column'], rule: ['Eine ganze Zeile oder Spalte, von beiden Rändern aus: zeigt Wasser bis zum ersten Schiffsteil und dieses Teil.', 'A whole row or column, from both edges: shows water up to the first ship part, and that part.'] }),
+			ability({ id: 'crossbearing', character: 'navigator', tier: 'mid', name: ['Kreuzpeilung', 'Cross bearing'], attack: false, target: 'cell', ray: true, short: ['Zeile und Spalte von allen Rändern', 'Row and column from all edges'], rule: ['Zeile und Spalte eines Feldes, von allen vier Rändern aus: zeigt Wasser bis zum ersten Schiffsteil und dieses Teil.', 'Row and column of a cell, from all four edges: shows water up to the first ship part, and that part.'] }),
+			ability({ id: 'chart', character: 'navigator', tier: 'ultimate', name: ['Lagekarte', 'Sea chart'], attack: false, target: 'none', once: true, short: ['Schiffsteile je Zeile und Spalte', 'Ship parts per row and column'], rule: ['Zeigt für jede Zeile und jede Spalte, wie viele Schiffsteile dort liegen; leere Zeilen und Spalten werden zu Wasser. Einmal pro Spiel.', 'Shows for every row and column how many ship parts lie there; empty rows and columns turn to water. Once per game.'] })
 		]
 	}
 };

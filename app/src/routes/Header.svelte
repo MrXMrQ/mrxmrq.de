@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import logo from '$lib/assets/logo.svg';
 	import { account } from '$lib/account.svelte';
+	import { i18n, setLang, tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { ACCOUNT, SECTIONS, sectionOf } from '$lib/nav';
 
@@ -98,7 +99,7 @@
 			<span>mrxmrq</span>
 		</a>
 
-		<nav aria-label="Hauptnavigation" bind:this={strip}>
+		<nav aria-label={tr('Hauptnavigation', 'Main navigation')} bind:this={strip}>
 			<ul class="tabs">
 				{#each SECTIONS as section (section.id)}
 					<li
@@ -121,7 +122,7 @@
 								class="caret"
 								aria-expanded={open === section.id}
 								aria-controls="menu-{section.id}"
-								aria-label="Menü {section.label}"
+								aria-label={tr(`Menü ${section.label}`, `${section.label} menu`)}
 								onclick={() => toggle(section.id)}
 							>
 								<PixelIcon name="chevron" size={16} />
@@ -139,7 +140,7 @@
 													{#if item.description}<span class="desc">{item.description}</span>{/if}
 												</span>
 												{#if item.planned}
-													<span class="badge">bald</span>
+													<span class="badge">{tr('bald', 'soon')}</span>
 												{:else if item.live}
 													<span class="badge live">live</span>
 												{/if}
@@ -161,8 +162,8 @@
 			<button
 				class="theme"
 				onclick={toggleTheme}
-				aria-label={dark ? 'Helles Design' : 'Dunkles Design'}
-				title={dark ? 'Helles Design' : 'Dunkles Design'}
+				aria-label={dark ? tr('Helles Design', 'Light theme') : tr('Dunkles Design', 'Dark theme')}
+				title={dark ? tr('Helles Design', 'Light theme') : tr('Dunkles Design', 'Dark theme')}
 			>
 				<!-- a little window into the sky: the sun sets, the moon rises (follows --nightfall) -->
 				<span class="orb" aria-hidden="true">
@@ -175,13 +176,25 @@
 				</span>
 			</button>
 
+			<button
+				class="lang"
+				onclick={() => setLang(i18n.lang === 'en' ? 'de' : 'en')}
+				lang={i18n.lang === 'en' ? 'de' : 'en'}
+				aria-label={i18n.lang === 'en' ? 'Auf Deutsch umstellen' : 'Switch to English'}
+				title={i18n.lang === 'en' ? 'Auf Deutsch umstellen' : 'Switch to English'}
+			>
+				<span aria-hidden="true">{i18n.lang === 'en' ? 'EN' : 'DE'}</span>
+			</button>
+
 			<a
 				class="account"
 				href={ACCOUNT.href}
 				data-tone={ACCOUNT.tone}
 				aria-current={current?.id === ACCOUNT.id ? 'page' : undefined}
-				aria-label={account.user ? `Konto von ${account.user.name}` : 'Konto: anmelden oder registrieren'}
-				title={account.user ? `Angemeldet als ${account.user.name}` : 'Anmelden'}
+				aria-label={account.user
+					? tr(`Konto von ${account.user.name}`, `Account of ${account.user.name}`)
+					: tr('Konto: anmelden oder registrieren', 'Account: sign in or sign up')}
+				title={account.user ? tr(`Angemeldet als ${account.user.name}`, `Signed in as ${account.user.name}`) : tr('Anmelden', 'Sign in')}
 			>
 				<span class="avatar"><PixelIcon name={ACCOUNT.icon ?? 'user'} size={16} /></span>
 				<span class="account-label">{account.user?.name ?? ACCOUNT.label}</span>
@@ -232,7 +245,7 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 10px 16px;
+		gap: 10px 12px;
 		min-height: 64px;
 		flex-wrap: wrap;
 		padding-block: 8px;
@@ -277,7 +290,7 @@
 
 	.tab-link {
 		display: block;
-		padding: 7px 12px;
+		padding: 7px 9px;
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 1;
@@ -461,11 +474,12 @@
 	.actions {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 6px;
 	}
 
 	/* same height as the tab strip next to them */
 	.theme,
+	.lang,
 	.account {
 		display: flex;
 		align-items: center;
@@ -486,10 +500,20 @@
 
 	@media (hover: hover) {
 		.theme:hover,
+		.lang:hover,
 		.account:hover {
 			background: var(--white);
 			transform: translateY(-2px);
 		}
+	}
+
+	/* the language: the current one in the pixel font, a square as wide as the sky button */
+	.lang {
+		justify-content: center;
+		width: 40px;
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 18px;
 	}
 
 	/* day sky; the night sky fades in on top, so both ends are exactly --sky and --night */
@@ -549,7 +573,7 @@
 	.account {
 		position: relative;
 		gap: 10px;
-		padding-right: 12px;
+		padding-right: 10px;
 	}
 
 	/* logged in: a small green pixel on the avatar */
@@ -574,8 +598,10 @@
 	}
 
 	.account-label {
-		/* long names (up to 16) end in "…" so the header stays one row; the full name is in the title */
-		max-width: 7ch;
+		/* always 7 characters wide (Monocraft is monospaced): "Konto", "Account" and a name take the
+		   same room, so switching the language never moves the tabs; long names (up to 16) end in "…",
+		   the full name is in the title */
+		width: 7ch;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -596,12 +622,12 @@
 		box-shadow: none;
 	}
 
-	/* Logo, five tabs and the buttons in one row need about 1100px: narrower, the account button
+	/* Logo, five tabs and the buttons in one row need about 1200px: narrower, the account button
 	   shows only its icon, then the tabs move closer, then they get their own row (submenus stay).
 	   The header's height for the layout is --header-h in layout.css. */
-	@media (max-width: 1060px) {
+	@media (max-width: 1110px) {
 		.tab-link {
-			padding-inline: 9px;
+			padding-inline: 7px;
 		}
 
 		.has-menu .tab-link {
@@ -609,7 +635,7 @@
 		}
 	}
 
-	@media (max-width: 1030px) {
+	@media (max-width: 1080px) {
 		.actions {
 			order: 2;
 		}
@@ -622,7 +648,7 @@
 		}
 	}
 
-	@media (max-width: 1160px) {
+	@media (max-width: 1210px) {
 		.account {
 			padding: 0;
 		}

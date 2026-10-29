@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 	import type { Game } from '$lib/games';
 	import Sky from '$lib/components/Sky.svelte';
@@ -27,7 +28,7 @@
 		/** the row of games above (off outside the games section) */
 		nav?: boolean;
 		eyebrow: string;
-		/** jumps to the leaderboards and statistics bands in the games row */
+		/** jumps to the leaderboards and statistics bands below, next to the title */
 		jumps?: boolean;
 		status?: Snippet;
 		side?: Snippet;
@@ -39,9 +40,9 @@
 	const NAV_H = $derived(nav ? 52 : 0);
 </script>
 
-{#if nav}<GameNav {game} height={NAV_H} {jumps} />{/if}
+{#if nav}<GameNav {game} height={NAV_H} />{/if}
 
-<section class="band stage" style:--nav-h="{NAV_H}px" aria-labelledby="game-title">
+<section class="band stage" style:--nav-h="{NAV_H}px" style:--jumps-h="{jumps ? 28 : 0}px" aria-labelledby="game-title">
 	<Sky />
 	<div class="wrap frame">
 		<header class="head">
@@ -50,6 +51,12 @@
 				<div>
 					<p class="eyebrow">{eyebrow}</p>
 					<h1 id="game-title" class="name">{game.name}</h1>
+					{#if jumps}
+						<ul class="jumps">
+							<li><a href="#bestenlisten">{tr('Bestenlisten ↓', 'Leaderboards ↓')}</a></li>
+							<li><a href="#statistik">{tr('Statistik ↓', 'Statistics ↓')}</a></li>
+						</ul>
+					{/if}
 				</div>
 			</div>
 			{#if status}
@@ -58,9 +65,9 @@
 		</header>
 
 		<div class="layout" class:with-side={!!side} class:with-aside={!!aside}>
-			{#if side}<aside class="side" aria-label="Neben dem Spiel">{@render side()}</aside>{/if}
+			{#if side}<aside class="side" aria-label={tr('Neben dem Spiel', 'Beside the game')}>{@render side()}</aside>{/if}
 			<div class="main">{@render children()}</div>
-			{#if aside}<aside class="aside" aria-label="Spielhilfe">{@render aside()}</aside>{/if}
+			{#if aside}<aside class="aside" aria-label={tr('Spielhilfe', 'Game help')}>{@render aside()}</aside>{/if}
 		</div>
 	</div>
 </section>
@@ -69,7 +76,7 @@
 	/* one screen: the site header and the games row above, the game fills the rest */
 	.stage {
 		/* height left for the game itself below this header (boards size themselves to it) */
-		--room: calc(100svh - var(--header-h) - var(--nav-h) - 190px);
+		--room: calc(100svh - var(--header-h) - var(--nav-h) - var(--jumps-h) - 190px);
 		display: flex;
 		min-height: calc(100svh - var(--header-h) - var(--nav-h));
 		padding-block: 16px 28px;
@@ -108,6 +115,24 @@
 		display: flex;
 		align-items: center;
 		gap: 14px;
+	}
+
+	/* under the title, clear of the sun in the middle */
+	.jumps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+		margin: 10px 0 0;
+		padding: 0;
+		font-size: 0.85rem;
+		list-style: none;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.jumps a {
+		text-decoration: underline 2px;
+		text-underline-offset: 4px;
 	}
 
 	.ico {

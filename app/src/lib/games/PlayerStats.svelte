@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 	import { account, api, ApiError, errorText } from '$lib/account.svelte';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
@@ -14,7 +15,7 @@
 		game,
 		tone,
 		refresh = 0,
-		guestNote = 'Als Gast kannst du trotzdem spielen und auf die Gäste-Bestenliste kommen.',
+		guestNote,
 		extra
 	}: {
 		game: string;
@@ -45,7 +46,11 @@
 			});
 	});
 
-	const STATUS: Record<string, string> = { won: 'gelöst', lost: 'nicht gelöst', abandoned: 'abgebrochen' };
+	const STATUS = <Record<string, string>>({
+		won: tr('gelöst', 'solved'),
+		lost: tr('nicht gelöst', 'not solved'),
+		abandoned: tr('abgebrochen', 'abandoned')
+	});
 
 	function describe(entry: HistoryEntry): string {
 		const parts = [fmtDay(entry.day), STATUS[entry.status] ?? entry.status];
@@ -57,10 +62,14 @@
 {#if guest}
 	<div class="box flat guest" use:reveal>
 		<p>
-			<strong>Mit einem Konto zählen deine Ergebnisse.</strong> Dann siehst du hier deine Serien, Bestzeiten und Bestwerte,
-			auf jedem Gerät. {guestNote}
+			<strong>{tr('Mit einem Konto zählen deine Ergebnisse.', 'With an account your results count.')}</strong>
+			{tr(
+				'Dann siehst du hier deine Serien, Bestzeiten und Bestwerte, auf jedem Gerät.',
+				'Then you see your streaks, best times and records here, on every device.'
+			)}
+			{guestNote ?? tr('Als Gast kannst du trotzdem spielen und auf die Gäste-Bestenliste kommen.', 'As a guest you can still play and get on the guest leaderboard.')}
 		</p>
-		<a class="btn small" data-tone="sky" href="/account/">Zum Konto →</a>
+		<a class="btn small" data-tone="sky" href="/account/">{tr('Zum Konto →', 'To your account →')}</a>
 	</div>
 {:else if error}
 	<p class="box flat guest" use:reveal>{error}</p>
@@ -69,23 +78,31 @@
 {:else}
 	{#if stats.streak && stats.daily}
 		<div class="grid tiles">
-			<StatTile label="Serie" value={stats.streak.current} hint={stats.streak.today ? 'heute gelöst' : 'heute noch offen'} icon="star" {tone} i={0} />
-			<StatTile label="Beste Serie" value={stats.streak.best} hint="Tage am Stück" icon="totem" tone="gold" i={1} />
 			<StatTile
-				label="Gelöst"
+				label={tr('Serie', 'Streak')}
+				value={stats.streak.current}
+				hint={stats.streak.today ? tr('heute gelöst', 'solved today') : tr('heute noch offen', 'still open today')} icon="star" {tone} i={0} />
+			<StatTile label={tr('Beste Serie', 'Best streak')} value={stats.streak.best} hint={tr('Tage am Stück', 'days in a row')} icon="totem" tone="gold" i={1} />
+			<StatTile
+				label={tr('Gelöst', 'Solved')}
 				value={stats.daily.won}
-				hint={stats.daily.winRate == null ? 'noch nicht gespielt' : `von ${stats.daily.played}, ${stats.daily.winRate} %`}
+				hint={stats.daily.winRate == null
+					? tr('noch nicht gespielt', 'not played yet')
+					: tr(`von ${stats.daily.played}, ${stats.daily.winRate} %`, `of ${stats.daily.played}, ${stats.daily.winRate}%`)}
 				icon="heart"
 				tone="pink"
 				i={2}
 			/>
-			<StatTile label="Bestzeit" text={fmtTime(stats.daily.bestMs)} hint="Schnitt {fmtTime(stats.daily.averageMs)}" icon="clock" tone="sky" size="medium" i={3} />
+			<StatTile
+				label={tr('Bestzeit', 'Best time')}
+				text={fmtTime(stats.daily.bestMs)}
+				hint={tr(`Schnitt ${fmtTime(stats.daily.averageMs)}`, `average ${fmtTime(stats.daily.averageMs)}`)} icon="clock" tone="sky" size="medium" i={3} />
 		</div>
 
 		{#if stats.daily.history.length}
 			<div class="history" use:reveal>
-				<h3 class="eyebrow">Die letzten Tage</h3>
-				<ol aria-label="Ergebnisse der letzten Tage, neueste zuerst">
+				<h3 class="eyebrow">{tr('Die letzten Tage', 'The last days')}</h3>
+				<ol aria-label={tr('Ergebnisse der letzten Tage, neueste zuerst', 'Results of the last days, newest first')}>
 					{#each stats.daily.history as entry (entry.day)}
 						<li class="day {entry.status}" title={describe(entry)}>
 							<span class="visually-hidden">{describe(entry)}</span>

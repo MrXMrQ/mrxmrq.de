@@ -3,7 +3,11 @@
  * hands every message on, and reconnects after a dropped connection with growing pauses. A ping
  * every 25 s keeps it open through Cloudflare, which closes silent WebSockets after about 100 s.
  * A `closed` message from the server (or `end()`) stops it for good: no more reconnects.
+ * The server's German refusals and reasons are translated on arrival (st).
  */
+
+import { st } from '$lib/server-text';
+
 export class GameSocket {
 	status = $state<'connecting' | 'open' | 'reconnecting' | 'closed'>('connecting');
 	/** why the room ended for this connection; then no more reconnects */
@@ -43,8 +47,8 @@ export class GameSocket {
 				return;
 			}
 			if (msg.type === 'pong') return;
-			if (msg.type === 'error') this.showError(String(msg.error));
-			else if (msg.type === 'closed') this.end(String(msg.reason));
+			if (msg.type === 'error') this.showError(st(String(msg.error)));
+			else if (msg.type === 'closed') this.end(st(String(msg.reason)));
 			this.onMessage(msg);
 		};
 		socket.onclose = () => {

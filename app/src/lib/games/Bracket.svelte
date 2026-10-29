@@ -1,4 +1,6 @@
 <script lang="ts" generics="M extends KnockoutMatch">
+	import { tr } from '$lib/i18n';
+	import { st } from '$lib/server-text';
 	import type { Snippet } from 'svelte';
 	import type { KnockoutMatch } from './types';
 
@@ -38,21 +40,24 @@
 			<h3 class="eyebrow">{round.title}</h3>
 			{#if r === 0 && bracket.bye !== null}
 				<div class="box flat bye">
-					<p class="label">Freilos</p>
-					<p><strong>{byId.get(bracket.bye)?.name}</strong> (Setzplatz 1) steht direkt im Finale. Kein Spiel, kein Ergebnis.</p>
+					<p class="label">{tr('Freilos', 'Bye')}</p>
+					<p>
+			<strong>{byId.get(bracket.bye)?.name}</strong>
+			{tr('(Setzplatz 1) steht direkt im Finale. Kein Spiel, kein Ergebnis.', '(seed 1) goes straight to the final. No game, no result.')}
+		</p>
 				</div>
 			{/if}
 			{#each round.matches as m (m.id)}
-				<article class="box match" class:done={m.winner !== null} class:live={m.playing !== null} aria-label={m.label}>
-					<p class="label">{m.label}{m.playing ? ' · läuft' : ''}</p>
+				<article class="box match" class:done={m.winner !== null} class:live={m.playing !== null} aria-label={st(m.label)}>
+					<p class="label">{st(m.label)}{m.playing ? tr(' · läuft', ' · playing') : ''}</p>
 					{#each [m.a, m.b] as entrant, k (k)}
 						{@const e = entrant === null ? null : byId.get(entrant)}
 						{@const points = e && m.games.length && score ? score(m, entrant) : null}
 						<div class="slot" class:winner={entrant !== null && m.winner === entrant} class:loser={entrant !== null && m.loser === entrant} class:me={entrant !== null && entrant === me}>
 							<span class="seed num">{e?.seed ?? '·'}</span>
-							<span class="name">{e?.name ?? (m.id === 'third' ? 'Verlierer Halbfinale' : 'Sieger Halbfinale')}</span>
+							<span class="name">{e?.name ?? (m.id === 'third' ? tr('Verlierer Halbfinale', 'Semi-final loser') : tr('Sieger Halbfinale', 'Semi-final winner'))}</span>
 							{#if points !== null}<span class="pts num">{points}</span>{/if}
-							{#if entrant !== null && m.winner === entrant}<span class="check" aria-label="weiter">✓</span>{/if}
+							{#if entrant !== null && m.winner === entrant}<span class="check" aria-label={tr('weiter', 'through')}>✓</span>{/if}
 						</div>
 					{/each}
 					{#if details}{@render details(m)}{/if}

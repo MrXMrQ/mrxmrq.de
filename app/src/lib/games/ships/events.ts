@@ -6,12 +6,20 @@
 
 import { ABILITIES, label, shipName } from './rules.ts';
 import type { GameView, LogEvent } from './types';
+import { tr } from '../../i18n.ts';
 
-export const OUT_TEXT = { left: 'hat aufgegeben', abandoned: 'war zu lange nicht verbunden' } as const;
+export const OUT_TEXT = {
+	get left() {
+		return tr('hat aufgegeben', 'gave up');
+	},
+	get abandoned() {
+		return tr('war zu lange nicht verbunden', 'was disconnected for too long');
+	}
+};
 
 const list = (cells: number[]) => cells.map(label).join(', ');
 
-const segments = (n: number) => (n === 1 ? '1 Schiffsteil' : `${n} Schiffsteile`);
+const segments = (n: number) => (n === 1 ? tr('1 Schiffsteil', '1 ship part') : tr(`${n} Schiffsteile`, `${n} ship parts`));
 
 /** The own last action hit: the turn goes on (the server keeps it after every hit). */
 export const again = (view: Pick<GameView, 'you' | 'turn' | 'log'>) => {
@@ -22,24 +30,30 @@ export const again = (view: Pick<GameView, 'you' | 'turn' | 'log'>) => {
 /** The log line of an event, from the point of view of `you`. */
 export function describe(e: LogEvent, view: Pick<GameView, 'you' | 'players'>): string {
 	const mine = e.seat === view.you;
-	const who = mine ? 'Du' : (view.players[e.seat]?.name ?? '?');
-	if (e.kind === 'out') return `${view.players[e.seat]?.name ?? '?'} ${OUT_TEXT[e.out ?? 'left']}.`;
-	const sunk = (e.sunk?.length ? ` ${e.sunk.map(shipName).join(' und ')} versenkt!` : '') + (e.again ? ' Noch ein Zug.' : '');
+	const name_ = view.players[e.seat]?.name ?? '?';
+	const who = mine ? tr('Du', 'You') : name_;
+	// English verbs: "You fire", "Mia fires"
+	const verb = (de: string, you: string, they: string) => tr(de, mine ? you : they);
+	if (e.kind === 'out') return `${name_} ${OUT_TEXT[e.out ?? 'left']}.`;
+	const sunk =
+		(e.sunk?.length ? ` ${e.sunk.map(shipName).join(tr(' und ', ' and '))} ${tr('versenkt!', 'sunk!')}` : '') +
+		(e.again ? tr(' Noch ein Zug.', ' Another turn.') : '');
 	if (e.kind === 'shot') {
 		const cell = e.cells?.[0] ?? 0;
-		const result = e.hits?.length ? 'Treffer!' : 'Wasser.';
-		return `${who} schießt auf ${label(cell)}: ${result}${sunk}`;
+		const result = e.hits?.length ? tr('Treffer!', 'Hit!') : tr('Wasser.', 'Water.');
+		return `${who} ${verb('schießt auf', 'fire at', 'fires at')} ${label(cell)}: ${result}${sunk}`;
 	}
 	const a = e.ability ? ABILITIES[e.ability] : null;
-	const name = a?.name ?? 'Fähigkeit';
+	const name = a?.name ?? tr('Fähigkeit', 'ability');
+	const uses = (what: string) => tr(`${who} setzt ${what} ein`, `${who} ${mine ? 'use' : 'uses'} ${what}`);
 	if (a?.attack) {
 		const hits = e.hits?.length ?? 0;
-		return `${who} setzt ${name} ein: ${hits ? `${hits} Treffer` : 'nur Wasser'}.${sunk}`;
+		return `${uses(name)}: ${hits ? tr(`${hits} Treffer`, hits === 1 ? '1 hit' : `${hits} hits`) : tr('nur Wasser', 'only water')}.${sunk}`;
 	}
-	if (e.ability === 'chart') return `${who} setzt die Lagekarte ein: Schiffsteile je Zeile und Spalte.`;
+	if (e.ability === 'chart') return `${uses(tr('die Lagekarte', 'the sea chart'))}: ${tr('Schiffsteile je Zeile und Spalte.', 'ship parts per row and column.')}`;
 	const found = e.found?.length ?? 0;
 	const where = mine && found ? ` (${list(e.found ?? [])})` : '';
-	return `${who} setzt ${name} ein: ${found ? `${segments(found)} gesichtet${where}` : 'kein Schiffsteil gesichtet'}.`;
+	return `${uses(name)}: ${found ? `${segments(found)} ${tr('gesichtet', 'sighted')}${where}` : tr('kein Schiffsteil gesichtet', 'no ship part sighted')}.`;
 }
 
 export interface Changes {

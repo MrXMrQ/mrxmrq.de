@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { again, compare, describe } from './events.ts';
 import {
-	ABILITIES, area, CHARACTER_IDS, COMMANDERS, complete, coverage, fits, FLEET, label, randomLayout, shipCells, TIERS, validLayout
+	ABILITIES, area, CHARACTER_IDS, COMMANDERS, complete, coverage, fits, FLEET, heldCells, heldPlaced, holdAt, label, randomLayout,
+	shipCells, TIERS, validLayout
 } from './rules.ts';
 import type { Layout } from './rules.ts';
 import type { GameView, LogEvent } from './types.ts';
@@ -31,6 +32,29 @@ test('ships stay on the sea and never overlap, touching is fine', () => {
 	assert.equal(fits(layout, 1, 10, 'h'), true);
 	assert.equal(fits(layout, 0, 2, 'h'), true); // the ship itself doesn't block its new place
 	assert.equal(complete(layout), false);
+});
+
+test('a ship in hand turns around the part it is held by', () => {
+	// held by its last part at E5 (cell 44): right, down, left, up
+	assert.deepEqual(heldCells(44, 0, 3, 2), [42, 43, 44]);
+	assert.deepEqual(heldCells(44, 1, 3, 2), [24, 34, 44]);
+	assert.deepEqual(heldCells(44, 2, 3, 2), [46, 45, 44]);
+	assert.deepEqual(heldCells(44, 3, 3, 2), [64, 54, 44]);
+	assert.deepEqual(heldPlaced(44, 2, 3, 2), { cell: 44, dir: 'h' });
+	assert.deepEqual(heldPlaced(44, 3, 3, 2), { cell: 44, dir: 'v' });
+	assert.deepEqual(heldPlaced(44, 1, 3, 0), { cell: 44, dir: 'v' });
+	// parts off the sea, also across the row ends
+	assert.deepEqual(heldCells(1, 2, 3, 0), [1, 0, null]);
+	assert.equal(heldPlaced(9, 0, 2, 0), null);
+	assert.equal(heldPlaced(95, 1, 2, 0), null);
+	// picked up where it was clicked, lying as before
+	assert.deepEqual(holdAt({ cell: 20, dir: 'h' }, 5, 23), { heading: 0, grab: 3 });
+	assert.deepEqual(holdAt({ cell: 20, dir: 'v' }, 4, 40), { heading: 1, grab: 2 });
+	for (const heading of [0, 1, 2, 3] as const) {
+		const placed = heldPlaced(55, heading, 4, 1)!;
+		const { grab } = holdAt(placed, 4, 55);
+		assert.deepEqual(heldCells(55, (placed.dir === 'h' ? 0 : 1), 4, grab).sort(), heldCells(55, heading, 4, 1).sort());
+	}
 });
 
 test('a random fleet is always complete', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { i18n, tr } from '$lib/i18n';
 	import { account, errorText } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import { getGame } from '$lib/games';
@@ -33,9 +34,9 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '#game-title', label: 'Rätsel' },
-			{ href: '#bestenlisten', label: 'Bestenlisten' },
-			{ href: '#statistik', label: 'Statistik' }
+			{ href: '#game-title', label: tr('Rätsel', 'Puzzle') },
+			{ href: '#bestenlisten', label: tr('Bestenlisten', 'Leaderboards') },
+			{ href: '#statistik', label: tr('Statistik', 'Statistics') }
 		]
 	}));
 
@@ -81,7 +82,7 @@
 	async function hint() {
 		try {
 			take(await run.act('hint', { path }));
-			message = 'Der nächste Abschnitt ist eingezeichnet.';
+			message = tr('Der nächste Abschnitt ist eingezeichnet.', 'The next stretch is drawn in.');
 		} catch (err) {
 			message = errorText(err);
 		}
@@ -103,17 +104,20 @@
 </script>
 
 <svelte:head>
-	<title>Logikrätsel · Games · mrxmrq</title>
-	<meta name="description" content="Zip: jeden Tag ein Pfad-Rätsel für alle. Ein Weg durch jedes Feld, die Zahlen der Reihe nach." />
+	<title>{tr('Logikrätsel', 'Logic puzzles')} · Games · mrxmrq</title>
+	<meta name="description" content={tr(
+			'Zip: jeden Tag ein Pfad-Rätsel für alle. Ein Weg durch jedes Feld, die Zahlen der Reihe nach.',
+			'Zip: a path puzzle for everyone every day. One way through every cell, the numbers in order.'
+		)} />
 </svelte:head>
 
 <GameShell {game} eyebrow={puzzle ? `Zip #${puzzle.number}` : 'Zip'}>
 	{#snippet status()}
 		{#if view && puzzle}
-			<Stat label="Raster" value="{puzzle.size}×{puzzle.size}" />
-			<Stat label="Zeit" value={fmtTime(run.elapsed(ticker.now), false)} />
-			<Stat label="Hinweise" value={view.run.hints} />
-			{#if view.streak}<Stat label="Serie" value={view.streak.current} tone="gold" />{/if}
+			<Stat label={tr('Raster', 'Grid')} value="{puzzle.size}×{puzzle.size}" />
+			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
+			<Stat label={tr('Hinweise', 'Hints')} value={view.run.hints} />
+			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone="gold" />{/if}
 		{/if}
 	{/snippet}
 
@@ -121,34 +125,40 @@
 		{#if view && puzzle && !playing}
 			<ResultCard
 				solved={view.run.status === 'won'}
-				title={view.run.status === 'won' ? 'Pfad gefunden' : 'Aufgegeben'}
+				title={view.run.status === 'won' ? tr('Pfad gefunden', 'Path found') : tr('Aufgegeben', 'Given up')}
 				figures={[
-					{ label: 'Zeit', value: fmtTime(view.run.durationMs) },
-					{ label: 'Hinweise', value: String(view.run.hints) },
-					...(view.streak ? [{ label: 'Serie', value: String(view.streak.current) }] : [])
+					{ label: tr('Zeit', 'Time'), value: fmtTime(view.run.durationMs) },
+					{ label: tr('Hinweise', 'Hints'), value: String(view.run.hints) },
+					...(view.streak ? [{ label: tr('Serie', 'Streak'), value: String(view.streak.current) }] : [])
 				]}
 				untilNext={run.untilNext(ticker.now)}
 			>
-				{#if view.run.status !== 'won'}<p class="note">Die Lösung ist jetzt eingezeichnet.</p>{/if}
+				{#if view.run.status !== 'won'}<p class="note">{tr('Die Lösung ist jetzt eingezeichnet.', 'The solution is drawn in now.')}</p>{/if}
 			</ResultCard>
 		{:else}
 			<section class="rules" aria-labelledby="rules-h">
-				<h2 id="rules-h" class="eyebrow">So geht's</h2>
+				<h2 id="rules-h" class="eyebrow">{tr('So geht’s', 'How to play')}</h2>
 				<ol>
-					<li>Zieh einen Pfad, der <strong>jedes Feld genau einmal</strong> besucht.</li>
+					{#if i18n.lang === 'en'}
+						<li>Draw a path that visits <strong>every cell exactly once</strong>.</li>
+						<li>It starts at <strong>1</strong> and passes the numbers <strong>in order</strong>.</li>
+						<li>It ends on the highest number. It can’t cross <strong>walls</strong>.</li>
+					{:else}
+						<li>Zieh einen Pfad, der <strong>jedes Feld genau einmal</strong> besucht.</li>
 					<li>Er beginnt bei <strong>1</strong> und läuft die Zahlen <strong>der Reihe nach</strong> ab.</li>
 					<li>Er endet auf der höchsten Zahl. <strong>Wände</strong> kann er nicht queren.</li>
+					{/if}
 				</ol>
-				<p class="soft">Zurück über den Pfad zieht ihn zurück. Tastatur: Pfeile und Rücktaste.</p>
+				<p class="soft">{tr('Zurück über den Pfad zieht ihn zurück. Tastatur: Pfeile und Rücktaste.', 'Dragging back over the path takes it back. Keyboard: arrows and Backspace.')}</p>
 			</section>
 			{#if puzzle}
 				<div class="actions">
-					<button class="btn small" disabled={!playing || !path.length} onclick={() => change(path.slice(0, -1))}>Zurück</button>
-					<button class="btn small" disabled={!playing || !path.length} onclick={() => change([])}>Neu anfangen</button>
-					<button class="btn small" data-tone="pink" disabled={!playing || run.busy} onclick={hint}>Hinweis</button>
-					<button class="btn small" disabled={!playing || run.busy} onclick={giveUp}>{confirmGiveUp ? 'Wirklich?' : 'Aufgeben'}</button>
+					<button class="btn small" disabled={!playing || !path.length} onclick={() => change(path.slice(0, -1))}>{tr('Zurück', 'Undo')}</button>
+					<button class="btn small" disabled={!playing || !path.length} onclick={() => change([])}>{tr('Neu anfangen', 'Start over')}</button>
+					<button class="btn small" data-tone="pink" disabled={!playing || run.busy} onclick={hint}>{tr('Hinweis', 'Hint')}</button>
+					<button class="btn small" disabled={!playing || run.busy} onclick={giveUp}>{confirmGiveUp ? tr('Wirklich?', 'Really?') : tr('Aufgeben', 'Give up')}</button>
 				</div>
-				<p class="soft small">Ein Hinweis zeichnet den nächsten Abschnitt ein und wird gezählt.</p>
+				<p class="soft small">{tr('Ein Hinweis zeichnet den nächsten Abschnitt ein und wird gezählt.', 'A hint draws in the next stretch and is counted.')}</p>
 			{/if}
 		{/if}
 	{/snippet}
@@ -157,14 +167,15 @@
 		{#if loadError}
 			<div class="box flat problem" role="alert">
 				<p>{loadError}</p>
-				<button class="btn small" onclick={load}>Nochmal</button>
+				<button class="btn small" onclick={load}>{tr('Nochmal', 'Try again')}</button>
 			</div>
 		{:else if !puzzle || !rules}
-			<div class="loading" aria-busy="true" aria-label="Wird geladen"><span class="skeleton"></span></div>
+			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}
 			<Board {rules} {path} solution={playing ? null : puzzle.solution} disabled={!playing || run.busy} onchange={change} />
 			<p class="message" role="status">
-				{#if run.offline}Keine Verbindung, es geht gleich weiter …{:else}{message ?? `${path.length} von ${puzzle.size * puzzle.size} Feldern`}{/if}
+				{#if run.offline}{tr('Keine Verbindung, es geht gleich weiter …', 'No connection, back in a moment …')}{:else}{message ??
+					tr(`${path.length} von ${puzzle.size * puzzle.size} Feldern`, `${path.length} of ${puzzle.size * puzzle.size} cells`)}{/if}
 			</p>
 		{/if}
 	</div>
@@ -174,8 +185,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="boards-h" class="h-band">Bestenlisten</h2>
-				<p class="soft">Nur vom Server geprüfte Lösungen. Gleichstand: weniger Hinweise, dann wer zuerst fertig war.</p>
+				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
+				<p class="soft">{tr('Nur vom Server geprüfte Lösungen. Gleichstand: weniger Hinweise, dann wer zuerst fertig war.', 'Only solutions checked by the server. Tie: fewer hints, then whoever finished first.')}</p>
 			</div>
 		</div>
 		<Leaderboard game="puzzles" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
@@ -187,8 +198,8 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="stats-h" class="h-band">Deine Statistik</h2>
-				<p class="soft">Serie, Bestzeit und deine letzten Rätsel</p>
+				<h2 id="stats-h" class="h-band">{tr('Deine Statistik', 'Your statistics')}</h2>
+				<p class="soft">{tr('Serie, Bestzeit und deine letzten Rätsel', 'Streak, best time and your last puzzles')}</p>
 			</div>
 		</div>
 		<PlayerStats game="puzzles" tone="pink" {refresh} />

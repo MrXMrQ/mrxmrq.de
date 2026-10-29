@@ -8,6 +8,8 @@
  * at any time; when both offer at once, the polite side (the larger id) gives way.
  */
 
+import { tr } from '$lib/i18n';
+
 const ICE: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 const VIDEO: MediaTrackConstraints = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } };
 
@@ -96,7 +98,7 @@ export class Cameras {
 		try {
 			this.local = await navigator.mediaDevices.getUserMedia({ video: VIDEO, audio: false });
 		} catch {
-			this.error = 'Die Kamera ist nicht erlaubt oder nicht vorhanden.';
+			this.error = tr('Die Kamera ist nicht erlaubt oder nicht vorhanden.', 'The camera isn’t allowed or isn’t there.');
 			return false;
 		}
 		this.streams = { ...this.streams, [this.me]: this.local };

@@ -1,4 +1,5 @@
 import { GameSocket } from '../socket.svelte';
+import { st } from '$lib/server-text';
 
 /**
  * Looking for a ranked game over /api/chess/ws/queue: searching (with the server's figures), an
@@ -41,7 +42,7 @@ export class RankedQueue {
 			} else if (msg.type === 'requeued') {
 				this.offer = null;
 				this.phase = 'searching';
-				this.notice = String(msg.reason);
+				this.notice = st(String(msg.reason));
 			} else if (msg.type === 'matched') {
 				socket.end('matched');
 				this.game = String(msg.game);
@@ -50,7 +51,7 @@ export class RankedQueue {
 			} else if (msg.type === 'closed') {
 				this.offer = null;
 				this.phase = 'closed';
-				this.notice = String(msg.reason);
+				this.notice = st(String(msg.reason));
 				this.game = msg.game ? String(msg.game) : null;
 			}
 		};

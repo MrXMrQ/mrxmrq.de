@@ -1,5 +1,7 @@
 /** Pixel-Link in the browser: types of the API's answers and pure helpers (no Svelte, no fetch). */
 
+import { i18n, locale, texts, tr } from '../i18n.ts';
+
 export type LinkState = 'active' | 'disabled' | 'expired' | 'blocked';
 
 export interface Link {
@@ -56,21 +58,24 @@ export interface CheckResult {
 	target: string | null;
 }
 
+// Object.assign keeps the getters of texts() (a spread would freeze the language)
+const state = (tone: string, label: [string, string], hint: [string, string]) => Object.assign(texts({ label, hint }), { tone });
+
 export const STATES: Record<LinkState, { label: string; tone: string; hint: string }> = {
-	active: { label: 'Aktiv', tone: 'grass', hint: 'leitet weiter' },
-	disabled: { label: 'Aus', tone: 'sky', hint: 'von dir ausgeschaltet' },
-	expired: { label: 'Abgelaufen', tone: 'gold', hint: 'Ablaufdatum erreicht' },
-	blocked: { label: 'Gesperrt', tone: 'redstone', hint: 'wegen eines Verstoßes gesperrt' }
+	active: state('grass', ['Aktiv', 'Active'], ['leitet weiter', 'redirects']),
+	disabled: state('sky', ['Aus', 'Off'], ['von dir ausgeschaltet', 'turned off by you']),
+	expired: state('gold', ['Abgelaufen', 'Expired'], ['Ablaufdatum erreicht', 'expiry date reached']),
+	blocked: state('redstone', ['Gesperrt', 'Blocked'], ['wegen eines Verstoßes gesperrt', 'blocked for a violation'])
 };
 
 export type Filter = 'all' | LinkState;
 
 export const FILTERS: { id: Filter; label: string }[] = [
-	{ id: 'all', label: 'Alle' },
-	{ id: 'active', label: 'Aktiv' },
-	{ id: 'disabled', label: 'Aus' },
-	{ id: 'expired', label: 'Abgelaufen' },
-	{ id: 'blocked', label: 'Gesperrt' }
+	Object.assign(texts({ label: ['Alle', 'All'] }), { id: 'all' as Filter }),
+	Object.assign(texts({ label: ['Aktiv', 'Active'] }), { id: 'active' as Filter }),
+	Object.assign(texts({ label: ['Aus', 'Off'] }), { id: 'disabled' as Filter }),
+	Object.assign(texts({ label: ['Abgelaufen', 'Expired'] }), { id: 'expired' as Filter }),
+	Object.assign(texts({ label: ['Gesperrt', 'Blocked'] }), { id: 'blocked' as Filter })
 ];
 
 export type Sort = 'new' | 'clicks' | 'recent';
@@ -137,27 +142,25 @@ export function fromLocalInput(value: string): string | null {
 	return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'auto' });
-
-/** "vor 5 Minuten", "gestern", "in 3 Tagen" */
+/** "vor 5 Minuten", "gestern", "in 3 Tagen" ("5 minutes ago" …) */
 export function relative(iso: string, now = Date.now()): string {
 	const seconds = (new Date(iso).getTime() - now) / 1000;
 	const abs = Math.abs(seconds);
-	if (abs < 45) return seconds < 0 ? 'gerade eben' : 'gleich';
+	if (abs < 45) return seconds < 0 ? tr('gerade eben', 'just now') : tr('gleich', 'in a moment');
 	const [unit, size]: [Intl.RelativeTimeFormatUnit, number] =
 		abs < 3600 ? ['minute', 60]
 		: abs < 86400 ? ['hour', 3600]
 		: abs < 30 * 86400 ? ['day', 86400]
 		: abs < 365 * 86400 ? ['month', 30 * 86400]
 		: ['year', 365 * 86400];
-	return rtf.format(Math.round(seconds / size), unit);
+	return new Intl.RelativeTimeFormat(i18n.lang, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
 }
 
 export const dateText = (iso: string) =>
-	new Date(iso).toLocaleString('de-DE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+	new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export const dayText = (day: string) =>
-	new Date(`${day}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+	new Date(`${day}T12:00:00Z`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /** A code typed or pasted into "Link prüfen": a bare code, /s/<code> or the whole short link. */
 export function codeFrom(text: string): string {

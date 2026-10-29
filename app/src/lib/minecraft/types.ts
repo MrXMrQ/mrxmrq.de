@@ -3,8 +3,16 @@ export interface ProjectGroup {
 	id: string;
 	name: string;
 	description?: string;
+	/** English texts (`localized` in registry.ts) */
+	en?: EnglishTexts;
 	/** colour of the grass layer in the section separator */
 	tone?: string;
+}
+
+/** the English version of a project's or group's texts in projects.json; missing ones stay German */
+export interface EnglishTexts {
+	description?: string;
+	downloadNote?: string;
 }
 
 /** Entry of `projects` in projects.json (build-time registry). */
@@ -27,6 +35,8 @@ export interface ProjectConfig {
 	download?: boolean;
 	/** Hint shown next to the download, e.g. required mods */
 	downloadNote?: string;
+	/** English texts (`localized` in registry.ts) */
+	en?: EnglishTexts;
 	/** Frozen: stats are kept, the world is no longer read and the server not pinged. */
 	archived?: boolean;
 	active?: boolean;

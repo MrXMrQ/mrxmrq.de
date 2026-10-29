@@ -163,7 +163,7 @@ Runs and streaks belong to the account (`ON DELETE CASCADE`), are part of the da
 | `src/lib/games.ts` | the list of games (menus, footer, hub); `planned: true` serves a "kommt bald" page from `routes/games/[game]` |
 | `src/routes/games/<id>/+page.svelte` | one page per game: `GameShell` (the game) → band "Bestenlisten" → band "Deine Statistik" |
 | `src/lib/games/run.svelte.ts` | `GameRun` (start/continue, moves, retries while offline, guest tokens), `Saver` (progress), `Ticker` (timer) |
-| `src/lib/games/GameNav.svelte` | the row of games (order of `GAMES`) and jumps to leaderboards and statistics, right below the site header; not sticky, keeps its place between games (`view-transition-name: game-nav`) |
+| `src/lib/games/GameNav.svelte` | the row of games (order of `GAMES`), right below the site header; scrolls sideways with faded edges where the games don't fit; not sticky, keeps its place between games (`view-transition-name: game-nav`) |
 | `src/lib/games/GameShell.svelte` | one-screen playing area below `GameNav`: compact header with figures, `side` and `aside` panels (below the game under 1100px); sets `--room`, the height left for the board. Behind it the day/night `Sky` of the page headers (sun and moon centred above the game), so the games follow the theme; the game parts use the theme colours (`--ink`, `--white`, `--paper`); the Snake field is light paper by day and the night screen in the dark theme (`--snake-field`, redrawn when the theme changes) |
 | `src/lib/games/Leaderboard.svelte` | every board of a game from the API, tabs, day navigation |
 | `src/lib/games/PlayerStats.svelte` | streak tiles, history of the last days, `extra` snippet per game |
@@ -617,6 +617,10 @@ Games outlive a deleted account (`ON DELETE SET NULL`, "Gelöschtes Konto"); sta
 | `src/routes/games/pixel-ships/` | hub (`+page`) and `play/` (invitation, lobby, game, end) |
 
 Pixel look: water in lapis with a checker shade, steel hulls with stepped bow and stern, hits as lava squares, sunk ships as dark wrecks with a red cross, sightings as gold diamonds. Fresh cells animate once in pixel steps (a hit bursts, a miss ripples, a sunk ship shakes, scans flash), energy gains rise as a chip; `prefers-reduced-motion` keeps it still. Keyboard: arrow keys and Enter on the sea, R turns ships and lines, 1–3 choose an ability, Escape cancels.
+
+Lobby setup: in Pixel-Ships mode it runs in two steps (tabs "1 Kommandant" and "2 Flotte"): first a short explanation of commanders, energy and costs and the three commander cards, then "Weiter" leads to the fleet with the ready/start buttons; the first tab stays open to change the commander. Classic mode shows only the fleet; a setup the server already has (ready before a reload) opens on the fleet.
+
+Placing: a ship from the dock is held by its bow, a placed one picked up where it was tapped; it turns in all four directions around that held part (a dark square on the sea): R or a right click clockwise, Shift+R back (the keys work anywhere on the page while a ship is in hand). The browser turns that into the server's form (first cell top or left plus `h`/`v`, `heldPlaced` in `rules.ts`), so the API is unchanged.
 
 ### Limits
 

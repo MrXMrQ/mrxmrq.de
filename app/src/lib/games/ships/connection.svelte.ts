@@ -2,6 +2,7 @@ import { SeatStore } from '../seats';
 import { GameSocket } from '../socket.svelte';
 import type { AbilityId, CharacterId, Placed, Target } from './rules';
 import type { GameView, LobbyView } from './types';
+import { tr } from '$lib/i18n';
 
 /** Seat tokens of lobbies and their games (guests and hosts); accounts also sit down by their session. */
 export const shipsSeats = new SeatStore<string>('ships:seats');
@@ -41,7 +42,7 @@ export class ShipsConnection extends GameSocket {
 			} else if (msg.type === 'closed' && msg.finished) {
 				this.finished = true;
 			} else if (msg.type === 'kicked') {
-				this.end('Der Host hat dich aus der Lobby genommen.');
+				this.end(tr('Der Host hat dich aus der Lobby genommen.', 'The host removed you from the lobby.'));
 			}
 		};
 	}

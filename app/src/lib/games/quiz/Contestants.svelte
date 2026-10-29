@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import type { Action } from 'svelte/action';
 	import type { QuizPlayer, QuizQuestion, QuizState } from './types';
 
@@ -28,13 +29,13 @@
 	function badge(p: QuizPlayer): string | null {
 		if (question?.answering === p.id) return 'antwortet';
 		if (question?.locked.includes(p.id)) return 'falsch';
-		if (game.turn === p.id && game.phase === 'board') return 'wählt';
+		if (game.turn === p.id && game.phase === 'board') return tr('wählt', 'picking');
 		if (!p.connected) return 'offline';
 		return null;
 	}
 </script>
 
-<ul class="row" aria-label="Kandidaten">
+<ul class="row" aria-label={tr('Kandidaten', 'Contestants')}>
 	<li class="seat host-seat" class:off={!state.lobby.hostSeat.connected}>
 		{@render picture('host', state.lobby.hostSeat.name, state.lobby.hostSeat.camera)}
 		<span class="name">{state.lobby.hostSeat.name}</span>
@@ -55,7 +56,7 @@
 			<span class="score num" class:lead={player.score === leader && player.score > 0}>{player.score}</span>
 			{#if b}<span class="tag {b}">{b}</span>{/if}
 			{#if onkick && game.phase === 'lobby' && state.role === 'host'}
-				<button class="kick" onclick={() => onkick(player.id)} aria-label="{player.name} entfernen">×</button>
+				<button class="kick" onclick={() => onkick(player.id)} aria-label={tr(`${player.name} entfernen`, `Remove ${player.name}`)}>×</button>
 			{/if}
 		</li>
 	{/each}

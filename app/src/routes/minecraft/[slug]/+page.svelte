@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '$lib/i18n';
 	import { useFooter } from '$lib/footer.svelte';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { resolve } from '$app/paths';
@@ -12,7 +13,7 @@
 	import McHero from '$lib/minecraft/McHero.svelte';
 	import { METRIC_ICONS } from '$lib/minecraft/PixelIcon.svelte';
 	import PlayerHead from '$lib/minecraft/PlayerHead.svelte';
-	import { getGroup } from '$lib/minecraft/registry';
+	import { getGroup, localized } from '$lib/minecraft/registry';
 	import { reveal } from '$lib/minecraft/reveal';
 	import StatTile from '$lib/minecraft/StatTile.svelte';
 	import type { MetricDef } from '$lib/minecraft/types';
@@ -45,26 +46,29 @@
 	});
 
 	const status = $derived.by(() => {
-		if (!summary) return live.loading ? { state: 'loading', text: 'Zahlen werden geladen …' } : { state: 'error', text: 'Keine Daten verfügbar' };
-		if (project.archived) return { state: 'archived', text: `Archiviert · Stand ${fmtDate(summary.updatedAt)}` };
+		if (!summary)
+			return live.loading
+				? { state: 'loading', text: tr('Zahlen werden geladen …', 'Loading the numbers …') }
+				: { state: 'error', text: tr('Keine Daten verfügbar', 'No data available') };
+		if (project.archived) return { state: 'archived', text: tr(`Archiviert · Stand ${fmtDate(summary.updatedAt)}`, `Archived · as of ${fmtDate(summary.updatedAt)}`) };
 		const ago = timeAgo(summary.updatedAt, now);
 		return summary.server.reachable
-			? { state: 'online', text: `Server online · aktualisiert ${ago}` }
-			: { state: 'offline', text: `Server offline · letzter Stand ${ago}` };
+			? { state: 'online', text: tr(`Server online · aktualisiert ${ago}`, `Server online · updated ${ago}`) }
+			: { state: 'offline', text: tr(`Server offline · letzter Stand ${ago}`, `Server offline · last update ${ago}`) };
 	});
 
 	const online = $derived(summary?.server.online ?? []);
 	const group = $derived(getGroup(project.group));
 
 	const footerLinks = $derived([
-		{ href: '#wusstest-du', label: 'Wusstest du?' },
-		...(project.archived ? [] : [{ href: '#online', label: 'Gerade online' }]),
-		{ href: '#events', label: 'Letzte Events' },
-		{ href: '#bestenlisten', label: 'Bestenlisten' }
+		{ href: '#wusstest-du', label: tr('Wusstest du?', 'Did you know?') },
+		...(project.archived ? [] : [{ href: '#online', label: tr('Gerade online', 'Online now') }]),
+		{ href: '#events', label: tr('Letzte Events', 'Latest events') },
+		{ href: '#bestenlisten', label: tr('Bestenlisten', 'Leaderboards') }
 	]);
 
 	/** Highlight label like on craftattack.one: "Stunden gespielt" instead of "Spielzeit (h)". */
-	const highlightLabel = (m: MetricDef) => (m.id === 'playtime' ? 'Stunden gespielt' : m.label);
+	const highlightLabel = (m: MetricDef) => (m.id === 'playtime' ? tr('Stunden gespielt', 'Hours played') : m.label);
 	const highlightFormat = (m: MetricDef) => (n: number) =>
 		m.id === 'playtime' ? fmtNumber(n) : fmtMetric(n, { ...m, decimals: n < 100 ? m.decimals : 0 });
 
@@ -79,26 +83,34 @@
 
 <svelte:head>
 	<title>{project.name} · Minecraft · mrxmrq</title>
-	<meta name="description" content="Live-Stats, Bestenlisten und Events von {project.name}" />
+	<meta name="description" content={tr(`Live-Stats, Bestenlisten und Events von ${project.name}`, `Live stats, leaderboards and events of ${project.name}`)} />
 </svelte:head>
 
 <McHero
 	tone={project.tone}
-	eyebrow="{project.archived ? 'Aus dem Archiv' : 'Live vom Server'} · {group?.name ?? project.short}"
+	eyebrow={`${project.archived ? tr('Aus dem Archiv', 'From the archive') : tr('Live vom Server', 'Live from the server')} · ${group?.name ?? project.short}`}
 	title={project.name}
-	lead="{project.description}. {project.archived
-		? 'Wer hat am meisten gezockt, wer ist am häufigsten gestorben und wer saß auf den Diamanten?'
-		: 'Wer ist drauf, wer zockt am meisten, wer stirbt am häufigsten und wer sitzt auf den Diamanten?'}"
+	lead={`${localized(project, 'description', project.description)}. ${
+		project.archived
+			? tr(
+					'Wer hat am meisten gezockt, wer ist am häufigsten gestorben und wer saß auf den Diamanten?',
+					'Who played the most, who died most often and who sat on the diamonds?'
+				)
+			: tr(
+					'Wer ist drauf, wer zockt am meisten, wer stirbt am häufigsten und wer sitzt auf den Diamanten?',
+					'Who’s on, who plays the most, who dies most often and who sits on the diamonds?'
+				)
+	}`}
 >
 	<p class="status" data-state={status.state}>
 		<span class="dot"></span>
 		{status.text}
 	</p>
 	<div class="actions">
-		<a class="btn" href={resolve('/minecraft/')}>← Alle Projekte</a>
+		<a class="btn" href={resolve('/minecraft/')}>{tr('← Alle Projekte', '← All projects')}</a>
 		{#if download}<DownloadButton {download} />{/if}
 	</div>
-	{#if download?.note}<p class="note soft">{download.note}</p>{/if}
+	{#if download?.note}<p class="note soft">{localized(project, 'downloadNote', download.note)}</p>{/if}
 </McHero>
 
 {#if !summary}
@@ -110,8 +122,8 @@
 				</div>
 			{:else}
 				<div class="box flat empty-box">
-					<h2>Keine Daten verfügbar.</h2>
-					<p>Der Stats-Exporter hat für dieses Projekt noch nichts geliefert. Schau gleich nochmal rein.</p>
+					<h2>{tr('Keine Daten verfügbar.', 'No data available.')}</h2>
+					<p>{tr('Der Stats-Exporter hat für dieses Projekt noch nichts geliefert. Schau gleich nochmal rein.', 'The stats exporter hasn’t delivered anything for this project yet. Check back in a moment.')}</p>
 				</div>
 			{/if}
 		</div>
@@ -120,7 +132,7 @@
 	<section class="band teeth" data-band="night" aria-labelledby="blick">
 		<BandDeco stars seed={1} count={7} />
 		<div class="wrap">
-			<h2 id="blick" class="visually-hidden">Auf einen Blick</h2>
+			<h2 id="blick" class="visually-hidden">{tr('Auf einen Blick', 'At a glance')}</h2>
 			<div class="figs">
 				{#if !project.archived}
 					<StatTile
@@ -130,10 +142,19 @@
 						value={summary.server.reachable ? summary.server.count : undefined}
 						text={summary.server.reachable ? undefined : 'offline'}
 						format={fmtNumber}
-						hint={summary.server.reachable ? `von ${summary.server.max} Plätzen` : 'gerade nicht erreichbar'}
+						hint={summary.server.reachable
+							? tr(`von ${summary.server.max} Plätzen`, `of ${summary.server.max} slots`)
+							: tr('gerade nicht erreichbar', 'unreachable right now')}
 					/>
 				{/if}
-				<StatTile label="Spieler" icon="star" tone="amethyst" value={summary.totals.players} format={fmtNumber} hint="waren schon dabei" />
+				<StatTile
+					label={tr('Spieler', 'Players')}
+					icon="star"
+					tone="amethyst"
+					value={summary.totals.players}
+					format={fmtNumber}
+					hint={tr('waren schon dabei', 'have joined')}
+				/>
 				{#each highlights as metric (metric.id)}
 					<StatTile
 						label={highlightLabel(metric)}
@@ -141,14 +162,14 @@
 						tone={metric.tone === 'ender' ? 'redstone' : metric.tone}
 						value={summary.totals[metric.id] ?? 0}
 						format={highlightFormat(metric)}
-						hint="alle zusammen"
+						hint={tr('alle zusammen', 'all together')}
 					/>
 				{/each}
 			</div>
 		</div>
 	</section>
 
-	<section id="wusstest-du" class="band teeth tight" data-tone="gold" aria-label="Wusstest du?">
+	<section id="wusstest-du" class="band teeth tight" data-tone="gold" aria-label={tr('Wusstest du?', 'Did you know?')}>
 		<div class="wrap" use:reveal>
 			<FunFact slug={project.slug} {summary} />
 		</div>
@@ -160,14 +181,14 @@
 			<div class="wrap">
 				<h2 id="online-h" class="h-band online-h" use:reveal>
 					<span class="dot" class:off={!summary.server.reachable}></span>
-					Gerade online
+					{tr('Gerade online', 'Online now')}
 					{#if online.length}<span class="count">({online.length})</span>{/if}
 				</h2>
 				{#if online.length}
 					<ul class="chips">
 						{#each online as player, i (player.uuid)}
 							<li style:--i={i}>
-								<a class="chip-in" href={playerHref(project.slug, player.name)} title="Spielerseite von {player.name}">
+								<a class="chip-in" href={playerHref(project.slug, player.name)} title={tr(`Spielerseite von ${player.name}`, `Player page of ${player.name}`)}>
 									<PlayerHead uuid={player.uuid} name="" size={32} />
 									<span>{player.name}</span>
 								</a>
@@ -175,13 +196,13 @@
 						{/each}
 					</ul>
 					{#if summary.server.count > online.length}
-						<p class="more-online">… und {summary.server.count - online.length} weitere</p>
+						<p class="more-online">{tr(`… und ${summary.server.count - online.length} weitere`, `… and ${summary.server.count - online.length} more`)}</p>
 					{/if}
 				{:else}
 					<p class="empty-online">
 						{summary.server.reachable
-							? 'Gerade ist keiner drauf. Alle am Schlafen?'
-							: 'Der Server ist offline, also ist auch keiner drauf.'}
+							? tr('Gerade ist keiner drauf. Alle am Schlafen?', 'Nobody’s on right now. Everyone asleep?')
+							: tr('Der Server ist offline, also ist auch keiner drauf.', 'The server is offline, so nobody’s on either.')}
 					</p>
 				{/if}
 			</div>
@@ -193,8 +214,8 @@
 		<div class="wrap">
 			<div class="band-head" use:reveal>
 				<div>
-					<h2 id="events-h" class="h-band">Letzte Events</h2>
-					<p class="soft">Tode, Erfolge und neue Gesichter auf dem Server</p>
+					<h2 id="events-h" class="h-band">{tr('Letzte Events', 'Latest events')}</h2>
+					<p class="soft">{tr('Tode, Erfolge und neue Gesichter auf dem Server', 'Deaths, achievements and new faces on the server')}</p>
 				</div>
 			</div>
 			{#if feed.data}
@@ -204,7 +225,7 @@
 					{#each { length: 4 }, i (i)}<span class="skeleton"></span>{/each}
 				</div>
 			{:else}
-				<p class="empty-online">Die Events konnten gerade nicht geladen werden.</p>
+				<p class="empty-online">{tr('Die Events konnten gerade nicht geladen werden.', 'The events couldn’t be loaded right now.')}</p>
 			{/if}
 		</div>
 	</section>
@@ -215,8 +236,8 @@
 			<div class="wrap">
 				<div class="band-head" use:reveal>
 					<div>
-						<h2 id="boards-h" class="h-band">Bestenlisten</h2>
-						<p class="soft">Top 10 · Name anklicken für die ganze Spielerseite</p>
+						<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
+						<p class="soft">{tr('Top 10 · Name anklicken für die ganze Spielerseite', 'Top 10 · click a name for the whole player page')}</p>
 					</div>
 				</div>
 				<div class="grid boards">

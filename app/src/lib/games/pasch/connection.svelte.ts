@@ -2,6 +2,7 @@ import './legacy';
 import { SeatStore } from '../seats';
 import { GameSocket } from '../socket.svelte';
 import type { GameView, LobbyView } from './types';
+import { tr } from '$lib/i18n';
 
 /** Seat tokens of lobbies and their games (guests and hosts); accounts also sit down by their session. */
 export const paschSeats = new SeatStore<string>('pasch:seats');
@@ -54,7 +55,7 @@ export class PaschConnection extends GameSocket {
 			} else if (msg.type === 'kicked') {
 				this.lobby = null;
 				this.gone = true;
-				this.end('Der Host hat dich aus der Lobby genommen.');
+				this.end(tr('Der Host hat dich aus der Lobby genommen.', 'The host removed you from the lobby.'));
 			}
 		};
 	}

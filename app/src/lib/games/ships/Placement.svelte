@@ -1,12 +1,16 @@
 <script lang="ts">
+	import { i18n, tr } from '$lib/i18n';
 	import Sea from './Sea.svelte';
-	import { FLEET, fits, label, occupied, randomLayout, SIZE, shipCells, type Dir, type Layout, type Placed } from './rules';
+	import {
+		FLEET, fits, heldCells, heldPlaced, holdAt, label, occupied, randomLayout, shipCells, type Heading, type Layout, type Placed
+	} from './rules';
 	import { sounds } from './sounds';
 
 	/**
-	 * Placing the fleet before a game: pick a ship from the dock (or a placed one on the sea), turn
-	 * it with "Drehen" or R, and put it down; the sea shows in green where it fits and in red
-	 * where not. Ships may touch, never overlap or stick out. "Zufällig" places all five, "Letzte"
+	 * Placing the fleet before a game: pick a ship from the dock (held by its bow) or a placed one on
+	 * the sea (held where it was tapped), turn it with "Drehen", R (Shift+R back) or a right click,
+	 * and put it down. It turns in all four directions around the part it is held by (marked on the
+	 * sea); the sea shows in green where it fits and in red where not. Ships may touch, never overlap or stick out. "Zufällig" places all five, "Letzte"
 	 * brings back the fleet of the last game. Works with a mouse, by touch (tap the cell) and with
 	 * the keyboard (arrow keys on the sea, Enter puts the ship down).
 	 */
@@ -23,10 +27,15 @@
 	} = $props();
 
 	let selected = $state<number | null>(layout.findIndex((p) => p === null) >= 0 ? layout.findIndex((p) => p === null) : null);
-	let dir = $state<Dir>('h');
+	/** where the ship in hand points from the part it is held by, and that part */
+	let heading = $state<Heading>(0);
+	let grab = $state(0);
 	let hover = $state<number | null>(null);
 	let cursor = $state<number | null>(null);
 	let note = $state<string | null>(null);
+
+	const ARROWS = ['→', '↓', '←', '↑'];
+	const HEADINGS = $derived([tr('nach rechts', 'to the right'), tr('nach unten', 'down'), tr('nach links', 'to the left'), tr('nach oben', 'up')]);
 
 	const placedShips = $derived(
 		layout.flatMap((p, i) => (p ? [{ cells: shipCells(p.cell, p.dir, FLEET[i].size) ?? [] }] : []))
@@ -37,13 +46,10 @@
 		const at = hover ?? cursor;
 		if (selected === null || at === null || locked) return null;
 		// the part that lies on the sea (red if the rest sticks out)
-		const cells: number[] = [];
-		for (let i = 0; i < FLEET[selected].size; i++) {
-			const x = (at % SIZE) + (dir === 'h' ? i : 0);
-			const y = Math.floor(at / SIZE) + (dir === 'v' ? i : 0);
-			if (x < SIZE && y < SIZE) cells.push(y * SIZE + x);
-		}
-		return { cells, ok: fits(layout, selected, at, dir) };
+		const size = FLEET[selected].size;
+		const cells = heldCells(at, heading, size, grab).filter((c): c is number => c !== null);
+		const placed = heldPlaced(at, heading, size, grab);
+		return { cells, pivot: at, ok: !!placed && fits(layout, selected, placed.cell, placed.dir) };
 	});
 
 	const placedCount = $derived(layout.filter(Boolean).length);
@@ -59,29 +65,34 @@
 	function pick(cell: number) {
 		if (locked) return;
 		const owner = occupied(layout).get(cell);
-		if (selected !== null && fits(layout, selected, cell, dir)) {
-			layout[selected] = { cell, dir };
+		const placed = selected === null ? null : heldPlaced(cell, heading, FLEET[selected].size, grab);
+		if (selected !== null && placed && fits(layout, selected, placed.cell, placed.dir)) {
+			layout[selected] = placed;
 			sounds.place();
 			note = null;
 			selected = nextFree(selected);
+			grab = 0;
 			return;
 		}
 		if (owner !== undefined) {
-			// a placed ship: take it back into the hand
+			// a placed ship: take it back into the hand where it was tapped, so it turns around that part
 			// (a ship in hand that wasn't put down yet goes back to the dock)
-			const placed = layout[owner];
+			({ heading, grab } = holdAt(layout[owner]!, FLEET[owner].size, cell));
 			selected = owner;
-			dir = placed?.dir ?? dir;
 			layout[owner] = null;
-			note = `${FLEET[owner].name} in der Hand: neu ablegen.`;
+			note = tr(`${FLEET[owner].name} in der Hand: neu ablegen.`, `${FLEET[owner].name} in hand: put it down again.`);
 			return;
 		}
-		if (selected !== null) note = `${FLEET[selected].name} passt hier nicht hin: über den Rand oder auf ein anderes Schiff.`;
+		if (selected !== null) note = tr(
+				`${FLEET[selected].name} passt hier nicht hin: über den Rand oder auf ein anderes Schiff.`,
+				`${FLEET[selected].name} doesn’t fit here: over the edge or onto another ship.`
+			);
 	}
 
-	function rotate() {
-		if (locked) return;
-		dir = dir === 'h' ? 'v' : 'h';
+	/** a quarter turn around the held part, clockwise (or back) */
+	function rotate(back = false) {
+		if (locked || selected === null) return;
+		heading = ((heading + (back ? 3 : 1)) % 4) as Heading;
 	}
 
 	function shuffle() {
@@ -106,20 +117,23 @@
 		note = null;
 	}
 
+	/** keys work on the whole page while a ship is in hand (not while typing, e.g. the chat) */
 	function onkeydown(event: KeyboardEvent) {
-		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (locked || selected === null || event.ctrlKey || event.metaKey || event.altKey) return;
+		if ((event.target as HTMLElement).closest('input, select, textarea')) return;
 		if (event.key === 'r' || event.key === 'R') {
 			event.preventDefault();
-			rotate();
+			rotate(event.shiftKey);
 		} else if (event.key === 'Escape' && selected !== null && !layout[selected]) {
 			selected = null;
 		}
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="placement" class:locked {onkeydown}>
-	<div class="dock" role="radiogroup" aria-label="Schiffe">
+<svelte:window {onkeydown} />
+
+<div class="placement" class:locked>
+	<div class="dock" role="radiogroup" aria-label={tr('Schiffe', 'Ships')}>
 		{#each FLEET as ship, i (ship.id)}
 			{@const placed = layout[i]}
 			<button
@@ -132,10 +146,11 @@
 				disabled={locked}
 				onclick={() => {
 					if (placed) {
-						dir = placed.dir;
+						heading = placed.dir === 'h' ? 0 : 1;
 						layout[i] = null;
 					}
 					selected = i;
+					grab = 0;
 					note = null;
 				}}
 			>
@@ -143,14 +158,22 @@
 					{#each { length: ship.size }, k (k)}<span></span>{/each}
 				</span>
 				<span class="pname">{ship.name}</span>
-				<span class="where">{placed ? label(placed.cell) : selected === i ? 'in der Hand' : 'im Hafen'}</span>
+				<span class="where">{placed ? label(placed.cell) : selected === i ? tr('in der Hand', 'in hand') : tr('im Hafen', 'in port')}</span>
 			</button>
 		{/each}
 	</div>
 
-	<div class="board">
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		class="board"
+		oncontextmenu={(event) => {
+			if (locked || selected === null) return;
+			event.preventDefault();
+			rotate();
+		}}
+	>
 		<Sea
-			name="Deine Aufstellung"
+			name={tr('Deine Aufstellung', 'Your fleet')}
 			ships={placedShips}
 			{ghost}
 			interactive={!locked}
@@ -161,24 +184,31 @@
 	</div>
 
 	<div class="tools">
-		<button type="button" class="btn small" onclick={rotate} disabled={locked || selected === null}>
-			Drehen: {dir === 'h' ? 'waagrecht' : 'senkrecht'}
+		<button type="button" class="btn small" onclick={() => rotate()} disabled={locked || selected === null}>
+			{tr('Drehen', 'Turn')} ↻ <span class="arrow" aria-label={HEADINGS[heading]}>{ARROWS[heading]}</span>
 		</button>
-		<button type="button" class="btn small" onclick={shuffle} disabled={locked}>Zufällig</button>
-		{#if last}<button type="button" class="btn small" onclick={restore} disabled={locked}>Letzte Aufstellung</button>{/if}
-		<button type="button" class="btn small" onclick={clear} disabled={locked || placedCount === 0}>Leeren</button>
+		<button type="button" class="btn small" onclick={shuffle} disabled={locked}>{tr('Zufällig', 'Random')}</button>
+		{#if last}<button type="button" class="btn small" onclick={restore} disabled={locked}>{tr('Letzte Aufstellung', 'Last fleet')}</button>{/if}
+		<button type="button" class="btn small" onclick={clear} disabled={locked || placedCount === 0}>{tr('Leeren', 'Clear')}</button>
 	</div>
 	<p class="hint" role="status">
 		{#if locked}
-			Deine Flotte steht. Zum Ändern erst „Doch nicht bereit“.
+			{tr('Deine Flotte steht. Zum Ändern erst „Doch nicht bereit“.', 'Your fleet is set. To change it, first “Not ready after all”.')}
 		{:else if note}
 			{note}
 		{:else if placedCount === FLEET.length}
-			Alle fünf Schiffe stehen. Antippen nimmt eines wieder auf.
+			{tr('Alle fünf Schiffe stehen. Antippen nimmt eines wieder auf.', 'All five ships are placed. Tap one to pick it up again.')}
 		{:else if selected !== null}
-			{FLEET[selected].name} ({FLEET[selected].size} Felder): ein Feld wählen. <span class="keys">Drehen mit <kbd>R</kbd>.</span>
+			{tr(`${FLEET[selected].name} (${FLEET[selected].size} Felder): ein Feld wählen.`, `${FLEET[selected].name} (${FLEET[selected].size} cells): pick a cell.`)}
+			<span class="keys">
+				{#if i18n.lang === 'en'}
+					Turn with <kbd>R</kbd> (back <kbd>Shift</kbd>+<kbd>R</kbd>) or a right click, around the marked part.
+				{:else}
+					Drehen mit <kbd>R</kbd> (zurück <kbd>Shift</kbd>+<kbd>R</kbd>) oder Rechtsklick, um den markierten Teil.
+				{/if}
+			</span>
 		{:else}
-			Wähle ein Schiff aus dem Hafen.
+			{tr('Wähle ein Schiff aus dem Hafen.', 'Pick a ship from the port.')}
 		{/if}
 	</p>
 </div>
@@ -293,6 +323,12 @@
 		font-size: 0.75rem;
 		font-weight: 700;
 		color: var(--ink-soft);
+	}
+
+	.arrow {
+		display: inline-block;
+		width: 1.2em;
+		text-align: center;
 	}
 
 	.keys kbd {
