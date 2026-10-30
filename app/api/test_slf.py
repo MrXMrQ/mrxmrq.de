@@ -235,12 +235,20 @@ class SettingsTest(unittest.TestCase):
 
     def test_invalid_category_lists(self):
         for raw in [
-            None, "Stadt", ["Stadt", "Land"], ["Stadt", "Land", 3], ["Stadt", "Land", "  "], ["Stadt", "Land", "???"],
+            None, "Stadt", ["Stadt", "Land", 3], ["Stadt", "Land", "  "], ["Stadt", "Land", "???"],
             ["Stadt", "STADT ", "Land"], ["Bär", "Baer", "Land"], ["Stadt", "Land", "x" * 29], [f"K{i}" for i in range(13)],
         ]:
             with self.assertRaises(ApiError, msg=raw):
                 check_categories(raw)
         self.assertEqual(check_categories(["  Ein   Tier", "b", "c"]), ["Ein Tier", "b", "c"])
+
+    def test_a_list_may_be_short_while_the_host_works_on_it(self):
+        self.assertEqual(check_categories([]), [])
+        s = default_settings()
+        apply_settings(s, {"categories": [], "template": None})
+        self.assertEqual((s.categories, s.template), ([], None))
+        for names, ready in [([], False), (["a", "b"], False), (["a", "b", "c"], True), ([f"K{i}" for i in range(12)], True)]:
+            self.assertEqual(slfrules.categories_ready(names), ready, names)
 
     def test_letters(self):
         self.assertEqual(check_letters("cab"), ("A", "B", "C"))
@@ -799,6 +807,29 @@ class SlfApiTest(unittest.TestCase):
             self.until(host, "lobby")
             host.send_json({"type": "start"})
             self.assertEqual(self.until(host, "error")["error"], "Dafür braucht es mindestens zwei Spieler.")
+
+    def test_an_own_list_starts_empty_and_blocks_the_start_until_it_is_full(self):
+        lobby = self.create()
+        anna = self.join(lobby["id"], "Anna")
+        with TestClient(main.app) as client, contextlib.ExitStack() as stack:
+            host = self.seat(client, stack, lobby["id"], lobby["token"])
+            a = self.seat(client, stack, lobby["id"], anna["token"])
+            a.send_json({"type": "ready", "ready": True})
+            self.until(host, "lobby", lambda m: m["startable"])
+            host.send_json({"type": "settings", "settings": {"categories": [], "template": None}})
+            view = self.until(a, "lobby", lambda m: not m["settings"]["categories"])
+            self.assertEqual((view["settings"]["template"], view["startable"]), (None, False))
+            a.send_json({"type": "ready", "ready": True})
+            self.until(host, "lobby", lambda m: m["players"][1]["ready"])
+            host.send_json({"type": "start"})
+            self.assertEqual(self.until(host, "error")["error"], "Es braucht 3 bis 12 Kategorien.")
+            self.assertIsNone(self.room(lobby["id"]).game)
+            host.send_json({"type": "settings", "settings": {"categories": ["Eins", "Zwei", "Drei"]}})
+            self.until(a, "lobby", lambda m: len(m["settings"]["categories"]) == 3)
+            a.send_json({"type": "ready", "ready": True})
+            self.until(host, "lobby", lambda m: m["startable"])
+            host.send_json({"type": "start"})
+            self.assertEqual(self.phase(a, "play")["categories"], ["Eins", "Zwei", "Drei"])
 
     def test_settings_are_locked_once_the_game_runs(self):
         with TestClient(main.app) as client, contextlib.ExitStack() as stack:

@@ -658,7 +658,7 @@ Like the Pixel-Quiz a room lives only in memory: a party game, and answers are f
 
 | Setting | Choices | Default |
 |---|---|---|
-| Categories | a template (Klassisch, Essen & Trinken, Popkultur, Gaming, Lustig & kreativ, Gemischt), then add, rename, sort, remove: 3 to 12, 1 to 28 characters, no empty names, no two that compare the same | Klassisch |
+| Categories | a template (Klassisch, Essen & Trinken, Popkultur, Gaming, Lustig & kreativ, Gemischt) or "Eigene" (an empty list), then add, rename, sort, remove: 1 to 28 characters, no empty names, no two that compare the same. At most 12; the list may be short while the host works on it, the start needs 3 | Klassisch |
 | Approval | 50, 66, 75, 100 % | 66 % |
 | Rounds | 3, 5, 10, 15 | 5 |
 | Time per round | 1:00 to 5:00 | 2:00 |
@@ -667,7 +667,7 @@ Like the Pixel-Quiz a room lives only in memory: a party game, and answers are f
 | Letters | any of A–Z, at least 3 | all 26 |
 | Letters may repeat | yes or no | no |
 
-Only the host changes settings (messages from others are refused); every change goes to everyone at once and takes back the guests' "Bereit", they agreed to the old rules. Once the match starts it has its own copy. **A new template is one more entry in `TEMPLATES` in `slfrules.py`** (German and English names); the lobby and the hub read them from `GET /api/slf/templates`. A template's names go into the list in the host's language, and everyone sees them as the host chose them.
+Only the host changes settings (messages from others are refused); every change goes to everyone at once and takes back the guests' "Bereit", they agreed to the old rules. Once the match starts it has its own copy. **A new template is one more entry in `TEMPLATES` in `slfrules.py`** (German and English names); the lobby and the hub read them from `GET /api/slf/templates`. The server keeps names as the host chose them, but every browser shows names from a template in its own language (`categoryNames` in `rules.ts`, also after a switch in the lobby or a running game, also in a list changed by hand); own names stay as written.
 
 ### A round
 
@@ -728,7 +728,7 @@ HTTP under `/api/slf/`: `templates`, `lobbies` (list and create), `lobbies/<id>`
 | `app/api/slfgame.py` | one match: phases, deadlines, votes, leaving, ranking, views |
 | `app/api/slfroutes.py` | rooms, WebSocket, ticker, housekeeping |
 | `app/api/test_slf.py` | threshold, comparing, scoring, settings, letters, rounds, voting, whole matches, leavers, lobbies, reconnects and rematch over WebSockets |
-| `src/lib/games/slf/` | `rules.ts` (the same choices and checks for the screens, tested in `rules.test.ts`), `CategoryEditor`, `RulesEditor`, `RulesSummary`, `Segmented`, `PlayerStrip`, `RoundPlay`, `Voting`, `RoundResults`, `connection.svelte.ts`, `sounds.ts`, `types.ts` |
+| `src/lib/games/slf/` | `rules.ts` (the same choices and checks for the screens, tested in `rules.test.ts`), `CategoryEditor`, `RulesEditor`, `LetterEditor`, `RulesSummary`, `Segmented`, `PlayerStrip`, `RoundPlay`, `Voting`, `RoundResults`, `connection.svelte.ts`, `sounds.ts`, `types.ts` |
 | `src/routes/games/stadt-land-fluss/` | hub (`+page`) and `play/` (invitation, lobby, game, end) |
 
 ### Limits

@@ -131,11 +131,12 @@ def clean(text: str) -> str:
 
 
 def check_categories(raw) -> list[str]:
-    """The categories of a match, in the host's order; ApiError for the first problem."""
+    """The categories in the host's order; ApiError for the first problem. The list may be too
+    short while the host works on it (an own list starts empty): `categories_ready` is for the start."""
     if not isinstance(raw, list) or not all(isinstance(c, str) for c in raw):
         raise ApiError(400, "Ungültige Kategorien.", field="categories")
     names = [clean(c) for c in raw]
-    if not CATEGORIES_MIN <= len(names) <= CATEGORIES_MAX:
+    if len(names) > CATEGORIES_MAX:
         raise ApiError(400, f"Es braucht {CATEGORIES_MIN} bis {CATEGORIES_MAX} Kategorien.", field="categories")
     seen = set()
     for name in names:
@@ -148,6 +149,10 @@ def check_categories(raw) -> list[str]:
             raise ApiError(400, f"Die Kategorie „{name}“ gibt es schon." if key else "Eine Kategorie hat keinen Namen.", field="categories")
         seen.add(key)
     return names
+
+
+def categories_ready(names: list[str]) -> bool:
+    return CATEGORIES_MIN <= len(names) <= CATEGORIES_MAX
 
 
 def check_letters(raw) -> tuple[str, ...]:

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { categoryProblem, clock, compareKey, firstLetter, leftEarly, letterHint, missingFields, moved, placedResults, requiredVotes, ruleOf, thresholdLine, thresholdNote } from './rules.ts';
-import type { FinalRow } from './types.ts';
+import { approvalHint, categoriesMissing, categoryNames, categoryProblem, clock, compareKey, firstLetter, leftEarly, letterHint, missingFields, moved, placedResults, requiredVotes, ruleOf, thresholdLine, thresholdNote } from './rules.ts';
+import type { FinalRow, Template } from './types.ts';
 
 test('the threshold is the same as on the server', () => {
 	const table: [number, number, number][] = [
@@ -15,6 +15,27 @@ test('the threshold in words names the real number of votes', () => {
 	assert.match(thresholdNote(2, 50) ?? '', /eine einzige Stimme/);
 	assert.match(thresholdNote(2, 66) ?? '', /alle zustimmen/);
 	assert.equal(thresholdNote(4, 66), null);
+});
+
+test('a percentage in words names the votes for the seats taken', () => {
+	assert.equal(approvalHint(2, 66), 'Bei 2 Spielern braucht eine Antwort 2 von 2 Stimmen.');
+	assert.equal(approvalHint(1, 50), 'Bei 2 Spielern braucht eine Antwort 1 von 2 Stimmen.');
+	assert.equal(approvalHint(6, 75), 'Bei 6 Spielern braucht eine Antwort 5 von 6 Stimmen.');
+});
+
+const templates: Template[] = [
+	{ id: 'classic', name: 'Klassisch', nameEn: 'Classic', categories: ['Stadt', 'Land', 'Name'], categoriesEn: ['City', 'Country', 'Name'] }
+];
+
+test('template names follow the language, in any order and among own names', () => {
+	assert.deepEqual(categoryNames(['City', 'Country', 'Name'], templates, 'de'), ['Stadt', 'Land', 'Name']);
+	assert.deepEqual(categoryNames(['Stadt', 'Land', 'Name'], templates, 'en'), ['City', 'Country', 'Name']);
+	assert.deepEqual(categoryNames(['Land', 'Pflanze', 'City'], templates, 'en'), ['Country', 'Pflanze', 'City']);
+	assert.deepEqual(categoryNames(['Stadt', 'Land'], [], 'en'), ['Stadt', 'Land']);
+});
+
+test('a list never ends up with two equal names', () => {
+	assert.deepEqual(categoryNames(['Stadt', 'City', 'Tier'], templates, 'de'), ['Stadt', 'City', 'Tier']);
 });
 
 test('first letters and the basic rule', () => {
@@ -52,6 +73,13 @@ test('moving categories stays inside the list', () => {
 	assert.deepEqual(moved(['a', 'b', 'c'], 1, 1), ['a', 'c', 'b']);
 	assert.deepEqual(moved(['a', 'b', 'c'], 0, -1), ['a', 'b', 'c']);
 	assert.deepEqual(moved(['a', 'b', 'c'], 2, 1), ['a', 'b', 'c']);
+});
+
+test('an own list can start empty, the start counts what is missing', () => {
+	assert.equal(categoriesMissing([]), 3);
+	assert.equal(categoriesMissing(['a', 'b']), 1);
+	assert.equal(categoriesMissing(['a', 'b', 'c', 'd']), 0);
+	assert.equal(categoryProblem('Tier', []), null);
 });
 
 test('the letters in words', () => {

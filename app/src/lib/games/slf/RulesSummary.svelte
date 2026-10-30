@@ -3,8 +3,11 @@
 	import { clock, letterHint, STOP_HELP, STOP_LABELS, thresholdLine, thresholdNote } from './rules';
 	import type { Settings } from './types';
 
-	/** What everyone in the lobby agrees to: the rules in words, the threshold in real numbers. */
-	let { settings, players }: { settings: Settings; players: number } = $props();
+	/**
+	 * What everyone in the lobby agrees to: the threshold in real numbers and, for those who can't
+	 * see them in the editor, the other rules in words.
+	 */
+	let { settings, players, facts = true }: { settings: Settings; players: number; facts?: boolean } = $props();
 
 	const voters = $derived(Math.max(2, players));
 	const note = $derived(thresholdNote(voters, settings.approval));
@@ -21,13 +24,15 @@
 	</p>
 </div>
 
-<dl class="facts">
-	<div><dt>{tr('Runden', 'Rounds')}</dt><dd>{settings.rounds}</dd></div>
-	<div><dt>{tr('Pro Runde', 'Per round')}</dt><dd>{clock(settings.roundSeconds * 1000)}</dd></div>
-	<div><dt>{tr('Abstimmen', 'Voting')}</dt><dd>{clock(settings.voteSeconds * 1000)}</dd></div>
-	<div><dt>{tr('Rundenende', 'Round ends')}</dt><dd title={STOP_HELP[settings.stopRule]}>{STOP_LABELS[settings.stopRule]}</dd></div>
-	<div><dt>{tr('Buchstaben', 'Letters')}</dt><dd>{letterHint(settings)}</dd></div>
-</dl>
+{#if facts}
+	<dl class="facts">
+		<div><dt>{tr('Runden', 'Rounds')}</dt><dd>{settings.rounds}</dd></div>
+		<div><dt>{tr('Pro Runde', 'Per round')}</dt><dd>{clock(settings.roundSeconds * 1000)}</dd></div>
+		<div><dt>{tr('Abstimmen', 'Voting')}</dt><dd>{clock(settings.voteSeconds * 1000)}</dd></div>
+		<div><dt>{tr('Buchstaben', 'Letters')}</dt><dd>{letterHint(settings)}</dd></div>
+		<div class="wide"><dt>{STOP_LABELS[settings.stopRule]}</dt><dd class="help">{STOP_HELP[settings.stopRule]}</dd></div>
+	</dl>
+{/if}
 
 <style>
 	.threshold {
@@ -55,9 +60,18 @@
 
 	.facts {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-		gap: 8px 14px;
+		grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+		gap: 10px 14px;
 		margin: 0;
+	}
+
+	.wide {
+		grid-column: 1 / -1;
+	}
+
+	.help {
+		font-size: 0.9rem;
+		font-weight: 600;
 	}
 
 	dt {

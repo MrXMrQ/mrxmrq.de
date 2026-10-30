@@ -5,7 +5,7 @@
  */
 
 import { texts, tr } from '../../i18n.ts';
-import type { FinalRow, GameView, Out, Rule, Settings, Status, StopRule } from './types.ts';
+import type { FinalRow, GameView, Out, Rule, Settings, Status, StopRule, Template } from './types.ts';
 
 export const ROUNDS = [3, 5, 10, 15] as const;
 export const ROUND_TIMES = [60, 90, 120, 180, 240, 300] as const;
@@ -87,6 +87,9 @@ export function categoryProblem(name: string, list: string[], index: number | nu
 	return null;
 }
 
+/** How many categories are still missing for a start. */
+export const categoriesMissing = (list: string[]) => Math.max(0, CATEGORIES_MIN - list.length);
+
 /** A category moved one step up (-1) or down (1); the list as it was at the edges. */
 export function moved(list: string[], index: number, step: -1 | 1): string[] {
 	const next = [...list];
@@ -94,6 +97,30 @@ export function moved(list: string[], index: number, step: -1 | 1): string[] {
 	if (to < 0 || to >= next.length) return next;
 	[next[index], next[to]] = [next[to], next[index]];
 	return next;
+}
+
+/**
+ * Names from the templates in the reader's language, wherever they stand in the list, so a language
+ * switch also reaches the categories; the server keeps them as the host chose them. Own names stay
+ * as they are, and so does a list that would end up with two equal names (Stadt next to City).
+ */
+export function categoryNames(names: string[], templates: Template[], lang: string): string[] {
+	const table = new Map<string, string>();
+	for (const t of templates)
+		t.categories.forEach((de, i) => {
+			const en = t.categoriesEn[i];
+			table.set(de, lang === 'en' ? en : de);
+			table.set(en, lang === 'en' ? en : de);
+		});
+	const local = names.map((name) => table.get(name) ?? name);
+	return new Set(local).size === local.length ? local : names;
+}
+
+/** What a percentage means for the seats taken now (at least two: a match needs them). */
+export function approvalHint(players: number, percent: number): string {
+	const voters = Math.max(2, players);
+	const need = requiredVotes(voters, percent);
+	return tr(`Bei ${voters} Spielern braucht eine Antwort ${need} von ${voters} Stimmen.`, `With ${voters} players an answer needs ${need} of ${voters} votes.`);
 }
 
 /** What a player reads about the threshold, with the real number of votes. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '$lib/i18n';
+	import { i18n, tr } from '$lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -11,10 +11,11 @@
 	import Results from '$lib/games/quiz/Results.svelte';
 	import CategoryEditor from '$lib/games/slf/CategoryEditor.svelte';
 	import { playHref, slfSeats, SlfConnection } from '$lib/games/slf/connection.svelte';
+	import LetterEditor from '$lib/games/slf/LetterEditor.svelte';
 	import PlayerStrip from '$lib/games/slf/PlayerStrip.svelte';
 	import RoundPlay from '$lib/games/slf/RoundPlay.svelte';
 	import RoundResults from '$lib/games/slf/RoundResults.svelte';
-	import { clock, leftEarly, OUT_LABELS, phaseLine, placedResults } from '$lib/games/slf/rules';
+	import { categoriesMissing, categoryNames, clock, leftEarly, OUT_LABELS, phaseLine, placedResults } from '$lib/games/slf/rules';
 	import RulesEditor from '$lib/games/slf/RulesEditor.svelte';
 	import RulesSummary from '$lib/games/slf/RulesSummary.svelte';
 	import { isMuted, setMuted, sounds } from '$lib/games/slf/sounds';
@@ -22,6 +23,7 @@
 	import Voting from '$lib/games/slf/Voting.svelte';
 	import Stat from '$lib/games/Stat.svelte';
 	import Switch from '$lib/games/Switch.svelte';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	const game = getGame('stadt-land-fluss')!;
 	const OVERVIEW = '/games/stadt-land-fluss/';
@@ -39,12 +41,20 @@
 	let muted = $state(false);
 	let copied = $state(false);
 	let templates = $state<Template[]>([]);
-	/** which half of the host's setup is open */
-	let tab = $state<'categories' | 'rules'>('categories');
+	/** which part of the host's setup is open */
+	let tab = $state<'categories' | 'rules' | 'letters'>('categories');
 	let ticked = 0;
 
-	const view = $derived(conn?.game ?? null);
-	const lobby = $derived(conn?.lobby ?? null);
+	/** names from the templates in this reader's language; the rest as the host wrote it */
+	const local = (names: string[]) => categoryNames(names, templates, i18n.lang);
+	const view = $derived.by(() => {
+		const game = conn?.game;
+		return game ? { ...game, categories: local(game.categories) } : null;
+	});
+	const lobby = $derived.by(() => {
+		const room = conn?.lobby;
+		return room ? { ...room, settings: { ...room.settings, categories: local(room.settings.categories) } } : null;
+	});
 	const since = $derived(now && conn ? Math.max(0, now - conn.at) : 0);
 	const left = $derived(view?.left != null ? Math.max(0, view.left - since) : 0);
 	const live = $derived(conn?.status === 'open');
@@ -241,7 +251,7 @@
 			<p class="eyebrow">{tr('Einladung', 'Invitation')}</p>
 			<h2 class="title">{tr(`${invite.host} lädt dich ein`, `${invite.host} invites you`)}</h2>
 			<p class="soft">{tr('Dabei:', 'In the lobby:')} {invite.players?.join(', ')} · {invite.players?.length} {tr('von', 'of')} {invite.max}</p>
-			<p class="soft">{tr('Kategorien:', 'Categories:')} {invite.categories?.join(' · ')}</p>
+			{#if invite.categories?.length}<p class="soft">{tr('Kategorien:', 'Categories:')} {local(invite.categories).join(' · ')}</p>{/if}
 			<form class="join" onsubmit={join}>
 				{#if account.user}
 					<p class="soft small">{tr('Du spielst als', 'You play as')} <strong>{account.user.name}</strong>.</p>
@@ -269,13 +279,38 @@
 	{@const host = l.players[l.you]?.host ?? false}
 	{@const me = l.players[l.you]}
 	<div class="lobby">
-		<section class="box panel">
-			<p class="eyebrow">{tr(`Lobby · ${l.min} bis ${l.max} Spieler`, `Lobby · ${l.min} to ${l.max} players`)}</p>
-			<h2 class="title">{host ? tr('Deine Runde', 'Your game') : tr(`Bei ${l.players.find((p) => p.host)?.name}`, `At ${l.players.find((p) => p.host)?.name}’s`)}</h2>
-			<div class="invite">
-				<p class="code">Code <span class="num">{l.id}</span></p>
-				<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? tr('Link kopiert ✓', 'Link copied ✓') : tr('Einladungslink kopieren', 'Copy invite link')}</button>
+		<section class="box panel room">
+			<div>
+				<p class="eyebrow">Lobby</p>
+				<h2 class="title">{host ? tr('Deine Runde', 'Your game') : tr(`Bei ${l.players.find((p) => p.host)?.name}`, `At ${l.players.find((p) => p.host)?.name}’s`)}</h2>
 			</div>
+
+			<div class="invite">
+				<span class="code"><span class="label">Code</span> <span class="num">{l.id}</span></span>
+				<button class="btn small" data-tone={game.tone} onclick={copyInvite}>{copied ? tr('Kopiert ✓', 'Copied ✓') : tr('Link kopieren', 'Copy link')}</button>
+			</div>
+
+			<div class="seats-head">
+				<h3 class="label">{tr('Spieler', 'Players')}</h3>
+				<span class="label">{tr(`${l.players.length} von ${l.max}`, `${l.players.length} of ${l.max}`)}</span>
+			</div>
+			<ul class="seats">
+				{#each l.players as p, i (p.name)}
+					<li>
+						<span class="dot" class:on={p.connected} title={p.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
+						<span class="who">
+							<strong>{p.name}</strong>
+							<span class="soft small">{[p.host ? 'Host' : p.guest ? tr('Gast', 'Guest') : null, i === l.you ? tr('du', 'you') : null].filter(Boolean).join(' · ')}</span>
+						</span>
+						{#if !p.host}<span class="chip" class:ready={p.ready}>{p.ready ? tr('Bereit', 'Ready') : tr('Wartet', 'Waiting')}</span>{/if}
+						{#if host && !p.host}<button class="remove" aria-label={tr(`${p.name} entfernen`, `Remove ${p.name}`)} title={tr('Entfernen', 'Remove')} onclick={() => send('kick', { name: p.name })}><PixelIcon name="cross" size={16} /></button>{/if}
+					</li>
+				{/each}
+				{#if l.players.length < l.min}
+					<li class="free"><span class="dot"></span><span class="soft">{tr('Es fehlt noch mindestens ein Spieler.', 'At least one more player is missing.')}</span></li>
+				{/if}
+			</ul>
+
 			{#if host}
 				<Switch
 					checked={l.public}
@@ -285,56 +320,55 @@
 					onchange={(on) => send('public', { public: on })}
 				/>
 			{/if}
-			<ul class="seats">
-				{#each l.players as p, i (p.name)}
-					<li>
-						<span class="dot" class:on={p.connected} title={p.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
-						<strong>{p.name}</strong>
-						{#if p.host}<span class="soft">Host</span>{:else if p.guest}<span class="soft">{tr('Gast', 'Guest')}</span>{/if}
-						{#if i === l.you}<span class="soft">{tr('(du)', '(you)')}</span>{/if}
-						{#if !p.host}<span class="chip" class:ready={p.ready}>{p.ready ? tr('Bereit', 'Ready') : tr('Noch nicht bereit', 'Not ready yet')}</span>{/if}
-						{#if host && !p.host}<button class="link" onclick={() => send('kick', { name: p.name })}>{tr('Entfernen', 'Remove')}</button>{/if}
-					</li>
-				{/each}
-				{#if l.players.length < l.min}
-					<li class="free"><span class="dot"></span><span class="soft">{tr('Es fehlt noch mindestens ein Spieler.', 'At least one more player is missing.')}</span></li>
-				{/if}
-			</ul>
-			<div class="actions">
-				{#if host}
-					<button class="btn" data-tone="grass" disabled={!l.startable} onclick={() => send('start')}>{tr('Spiel starten', 'Start game')}</button>
-					<ConfirmButton label={tr('Lobby schließen', 'Close lobby')} confirm={tr('Wirklich schließen?', 'Really close?')} onconfirm={() => send('close')} />
-				{:else}
-					<button class="btn" data-tone={me.ready ? 'gold' : 'grass'} onclick={() => send('ready', { ready: !me.ready })}>{me.ready ? tr('Doch nicht bereit', 'Not ready after all') : tr('Bereit', 'Ready')}</button>
-					<button class="btn small" onclick={leave}>{tr('Lobby verlassen', 'Leave lobby')}</button>
-				{/if}
-			</div>
-			<p class="message" role="status">
-				{#if conn?.status === 'reconnecting'}{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}{:else if conn?.error}{conn.error}{:else if host && l.players.length >= l.min && !l.startable}{tr(
+
+			{#snippet note()}
+				{@const missing = categoriesMissing(l.settings.categories)}
+				{#if conn?.status === 'reconnecting'}{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}{:else if conn?.error}{conn.error}{:else if host && missing}{tr(
+						`Noch ${missing} ${missing === 1 ? 'Kategorie' : 'Kategorien'} bis zum Start.`,
+						`${missing} more ${missing === 1 ? 'category' : 'categories'} until you can start.`
+					)}{:else if host && l.players.length >= l.min && !l.startable}{tr(
 						'Sobald alle bereit sind, kannst du starten.',
 						'As soon as everyone is ready, you can start.'
 					)}{:else if !host && me.ready}{tr('Warte auf den Start …', 'Waiting for the start …')}{:else if !host}{tr('Schau dir die Regeln an und sag Bescheid, wenn du bereit bist.', 'Check the rules and say when you’re ready.')}{/if}
-			</p>
+			{/snippet}
+			<p class="message" role="status">{@render note()}</p>
+
+			<div class="actions">
+				{#if host}
+					<button class="btn main" data-tone="grass" disabled={!l.startable} onclick={() => send('start')}>{tr('Spiel starten', 'Start game')}</button>
+					<ConfirmButton label={tr('Lobby schließen', 'Close lobby')} confirm={tr('Wirklich schließen?', 'Really close?')} onconfirm={() => send('close')} />
+				{:else}
+					<button class="btn main" data-tone={me.ready ? 'gold' : 'grass'} onclick={() => send('ready', { ready: !me.ready })}>{me.ready ? tr('Doch nicht bereit', 'Not ready after all') : tr('Bereit', 'Ready')}</button>
+					<button class="btn small" onclick={leave}>{tr('Lobby verlassen', 'Leave lobby')}</button>
+				{/if}
+			</div>
 		</section>
 
 		<section class="box panel setup" aria-label={tr('Regeln des Spiels', 'Rules of the game')}>
-			<RulesSummary settings={l.settings} players={l.players.length} />
+			<RulesSummary settings={l.settings} players={l.players.length} facts={!host} />
 			{#if host}
 				<div class="tabs" role="tablist" aria-label={tr('Einstellungen', 'Settings')}>
-					<button type="button" role="tab" class="tab" aria-selected={tab === 'categories'} onclick={() => (tab = 'categories')}>{tr('Kategorien', 'Categories')} <span class="num">{l.settings.categories.length}</span></button>
+					<button type="button" role="tab" class="tab" aria-selected={tab === 'categories'} onclick={() => (tab = 'categories')}>{tr('Kategorien', 'Categories')}</button>
 					<button type="button" role="tab" class="tab" aria-selected={tab === 'rules'} onclick={() => (tab = 'rules')}>{tr('Regeln', 'Rules')}</button>
+					<button type="button" role="tab" class="tab" aria-selected={tab === 'letters'} onclick={() => (tab = 'letters')}>{tr('Buchstaben', 'Letters')}</button>
 				</div>
 				{#if tab === 'categories'}
 					<CategoryEditor settings={l.settings} {templates} onchange={(categories, template) => change({ categories, template })} />
-				{:else}
+				{:else if tab === 'rules'}
 					<RulesEditor settings={l.settings} players={l.players.length} onchange={change} />
+				{:else}
+					<LetterEditor settings={l.settings} onchange={change} />
 				{/if}
 			{:else}
 				<div>
-					<h3 class="eyebrow">{tr(`${l.settings.categories.length} Kategorien`, `${l.settings.categories.length} categories`)}</h3>
-					<ol class="categories">
-						{#each l.settings.categories as category, i (i)}<li>{category}</li>{/each}
-					</ol>
+					<h3 class="label">{tr(`${l.settings.categories.length} Kategorien`, `${l.settings.categories.length} categories`)}</h3>
+					{#if l.settings.categories.length}
+						<ol class="categories">
+							{#each l.settings.categories as category, i (i)}<li>{category}</li>{/each}
+						</ol>
+					{:else}
+						<p class="soft">{tr('Der Host stellt die Kategorien gerade zusammen.', 'The host is putting the categories together.')}</p>
+					{/if}
 				</div>
 			{/if}
 		</section>
@@ -514,11 +548,39 @@
 		}
 	}
 
+	/* the room stays beside a long list of categories */
+	@media (min-width: 900px) {
+		.room {
+			position: sticky;
+			top: calc(var(--header-h) + 12px);
+		}
+	}
+
+	.room .eyebrow {
+		margin-bottom: 8px;
+		opacity: 0.75;
+	}
+
+	.label {
+		margin: 0;
+		color: var(--ink-soft);
+		font-family: var(--font-body);
+		font-size: 0.75rem;
+		font-weight: 800;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
 	.invite {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px 16px;
+		justify-content: space-between;
+		gap: 8px 12px;
+		padding: 8px 8px 8px 12px;
+		background: var(--paper-2);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
 	}
 
 	.invite .btn {
@@ -526,15 +588,28 @@
 	}
 
 	.code {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 10px;
+	}
+
+	.code .label {
+		font-size: 0.75rem;
 		font-weight: 800;
 		text-transform: uppercase;
+		color: var(--ink-soft);
 	}
 
 	.code .num {
-		margin-left: 6px;
-		padding: 6px 10px;
-		background: var(--paper-2);
-		box-shadow: var(--outline-thin);
+		font-size: var(--pix-3);
+		line-height: 28px;
+	}
+
+	.seats-head {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: -8px;
 	}
 
 	.seats {
@@ -546,13 +621,27 @@
 	}
 
 	.seats li {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		padding: 4px 0;
+		border-bottom: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
+		font-weight: 600;
+	}
+
+	.who {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 0;
-		border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent);
-		font-weight: 600;
+		align-items: baseline;
+		gap: 0 8px;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.seats .free {
+		grid-template-columns: auto minmax(0, 1fr);
 	}
 
 	.dot {
@@ -573,56 +662,87 @@
 		color: var(--on-tone);
 	}
 
-	.link {
+	.remove {
+		display: grid;
+		place-items: center;
+		width: 30px;
+		height: 30px;
 		padding: 0;
 		border: 0;
 		background: none;
 		color: var(--redstone);
-		font: inherit;
-		font-weight: 800;
-		text-decoration: underline 2px;
 		cursor: pointer;
+		transition: translate var(--fast) var(--ease);
+	}
+
+	@media (hover: hover) {
+		.remove:hover {
+			translate: 0 -2px;
+		}
+	}
+
+	.remove:focus-visible {
+		outline: 3px solid var(--focus);
+		outline-offset: 2px;
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0 6px;
+		gap: 4px 8px;
+	}
+
+	.room .actions :global(.btn) {
+		margin-block: 0 8px;
+	}
+
+	.actions .main {
+		flex: 1 1 200px;
 	}
 
 	.message {
-		min-height: 24px;
+		font-size: 0.9rem;
 		font-weight: 700;
+	}
+
+	.message:empty {
+		display: none;
 	}
 
 	.tabs {
 		display: flex;
-		gap: 0;
+		margin-top: 4px;
 		border-bottom: 3px solid var(--line);
 	}
 
 	.tab {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 14px;
+		flex: 1 1 auto;
+		padding: 8px 10px;
 		border: 0;
 		background: none;
 		color: var(--ink-soft);
 		font: inherit;
 		font-weight: 800;
 		cursor: pointer;
+		transition: background var(--fast) var(--ease);
+	}
+
+	@media (hover: hover) {
+		.tab:not([aria-selected='true']):hover {
+			background: var(--paper-2);
+		}
 	}
 
 	.tab[aria-selected='true'] {
 		background: var(--gold);
 		color: var(--on-tone);
+		box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.35);
 	}
 
 	.tab:focus-visible {
 		outline: 3px solid var(--focus);
-		outline-offset: 2px;
+		outline-offset: -3px;
 	}
 
 	.categories {
@@ -632,10 +752,6 @@
 		margin: 6px 0 0;
 		padding-left: 1.6em;
 		font-weight: 700;
-	}
-
-	.setup h3 {
-		margin: 0;
 	}
 
 	/* ----- the game: full width for scanning, one column on phones ----- */

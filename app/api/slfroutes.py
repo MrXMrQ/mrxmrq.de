@@ -75,7 +75,10 @@ class Room:
 
     @property
     def startable(self) -> bool:
-        return len(self.seats) >= MIN_PLAYERS and all(g.ready and g.connected for g in self.guests)
+        return (
+            len(self.seats) >= MIN_PLAYERS and slfrules.categories_ready(self.settings.categories)
+            and all(g.ready and g.connected for g in self.guests)
+        )
 
 
 lobbies: dict[str, Room] = {}
@@ -179,6 +182,8 @@ async def _lobby_message(room: Room, seat: Player, msg: dict) -> None:
     elif kind == "start" and host:
         if len(room.seats) < MIN_PLAYERS:
             raise ApiError(409, "Dafür braucht es mindestens zwei Spieler.")
+        if not slfrules.categories_ready(room.settings.categories):
+            raise ApiError(409, f"Es braucht {slfrules.CATEGORIES_MIN} bis {slfrules.CATEGORIES_MAX} Kategorien.")
         if not room.startable:
             raise ApiError(409, "Noch sind nicht alle bereit.")
         for p in room.seats:
@@ -319,7 +324,7 @@ async def game_socket(socket: WebSocket, rid: str):
 
 class LobbyBody(BaseModel):
     public: StrictBool = False
-    # the language of the first categories; everyone sees what the host chose
+    # the language of the first categories; names from a template follow each reader's language
     lang: str = Field(default="de", max_length=2)
 
 

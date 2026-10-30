@@ -50,23 +50,33 @@
 		font-weight: 600;
 	}
 
+	/* one even row at any width: on a phone the labels wrap inside their segment */
 	.segmented {
-		display: flex;
-		flex-wrap: wrap;
-		justify-self: start;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
 		margin: 2px;
 		box-shadow: var(--outline-thin);
 	}
 
 	.seg {
-		min-width: 3.4rem;
-		padding: 8px 10px;
+		min-height: 40px;
+		padding: 6px 4px;
 		border: 0;
 		background: var(--white);
 		color: var(--ink);
 		font: inherit;
+		font-size: 0.9rem;
 		font-weight: 800;
+		line-height: 1.15;
 		cursor: pointer;
+		transition: background var(--fast) var(--ease);
+	}
+
+	@media (hover: hover) {
+		.seg:not([aria-checked='true']):hover {
+			background: var(--paper-2);
+		}
 	}
 
 	.seg + .seg {
@@ -79,6 +89,7 @@
 	}
 
 	.seg:focus-visible {
+		position: relative;
 		outline: 3px solid var(--focus);
 		outline-offset: 2px;
 	}
