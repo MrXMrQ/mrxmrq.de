@@ -30,8 +30,8 @@
 	<span class="text">
 		<span class="label">{label}</span>
 		{#if hint}<span class="hint">{hint}</span>{/if}
+		<span class="state" aria-hidden="true">{checked ? on : off}</span>
 	</span>
-	<span class="state" aria-hidden="true">{checked ? on : off}</span>
 </label>
 
 <style>
@@ -120,7 +120,6 @@
 	}
 
 	.state {
-		flex: none;
 		font-size: 0.75rem;
 		font-weight: 800;
 		letter-spacing: 0.04em;

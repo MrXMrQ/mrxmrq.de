@@ -15,7 +15,8 @@ REFERRER_HOSTS = 20
 OTHER_HOSTS = "andere"
 
 _COLUMNS = (
-    "id, code, target, custom, enabled, blocked, expires_at, created_at, updated_at, clicks, bot_hits, last_click_at"
+    "id, code, target, custom, enabled, blocked, expires_at, created_at, updated_at, clicks, bot_hits, last_click_at, "
+    "reports, reported_at"
 )
 
 
@@ -191,6 +192,8 @@ def export(user_id: int) -> list[dict]:
             "aufrufe": link["clicks"],
             "aufrufeVonBots": link["bot_hits"],
             "letzterAufrufAm": link["last_click_at"],
+            "gemeldet": link["reports"],
+            "zuletztGemeldetAm": link["reported_at"],
             "aufrufeProTag": {r["day"]: r["clicks"] for r in days(link["id"], "")},
             "herkunft": {r["host"] or "direkt": r["clicks"] for r in referrers(link["id"])},
         })

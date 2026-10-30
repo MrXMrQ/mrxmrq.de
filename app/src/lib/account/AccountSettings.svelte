@@ -215,6 +215,13 @@
 		min-width: 0;
 	}
 
+	/* the last card fills the row where three fit */
+	@media (min-width: 1080px) {
+		.danger {
+			grid-column: span 2;
+		}
+	}
+
 	/* one bar across all cards: head, name, logout on the right */
 	.profile {
 		grid-column: 1 / -1;

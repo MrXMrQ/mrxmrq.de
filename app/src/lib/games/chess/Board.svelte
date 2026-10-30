@@ -359,6 +359,9 @@
 		position: absolute;
 		z-index: 3;
 		font-size: max(9px, calc(var(--sq) * 0.2));
+		padding: 0 2px;
+		background: color-mix(in srgb, var(--light) 82%, transparent);
+		color: #24401a;
 		font-weight: 800;
 		line-height: 1;
 		pointer-events: none;

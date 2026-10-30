@@ -19,6 +19,7 @@
 		nav = true,
 		eyebrow,
 		jumps = true,
+		start = false,
 		status,
 		side,
 		aside,
@@ -30,6 +31,8 @@
 		eyebrow: string;
 		/** jumps to the leaderboards and statistics bands below, next to the title */
 		jumps?: boolean;
+		/** pages of lists and text line up with the title; boards stay centred */
+		start?: boolean;
 		status?: Snippet;
 		side?: Snippet;
 		aside?: Snippet;
@@ -65,9 +68,9 @@
 		</header>
 
 		<div class="layout" class:with-side={!!side} class:with-aside={!!aside}>
-			{#if side}<aside class="side" aria-label={tr('Neben dem Spiel', 'Beside the game')}>{@render side()}</aside>{/if}
-			<div class="main">{@render children()}</div>
-			{#if aside}<aside class="aside" aria-label={tr('Spielhilfe', 'Game help')}>{@render aside()}</aside>{/if}
+			{#if side}<div class="side" role="group" aria-label={tr('Neben dem Spiel', 'Beside the game')}>{@render side()}</div>{/if}
+			<div class="main" class:start>{@render children()}</div>
+			{#if aside}<div class="aside" role="group" aria-label={tr('Spielhilfe', 'Game help')}>{@render aside()}</div>{/if}
 		</div>
 	</div>
 </section>
@@ -90,6 +93,12 @@
 		right: calc(50% - 28px);
 	}
 
+	/* they set within the head: the boards are translucent, on the full arc of the page headers the
+	   sun would shine through the game. 18px is the room left below it on the tightest pages */
+	.stage :global(.sky) {
+		--arc-y: 18px;
+	}
+
 	@media (max-width: 760px) {
 		.stage :global(.orbit) {
 			top: 14px;
@@ -101,6 +110,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
+	}
+
+	/* the sky is lifted out of the page while the theme changes: the game gets a layer above it,
+	   or clouds and stars would pass in front of it (layout.css) */
+	:global(.theme-switch) .frame {
+		view-transition-name: game-frame;
 	}
 
 	.head {
@@ -165,6 +180,17 @@
 		gap: 6px;
 	}
 
+	/* the sky stays behind the head of the page: clouds would sit behind the game's texts */
+	.stage :global(.cloud.one) {
+		display: none;
+	}
+
+	@media (max-width: 1100px) {
+		.stage :global(.cloud) {
+			display: none;
+		}
+	}
+
 	.layout {
 		display: grid;
 		flex: 1;
@@ -205,5 +231,9 @@
 		display: flex;
 		justify-content: center;
 		min-width: 0;
+	}
+
+	.main.start {
+		justify-content: flex-start;
 	}
 </style>

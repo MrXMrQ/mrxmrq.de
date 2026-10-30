@@ -3,10 +3,14 @@
     cd app/api && .venv/bin/python -m unittest -v
 """
 
+import contextlib
+import io
 import os
 import secrets
+import sqlite3
 import tempfile
 import time
+import types
 import unittest
 
 os.environ["ACCOUNTS_PEPPER"] = secrets.token_hex(32)
@@ -15,8 +19,11 @@ os.environ["COOKIE_SECURE"] = "0"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+import admin  # noqa: E402
 import db  # noqa: E402
+import games  # noqa: E402
 import main  # noqa: E402
+from limits import Limiter, sweep_all  # noqa: E402
 
 PASSWORD = "gutesPasswort9"
 
@@ -93,6 +100,30 @@ class AccountsTest(unittest.TestCase):
         res = self.client.post("/api/login", json={"name": "Brute", "password": "falschesPasswort"})
         self.assertEqual(res.status_code, 429)
         self.assertIn("Retry-After", res.headers)
+
+    def test_strangers_cant_lock_an_account(self):
+        self.register()
+        other = TestClient(main.app)
+        for i in range(8):
+            other.post("/api/login", json={"name": "DunkleMelone", "password": f"falsch{i:06}"}, headers={"x-client-ip": "198.51.100.1"})
+        res = other.post("/api/login", json={"name": "DunkleMelone", "password": "falschesPasswort"}, headers={"x-client-ip": "198.51.100.1"})
+        self.assertEqual(res.status_code, 429)
+        res = other.post("/api/login", json={"name": "DunkleMelone", "password": PASSWORD}, headers={"x-client-ip": "203.0.113.5"})
+        self.assertEqual(res.status_code, 200)
+
+    def test_guessing_from_many_addresses_is_limited(self):
+        self.register()
+        for i in range(100):
+            main.limits["login_name_all"].hit("dunklemelone")
+        res = self.client.post("/api/login", json={"name": "DunkleMelone", "password": PASSWORD}, headers={"x-client-ip": "203.0.113.6"})
+        self.assertEqual(res.status_code, 429)
+
+    def test_asking_for_the_password_is_limited(self):
+        self.register()
+        for i in range(10):
+            res = self.client.post("/api/recovery-code", json={"password": f"falsch{i:06}"})
+            self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.client.post("/api/delete", json={"password": PASSWORD}).status_code, 429)
 
     # ----- recovery and password -----
 
@@ -202,6 +233,53 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/nope").status_code, 404)
         self.assertEqual(self.client.post("/api/login", json={"name": "x" * 500, "password": "y"}).status_code, 400)
         self.assertIsNone(self.client.get("/docs").json().get("openapi"))
+
+
+class SessionsTest(unittest.TestCase):
+    def test_expired_sessions_are_purged_by_housekeeping(self):
+        client = TestClient(main.app)
+        client.post("/api/register", json={"name": "Abgelaufen", "password": PASSWORD, "adult": True})
+        db._run("UPDATE sessions SET expires_at = '2020-01-01T00:00:00Z'")
+        games.housekeeping(force=True)
+        self.assertEqual(db._one("SELECT COUNT(*) FROM sessions")[0], 0)
+        for user in db.list_users():
+            db.delete_user(user["id"])
+
+
+class BackupTest(unittest.TestCase):
+    def test_backup_is_a_database_with_the_accounts(self):
+        client = TestClient(main.app)
+        client.post("/api/register", json={"name": "Gesichert", "password": PASSWORD, "adult": True})
+        out = io.BytesIO()
+        with contextlib.redirect_stdout(types.SimpleNamespace(buffer=out)):
+            admin.backup()
+        self.assertEqual(out.getvalue()[:15], b"SQLite format 3")
+        self.assertFalse(os.path.exists(f"{db.FILE}.backup"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "copy.db")
+            with open(path, "wb") as f:
+                f.write(out.getvalue())
+            copy = sqlite3.connect(path)
+            self.assertEqual(copy.execute("SELECT name FROM users").fetchall(), [("Gesichert",)])
+            copy.close()
+        for user in db.list_users():
+            db.delete_user(user["id"])
+
+
+class LimiterTest(unittest.TestCase):
+    def test_expired_counters_leave_memory(self):
+        limiter = Limiter(5, 0.01)
+        limiter.hit("203.0.113.7")
+        self.assertIn("203.0.113.7", limiter._hits)
+        time.sleep(0.02)
+        sweep_all()
+        self.assertNotIn("203.0.113.7", limiter._hits)
+
+    def test_running_counters_stay(self):
+        limiter = Limiter(1, 60)
+        limiter.hit("203.0.113.8")
+        sweep_all()
+        self.assertTrue(limiter.blocked("203.0.113.8"))
 
 
 if __name__ == "__main__":

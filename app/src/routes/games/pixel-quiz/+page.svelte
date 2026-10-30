@@ -101,7 +101,7 @@
 		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow={tr('Quizshow', 'Quiz show')} jumps={false}>
+<GameShell {game} eyebrow={tr('Quizshow', 'Quiz show')} jumps={false} start>
 	{#snippet status()}
 		<Stat label={tr('Offene Lobbys', 'Open lobbies')} value={lobbies?.length ?? '–'} />
 	{/snippet}
@@ -223,7 +223,8 @@
 				</ul>
 				<button class="btn" data-tone={game.tone} onclick={download}>{tr('Vorlage herunterladen', 'Download template')}</button>
 			</div>
-			<pre class="box code" use:reveal style:--i="1"><code>{`{
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex: scrolls sideways on phones, also by keyboard -->
+			<pre class="box code" use:reveal style:--i="1" role="region" aria-label={tr('Beispiel für ein Board', 'Example of a board')} tabindex="0"><code>{`{
   "board_name": "Mein Quiz",
   "rounds": [
     { "categories": [

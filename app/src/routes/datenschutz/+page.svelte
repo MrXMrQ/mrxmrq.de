@@ -90,7 +90,13 @@
 	<p>
 		Ein Konto gibt es ab 18 Jahren. Die Daten bleiben gespeichert, bis du das Konto löschst. Auf der
 		<a href="/account/">Kontoseite</a> kannst du es jederzeit sofort und vollständig löschen, samt allem, was dazugehört.
-		Sitzungen enden mit der Abmeldung oder 30 Tage nach der letzten Nutzung.
+		Sitzungen enden mit der Abmeldung oder 15 bis 30 Tage nach der letzten Nutzung.
+	</p>
+	<p>
+		Damit bei einem Defekt nichts verloren geht, sichern wir die Datenbank einmal täglich auf einer zweiten Festplatte
+		desselben Servers. Sicherungen löschen wir nach 30 Tagen; ein gelöschtes Konto ist also spätestens 30 Tage später
+		auch dort verschwunden. Rechtsgrundlage ist unser berechtigtes Interesse, die Daten vor Verlust zu schützen (Art. 6
+		Abs. 1 lit. f DSGVO).
 	</p>
 
 	<h3>Bestenlisten</h3>
@@ -116,7 +122,7 @@
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
 		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach, bei Pixel-Pasch und Pixel-Ships, bei Kurzlinks
 		außerdem Aufrufe, unbekannte Codes, neue Links und Meldungen. Dafür nutzt
-		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
+		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, etwa 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
 		DSGVO).
 	</p>
@@ -140,8 +146,10 @@
 		Schaltest du sie ein, geht dein Kamerabild direkt von deinem Browser zu den Browsern der anderen in der Lobby
 		(Peer-to-Peer, WebRTC); es läuft nicht über unseren Server und wird nirgends aufgezeichnet. Dabei sehen die anderen
 		Teilnehmenden technisch deine IP-Adresse, und deine IP-Adresse wird dem STUN-Dienst von Cloudflare übermittelt, der
-		den Browsern hilft, sich zu finden. Rechtsgrundlage ist deine Einwilligung, die du mit dem Einschalten gibst und mit
-		dem Ausschalten jederzeit widerrufst (Art. 6 Abs. 1 lit. a DSGVO).
+		den Browsern hilft, sich zu finden. Dasselbe gilt, wenn du ohne eigene Kamera auf „Kameras der anderen anzeigen“
+		klickst: Dein Browser verbindet sich dann mit denen, die ihre Kamera an haben. Ohne einen dieser Klicks baut dein
+		Browser keine Verbindung auf. Rechtsgrundlage ist deine Einwilligung, die du mit dem Klick gibst und mit dem
+		Ausschalten oder Ausblenden jederzeit widerrufst (Art. 6 Abs. 1 lit. a DSGVO).
 	</p>
 
 	<h2>Schach</h2>
@@ -253,8 +261,8 @@
 		nur die Zahl der Aufrufe pro Tag, pro Herkunfts-Domain (zum Beispiel „reddit.com“, nur wenn der Browser sie mitschickt,
 		nie die ganze Adresse) und die Uhrzeit des letzten Aufrufs, außerdem wie viele Aufrufe von Bots und Link-Vorschauen
 		kamen; ob es ein Bot war, erkennen wir an der Browserkennung, die wir nicht speichern. Es gibt dabei keine Cookies und
-		keine Daten zu einzelnen Personen. Damit ein Neuladen nicht doppelt zählt, hält der Server die IP-Adresse 30 Sekunden
-		im Arbeitsspeicher; gegen Missbrauch wie oben beschrieben höchstens 60 Minuten. Sie wird nicht auf die Festplatte
+		keine Daten zu einzelnen Personen. Damit ein Neuladen nicht doppelt zählt, hält der Server die IP-Adresse etwa 30 Sekunden
+		im Arbeitsspeicher; gegen Missbrauch wie oben beschrieben etwa 60 Minuten. Sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse, Kurzlinks zuverlässig und sicher weiterzuleiten und
 		ihren Erstellern zu zeigen, wie oft sie geöffnet werden (Art. 6 Abs. 1 lit. f DSGVO).
 	</p>
@@ -269,7 +277,8 @@
 		Diese Website setzt keine Tracking-, Analyse- oder Werbe-Cookies. Es gibt nur technisch notwendige Speicherungen,
 		für die keine Einwilligung nötig ist (§ 25 Abs. 2 Nr. 2 TDDDG):
 	</p>
-	<div class="table">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex: scrolls sideways on phones, also by keyboard -->
+	<div class="table" role="region" aria-label="Einträge im lokalen Speicher" tabindex="0">
 		<table>
 			<thead>
 				<tr><th>Name</th><th>Art</th><th>Zweck</th><th>Dauer</th></tr>

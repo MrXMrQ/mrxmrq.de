@@ -768,8 +768,11 @@
 	.arena {
 		display: grid;
 		grid-template-areas: 'status' 'board' 'side';
+		/* never as wide as its content: the board would hold its own column open */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 10px;
 		width: 100%;
+		min-width: 0;
 		max-width: 980px;
 	}
 
@@ -803,6 +806,7 @@
 	.board-col {
 		grid-area: board;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		justify-items: center;
 		gap: 8px;
 		width: min(100%, max(300px, calc(var(--room) - 40px)));
@@ -876,7 +880,9 @@
 		gap: 0 6px;
 	}
 
+	/* the buttons share the row, none is left alone in a second one */
 	.buttons .btn {
+		flex: 1 1 auto;
 		margin-block: 0 8px;
 	}
 

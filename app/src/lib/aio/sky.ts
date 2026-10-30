@@ -1,8 +1,9 @@
 import { abgr, BAYER, random, ramp } from './pixels';
 
 /**
- * The sky behind the black hole: one square of nebula, stars, planets and a galaxy that repeats
- * seamlessly and drifts past. It goes through the lens, so what passes the hole gets bent.
+ * The sky behind the black hole: one square of nebula, planets and a galaxy that repeats seamlessly
+ * and drifts past, and the stars in front of it, which are a list because they pass by much faster
+ * than a scene pixel at a time. Both go through the lens, so what passes the hole gets bent.
  */
 
 export const TILE = 512;
@@ -11,7 +12,15 @@ const MASK = TILE - 1;
 const NEBULA_A = ramp(['#04050d', '#0a0a20', '#141238', '#231651', '#3a1b6e', '#5a2385'], 8);
 const NEBULA_B = ramp(['#04050d', '#051220', '#08202f', '#0d3442', '#165053'], 6);
 
+/** A star of the sky; the brighter, the closer, the faster. */
+export type SkyStar = { x: number; y: number; color: string; speed: number; big: boolean };
+
+const STAR_COLORS = ['#4a4f82', '#7f86bd', '#d8dcff', '#ffd9ae', '#a9cdff'];
+const STAR_SPEEDS = [1.3, 2.2, 3.4, 3.4, 3.4];
+const BIG_STAR_SPEED = 4.6;
+
 let cached: Uint32Array | undefined;
+let cachedStars: SkyStar[] = [];
 
 function lattice(period: number, rand: () => number) {
 	const cells = Float32Array.from({ length: period * period }, () => rand());
@@ -91,7 +100,7 @@ function galaxy(tile: Uint32Array, cx: number, cy: number, rand: () => number) {
 }
 
 export function skyTile() {
-	if (cached) return cached;
+	if (cached) return { tile: cached, stars: cachedStars };
 	const tile = new Uint32Array(TILE * TILE);
 	const violet = clouds(4);
 	const teal = clouds(19);
@@ -106,18 +115,17 @@ export function skyTile() {
 		}
 	}
 	const rand = random(77);
-	const stars = [abgr('#4a4f82'), abgr('#7f86bd'), abgr('#d8dcff'), abgr('#ffd9ae'), abgr('#a9cdff')];
+	const stars: SkyStar[] = [];
 	for (let i = 0; i < 2400; i++) {
 		const star = rand();
-		put(tile, Math.floor(rand() * TILE), Math.floor(rand() * TILE), stars[star < 0.62 ? 0 : star < 0.86 ? 1 : star < 0.95 ? 2 : star < 0.98 ? 3 : 4]);
+		const kind = star < 0.62 ? 0 : star < 0.86 ? 1 : star < 0.95 ? 2 : star < 0.98 ? 3 : 4;
+		stars.push({ x: rand() * TILE, y: rand() * TILE, color: STAR_COLORS[kind], speed: STAR_SPEEDS[kind], big: false });
 	}
 	for (let i = 0; i < 46; i++) {
-		const x = Math.floor(rand() * TILE);
-		const y = Math.floor(rand() * TILE);
-		const color = stars[2 + Math.floor(rand() * 3)];
-		put(tile, x, y, abgr('#ffffff'));
-		for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(tile, x + dx, y + dy, color);
+		stars.push({ x: rand() * TILE, y: rand() * TILE, color: STAR_COLORS[2 + Math.floor(rand() * 3)], speed: BIG_STAR_SPEED, big: true });
 	}
+	// one color after the other: the canvas draws that faster
+	cachedStars = stars.sort((a, b) => a.color.localeCompare(b.color));
 
 	galaxy(tile, 86, 392, rand);
 	const gas = ramp(['#1a1030', '#4a2a50', '#a8603f', '#e8b070', '#ffe8b8'], 9);
@@ -126,5 +134,5 @@ export function skyTile() {
 	ring(tile, 440, 70, 10, abgr('#a8947a'), abgr('#766660'), true);
 	planet(tile, 300, 440, 7, ramp(['#06122a', '#10305a', '#1f6a96', '#59c0c8', '#d8fff0'], 8), 3);
 	cached = tile;
-	return tile;
+	return { tile, stars: cachedStars };
 }

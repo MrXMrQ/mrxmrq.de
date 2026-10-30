@@ -213,5 +213,12 @@
 		.seat {
 			width: 112px;
 		}
+
+		/* the tags sit on the picture: smaller initials leave them room */
+		.initials {
+			padding-top: 18px;
+			font-size: var(--pix-3);
+			line-height: 28px;
+		}
 	}
 </style>

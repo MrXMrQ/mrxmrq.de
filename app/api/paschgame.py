@@ -14,7 +14,8 @@ Rules:
 - A player who leaves (or whom the host removes) is out: their sheet stays as it is and they
   rank behind everyone who stayed. A player to move who is disconnected for more than GRACE_MS
   while another player is connected is out too ("abandoned"); in a tournament a turn may last
-  at most TURN_MS ("timeout"). If only one player is left of several, the game ends at once.
+  at most TURN_MS, in other games CASUAL_TURN_MS while someone else is connected ("timeout"). If
+  only one player is left of several, the game ends at once.
 - Places: by total, equal totals share a place. A tournament game (two players) needs a winner:
   after equal totals both roll all five dice once in a Stechen, the higher sum wins; another tie
   starts another round.
@@ -31,7 +32,8 @@ MAX_PLAYERS = 4
 ROLLS = 3
 ROLL_GAP_MS = 350  # a little less than the browser's roll animation (420 ms), so no fair click is refused
 GRACE_MS = 90_000
-TURN_MS = 120_000  # tournament games only
+TURN_MS = 120_000  # tournament games
+CASUAL_TURN_MS = 5 * 60_000  # games with friends: only so nobody can hold them up for ever
 IDLE_MS = 24 * 3600 * 1000
 OUT_REASONS = ("left", "removed", "abandoned", "timeout")
 
@@ -316,13 +318,17 @@ class Game:
 
     # ---------- time ----------
 
+    @property
+    def _turn_limit(self) -> int:
+        return TURN_MS if self.mode == "tournament" else CASUAL_TURN_MS
+
     def tick(self, now: int) -> bool:
         """Applies the time rules; True if that changed the game (a forfeit, or the end)."""
         if self.status != "active":
             return False
         mover = self.mover
         others = any(p.connected for p in self.players if p.playing and p is not mover)
-        if self.mode == "tournament" and now - self.turn_ms > TURN_MS:
+        if (self.mode == "tournament" or others) and now - self.turn_ms > self._turn_limit:
             self.forfeit(self.turn, "timeout", now)
             return True
         if mover.gone_ms is not None and others and now - max(mover.gone_ms, self.turn_ms) > GRACE_MS:
@@ -371,7 +377,7 @@ class Game:
                 }
                 for i, p in enumerate(self.players)
             ],
-            "turnLeft": max(0, TURN_MS - (now - self.turn_ms)) if active and self.mode == "tournament" else None,
+            "turnLeft": max(0, self._turn_limit - (now - self.turn_ms)) if active else None,
             "grace": grace,
             "tiebreak": self.tiebreak if self.phase == "tiebreak" else None,
             "last": self.last,

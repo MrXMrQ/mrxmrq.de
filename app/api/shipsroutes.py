@@ -197,7 +197,24 @@ async def _lobby_message(lobby: Lobby, seat: Player, msg: dict) -> None:
     await _broadcast_lobby(lobby)
 
 
+async def _drop_gone(lobby: Lobby) -> bool:
+    """Deleted accounts leave the lobby before a game with them fails; True if someone had to."""
+    gone = rooms.gone_accounts(lobby.seats)
+    if not gone:
+        return False
+    if any(seat is lobby.host for seat in gone):
+        await _close_lobby(lobby, "Der Host hat sein Konto gelöscht.")
+        return True
+    guest, lobby.guest = lobby.guest, None
+    await rooms.close(guest.socket, {"type": "closed", "reason": "Dein Konto gibt es nicht mehr."})
+    await rooms.send(lobby.host.socket, {"type": "error", "error": "Dein Gegner hat sein Konto gelöscht."})
+    await _broadcast_lobby(lobby)
+    return True
+
+
 async def _start_lobby(lobby: Lobby) -> None:
+    if await _drop_gone(lobby):
+        return
     now = now_ms()
     order = list(lobby.seats)
     random.SystemRandom().shuffle(order)  # who begins, by lot

@@ -5,6 +5,7 @@
 	import { getGame } from '$lib/games';
 	import { fmtTime } from '$lib/games/format';
 	import GameShell from '$lib/games/GameShell.svelte';
+	import StartGate from '$lib/games/StartGate.svelte';
 	import Leaderboard from '$lib/games/Leaderboard.svelte';
 	import PlayerStats from '$lib/games/PlayerStats.svelte';
 	import ResultCard from '$lib/games/ResultCard.svelte';
@@ -48,6 +49,16 @@
 	}
 
 	async function load() {
+		loadError = null;
+		try {
+			const next = await run.peek();
+			if (next) take(next);
+		} catch (err) {
+			loadError = errorText(err);
+		}
+	}
+
+	async function begin() {
 		loadError = null;
 		try {
 			take(await run.start());
@@ -117,7 +128,7 @@
 			<Stat label={tr('Raster', 'Grid')} value="{puzzle.size}×{puzzle.size}" />
 			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
 			<Stat label={tr('Hinweise', 'Hints')} value={view.run.hints} />
-			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone="gold" />{/if}
+			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone={view.streak.current ? 'gold' : undefined} />{/if}
 		{/if}
 	{/snippet}
 
@@ -169,6 +180,8 @@
 				<p>{loadError}</p>
 				<button class="btn small" onclick={load}>{tr('Nochmal', 'Try again')}</button>
 			</div>
+		{:else if run.waiting}
+			<StartGate kind="zip" day={run.today} tone={game.tone} busy={run.busy} onstart={begin} />
 		{:else if !puzzle || !rules}
 			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}

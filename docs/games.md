@@ -42,6 +42,12 @@ No external API is used: the NYT's daily word is not an official API, its terms 
 
 The daily Sudoku's difficulty follows the weekday: Monday easy, Tuesday/Wednesday/Sunday medium, Thursday/Friday hard, Saturday expert. Free Sudokus are taken from a pool of five ready puzzles per difficulty.
 
+Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock. Today's puzzle, once started, opens directly when someone comes back; the way back from a board (`?play=choice`) still shows the choice, so a free game stays within reach.
+
+### Start of the daily puzzles
+
+Before a daily puzzle is started, its page shows a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs.
+
 ### Zip
 
 `app/api/zipgame.py`: a random path through all cells (a serpentine shuffled with backbite moves) and numbers on some of its cells. A solver counts the paths that fit (it stops at two); while there is another one, a wall goes on one of its edges that the intended path does not use (up to a budget), then a number in the middle of where it leaves the intended path. Every puzzle therefore has exactly one solution. Size, numbers and walls change with the weekday (6 × 6 to 8 × 8). The puzzle data has a `format` field, so other daily puzzle types can be added later.
@@ -128,7 +134,7 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token` |
+| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}` with today's date and, for the daily Sudoku, its level. It never contains the puzzle. Daily pages ask that first and show the start button (`StartGate.svelte`), so opening a page starts no clock |
 | `GET /runs/{id}` | | the run |
 | `POST /runs/{id}/state` | `state` (Sudoku `entries` + `notes`, Zip `path`; at most 4 KB) | progress saved |
 | `POST /runs/{id}/give-up` | | not solved, solution shown (Sudoku, Zip, Wordle) |
@@ -243,14 +249,16 @@ WebSocket `/api/quiz/ws/<lobby>` (receive loop, limits and room codes from `app/
 |---|---|---|
 | host | `{"type":"action","action":"start"\|"pick"\|"mode"\|"reveal"\|"hint"\|"release"\|"judge"\|"solve"\|"countdown"\|"close"\|"next-round"\|"end"\|"again"\|"jingle"\|"kick", …}` | `pick` with `cat`, `q`; `mode` with `mode` (`picker`/`open`); `judge` with `correct` and `player` (optional: who is meant); `countdown` with `op` (`start`/`pause`/`reset`/`cancel`) and `timer` (its id); `kick` with `player` |
 | player | `{"type":"buzz"}`, `{"type":"leave"}` | every `action` is refused |
-| everyone | `{"type":"camera","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; WebRTC handshake relayed to one seat |
+| everyone | `{"type":"camera","on":true}`, `{"type":"watch","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; agreeing to see the others' cameras; WebRTC handshake relayed to one seat, only if both agreed (camera on or `watch`) |
 | server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, mode, reveal, release (`reason` gone when the picker dropped), buzz, judge, solve, countdown (with `op`), timeout (a countdown ran out), close, round, end, again, jingle (with a counting `id`), leave, gone; a click that changed nothing sends none), `signal`, `error`, `closed`, `kicked` | |
 
-The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/pasch/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
+The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/pasch/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the camera is allowed site-wide (`Permissions-Policy: camera=(self)` in `nginx-headers.conf`): the header counts per document, pages change without a new one, so a limit to the quiz pages would lock out everyone arriving by a click. It only starts on a click and the browser still asks; the microphone stays off.
 
 ### Cameras
 
 `src/lib/games/quiz/rtc.svelte.ts`: video only, 320 × 240 at 15 fps, every seat sends to every other (mesh, at most 7). Perfect negotiation per pair (the larger seat id is polite), so cameras can be switched on and off at any time. STUN from Cloudflare, no TURN: no ports on the router and the home IP stays hidden, but in rare networks (some mobile or company networks) a picture stays black; the game works anyway. A seat that drops gets a fresh connection when it is back.
+
+A connection shows both IP addresses to each other and to the STUN service, so it needs consent on both sides: a seat takes part once its camera is on or it clicked "Kameras der anderen anzeigen" (`watching` in the state). Browsers ignore offers without it, and the server doesn't relay `signal` unless both seats agreed. Both flags are gone with the connection; the page sends them again after a reconnect.
 
 ### Files
 
@@ -430,6 +438,7 @@ The server is the referee: it rolls the dice (`random.SystemRandom`), knows whic
 | Rolling faster than the dice land | Within a turn the next roll counts only `ROLL_GAP_MS` (350 ms) after the last one, a little less than the browser's roll animation (420 ms); the browser locks its roll button from the click until the dice lie still, so a fair click is never refused. |
 | Leaving | A player who leaves (or whom the host takes out) is **out**: the sheet stays as it is, the player ranks behind everyone who stayed. Only the host of a casual game can take players out, and only while still playing. |
 | Disconnect | The player to move who is disconnected for more than **90 s** while another player is connected is out ("war zu lange nicht verbunden"). Disconnected players whose turn it isn't lose nothing. If everyone is gone, the game waits; after 24 h it is aborted (no result). |
+| Turn time | A turn has **5 minutes** while another player is connected, also for someone who stays connected and does nothing ("hat die Zugzeit überschritten"); the time shows in the last minute. Tournament games have 2 minutes per turn. |
 | Turn limit | Tournament games only: **2 minutes** per turn (shown as a countdown, a beep at 30 and 10 s), then the player is out and loses the game. Casual games have no turn limit. |
 | One left | If only one player is left of several, the game ends at once and that player wins. A solo game that is left is aborted. |
 | Places | Those who stayed by total (equal totals share), then those who are out, by total. |
@@ -566,6 +575,7 @@ Chosen secretly in the lobby (the opponent only sees "Bereit"), revealed at the 
 | Wrong seat, double click, retry | Only the seat to move may act. Every action names the game's `version`; a repeated or outdated one is refused ("Das Spiel hat sich inzwischen geändert") and changes nothing. The browser also locks its input from sending until the new state arrives |
 | Leaving | "Aufgeben" ends the game, the opponent wins (`forfeit`) |
 | Disconnect | The player to move who is disconnected for more than **90 s** while the opponent is connected loses ("war zu lange nicht verbunden"). If both are gone the game waits; after 24 h it is aborted (no result) |
+| Turn time | Every action has **5 minutes** while the opponent is connected, also for someone who stays connected and does nothing ("hat die Zugzeit überschritten"): a lost game can't be held up by leaving the tab open. The time shows in the last minute. |
 | Next round | The host opens a new lobby with the same mode and the opponent; fleets are placed anew ("Letzte Aufstellung" brings back the last one, kept in the browser) |
 
 Everything runs on the event loop (like Pixel-Pasch), so two messages never change a game at the same time.

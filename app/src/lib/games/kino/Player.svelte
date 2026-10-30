@@ -15,7 +15,7 @@
 	let { conn }: { conn: KinoConnection } = $props();
 
 	let consent = $state(false);
-	let remember = $state(true);
+	let remember = $state(false);
 	let phase = $state<'consent' | 'loading' | 'ready' | 'failed'>('consent');
 	let error = $state<string | null>(null);
 	let box = $state<HTMLDivElement>();

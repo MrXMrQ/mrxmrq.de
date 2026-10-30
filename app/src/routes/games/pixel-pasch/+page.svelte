@@ -117,7 +117,7 @@
 		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow={tr('Würfeln mit Freunden', 'Dice with friends')} jumps={false}>
+<GameShell {game} eyebrow={tr('Würfeln mit Freunden', 'Dice with friends')} jumps={false} start>
 	{#snippet status()}
 		{#if me?.best}<Stat label={tr('Dein Bestes', 'Your best')} value={me.best} tone={game.tone} />{/if}
 		<Stat label={tr('Spiele laufen', 'Games running')} value={overview?.playing ?? '–'} />
@@ -146,8 +146,8 @@
 			<h2 class="eyebrow">Fair Play</h2>
 			<p class="soft">
 				{tr(
-					'Der Server würfelt und rechnet jeden Punkt. Wer am Zug ist und 90 Sekunden nicht verbunden ist, scheidet aus. Im Turnier hat jeder Zug 2 Minuten.',
-					'The server rolls and counts every point. Whoever is on turn and disconnected for 90 seconds is out. In a tournament every turn has 2 minutes.'
+					'Der Server würfelt und rechnet jeden Punkt. Wer am Zug ist und 90 Sekunden nicht verbunden ist, scheidet aus. Jeder Zug hat 5 Minuten, im Turnier 2.',
+					'The server rolls and counts every point. Whoever is on turn and disconnected for 90 seconds is out. Every turn has 5 minutes, 2 in a tournament.'
 				)}
 			</p>
 		</section>

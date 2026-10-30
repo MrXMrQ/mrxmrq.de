@@ -2,7 +2,7 @@
 
 @font-face {
 	font-family: 'Monocraft';
-	src: url('/fonts/Monocraft.ttf') format('truetype');
+	src: url('$lib/assets/Monocraft.woff2') format('woff2');
 	font-weight: 400;
 	font-style: normal;
 	font-display: swap;
@@ -139,10 +139,16 @@
 	color-scheme: light;
 }
 
-/* the header wraps into two rows on tablets and phones (Header.svelte) */
+/* the header wraps into two rows on tablets and phones (Header.svelte); phones: it isn't sticky */
 @media (max-width: 1080px) {
 	:root {
 		--header-h: 112px;
+	}
+}
+
+@media (max-width: 760px) {
+	:root {
+		--header-h: 0px;
 	}
 }
 
@@ -638,6 +644,12 @@ input[type='radio']:disabled {
 	opacity: 0.78;
 }
 
+/* light text on the two dark tones needs more to stay readable */
+.band[data-tone='lapis'] .soft,
+.band[data-tone='dirt'] .soft {
+	opacity: 0.92;
+}
+
 .band-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -975,6 +987,19 @@ a.box:active {
 }
 
 :root.theme-switch::view-transition-new(root) {
+	animation: 560ms ease both vt-fade;
+}
+
+/* the game stays above the sky and fades like the page (GameShell.svelte) */
+::view-transition-group(game-frame) {
+	animation: none;
+}
+
+::view-transition-old(game-frame) {
+	animation: 560ms ease both vt-out;
+}
+
+::view-transition-new(game-frame) {
 	animation: 560ms ease both vt-fade;
 }
 

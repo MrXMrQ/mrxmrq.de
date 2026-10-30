@@ -5,6 +5,7 @@ HTTP and WebSockets (PaschApiTest).
     cd app/api && .venv/bin/python -m unittest -v test_pasch
 """
 
+import asyncio
 import os
 import random
 import secrets
@@ -29,7 +30,7 @@ import paschroutes  # noqa: E402
 import knockout  # noqa: E402
 import main  # noqa: E402
 from errors import ApiError  # noqa: E402
-from paschgame import GRACE_MS, IDLE_MS, ROLL_GAP_MS, TURN_MS, Game, Player  # noqa: E402
+from paschgame import CASUAL_TURN_MS, GRACE_MS, IDLE_MS, ROLL_GAP_MS, TURN_MS, Game, Player  # noqa: E402
 from paschrules import BOXES, LOWER, UPPER, bonus_earned, options, score, totals  # noqa: E402
 
 PASSWORD = "gutesPasswort9"
@@ -292,6 +293,19 @@ class GameTest(unittest.TestCase):
         self.assertTrue(g.tick(1000 + TURN_MS + 1))
         self.assertEqual((g.status, g.reason, g.players[0].out, g.winner()), ("finished", "forfeit", "timeout", 1))
 
+    def test_casual_turn_limit(self):
+        g = self.game("Anna", "Ben")
+        g.players[0].socket = g.players[1].socket = object()
+        self.assertFalse(g.tick(1000 + CASUAL_TURN_MS))
+        self.assertEqual(g.view(0, 1000 + CASUAL_TURN_MS - 1000)["turnLeft"], 1000)
+        self.assertTrue(g.tick(1000 + CASUAL_TURN_MS + 1))
+        self.assertEqual((g.status, g.reason, g.players[0].out, g.winner()), ("finished", "forfeit", "timeout", 1))
+
+    def test_casual_turn_limit_needs_someone_waiting(self):
+        g = self.game("Anna", "Ben")
+        g.players[0].socket = object()
+        self.assertFalse(g.tick(1000 + CASUAL_TURN_MS + 1))
+
     def test_tiebreak_decides_a_tied_tournament_game(self):
         g = self.game("Anna", "Ben", mode="tournament", dice=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1] + [2, 2, 2, 2, 2, 1, 2, 2, 2, 2] + [6, 6, 6, 6, 6, 1, 1, 1, 1, 1])
         for p in g.players:
@@ -497,6 +511,17 @@ class PaschApiTest(unittest.TestCase):
         state = receive(ws, "state", at(v + 1))["game"]
         ws.send_json({"type": "score", "v": v + 1, "box": next(iter(state["options"]))})
         return receive(ws, "state", at(v + 2))["game"]
+
+    def test_a_lobby_survives_a_deleted_account(self):
+        host, guest = self.account("Host1"), self.account("Gast1")
+        gid = self.lobby(host)
+        self.assertEqual(guest.post(f"/api/pasch/lobbies/{gid}/join", json={}).status_code, 200)
+        room = paschroutes.lobbies[gid]
+        self.assertEqual(guest.post("/api/delete", json={"password": PASSWORD}).status_code, 200)
+        asyncio.run(paschroutes._start_lobby(room))
+        self.assertIn(gid, paschroutes.lobbies)
+        self.assertEqual(room.guests, [])
+        self.assertEqual(len(paschroutes.games), 0)
 
     def test_lobby_rules(self):
         anna = self.account("Anna")

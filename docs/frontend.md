@@ -6,7 +6,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 
 | Route | File | Content |
 |---|---|---|
-| `/` | `src/routes/+page.svelte` | Portfolio (placeholder) |
+| `/` | `src/routes/+page.svelte` | Start page: today's puzzles, the running Minecraft server, tools (the portfolio itself comes later) |
 | `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`, with today's status for accounts) and downloads (coming) |
 | `/games/wordle/`, `/games/sudoku/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
 | `/games/pixel-quiz/`, `host/`, `play/?lobby=…` | `src/routes/games/pixel-quiz/` | Pixel-Quiz: lobby list, hosting, the game (`src/lib/games/quiz/`, see [games.md](games.md#pixel-quiz)) |
@@ -25,6 +25,8 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/aio1/`, `/aio2/`, `/aio3/` | `src/routes/aio1/` … `aio3/` | secret scenes for the cooler's LCD, without header and footer, linked from nowhere (`src/lib/aio/`, see [aio.md](aio.md)) |
 | `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | legal pages (noindex) in `LegalText`; operator details from `app/.env` via `src/lib/legal.ts`, the build stops while one is missing |
 
+Wrong addresses and failed page loads show `src/routes/+error.svelte` in the site's layout, in both languages. The adapter writes it as `404.html` (a client-rendered fallback), and nginx serves that with `error_page 404`, so a wrong address stays a real 404.
+
 Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, scroll handling), `src/routes/Header.svelte` (navigation), `src/routes/layout.css` (design system).
 
 ### Navigation
@@ -36,7 +38,7 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, sc
 - `also`: further path prefixes of a section (Pixel-Link's `/s/`, where its status pages appear)
 - `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server; `separate: true` draws a line above an item in the header menu (Downloads below the browser games)
 
-Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Five tabs, logo, the theme and language buttons and the account need about 1200px in one row, so the header steps down: up to 1210px the account button shows only its icon (above that a name is cut at 7 characters, the full one in the title), up to 1110px the tabs move closer, up to 1080px the tabs get their own centred row under logo and buttons (dropdowns stay; `--header-h` in `layout.css` is 112px from here down), up to 760px the phone version: no dropdowns, the hub pages `/games/` and `/minecraft/` list everything, the tab strip scrolls sideways and keeps the current tab in view (only the strip moves).
+Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Five tabs, logo, the theme and language buttons and the account need about 1200px in one row, so the header steps down: up to 1210px the account button shows only its icon (above that a name is cut at 7 characters, the full one in the title), up to 1110px the tabs move closer, up to 1080px the tabs get their own centred row under logo and buttons (dropdowns stay; `--header-h` in `layout.css` is 112px from here down), up to 760px the phone version: not sticky (`--header-h` is 0 there), no dropdowns, the hub pages `/games/` and `/minecraft/` list everything, the tab strip scrolls sideways, fades out at the edge that has more and keeps the current tab in view (only the strip moves).
 
 ### Footer
 
@@ -168,7 +170,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 - no `em` letter-spacing, no rotation, no lasting fractional transforms (parallax only moves decoration), no synthetic bold (`font-synthesis: none` on `body`)
 - labels that need to be smaller than 18px use the body font (bold, uppercase) instead
 
-- Monocraft: `static/fonts/Monocraft.ttf` (OFL), loaded with `@font-face` and preloaded in `src/app.html`.
+- Monocraft: `src/lib/assets/Monocraft.woff2` (OFL, license in `static/fonts/`), bundled with a hash, loaded with `@font-face` and preloaded in `+layout.svelte`.
 - Bricolage Grotesque: `@fontsource-variable/bricolage-grotesque` (dev dependency, bundled at build time).
 
 ## Minecraft Code (`src/lib/minecraft/`)

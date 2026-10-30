@@ -38,6 +38,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class GameRun<P> {
 	view = $state<RunView<P> | null>(null);
+	/** nothing started yet: the page waits for its start button (see peek) */
+	waiting = $state(false);
+	/** today, and the level of today's Sudoku, known before anything is started */
+	today = $state('');
+	level = $state<string | null>(null);
 	/** no answer from the server right now; requests are being retried */
 	offline = $state(false);
 	busy = $state(false);
@@ -71,6 +76,7 @@ export class GameRun<P> {
 
 	private set(view: RunView<P>) {
 		this.view = view;
+		this.waiting = false;
 		this.receivedAt = performance.now();
 	}
 
@@ -111,6 +117,29 @@ export class GameRun<P> {
 		if (view.run.token) writeSaved(this.slot, { id: view.run.id, token: view.run.token });
 		this.set(view);
 		return view;
+	}
+
+	/** The run already going (or finished today), without starting one: opening a page starts no clock. */
+	async peek() {
+		const saved = readSaved()[this.slot];
+		const view = await this.call(() =>
+			api<RunView<P> | { run: null; today: string; difficulty?: string }>(`games/${this.game}/start`, {
+				mode: this.mode,
+				difficulty: this.difficulty,
+				resume: saved ?? null,
+				peek: true
+			})
+		);
+		if (view.run === null) {
+			this.view = null;
+			this.waiting = true;
+			this.today = view.today;
+			this.level = view.difficulty ?? null;
+			return null;
+		}
+		const found = view as RunView<P>;
+		this.set(found);
+		return found;
 	}
 
 	/** A move (guess, check, path, …): the server answers with the new view. */

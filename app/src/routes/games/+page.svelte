@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
 	import { account, api } from '$lib/account.svelte';
-	import GamePreview from '$lib/components/GamePreview.svelte';
-	import { GAMES, gameHref } from '$lib/games';
+	import GameCard, { type TodayGame } from '$lib/components/GameCard.svelte';
+	import { GAMES } from '$lib/games';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 
 	interface Today {
 		today: string;
-		games: Record<string, { status?: string | null; streak?: number }>;
+		games: Record<string, TodayGame>;
 	}
 
 	// logged in: what is solved today and the streaks (only known in the browser)
@@ -24,11 +24,6 @@
 			.catch(() => (today = null));
 	});
 
-	const STATUS = $derived<Record<string, string>>({
-		won: tr('Heute gelöst', 'Solved today'),
-		lost: tr('Heute nicht gelöst', 'Not solved today'),
-		playing: tr('Angefangen', 'Started')
-	});
 </script>
 
 <svelte:head>
@@ -41,8 +36,8 @@
 	eyebrow="Games"
 	title="Games"
 	lead={tr(
-		'Kleine Spiele für zwischendurch, direkt im Browser: jeden Tag ein Wordle, ein Sudoku und ein Logikrätsel für alle, dazu Snake. Mit Serien und Bestenlisten.',
-		'Little games for in between, right in the browser: a Wordle, a Sudoku and a logic puzzle for everyone every day, plus Snake. With streaks and leaderboards.'
+		'Spiele für zwischendurch und für die Runde mit Freunden, direkt im Browser: jeden Tag Wordle, Sudoku und ein Logikrätsel, dazu Snake, Schach, Pixel-Quiz, Pixel-Pasch und Pixel-Ships.',
+		'Games for in between and for a round with friends, right in the browser: Wordle, Sudoku and a logic puzzle every day, plus Snake, chess, Pixel-Quiz, Pixel-Pasch and Pixel-Ships.'
 	)}
 />
 
@@ -57,24 +52,7 @@
 		</div>
 		<div class="grid games">
 			{#each GAMES as game, i (game.id)}
-				<a class="box game" data-tone={game.tone} href={gameHref(game.id)} style:--i={i % 4} use:reveal>
-					<GamePreview id={game.id} />
-					<span class="body">
-						<span class="h3">{game.name}</span>
-						<span class="tagline">{game.tagline}</span>
-						{#if today?.games[game.id]}
-							{@const mine = today.games[game.id]}
-							<span class="today">
-								<span class="mark" class:done={mine.status === 'won'}>{mine.status ? (STATUS[mine.status] ?? tr('Heute offen', 'Open today')) : tr('Heute offen', 'Open today')}</span>
-								{#if mine.streak}<span class="streak">{tr('Serie', 'Streak')} {mine.streak}</span>{/if}
-							</span>
-						{/if}
-						<span class="foot">
-							<span class="go mono">{game.planned ? tr('Vorschau', 'Preview') : tr('Spielen', 'Play')} <span class="arrow">→</span></span>
-							{#if game.planned}<span class="sticker soon">{tr('Bald', 'Soon')}</span>{/if}
-						</span>
-					</span>
-				</a>
+				<GameCard {game} day={today?.games[game.id]} index={i} />
 			{/each}
 		</div>
 	</div>
@@ -101,90 +79,6 @@
 	.games {
 		--min: 250px;
 		gap: 24px 20px;
-	}
-
-	.game {
-		display: flex;
-		flex-direction: column;
-		padding: 0;
-	}
-
-	/* the screen sits in a frame of the game's tone */
-	.game :global(.preview) {
-		border: var(--px) solid var(--tone);
-		border-bottom-width: calc(var(--px) * 2);
-	}
-
-	.body {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: 6px;
-		padding: 16px 18px 18px;
-	}
-
-	.h3 {
-		font-family: var(--font-display);
-		font-size: var(--pix-3);
-		line-height: 28px;
-		text-transform: uppercase;
-	}
-
-	/* white, so it stands out on every tone */
-	.soon {
-		--tone: var(--white);
-		--tone-fg: var(--ink);
-		padding: 4px 8px;
-		box-shadow: var(--bevel), var(--outline-thin);
-		margin: 2px;
-	}
-
-	.tagline {
-		font-weight: 600;
-		opacity: 0.8;
-	}
-
-	.today {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		font-size: 0.8rem;
-		font-weight: 800;
-	}
-
-	.mark,
-	.streak {
-		padding: 1px 6px;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
-	}
-
-	.mark.done::before {
-		content: '✓ ';
-	}
-
-	.foot {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		margin-top: auto;
-		padding-top: 10px;
-	}
-
-	.go {
-		text-transform: uppercase;
-	}
-
-	.arrow {
-		display: inline-block;
-		transition: transform var(--fast) var(--ease);
-	}
-
-	.game:hover .arrow {
-		transform: translateX(5px);
 	}
 
 	.empty {

@@ -69,12 +69,22 @@ The same as scripts (from anywhere, they find `app/` themselves):
 app/scripts/set-password.sh <name> <password>   # or without <password>: asks, hidden and twice
 app/scripts/delete-user.sh                      # numbered list of accounts (names only), pick one, confirm with j
 app/scripts/restart-site.sh                     # web, api and stats exporter restarted, waits until healthy
+app/scripts/backup-db.sh                        # checked copy of the database, see Backups
+app/scripts/restore-db.sh <backup.db.gz>        # puts a backup back, asks first
 ```
 
 - `set-password.sh` passes the password on stdin to `admin.py password <name>`, which hashes it like the site (argon2 + pepper), logs out every device of the account and keeps the recovery code. Any password is accepted; one the site itself would refuse (shorter than 10 characters, too common, contains the name) gets a warning. A password given as an argument stays in the shell history.
 - `delete-user.sh` lists with `admin.py names` and deletes with `admin.py delete`: the same as *Konto löschen* (Art. 17 DSGVO), can't be undone; games and tournaments with others stay for them without the account.
 - Only the server's operator: each script stops unless it runs as the owner of the checkout (`server`) or root, and the scripts are `chmod 700` (git only keeps the executable bit: after a fresh clone run `chmod 700 app/scripts/*.sh` again). Behind that, `docker compose exec` needs the Docker socket (root and the `docker` group). Nothing of it is reachable from the web: `admin.py` has no route, and the web image only contains the built site. Members of the `sudo` group can still become root and do anything.
 - `restart-site.sh` recreates the containers from the images built already (no new code): Pixel-Quiz games, Pixel-Kino rooms and open lobbies end, stored games go on.
+
+## Backups
+
+`app/scripts/backup-db.sh` runs nightly from the crontab of the user `server` (03:30, log in `backup.log` next to the copies). It writes `/home/server/backups/mrxmrq/accounts-<date>.db.gz`: `admin.py backup` makes a consistent copy with `VACUUM INTO` while the API keeps running, the script checks it with `PRAGMA integrity_check` before it counts and deletes copies older than 30 days. The folder is on `sda`, Docker on the NVMe, so a broken disk or `docker compose down -v` leaves the backups alone; there is no copy outside the house yet.
+
+Copies hold hashes and game data, so the folder is `700` and the files `600`. The Datenschutzerklärung names the 30 days: a deleted account is gone from the backups after that time. Don't keep other copies of the database in the volume, they would outlive that promise.
+
+`app/scripts/restore-db.sh <backup.db.gz>` saves the current state, stops the api, replaces the database, removes the old WAL and starts the api again. Without the `ACCOUNTS_PEPPER` of the time the backup is useless (no password fits, the daily puzzles change), so the pepper is kept in the password manager, not next to the backups.
 
 ## Configuration
 

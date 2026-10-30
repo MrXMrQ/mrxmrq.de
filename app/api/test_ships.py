@@ -6,6 +6,7 @@ WebSockets (ShipsApiTest).
     cd app/api && .venv/bin/python -m unittest -v test_ships
 """
 
+import asyncio
 import json
 import os
 import random
@@ -30,7 +31,7 @@ import main  # noqa: E402
 import shipsdb  # noqa: E402
 import shipsroutes  # noqa: E402
 from errors import ApiError  # noqa: E402
-from shipsgame import GRACE_MS, IDLE_MS, Game, Player  # noqa: E402
+from shipsgame import GRACE_MS, IDLE_MS, TURN_MS, Game, Player  # noqa: E402
 from shipsrules import (  # noqa: E402
     ABILITIES, CHARACTERS, ENERGY_MAX, FLEET, area, cells_of, fleet_layout, parse_fleet, random_fleet, ray, rays,
 )
@@ -126,6 +127,22 @@ class AreaTest(unittest.TestCase):
 
 
 class GameTest(unittest.TestCase):
+    def test_turn_limit(self):
+        g = game()
+        for p in g.players:
+            p.socket = object()
+        self.assertEqual(g.view(0, g.turn_ms + 1000)["turnLeft"], TURN_MS - 1000)
+        self.assertFalse(g.tick(g.turn_ms + TURN_MS))
+        self.assertTrue(g.tick(g.turn_ms + TURN_MS + 1))
+        self.assertEqual((g.status, g.reason, g.players[g.turn].out, g.winner()), ("finished", "forfeit", "timeout", 1 - g.turn))
+        self.assertIsNone(g.view(0, g.finished_ms)["turnLeft"])
+
+    def test_no_turn_limit_without_anyone_waiting(self):
+        g = game()
+        g.players[1 - g.turn].socket = None
+        g.players[g.turn].socket = object()
+        self.assertFalse(g.tick(g.turn_ms + TURN_MS + 1))
+
     def test_hits_misses_and_turns(self):
         g = game()
         event = g.fire(0, 9, 0, 5)  # Ben's carrier
@@ -422,6 +439,7 @@ class GameTest(unittest.TestCase):
         g.fire(1, 0, 1, 2)
         copy = game("tactics")
         copy.load(json.loads(json.dumps(g.state())))
+        copy.turn_ms = g.turn_ms  # the running turn starts anew after a restart
         self.assertEqual(copy.view(0, 3), g.view(0, 3))
         self.assertEqual(copy.view(1, 3), g.view(1, 3))
 
@@ -545,6 +563,17 @@ class ShipsApiTest(unittest.TestCase):
         h.send_json({"type": "start", "fleet": host[1], "character": host[0]})
         receive(g, "state")
         return receive(h, "state")["game"]
+
+    def test_a_lobby_survives_a_deleted_account(self):
+        host, guest = self.account("Host1"), self.account("Gast1")
+        gid = self.lobby(host)
+        self.assertEqual(guest.post(f"/api/ships/lobbies/{gid}/join", json={}).status_code, 200)
+        room = shipsroutes.lobbies[gid]
+        self.assertEqual(guest.post("/api/delete", json={"password": PASSWORD}).status_code, 200)
+        asyncio.run(shipsroutes._start_lobby(room))
+        self.assertIn(gid, shipsroutes.lobbies)
+        self.assertIsNone(room.guest)
+        self.assertEqual(len(shipsroutes.games), 0)
 
     def test_lobby_rules(self):
         anna = self.account("Anna")

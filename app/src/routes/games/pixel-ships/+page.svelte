@@ -104,7 +104,7 @@
 	/>
 </svelte:head>
 
-<GameShell {game} eyebrow={tr('Seeschlacht zu zweit', 'Naval battle for two')} jumps={false}>
+<GameShell {game} eyebrow={tr('Seeschlacht zu zweit', 'Naval battle for two')} jumps={false} start>
 	{#snippet status()}
 		{#if me?.wins}<Stat label={tr('Deine Siege', 'Your wins')} value={me.wins} tone={game.tone} />{/if}
 		<Stat label={tr('Spiele laufen', 'Games running')} value={overview?.playing ?? '–'} />
@@ -139,8 +139,8 @@
 			<h2 class="eyebrow">Fair Play</h2>
 			<p class="soft">
 				{tr(
-					'Nur der Server kennt beide Flotten und wertet jeden Schuss. Wer am Zug ist und 90 Sekunden nicht verbunden ist, verliert.',
-					'Only the server knows both fleets and judges every shot. Whoever is on turn and disconnected for 90 seconds loses.'
+					'Nur der Server kennt beide Flotten und wertet jeden Schuss. Wer am Zug ist und 90 Sekunden nicht verbunden ist oder 5 Minuten nichts tut, verliert.',
+					'Only the server knows both fleets and judges every shot. Whoever is on turn and disconnected for 90 seconds or does nothing for 5 minutes loses.'
 				)}
 			</p>
 		</section>
@@ -271,7 +271,7 @@
 						'for every shot, hit or water, credited at once; an ability counts like a shot'
 					)}
 				</li>
-				<li>{tr('Zwei Treffer und ein Fehlschuss bringen also +3; das Ende deines Zugs bringt nichts extra.', 'So two hits and a miss bring +3; the end of your turn brings nothing extra.')}</li>
+				<li class="note">{tr('Zwei Treffer und ein Fehlschuss bringen also +3; das Ende deines Zugs bringt nichts extra.', 'So two hits and a miss bring +3; the end of your turn brings nothing extra.')}</li>
 				<li>
 					<span class="num">{ENERGY.max}</span>
 					{tr('höchstens; Leicht kostet 2, Mittel 4, Ultimativ 8. Eine Fähigkeit ersetzt einen Schuss.', 'at most; light costs 2, medium 4, ultimate 8. An ability replaces a shot.')}
@@ -644,6 +644,12 @@
 		grid-template-columns: 48px minmax(0, 1fr);
 		align-items: center;
 		gap: 10px;
+	}
+
+	/* a line without figure: under the text of the line before */
+	.energy-rules li.note {
+		display: block;
+		padding-left: 58px;
 	}
 
 	.energy-rules .num {

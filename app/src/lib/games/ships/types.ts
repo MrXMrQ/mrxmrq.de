@@ -3,7 +3,7 @@
 import type { AbilityId, CharacterId, Mode, Placed, ShipId } from './rules';
 
 /** why a player is out of a game */
-export type OutReason = 'left' | 'abandoned';
+export type OutReason = 'left' | 'abandoned' | 'timeout';
 
 export interface FleetEntry {
 	id: ShipId;
@@ -95,6 +95,8 @@ export interface GameView {
 	/** own abilities used: id -> how often */
 	used: Partial<Record<AbilityId, number>>;
 	/** ms until the disconnected player to move is out */
+	/** ms left of the running action */
+	turnLeft: number | null;
 	grace: number | null;
 	log: LogEvent[];
 	/** the lobby of the next round */

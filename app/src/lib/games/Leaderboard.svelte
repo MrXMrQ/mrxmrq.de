@@ -40,6 +40,14 @@
 
 	const groups = $derived([...new Set(boards.map((b) => b.group))]);
 	const visible = $derived(boards.filter((b) => b.group === group));
+	/** several boards and all of them empty: one note says that better than a box each */
+	const allEmpty = $derived(
+		visible.length > 1 &&
+			visible.every((b) => {
+				const result = data[b.id];
+				return !!result && !('error' in result) && result.rows.length === 0;
+			})
+	);
 	const daily = $derived(visible.length > 0 && visible.every((b) => b.daily) && !visible.some((b) => b.columns.some((c) => c.kind === 'days')));
 
 	$effect(() => {
@@ -134,7 +142,10 @@
 	</div>
 
 	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={st(group) ?? ''}>
-		{#each visible as board (board.id)}
+		{#if allEmpty}
+			<p class="box flat note">{#if !daily}{tr('Noch keine Einträge.', 'No entries yet.')}{:else if day === today}{tr('Heute hat noch niemand gelöst. Du kannst die Liste anführen.', 'Nobody has solved it yet today. You can lead the list.')}{:else}{tr('An diesem Tag hat niemand gelöst.', 'Nobody solved it on this day.')}{/if}</p>
+		{/if}
+		{#each allEmpty ? [] : visible as board (board.id)}
 			{@const result = data[board.id]}
 			<section class="box board" class:many={board.columns.length > 2} aria-label={st(board.title)} use:reveal={!open[board.id]}>
 				<header>

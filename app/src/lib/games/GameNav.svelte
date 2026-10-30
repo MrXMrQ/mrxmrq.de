@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { GAMES, gameHref, type Game } from '$lib/games';
+	import { tr } from '$lib/i18n';
+	import ScrollArrows from '$lib/components/ScrollArrows.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	/**
@@ -36,18 +38,21 @@
 	});
 </script>
 
-<nav class="game-nav" style:--nav-h="{height}px" aria-label="Games">
+<nav class="game-nav" style:--nav-h="{height}px" aria-label={tr('Spiel wechseln', 'Switch game')}>
 	<div class="wrap row">
-		<ul class="games" class:more-left={more.left} class:more-right={more.right} bind:this={list} onscroll={measure}>
-			{#each GAMES as other (other.id)}
-				<li>
-					<a class="chip" data-tone={other.tone} href={gameHref(other.id)} aria-current={other.id === game.id ? 'page' : undefined}>
-						<PixelIcon name={other.icon} size={16} />
-						<span>{other.name}</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
+		<div class="strip">
+			<ul class="games" class:more-left={more.left} class:more-right={more.right} bind:this={list} onscroll={measure}>
+				{#each GAMES as other (other.id)}
+					<li>
+						<a class="chip" data-tone={other.tone} href={gameHref(other.id)} aria-current={other.id === game.id ? 'page' : undefined}>
+							<PixelIcon name={other.icon} size={16} />
+							<span>{other.name}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+			<ScrollArrows row={list} {more} />
+		</div>
 	</div>
 </nav>
 
@@ -65,6 +70,13 @@
 		height: 100%;
 	}
 
+	.strip {
+		--arrow-inset: 6px;
+		position: relative;
+		display: flex;
+		min-width: 0;
+	}
+
 	ul {
 		display: flex;
 		align-items: center;
@@ -78,6 +90,7 @@
 	.games {
 		min-width: 0;
 		overflow-x: auto;
+		overscroll-behavior-x: contain;
 		scrollbar-width: none;
 		padding-block: 4px;
 	}

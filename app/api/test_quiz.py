@@ -3,6 +3,7 @@
     cd app/api && .venv/bin/python -m unittest -v test_quiz
 """
 
+import asyncio
 import contextlib
 import io
 import json
@@ -20,8 +21,10 @@ os.environ.setdefault("QUIZ_MEDIA_DIR", os.path.join(tempfile.mkdtemp(), "quiz-m
 os.environ.setdefault("GAMES_PREPARE", "0")
 
 import quizboard  # noqa: E402
+import rooms  # noqa: E402
 import quizgame  # noqa: E402
 from errors import ApiError  # noqa: E402
+from fastapi import WebSocketDisconnect  # noqa: E402
 from quizgame import Game, Player  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
@@ -816,10 +819,32 @@ class QuizApiTest(unittest.TestCase):
                 self.assertEqual(scores, {"Anna": -200, "Ben": 400})
                 self.assertEqual(final["game"]["turn"], ben["id"])  # Anna picked, Ben is next
 
-                # camera handshake: relayed to exactly the addressed seat
+                # camera handshake: nothing passes until both sides agreed (it shows their IP addresses)
+                def nothing_relayed():
+                    a.send_json({"type": "ping"})
+                    receive(a, "pong")
+                    host.send_json({"type": "ping"})
+                    while (msg := host.receive_json())["type"] != "pong":
+                        self.assertNotEqual(msg["type"], "signal")
+
                 a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
-                relayed = receive(host, "signal")
+                nothing_relayed()
+                a.send_json({"type": "camera", "on": True})
+                receive(host, "state", lambda m: m["game"]["players"][0]["watching"])
+                a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
+                nothing_relayed()
+
+                host.send_json({"type": "watch", "on": True})
+                state = receive(a, "state", lambda m: m["lobby"]["hostSeat"]["watching"])
+                self.assertFalse(state["lobby"]["hostSeat"]["camera"])
+                a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
+                relayed = receive(host, "signal")  # to exactly the addressed seat
                 self.assertEqual((relayed["from"], relayed["data"]), (anna["id"], {"sdp": "x"}))
+
+                host.send_json({"type": "watch", "on": False})
+                receive(a, "state", lambda m: not m["lobby"]["hostSeat"]["watching"])
+                a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
+                nothing_relayed()
 
     def seats(self, client, stack, lobby: dict, *players: dict) -> list:
         """Host and players connected (each past its first state)."""
@@ -1056,6 +1081,31 @@ class QuizApiTest(unittest.TestCase):
         asyncio.run(quizroutes.sweep(time.monotonic() + quizroutes.HOST_GRACE + 1))
         self.assertNotIn(lobby["id"], quizroutes.lobbies)
         self.assertIsNone(quizboard.media_path(lobby["id"], "a" * 32 + ".png"))
+
+
+class RoomsTest(unittest.TestCase):
+    def test_a_bad_message_doesnt_end_the_connection(self):
+        class Socket:
+            def __init__(self, texts):
+                self.texts, self.sent = list(texts), []
+
+            async def receive_text(self):
+                if not self.texts:
+                    raise WebSocketDisconnect()
+                return self.texts.pop(0)
+
+            async def send_text(self, text):
+                self.sent.append(json.loads(text))
+
+        async def handle(msg):
+            if msg["action"] in {"start"}:  # a list here is a TypeError
+                return
+
+        socket = Socket(['{"action": []}', "[" * 30000, '{"action": "start"}'])
+        with self.assertLogs("uvicorn.error", "ERROR"):
+            asyncio.run(rooms.serve(socket, handle))
+        self.assertEqual(socket.texts, [])  # all three were read
+        self.assertEqual([m["type"] for m in socket.sent], ["error", "error"])
 
 
 if __name__ == "__main__":

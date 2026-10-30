@@ -4,6 +4,7 @@ lobbies, the queue and tournaments over HTTP and WebSockets (ChessApiTest).
     cd app/api && .venv/bin/python -m unittest -v test_chess
 """
 
+import asyncio
 import os
 import random
 import secrets
@@ -499,6 +500,18 @@ class ChessApiTest(unittest.TestCase):
         res = host.post("/api/chess/lobbies", json={"time": "5+3", "color": "white", **body})
         self.assertEqual(res.status_code, 200, res.text)
         return res.json()
+
+    def test_a_lobby_survives_a_deleted_account(self):
+        host, guest = self.account("Host1"), self.account("Gast1")
+        lobby = self.lobby(host, time="5+3")
+        res = guest.post(f"/api/chess/lobbies/{lobby['id']}/join", json={})
+        self.assertEqual(res.status_code, 200, res.text)
+        room = chessroutes.lobbies[lobby["id"]]
+        self.assertEqual(guest.post("/api/delete", json={"password": PASSWORD}).status_code, 200)
+        asyncio.run(chessroutes._start_lobby(room))
+        self.assertIn(lobby["id"], chessroutes.lobbies)
+        self.assertIsNone(room.guest)
+        self.assertEqual(len(chessroutes.matches), 0)
 
     def test_private_game_with_a_guest(self):
         host = self.account("Anna")

@@ -1,12 +1,16 @@
 """Attempt limits against password guessing and mass sign-ups.
 
 Counters live in memory only (IP addresses are never written to disk) and are forgotten once
-their window has passed. The API therefore runs as a single process.
+their window has passed: `sweep_all()` runs every minute (main.py), the Datenschutzerklärung
+promises it. The API therefore runs as a single process.
 """
 
 import math
 import threading
 import time
+
+
+_limiters: list["Limiter"] = []
 
 
 class Limiter:
@@ -15,9 +19,16 @@ class Limiter:
         self.window = window_seconds
         self._hits: dict[str, list[float]] = {}  # key -> [count, until]
         self._lock = threading.Lock()
+        _limiters.append(self)
 
     def _sweep(self, now: float) -> None:
         if len(self._hits) > 1000:
+            self._hits = {k: v for k, v in self._hits.items() if v[1] > now}
+
+    def sweep(self) -> None:
+        """Forgets every counter whose window has passed."""
+        now = time.monotonic()
+        with self._lock:
             self._hits = {k: v for k, v in self._hits.items() if v[1] > now}
 
     def blocked(self, key: str) -> int:
@@ -28,6 +39,13 @@ class Limiter:
             if not entry or entry[1] <= now or entry[0] < self.max:
                 return 0
             return math.ceil(entry[1] - now)
+
+    def count(self, key: str) -> int:
+        """Hits of `key` in its running window."""
+        now = time.monotonic()
+        with self._lock:
+            entry = self._hits.get(key)
+            return int(entry[0]) if entry and entry[1] > now else 0
 
     def hit(self, key: str) -> None:
         now = time.monotonic()
@@ -41,3 +59,8 @@ class Limiter:
     def reset(self, key: str) -> None:
         with self._lock:
             self._hits.pop(key, None)
+
+
+def sweep_all() -> None:
+    for limiter in _limiters:
+        limiter.sweep()

@@ -6,10 +6,14 @@
 	import { preferredLang, setLang } from '$lib/i18n';
 	// imported (not in static/) so it is bundled with the build and never served stale from a cache
 	import logo from '$lib/assets/logo.svg';
+	import monocraft from '$lib/assets/Monocraft.woff2?url';
+	import ogImage from '$lib/assets/og.png';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
 	import { sectionOf } from '$lib/nav';
 	import Header from './Header.svelte';
 	import './layout.css';
+
+	const SITE = 'https://mrxmrq.de';
 
 	let { children } = $props();
 
@@ -24,7 +28,7 @@
 	});
 
 	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
-	const banded = $derived(!!sectionOf(page.url.pathname)?.banded);
+	const banded = $derived(!!page.error || !!sectionOf(page.url.pathname)?.banded);
 	// The scenes of /aio1/ to /aio3/ are shown on an LCD: they fill the window, without the site around them.
 	const bare = $derived(!page.error && /^\/aio[123]\/$/.test(page.url.pathname));
 
@@ -74,6 +78,19 @@
 
 <svelte:head>
 	<link rel="icon" href={logo} type="image/svg+xml" />
+	{#if !bare}<link rel="preload" href={monocraft} as="font" type="font/woff2" crossorigin="anonymous" />{/if}
+	<!-- link previews (Discord, messengers): title and description come from the page itself; the
+	     scenes stay a secret -->
+	{#if !page.error && !bare}
+		<link rel="canonical" href="{SITE}{page.url.pathname}" />
+		<meta property="og:site_name" content="mrxmrq" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content="{SITE}{page.url.pathname}" />
+		<meta property="og:image" content="{SITE}{ogImage}" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta name="twitter:card" content="summary_large_image" />
+	{/if}
 </svelte:head>
 
 {#if bare}

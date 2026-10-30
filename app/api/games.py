@@ -69,6 +69,8 @@ class Start(BaseModel):
     resume: RunRef | None = None
     # free Sudoku: start a new one instead of continuing the open one
     new: StrictBool = False
+    # only look for the run already going: opening a page must not start the clock
+    peek: StrictBool = False
 
 
 class Guess(BaseModel):
@@ -151,12 +153,14 @@ _last_cleanup = 0.0
 
 
 def housekeeping(force: bool = False) -> None:
-    """At most once an hour: unfinished runs count as abandoned, old guest runs are deleted."""
+    """At most once an hour: expired sessions go, unfinished runs count as abandoned, old guest
+    runs are deleted."""
     global _last_cleanup
     if not force and time.monotonic() - _last_cleanup < 3600:
         return
     _last_cleanup = time.monotonic()
     now = daily.now_ms()
+    db.purge_sessions()
     gamedb.abandon_stale(daily.today(), now - ENDLESS_IDLE_MS, now - FREE_IDLE_MS)
     gamedb.purge_guests(now - boards.GUEST_DAYS * 24 * 3600_000)
 
@@ -299,6 +303,12 @@ def start(game_id: str, body: Start, request: Request):
     else:
         if run := _guest_resume(body.resume, game.ID, body.mode, key):
             return present(run)
+
+    if body.peek:
+        peeked = {"run": None, "today": day, "nextAt": daily.start_ms(daily.shift(day, 1)), "serverNow": daily.now_ms()}
+        if game is sudoku and body.mode == "daily":
+            peeked["difficulty"] = sudoku.daily_level(day)
+        return peeked
 
     ip = client_ip(request)
     if wait := limits["start_ip"].blocked(ip):

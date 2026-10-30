@@ -80,6 +80,13 @@
 	const selected = $derived(ability ? ABILITIES[ability] : null);
 	const since = $derived(now && conn ? Math.max(0, now - conn.at) : 0);
 	const grace = $derived(view?.grace != null ? Math.max(0, view.grace - since) : null);
+	const turnLeft = $derived(view?.turnLeft != null ? Math.max(0, view.turnLeft - since) : null);
+
+	// phones show one sea at a time: the one where something happens now, until someone chooses
+	let shownSea = $state<'theirs' | 'mine'>('theirs');
+	$effect(() => {
+		shownSea = myTurn ? 'theirs' : 'mine';
+	});
 
 	/** cells of the opponent's sea already shot, and those whose state is known */
 	const shot = $derived(new Set(view ? [...view.sea.hits, ...view.sea.misses] : []));
@@ -322,6 +329,7 @@
 	}
 
 	function choose(a: AbilityId) {
+		shownSea = 'theirs';
 		if (!myTurn || sent) return;
 		if (ability === a) {
 			cancelAim();
@@ -462,6 +470,7 @@
 	{#snippet status()}
 		{#if view && active}
 			<Stat label={tr('Zug', 'Turn')} value={view.turns + 1} />
+			{#if turnLeft !== null && turnLeft <= 60_000}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 			{#if them}<Stat label={tr('Gegner schwimmt', 'Enemy afloat')} value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
 		{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
@@ -693,7 +702,7 @@
 {#snippet arena(v: GameView)}
 	{@const opponent = v.players[1 - v.you]}
 	{@const me_ = v.players[v.you]}
-	<div class="arena">
+	<div class="arena" class:one-sea={v.status === 'active'} data-sea={shownSea}>
 		<div class="main-col">
 			{#if v.status !== 'active'}
 				{@render results(v)}
@@ -737,6 +746,9 @@
 									: tr('zielt …', 'aiming …')}
 						</p>
 					{/if}
+					{#if turnLeft !== null && myTurn && turnLeft <= 30_000}
+						<p class="warn small">{tr(`Noch ${seconds(turnLeft)}, sonst hast du verloren.`, `${seconds(turnLeft)} left, or you lose.`)}</p>
+					{/if}
 					{#if grace !== null && !myTurn}
 						<p class="warn small">
 							{tr(
@@ -749,6 +761,12 @@
 				</div>
 			{/if}
 
+			{#if v.status === 'active'}
+				<div class="sea-switch" role="group" aria-label={tr('Meer wählen', 'Choose sea')}>
+					<button type="button" class="btn small" aria-pressed={shownSea === 'theirs'} onclick={() => (shownSea = 'theirs')}>{tr('Gegner', 'Opponent')}</button>
+					<button type="button" class="btn small" aria-pressed={shownSea === 'mine'} onclick={() => (shownSea = 'mine')}>{tr('Mein Meer', 'My sea')}</button>
+				</div>
+			{/if}
 			<section class="sea-box target" class:aiming={myTurn} aria-labelledby="sea-them">
 				<div class="sea-head">
 					<h3 id="sea-them" class="eyebrow">{tr(`Meer von ${opponent.name}`, `${opponent.name}’s sea`)}</h3>
@@ -1045,6 +1063,10 @@
 		gap: 10px 20px;
 	}
 
+	.lobby-head :global(.eyebrow) {
+		margin-bottom: 8px;
+	}
+
 	.invite {
 		display: flex;
 		flex-wrap: wrap;
@@ -1288,6 +1310,33 @@
 		min-width: 0;
 	}
 
+	.sea-switch {
+		display: none;
+	}
+
+	/* up to here the seas stand below each other: one at a time keeps the game on the screen */
+	@media (max-width: 959px) {
+		.sea-switch {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px;
+		}
+
+		.sea-switch .btn {
+			margin-block: 0;
+		}
+
+		.sea-switch .btn[aria-pressed='true'] {
+			background: var(--gold);
+			color: var(--on-tone);
+		}
+
+		.one-sea[data-sea='mine'] .target,
+		.one-sea[data-sea='theirs'] .own {
+			display: none;
+		}
+	}
+
 	.status {
 		display: grid;
 		gap: 2px;
@@ -1442,9 +1491,29 @@
 		gap: 8px;
 	}
 
+	/* phones: one line per ability; a chosen one explains itself below them (.aim) */
 	@media (max-width: 520px) {
 		.abilities {
 			grid-template-columns: minmax(0, 1fr);
+			gap: 4px;
+		}
+
+		.ab {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding-block: 6px;
+		}
+
+		.ab .kind,
+		.ab .ab-short,
+		.ab .key {
+			display: none;
+		}
+
+		.ab .ab-name {
+			order: -1;
 		}
 	}
 
@@ -1452,6 +1521,7 @@
 		position: relative;
 		min-width: 0;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 3px;
 		align-content: start;
 		padding: 8px 10px;
@@ -1530,7 +1600,9 @@
 	}
 
 	.ab-name {
+		font-size: 0.88rem;
 		font-weight: 800;
+		overflow-wrap: anywhere;
 	}
 
 	.ab-short {
