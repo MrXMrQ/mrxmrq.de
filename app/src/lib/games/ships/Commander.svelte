@@ -180,11 +180,21 @@
 		border-top: 2px solid color-mix(in srgb, var(--ink) 10%, transparent);
 	}
 
+	/* level and cost in one row, the name below: the same in every card, however long it is */
 	.aname {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 4px 8px;
+		gap: 2px 8px;
+	}
+
+	.aname strong {
+		grid-row: 2;
+		grid-column: 1 / -1;
+	}
+
+	.tier {
+		justify-self: start;
 	}
 
 	.tier {
@@ -207,7 +217,6 @@
 	.cost {
 		display: inline-flex;
 		gap: 2px;
-		margin-left: auto;
 	}
 
 	.bolt {

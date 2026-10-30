@@ -1457,6 +1457,7 @@
 		position: relative;
 		min-width: 0;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 3px;
 		align-content: start;
 		padding: 8px 10px;
@@ -1536,6 +1537,8 @@
 
 	.ab-name {
 		font-weight: 800;
+		overflow-wrap: anywhere;
+		hyphens: auto;
 	}
 
 	.ab-short {
