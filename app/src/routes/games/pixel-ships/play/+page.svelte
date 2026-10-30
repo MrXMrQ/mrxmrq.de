@@ -1491,12 +1491,29 @@
 		gap: 8px;
 	}
 
-	/* phones: three small buttons; a chosen ability explains itself below them (.aim) */
+	/* phones: one line per ability; a chosen one explains itself below them (.aim) */
 	@media (max-width: 520px) {
+		.abilities {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 4px;
+		}
+
+		.ab {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding-block: 6px;
+		}
+
 		.ab .kind,
 		.ab .ab-short,
 		.ab .key {
 			display: none;
+		}
+
+		.ab .ab-name {
+			order: -1;
 		}
 	}
 
@@ -1583,9 +1600,9 @@
 	}
 
 	.ab-name {
+		font-size: 0.88rem;
 		font-weight: 800;
 		overflow-wrap: anywhere;
-		hyphens: auto;
 	}
 
 	.ab-short {

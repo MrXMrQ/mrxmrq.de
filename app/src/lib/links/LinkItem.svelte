@@ -418,7 +418,7 @@
 
 		.actions {
 			display: grid;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
+			grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1.1fr);
 			gap: 6px 4px;
 		}
 
@@ -428,6 +428,10 @@
 
 		.actions:not(.more) .extra {
 			display: none;
+		}
+
+		.actions.more .extra {
+			grid-column: span 3;
 		}
 
 		.actions :global(.btn) {
