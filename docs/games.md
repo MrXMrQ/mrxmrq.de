@@ -246,7 +246,7 @@ WebSocket `/api/quiz/ws/<lobby>` (receive loop, limits and room codes from `app/
 | everyone | `{"type":"camera","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; WebRTC handshake relayed to one seat |
 | server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, mode, reveal, release (`reason` gone when the picker dropped), buzz, judge, solve, countdown (with `op`), timeout (a countdown ran out), close, round, end, again, jingle (with a counting `id`), leave, gone; a click that changed nothing sends none), `signal`, `error`, `closed`, `kicked` | |
 
-The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/pasch/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the quiz pages may use the camera (`Permissions-Policy: camera=(self)`), all other pages may not.
+The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/pasch/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the camera is allowed site-wide (`Permissions-Policy: camera=(self)` in `nginx-headers.conf`): the header counts per document, pages change without a new one, so a limit to the quiz pages would lock out everyone arriving by a click. It only starts on a click and the browser still asks; the microphone stays off.
 
 ### Cameras
 

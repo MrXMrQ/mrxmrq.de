@@ -30,6 +30,7 @@ RUN npm run build
 FROM nginxinc/nginx-unprivileged:stable-alpine3.24-slim
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-headers.conf /etc/nginx/nginx-headers.conf
 COPY --from=build /app/build /usr/share/nginx/html
 
 EXPOSE 8080
