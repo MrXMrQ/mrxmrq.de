@@ -63,7 +63,7 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 | [docs/games.md](docs/games.md) | browser games: rules, daily puzzles, server checks, streaks, guests, leaderboards, live activity, API, tests |
 | [docs/kino.md](docs/kino.md) | Pixel-Kino (Watch Together): provider and consent, sync model, rooms and host, chat, protocol, limits |
 | [docs/links.md](docs/links.md) | Pixel-Link (URL shortener): redirect, data, statistics, security, limits, moderation, configuration, deployment |
-| [docs/aio.md](docs/aio.md) | the secret scene for the cooler's LCD: shared state, drawing, iframe |
+| [docs/aio.md](docs/aio.md) | the secret scenes for the cooler's LCD: three worlds, shared state, iframe |
 | [docs/frontend.md](docs/frontend.md) | routes, design system, components, Minecraft GUI styles |
 
 ## Repository Layout

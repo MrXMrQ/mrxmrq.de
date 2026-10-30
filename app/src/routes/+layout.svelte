@@ -25,8 +25,8 @@
 
 	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
 	const banded = $derived(!!sectionOf(page.url.pathname)?.banded);
-	// The scene of /aio/ is shown on an LCD: it fills the window, without the site around it.
-	const bare = $derived(!page.error && page.url.pathname === '/aio/');
+	// The scenes of /aio1/ to /aio3/ are shown on an LCD: they fill the window, without the site around them.
+	const bare = $derived(!page.error && /^\/aio[123]\/$/.test(page.url.pathname));
 
 	/**
 	 * Back/forward: the stats of a page are fetched after it rendered, so it is still short when
