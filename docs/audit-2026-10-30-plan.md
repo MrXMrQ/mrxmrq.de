@@ -2,7 +2,7 @@
 
 Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist die einzige Liste mit Status. Beschreibung und Nachweis jedes Befunds stehen im Audit.
 
-**Fortschritt: 35 von 39 erledigt** · alles Offene steht gesammelt [ganz unten](#noch-offen) · Branch `site-audit`
+**Fortschritt: 36 von 39 erledigt** · alles Offene steht gesammelt [ganz unten](#noch-offen) · Branch `site-audit`
 
 **Status:** `offen`, `in Arbeit`, `erledigt`, `wartet auf dich`, `bewusst offen`. Die Spalte *Commit* füllt sich am Ende jedes Pakets.
 
@@ -89,6 +89,12 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 | DES-07 | Ships auf dem Handy: eigenes Meer weit weg | Niedrig | erledigt | `9bd6bff` |
 | DES-01 | Startseite als Schaufenster | Mittel | erledigt | `5d985b9` |
 
+## In Cloudflare
+
+| ID | Befund | Schwere | Status | Commit |
+|---|---|---|---|---|
+| OPS-02 | `www.mrxmrq.de` existiert nicht: CNAME und Redirect-Regel eingerichtet, Pfad und Query bleiben erhalten, live geprüft | Niedrig | erledigt | – |
+
 ## Abschlussprüfung
 
 | Schritt | Status |
@@ -127,7 +133,6 @@ Alles, was noch nicht erledigt ist. Die Abschnitte stehen in der Reihenfolge, in
 | Branch testen und freigeben: Danach beginnt der Deploy | Abschluss | wartet auf dich |
 | `git push` von `site-audit`, nach dem Merge auch von `main` | – | wartet auf dich |
 | `ACCOUNTS_PEPPER` in den Passwort-Manager (ohne ihn ist das Backup wertlos) | OPS-01 | wartet auf dich |
-| `www`-CNAME und Redirect-Regel in Cloudflare | OPS-02 | wartet auf dich |
 | Prüfen, ob große Downloads zu den Cloudflare-Bedingungen passen | SEC-08 | wartet auf dich |
 | Außerhalb des Projekts: Klartext-Zugangsdaten in deinen Server-Notizen ändern und die Datei absichern | – | wartet auf dich |
 
@@ -150,5 +155,4 @@ Diese Schritte erledige ich, in dieser Reihenfolge.
 |---|---|---|---|---|
 | SEC-03 | Pixel-Link für jedes neue Konto offen | Mittel | Doku erledigt, `.env` beim Deploy | `ebe189a` |
 | PRIV-04 | Alte DB-Kopien im Volume | Mittel | Löschung beim Deploy, nach geprüftem Backup | |
-| OPS-02 | `www.mrxmrq.de` existiert nicht | Niedrig | wartet auf dich | |
 | FAIR-01 | Als Gast aufgeben, mit Konto sofort lösen | Niedrig | bewusst offen: Bei einer Runde, die sich kennt, lohnt der Aufwand nicht | |
