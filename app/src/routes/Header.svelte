@@ -7,6 +7,7 @@
 	import { i18n, setLang, tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { ACCOUNT, SECTIONS, sectionOf } from '$lib/nav';
+	import ScrollArrows from '$lib/components/ScrollArrows.svelte';
 
 	const current = $derived(sectionOf(page.url.pathname));
 	const isCurrent = (href: string) => page.url.pathname === href;
@@ -113,64 +114,67 @@
 			<span>mrxmrq</span>
 		</a>
 
-		<nav aria-label={tr('Hauptnavigation', 'Main navigation')} bind:this={strip} class:more-left={more.left} class:more-right={more.right} onscroll={measure}>
-			<ul class="tabs">
-				{#each SECTIONS as section (section.id)}
-					<li
-						class="tab"
-						class:active={current?.id === section.id}
-						class:has-menu={!!section.items}
-						class:open={open === section.id}
-						class:rest={rest === section.id}
-						data-tone={section.tone}
-						data-menu={section.id}
-						onpointerleave={() => (rest = null)}
-						onfocusout={(e) => onFocusout(e, section.id)}
-					>
-						<a class="tab-link" href={section.href} aria-current={current?.id === section.id ? 'page' : undefined}>
-							{section.label}
-						</a>
-						{#if section.items}
-							<button
-								id="caret-{section.id}"
-								class="caret"
-								aria-expanded={open === section.id}
-								aria-controls="menu-{section.id}"
-								aria-label={tr(`Menü ${section.label}`, `${section.label} menu`)}
-								onclick={() => toggle(section.id)}
-							>
-								<PixelIcon name="chevron" size={16} />
-							</button>
-							<div class="menu" id="menu-{section.id}">
-								<ul>
-									{#each section.items as item (item.href)}
-										<li class:separate={item.separate}>
-											<a class="item" href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
-												<span class="ico" data-tone={item.tone}>
-													{#if item.icon}<PixelIcon name={item.icon} size={16} />{/if}
-												</span>
-												<span class="txt">
-													<span class="name">{item.label}</span>
-													{#if item.description}<span class="desc">{item.description}</span>{/if}
-												</span>
-												{#if item.planned}
-													<span class="badge">{tr('bald', 'soon')}</span>
-												{:else if item.live}
-													<span class="badge live">live</span>
-												{/if}
-											</a>
-										</li>
-									{/each}
-								</ul>
-								{#if section.all}
-									<a class="all" href={section.all.href}>{section.all.label} →</a>
-								{/if}
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</nav>
+		<div class="strip">
+			<nav aria-label={tr('Hauptnavigation', 'Main navigation')} bind:this={strip} class:more-left={more.left} class:more-right={more.right} onscroll={measure}>
+				<ul class="tabs">
+					{#each SECTIONS as section (section.id)}
+						<li
+							class="tab"
+							class:active={current?.id === section.id}
+							class:has-menu={!!section.items}
+							class:open={open === section.id}
+							class:rest={rest === section.id}
+							data-tone={section.tone}
+							data-menu={section.id}
+							onpointerleave={() => (rest = null)}
+							onfocusout={(e) => onFocusout(e, section.id)}
+						>
+							<a class="tab-link" href={section.href} aria-current={current?.id === section.id ? 'page' : undefined}>
+								{section.label}
+							</a>
+							{#if section.items}
+								<button
+									id="caret-{section.id}"
+									class="caret"
+									aria-expanded={open === section.id}
+									aria-controls="menu-{section.id}"
+									aria-label={tr(`Menü ${section.label}`, `${section.label} menu`)}
+									onclick={() => toggle(section.id)}
+								>
+									<PixelIcon name="chevron" size={16} />
+								</button>
+								<div class="menu" id="menu-{section.id}">
+									<ul>
+										{#each section.items as item (item.href)}
+											<li class:separate={item.separate}>
+												<a class="item" href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+													<span class="ico" data-tone={item.tone}>
+														{#if item.icon}<PixelIcon name={item.icon} size={16} />{/if}
+													</span>
+													<span class="txt">
+														<span class="name">{item.label}</span>
+														{#if item.description}<span class="desc">{item.description}</span>{/if}
+													</span>
+													{#if item.planned}
+														<span class="badge">{tr('bald', 'soon')}</span>
+													{:else if item.live}
+														<span class="badge live">live</span>
+													{/if}
+												</a>
+											</li>
+										{/each}
+									</ul>
+									{#if section.all}
+										<a class="all" href={section.all.href}>{section.all.label} →</a>
+									{/if}
+								</div>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</nav>
+			<ScrollArrows row={strip} {more} />
+		</div>
 
 		<div class="actions">
 			<button
@@ -185,7 +189,7 @@
 						<path fill="currentColor" d="M3 0h2v1H3zM3 7h2v1H3zM0 3h1v2H0zM7 3h1v2H7zM1 1h1v1H1zM6 1h1v1H6zM1 6h1v1H1zM6 6h1v1H6zM2 2h4v4H2z" />
 					</svg>
 					<svg class="moon" viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges">
-						<path fill="currentColor" d="M3 0h3v1H3zM2 1h1v1H2zM1 2h1v4H1zM2 6h1v1H2zM3 7h3v1H3zM6 6h1v1H6zM5 5h1v1H5zM4 4h1v1H4zM3 2h1v2H3zM4 1h1v1H4z" />
+						<path fill="currentColor" d="M2 0h2v1H2zM1 1h2v1H1zM0 2h3v3H0zM0 5h4v1H0zM7 5h1v1H7zM1 6h6v1H1zM2 7h4v1H2z" />
 					</svg>
 				</span>
 			</button>
@@ -286,6 +290,11 @@
 	}
 
 	/* ----- tabs ----- */
+	/* part of the bar; on phones the frame for the arrows of the scrolling tabs */
+	.strip {
+		display: contents;
+	}
+
 	.tabs {
 		display: flex;
 		gap: 4px;
@@ -688,12 +697,19 @@
 			order: 2;
 		}
 
-		nav {
+		.strip {
+			position: relative;
+			display: block;
 			order: 3;
+			flex-basis: 100%;
+			min-width: 0;
+		}
+
+		nav {
 			/* not the centring flexbox of the tablet row: it would push the scrolling strip out of reach */
 			display: block;
-			flex-basis: 100%;
 			overflow-x: auto;
+			overscroll-behavior-x: contain;
 			scrollbar-width: none;
 		}
 
