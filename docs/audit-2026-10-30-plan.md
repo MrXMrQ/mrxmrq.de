@@ -99,6 +99,7 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 
 | Schritt | Status |
 |---|---|
+| `ACCOUNTS_PEPPER` im Passwort-Manager gesichert (zu OPS-01) | erledigt |
 | Kompletter Browser-Durchlauf (132 Seitenaufrufe, axe, echtes nginx, Backup und Restore in Testumgebung, Kamera-Ablauf) | erledigt |
 
 ## Abweichungen vom Audit
@@ -132,7 +133,6 @@ Alles, was noch nicht erledigt ist. Die Abschnitte stehen in der Reihenfolge, in
 |---|---|---|
 | Branch testen und freigeben: Danach beginnt der Deploy | Abschluss | wartet auf dich |
 | `git push` von `site-audit`, nach dem Merge auch von `main` | – | wartet auf dich |
-| `ACCOUNTS_PEPPER` in den Passwort-Manager (ohne ihn ist das Backup wertlos) | OPS-01 | wartet auf dich |
 | Prüfen, ob große Downloads zu den Cloudflare-Bedingungen passen | SEC-08 | wartet auf dich |
 | Außerhalb des Projekts: Klartext-Zugangsdaten in deinen Server-Notizen ändern und die Datei absichern | – | wartet auf dich |
 
