@@ -56,6 +56,8 @@ limits = {
     "miss_ip": Limiter(30, 10 * MINUTE),
     "check_ip": Limiter(60, 10 * MINUTE),
     "create_ip": Limiter(60, 60 * MINUTE),
+    # links made in the last 24 hours, also the ones deleted right after (see _made_today)
+    "create_user": Limiter(10_000, 24 * 60 * MINUTE),
     "edit_user": Limiter(120, 60 * MINUTE),
     "report_ip": Limiter(10, 60 * MINUTE),
     "report_once": Limiter(1, 60 * MINUTE),
@@ -225,11 +227,17 @@ def _expiry(raw: str) -> str:
     return db.iso(at)
 
 
+def _made_today(user_id: int) -> int:
+    """New links of the account in 24 hours. The database survives restarts, the counter in memory
+    also knows the links deleted since: deleting doesn't make room in the daily limit."""
+    return max(linkdb.count_of_user(user_id, db.in_days(-1)), limits["create_user"].count(str(user_id)))
+
+
 def _quota(user_id: int) -> dict:
     return {
         "perDay": PER_DAY,
         "max": MAX_LINKS,
-        "today": linkdb.count_of_user(user_id, db.in_days(-1)),
+        "today": _made_today(user_id),
         "total": linkdb.count_of_user(user_id),
     }
 
@@ -345,7 +353,7 @@ def create(body: NewLink, request: Request):
     expires = _expiry(body.expiresAt) if body.expiresAt else None
     if linkdb.count_of_user(user_id) >= MAX_LINKS:
         raise ApiError(403, f"Mehr als {MAX_LINKS} Links gehen nicht. Lösch alte, die du nicht mehr brauchst.")
-    if linkdb.count_of_user(user_id, db.in_days(-1)) >= PER_DAY:
+    if _made_today(user_id) >= PER_DAY:
         raise ApiError(429, f"Mehr als {PER_DAY} neue Links in 24 Stunden gehen nicht. Bitte versuch es später nochmal.")
     limits["create_ip"].hit(ip)
 
@@ -365,6 +373,7 @@ def create(body: NewLink, request: Request):
         else:
             log.error("link codes: no free code in 8 attempts")
             raise ApiError(503, "Gerade ließ sich kein freier Code finden. Bitte versuch es nochmal.")
+    limits["create_user"].hit(str(user_id))
     return {"link": public_link(link), "quota": _quota(user_id)}
 
 

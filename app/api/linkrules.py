@@ -4,9 +4,10 @@ is checked by its text alone and never fetched (no requests to arbitrary hosts f
 """
 
 import ipaddress
+import posixpath
 import re
 import secrets
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 URL_MAX = 2048
 
@@ -104,7 +105,9 @@ def normalise_url(raw: str, own_hosts: set[str] | frozenset[str] = frozenset()) 
 
     # urlsplit drops the brackets of IPv6 hosts
     host = _check_host(f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname)
-    if host in own_hosts and re.match(r"/+s(/|$)", parts.path, re.IGNORECASE):
+    # as nginx will read the path: /%73/x and /a/../s/x are short links too
+    path = posixpath.normpath(unquote(parts.path or "/").replace("\\", "/"))
+    if host in own_hosts and re.match(r"/+s(/|$)", path, re.IGNORECASE):
         raise LinkProblem("Ein Kurzlink kann nicht auf einen anderen Kurzlink zeigen.")
     netloc = host if port in (None, 80 if scheme == "http" else 443) else f"{host}:{port}"
     url = f"{scheme}://{netloc}{quote(parts.path or '/', safe=_SAFE)}"

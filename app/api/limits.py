@@ -40,6 +40,13 @@ class Limiter:
                 return 0
             return math.ceil(entry[1] - now)
 
+    def count(self, key: str) -> int:
+        """Hits of `key` in its running window."""
+        now = time.monotonic()
+        with self._lock:
+            entry = self._hits.get(key)
+            return int(entry[0]) if entry and entry[1] > now else 0
+
     def hit(self, key: str) -> None:
         now = time.monotonic()
         with self._lock:

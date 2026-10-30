@@ -70,9 +70,13 @@ class LinkRulesTest(unittest.TestCase):
 
     def test_no_chains(self):
         own = {"mrxmrq.de", "www.mrxmrq.de"}
-        for url in ("https://mrxmrq.de/s/abc", "mrxmrq.de/s/abc", "https://WWW.mrxmrq.de//S/abc", "https://mrxmrq.de/s"):
+        for url in (
+            "https://mrxmrq.de/s/abc", "mrxmrq.de/s/abc", "https://WWW.mrxmrq.de//S/abc", "https://mrxmrq.de/s",
+            "https://mrxmrq.de/%73/abc", "https://mrxmrq.de/./s/abc", "https://mrxmrq.de/x/../s/abc",
+        ):
             with self.subTest(url=url), self.assertRaises(LinkProblem):
                 normalise_url(url, own)
+        self.assertEqual(normalise_url("https://mrxmrq.de/games/", own), "https://mrxmrq.de/games/")
 
     def test_alias(self):
         self.assertEqual(linkrules.check_alias(" Discord_2026 "), "Discord_2026")
@@ -389,12 +393,21 @@ class LinksApiTest(unittest.TestCase):
             self.assertEqual(res.status_code, 429)
             # yesterday's links don't count for today
             _run("UPDATE links SET created_at = ?", db.in_days(-1.1))
+            linkroutes.limits["create_user"]._hits.clear()
             self.create(owner)
         with mock.patch.object(linkroutes, "MAX_LINKS", 3):
             res = owner.post("/api/links", json={"target": "https://example.com"})
             self.assertEqual(res.status_code, 403)
             quota = owner.get("/api/links").json()["quota"]
             self.assertEqual((quota["total"], quota["today"]), (3, 1))
+
+    def test_deleting_makes_no_room_in_the_daily_limit(self):
+        owner = self.user("LinkHalter")
+        with mock.patch.object(linkroutes, "PER_DAY", 2):
+            for _ in range(2):
+                owner.post(f"/api/links/{self.create(owner)['id']}/delete", json={})
+            res = owner.post("/api/links", json={"target": "https://example.com"})
+            self.assertEqual(res.status_code, 429)
 
     def test_creators(self):
         owner, other = self.user("LinkHalter"), self.user("Fremde")
