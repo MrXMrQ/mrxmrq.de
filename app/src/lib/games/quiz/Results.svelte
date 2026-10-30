@@ -7,9 +7,10 @@
 
 	/**
 	 * The end of a game: the podium (rising one step after the other) and every place with its
-	 * points per round. The places come from the server, fixed when the game ended.
+	 * points per round. The places come from the server, fixed when the game ended. Stadt, Land,
+	 * Fluss shows the same end, with its letters as the heads of the rounds (`labels`).
 	 */
-	let { results, you, actions }: { results: QuizResult[]; you: string; actions?: Snippet } = $props();
+	let { results, you, actions, labels }: { results: QuizResult[]; you: string; actions?: Snippet; labels?: string[] } = $props();
 
 	const rounds = $derived(Math.max(1, ...results.map((r) => r.rounds.length)));
 	const tied = $derived(results.some((r) => r.tied));
@@ -53,6 +54,7 @@
 			{/snippet}
 		</Podium>
 
+		<div class="scroll">
 		<table class="table">
 			<caption class="visually-hidden">{tr('Alle Plätze mit Punkten pro Runde', 'All places with points per round')}</caption>
 			<thead>
@@ -60,7 +62,7 @@
 					<th scope="col">{tr('Platz', 'Place')}</th>
 					<th scope="col">{tr('Name', 'Name')}</th>
 					{#if rounds > 1}
-						{#each { length: rounds } as _, r (r)}<th scope="col" class="n">{tr('Runde', 'Round')} {r + 1}</th>{/each}
+						{#each { length: rounds } as _, r (r)}<th scope="col" class="n">{labels?.[r] ?? `${tr('Runde', 'Round')} ${r + 1}`}</th>{/each}
 					{/if}
 					<th scope="col" class="n">{tr('Punkte', 'Points')}</th>
 				</tr>
@@ -78,6 +80,7 @@
 				{/each}
 			</tbody>
 		</table>
+		</div>
 		{#if tied}<p class="soft small">{tr('Gleiche Punkte, gleicher Platz: der nächste Platz fällt dann weg.', 'Equal points, equal place: the next place is skipped then.')}</p>{/if}
 	{:else}
 		<p class="soft">{tr('Niemand ist bis zum Ende geblieben.', 'Nobody stayed until the end.')}</p>
@@ -103,6 +106,12 @@
 		font-size: var(--pix-3);
 		line-height: 28px;
 		text-transform: uppercase;
+	}
+
+	/* many rounds on a small screen: the table moves, the page stays */
+	.scroll {
+		max-width: 100%;
+		overflow-x: auto;
 	}
 
 	.table {

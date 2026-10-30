@@ -36,8 +36,8 @@
 	eyebrow="Games"
 	title="Games"
 	lead={tr(
-		'Spiele für zwischendurch und für die Runde mit Freunden, direkt im Browser: jeden Tag Wordle, Sudoku und ein Logikrätsel, dazu Snake, Schach, Pixel-Quiz, Pixel-Pasch und Pixel-Ships.',
-		'Games for in between and for a round with friends, right in the browser: Wordle, Sudoku and a logic puzzle every day, plus Snake, chess, Pixel-Quiz, Pixel-Pasch and Pixel-Ships.'
+		'Spiele für zwischendurch und für die Runde mit Freunden, direkt im Browser: jeden Tag Wordle, Sudoku und ein Logikrätsel, dazu Snake, Schach, Pixel-Quiz, Pixel-Pasch, Pixel-Ships und Stadt, Land, Fluss.',
+		'Games for in between and for a round with friends, right in the browser: Wordle, Sudoku and a logic puzzle every day, plus Snake, chess, Pixel-Quiz, Pixel-Pasch, Pixel-Ships and Stadt, Land, Fluss.'
 	)}
 />
 

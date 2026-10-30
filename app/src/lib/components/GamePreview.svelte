@@ -39,6 +39,9 @@
 	const SEA_SIZE = 6;
 	const SEA: Record<number, string> = { 7: 'wreck', 8: 'wreck', 15: 'miss', 21: 'hit', 27: 'seen', 32: 'miss' };
 
+	// Stadt, Land, Fluss: the letter and three answers on their lines, the last one still open
+	const SHEET = [['Stadt', 'Bonn'], ['Land', 'Belgien'], ['Fluss', '']];
+
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
 	const REGIONS = 'aabbbaacbbdcccbddceedddee';
 	const TONES: Record<string, string> = { a: 'pink', b: 'sky', c: 'gold', d: 'grass', e: 'amethyst' };
@@ -96,6 +99,15 @@
 			{#each { length: SEA_SIZE * SEA_SIZE }, i (i)}
 				<span class="wave {SEA[i] ?? ''}" class:alt={(i + Math.floor(i / SEA_SIZE)) % 2 === 1}></span>
 			{/each}
+		</div>
+	{:else if id === 'stadt-land-fluss'}
+		<div class="sheet">
+			<span class="sheet-letter">B</span>
+			<div class="sheet-lines">
+				{#each SHEET as [, answer], i (i)}
+					<span class="sheet-line" class:open={!answer} style:--w="{answer.length || 3}"></span>
+				{/each}
+			</div>
 		</div>
 	{:else}
 		<div class="regions">
@@ -357,6 +369,43 @@
 		align-items: flex-end;
 		gap: calc(var(--cell) / 2);
 		padding-top: var(--cell);
+	}
+
+	/* ----- stadt-land-fluss ----- */
+	.sheet {
+		display: flex;
+		align-items: center;
+		gap: var(--cell);
+	}
+
+	.sheet-letter {
+		display: grid;
+		place-items: center;
+		width: calc(var(--cell) * 6);
+		height: calc(var(--cell) * 6);
+		background: var(--gold);
+		color: var(--on-tone);
+		box-shadow: var(--bevel);
+		font-family: var(--font-display);
+		font-size: var(--pix-3);
+		line-height: 28px;
+	}
+
+	.sheet-lines {
+		display: grid;
+		gap: var(--cell);
+	}
+
+	.sheet-line {
+		display: block;
+		width: calc(var(--cell) * var(--w));
+		height: var(--cell);
+		background: var(--amethyst);
+	}
+
+	.sheet-line.open {
+		background: var(--gold);
+		animation: blink 1.2s steps(1) infinite;
 	}
 
 	/* ----- puzzle ----- */

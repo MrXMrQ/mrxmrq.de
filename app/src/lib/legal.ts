@@ -27,7 +27,7 @@ export const AUTHORITY = {
 };
 
 /** Date of the current Datenschutzerklärung. */
-export const PRIVACY_UPDATED = '26. Oktober 2026';
+export const PRIVACY_UPDATED = '30. Oktober 2026';
 
 const ENV_NAMES: Record<string, string> = {
 	name: 'PUBLIC_IMPRESSUM_NAME',

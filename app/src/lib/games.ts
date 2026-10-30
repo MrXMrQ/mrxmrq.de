@@ -153,6 +153,22 @@ export const GAMES: Game[] = [
 		tone: 'lapis',
 		icon: 'boat',
 		planned: false
+	},
+	{
+		id: 'stadt-land-fluss',
+		name: 'Stadt, Land, Fluss',
+		get tagline() {
+			return tr('Ein Buchstabe, alle Kategorien', 'One letter, every category');
+		},
+		get description() {
+			return tr('Der Klassiker mit eigenen Kategorien: Ein Buchstabe, die Uhr läuft, und am Ende stimmt ihr gemeinsam ab, was zählt.', 'The classic with your own categories: one letter, the clock is running, and in the end you vote together on what counts.');
+		},
+		get plans() {
+			return [tr('Vorlagen oder eigene Kategorien', 'templates or your own categories'), tr('Abstimmung mit einstellbarer Zustimmung', 'voting with an adjustable threshold'), tr('ab zwei Spielern, Gäste willkommen', 'from two players, guests welcome')];
+		},
+		tone: 'amethyst',
+		icon: 'pencil',
+		planned: false
 	}
 ];
 
