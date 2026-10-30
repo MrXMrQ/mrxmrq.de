@@ -6,7 +6,7 @@
  */
 
 /** the server's SCENE_VERSION: a page from an older deploy reloads itself */
-export const SCENE_VERSION = 4;
+export const SCENE_VERSION = 5;
 
 const SCENE_MIN = 180;
 const FPS = 30;

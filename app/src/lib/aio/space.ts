@@ -33,8 +33,9 @@ const STARS_MAX = 6;
 const STAR_SPIN = 6;
 const TRAIL_EVERY = 1 / 30;
 const TRAIL_POINTS = 60;
-/** how long before the end a falling star starts to shrink, as a part of its way */
-const STAR_SHRINK = 0.12;
+/** how long before the end a falling star is down to its last pixel, as a part of its way */
+const STAR_FADE = 0.12;
+const RAYS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const STAR_TRAIL = ['#ffffff', '#ffe9c0', '#f4c98a', '#c08a70', '#7a5a70', '#4a3a60'];
 const SLOW_SECONDS = 7;
 const SLOW_PACE = 0.05;
@@ -269,16 +270,16 @@ export class Space extends Stage {
 			const sample = star.sinceTrail >= TRAIL_EVERY;
 			if (sample) star.sinceTrail = 0;
 			if (star.age >= STAR_SECONDS) {
-				if (sample) star.trail.splice(0, 2);
+				if (sample) star.trail.splice(0, 3);
 				continue;
 			}
 			star.age += step;
 			const s = Math.min(1, star.age / STAR_SECONDS);
-			const { x, y, r } = this.starAt(star, s);
+			const { x, y, r, behind } = this.starAt(star, s);
 			star.phi += step * STAR_SPIN * Math.pow(4 / (r / this.M), 1.1);
 			if (sample) {
-				star.trail.push(x, y);
-				if (star.trail.length > 2 * TRAIL_POINTS) star.trail.splice(0, 2);
+				star.trail.push(x, y, behind ? 1 : 0);
+				if (star.trail.length > 3 * TRAIL_POINTS) star.trail.splice(0, 3);
 			}
 			if (s === 1) this.fed = Math.min(1, this.fed + 0.7);
 		}
@@ -292,22 +293,18 @@ export class Space extends Stage {
 		this.hearts = this.hearts.filter((p) => p.life < p.max);
 	}
 
-	/**
-	 * Where a star is: it falls in along a spiral that flattens into the disk on the near side. The
-	 * far side stays round, for the same reason the far side of the disk stands up over the hole: the
-	 * light bends over it. So a star is always in sight and never passes behind the shadow.
-	 */
+	/** Where a star is: it falls in along a spiral that flattens into the disk. */
 	private starAt(star: Star, s: number) {
 		const end = CRITICAL * this.M * 1.15;
 		const r = end + (star.r0 - end) * Math.pow(1 - s, 0.62);
 		const flat = 1 + (Math.cos(TILT) * 1.6 - 1) * s * s * (3 - 2 * s);
 		const ix = r * Math.cos(star.phi);
-		const far = Math.max(0, Math.sin(star.phi));
-		const iy = r * Math.sin(star.phi) * (flat + (1 - flat) * far * far * (3 - 2 * far));
+		const iy = r * Math.sin(star.phi) * flat;
 		return {
 			x: this.cx + ix * Math.cos(ROLL) - iy * Math.sin(ROLL),
 			y: this.cy - ix * Math.sin(ROLL) - iy * Math.cos(ROLL),
-			r
+			r,
+			behind: Math.sin(star.phi) > 0 && s > 0.3
 		};
 	}
 
@@ -397,45 +394,58 @@ export class Space extends Stage {
 		this.front.ctx.putImageData(this.image, 0, 0);
 	}
 
-	/** One color runs along the trail in one stroke; a trail losing its end grows darker as it goes. */
+	/** A pixel of what falls in. On the far side it passes behind the shadow, and only that: what hides it can be seen. */
+	private plot(x: number, y: number, behind: number | boolean) {
+		const { ctx, lens, W, H } = this;
+		if (behind && x >= 0 && y >= 0 && x < W && y < H && lens.shadow[y * W + x]) return;
+		ctx.fillRect(x, y, 1, 1);
+	}
+
+	/**
+	 * Whole scene pixels, oldest first, so the newer ones lie on top. The end of the trail burns out:
+	 * its pixels thin out in a pattern fixed to the scene, so they don't flicker as it moves on. A
+	 * trail losing its end grows darker as it goes.
+	 */
 	private drawTrail(star: Star, points: number[]) {
 		const { ctx } = this;
-		const count = points.length / 2;
+		const count = points.length / 3;
 		const lost = star.age < STAR_SECONDS ? 0 : TRAIL_POINTS - count;
-		for (let i = 1, band = -1; i < count; i++) {
-			const next = Math.min(STAR_TRAIL.length - 1, Math.floor(((count - i + lost) / TRAIL_POINTS) * STAR_TRAIL.length));
-			if (next !== band) {
-				if (band >= 0) ctx.stroke();
-				band = next;
-				ctx.strokeStyle = STAR_TRAIL[band];
-				ctx.beginPath();
-				ctx.moveTo(points[i * 2 - 2] + 0.5, points[i * 2 - 1] + 0.5);
+		for (let i = 1; i < count; i++) {
+			const fromX = points[i * 3 - 3];
+			const fromY = points[i * 3 - 2];
+			const toX = points[i * 3];
+			const toY = points[i * 3 + 1];
+			const band = Math.min(STAR_TRAIL.length - 1, Math.floor(((count - i + lost) / TRAIL_POINTS) * STAR_TRAIL.length));
+			const gaps = band < 4 ? 0 : band === 4 ? 1 : 3;
+			const steps = Math.max(1, Math.ceil(Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY))));
+			ctx.fillStyle = STAR_TRAIL[band];
+			for (let k = 0; k < steps; k++) {
+				const x = Math.round(fromX + ((toX - fromX) * k) / steps);
+				const y = Math.round(fromY + ((toY - fromY) * k) / steps);
+				if (!((x + y) & gaps)) this.plot(x, y, points[i * 3 + 2]);
 			}
-			ctx.lineTo(points[i * 2] + 0.5, points[i * 2 + 1] + 0.5);
-			if (i === count - 1) ctx.stroke();
 		}
 	}
 
-	/** What falls in, over the disk and in real pixels: it stays in sight until it is gone. */
+	/** What falls in, over the disk and in whole scene pixels. */
 	private drawFalling() {
 		const { ctx } = this;
-		ctx.lineWidth = 1;
 		for (const star of this.stars) {
 			if (star.age >= STAR_SECONDS) {
 				this.drawTrail(star, star.trail);
 				continue;
 			}
 			const s = star.age / STAR_SECONDS;
-			const { x, y } = this.starAt(star, s);
-			this.drawTrail(star, [...star.trail, x, y]);
-			const size = Math.min(1, (1 - s) / STAR_SHRINK);
-			const left = x + 0.5 - size / 2;
-			const top = y + 0.5 - size / 2;
-			ctx.fillStyle = '#ffe9c0';
-			ctx.fillRect(left - size, top, size * 3, size);
-			ctx.fillRect(left, top - size, size, size * 3);
-			ctx.fillStyle = '#ffffff';
-			ctx.fillRect(left, top, size, size);
+			const head = this.starAt(star, s);
+			this.drawTrail(star, [...star.trail, head.x, head.y, head.behind ? 1 : 0]);
+			const x = Math.round(head.x);
+			const y = Math.round(head.y);
+			if (s < 1 - STAR_FADE) {
+				ctx.fillStyle = '#ffe9c0';
+				for (const [dx, dy] of RAYS) this.plot(x + dx, y + dy, head.behind);
+			}
+			ctx.fillStyle = s < 1 - STAR_FADE / 3 ? '#ffffff' : '#f4c98a';
+			this.plot(x, y, head.behind);
 		}
 	}
 
