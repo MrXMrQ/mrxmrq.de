@@ -13,12 +13,14 @@
 		day,
 		tone,
 		busy = false,
+		note,
 		onstart
 	}: {
 		kind: VeilKind;
 		day: string;
 		tone: string;
 		busy?: boolean;
+		note?: string;
 		onstart: () => void;
 	} = $props();
 
@@ -34,7 +36,7 @@
 	<div class="panel box flat">
 		<p class="big">{tr('Bereit?', 'Ready?')}</p>
 		<button class="btn" data-tone={tone} disabled={busy} onclick={onstart}>Start</button>
-		<p class="small">{tr('Die Zeit läuft erst, wenn du startest.', 'The clock only runs once you start.')}</p>
+		<p class="small">{note ?? tr('Die Zeit läuft erst, wenn du startest.', 'The clock only runs once you start.')}</p>
 	</div>
 </div>
 

@@ -158,10 +158,19 @@ export class GameRun<P> {
 		await api(`games/runs/${id}/state`, { state }, this.headers());
 	}
 
+	/** The first letter of a Wordle: the clock runs from here. A lost call costs nothing, the first guess starts it too. */
+	begin() {
+		const run = this.view?.run;
+		if (!run?.idle) return;
+		run.idle = false;
+		this.receivedAt = performance.now();
+		api(`games/runs/${run.id}/begin`, {}, this.headers()).catch(() => {});
+	}
+
 	/** Server time of the run in milliseconds, running on while it is being played. */
 	elapsed(now: number): number {
 		const run = this.view?.run;
-		if (!run) return 0;
+		if (!run || run.idle) return 0;
 		if (run.status !== 'playing') return run.durationMs ?? run.elapsedMs;
 		return run.elapsedMs + Math.max(0, now - this.receivedAt);
 	}

@@ -62,6 +62,10 @@ def run(run_id: str) -> sqlite3.Row | None:
     return _one("SELECT * FROM runs WHERE id = ?", run_id)
 
 
+def begin_clock(run_id: str, now_ms: int, state: dict) -> None:
+    _run("UPDATE runs SET started_ms = ?, seen_ms = ?, state = ? WHERE id = ? AND status = 'playing'", now_ms, now_ms, json.dumps(state), run_id)
+
+
 def daily_run(user_id: int, puzzle_key: str) -> sqlite3.Row | None:
     return _one("SELECT * FROM runs WHERE user_id = ? AND puzzle_key = ? AND mode = 'daily'", user_id, puzzle_key)
 

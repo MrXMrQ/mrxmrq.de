@@ -67,7 +67,8 @@ def feedback(guess: str, solution: str) -> str:
 
 
 def initial_state(data: dict) -> dict:
-    return {"guesses": [], "marks": []}
+    # idle: the clock waits for the first letter (games.begin); the first guess ends it in any case
+    return {"guesses": [], "marks": [], "idle": True}
 
 
 def play(state: dict, data: dict, word: str) -> tuple[dict, str | None]:

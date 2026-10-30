@@ -88,6 +88,7 @@
 		if (/^[a-z]$/.test(key) && typed.length < puzzle.length) {
 			typed += key;
 			message = null;
+			run.begin();
 		}
 	}
 
@@ -157,8 +158,8 @@
 				</ul>
 				<p class="soft">
 					{tr(
-						'Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues. Die Zeit läuft ab dem Start.',
-						'The same word for everyone, a new one every day at midnight. The time runs from the start.'
+						'Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues. Die Zeit läuft ab deinem ersten Buchstaben.',
+						'The same word for everyone, a new one every day at midnight. The time runs from your first letter.'
 					)}
 					{#if account.ready && !account.user}
 						{tr('Als Gast zählt dein Ergebnis nur für die Gäste-Bestenliste.', 'As a guest your result only counts for the guest leaderboard.')}
@@ -175,7 +176,14 @@
 				<button class="btn small" onclick={() => load(() => run.peek())}>{tr('Nochmal', 'Try again')}</button>
 			</div>
 		{:else if run.waiting}
-			<StartGate kind="wordle" day={run.today} tone={game.tone} busy={run.busy} onstart={() => load(() => run.start())} />
+			<StartGate
+				kind="wordle"
+				day={run.today}
+				tone={game.tone}
+				busy={run.busy}
+				note={tr('Die Zeit läuft erst ab deinem ersten Buchstaben.', 'The clock only runs from your first letter.')}
+				onstart={() => load(() => run.start())}
+			/>
 		{:else if !puzzle}
 			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}

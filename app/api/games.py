@@ -203,7 +203,8 @@ def present(run: sqlite3.Row, token: str | None = None, **extra) -> dict:
             "status": run["status"],
             "startedAt": run["started_ms"],
             "finishedAt": run["finished_ms"],
-            "elapsedMs": (run["finished_ms"] or now) - run["started_ms"],
+            "elapsedMs": 0 if state.get("idle") else (run["finished_ms"] or now) - run["started_ms"],
+            "idle": bool(state.get("idle")),
             "durationMs": run["duration_ms"],
             "score": run["score"],
             "attempts": run["attempts"],
@@ -379,6 +380,26 @@ def give_up(run_id: str, request: Request):
 # ---------- Wordle ----------
 
 
+def _start_clock(run: sqlite3.Row) -> sqlite3.Row:
+    """A Wordle run's clock starts with the first letter. Before the first guess nobody knows
+    anything about the word, so this waits for nothing the player could use."""
+    state = json.loads(run["state"])
+    if state.pop("idle", False):
+        gamedb.begin_clock(run["id"], daily.now_ms(), state)
+        return gamedb.run(run["id"])
+    return run
+
+
+@router.post("/runs/{run_id}/begin")
+def begin(run_id: str, request: Request):
+    """The first letter was typed. Repeating it changes nothing, and a lost call neither: the first
+    guess starts the clock as well."""
+    with db.transaction():
+        run = owned_run(request, run_id)
+        playing(run)
+        return present(_start_clock(run))
+
+
 @router.post("/runs/{run_id}/guess")
 def guess(run_id: str, body: Guess, request: Request):
     with db.transaction():
@@ -386,6 +407,7 @@ def guess(run_id: str, body: Guess, request: Request):
         if run["game"] != wordle.ID:
             raise ApiError(400, "Nur bei Wordle.")
         playing(run)
+        run = _start_clock(run)
         state, outcome = wordle.play(json.loads(run["state"]), _puzzle_of(run), body.word)
         attempts = len(state["guesses"])
         if outcome:

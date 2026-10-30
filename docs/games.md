@@ -22,6 +22,8 @@ The rule of the whole design: **the server is the referee.** The browser sends m
 
 English, NYT rules: five letters, six tries, green/yellow/grey. The word of the day is taken from `app/api/words/answers.txt` in a secret order (HMAC of the pepper), no word repeats before the list is used up. Guesses may be any word of `app/api/words/allowed.txt` or an answer: the server checks every guess (the browser has no word list), refuses anything else with 422 and doesn't count it as a try. So obscure but real words (ENABLE has e.g. *aalii*, *ouphe*) are accepted as guesses although they are never answers, as in the original.
 
+The clock of a Wordle run starts with the first letter, not with the start button (`POST /runs/{id}/begin`), and at the latest with the first guess, so a lost call costs nothing. Before the first guess nobody knows anything about the word, so waiting gives nothing away. A client that holds back `begin` saves at most the time to type the first word.
+
 Word lists:
 
 - `answers.txt` (≈ 2000 words): the five-letter words of SCOWL/ESDB size 35 (common words) that are also in ENABLE, without simple plurals and past tenses and without a few unsuitable words. Generated with <https://app.aspell.net/create> (size 35, US, no variants); the ESDB copyright and permission notice is kept at the top of the file, as its licence requires.
@@ -138,7 +140,8 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 | `GET /runs/{id}` | | the run |
 | `POST /runs/{id}/state` | `state` (Sudoku `entries` + `notes`, Zip `path`; at most 4 KB) | progress saved |
 | `POST /runs/{id}/give-up` | | not solved, solution shown (Sudoku, Zip, Wordle) |
-| `POST /runs/{id}/guess` | `word` | Wordle |
+| `POST /runs/{id}/begin` | | Wordle: the first letter was typed, the clock starts. Repeating it changes nothing |
+| `POST /runs/{id}/guess` | `word` | Wordle; starts the clock too, if it isn't running yet |
 | `POST /runs/{id}/check` | `entries` | Sudoku: `wrong` cells, counted as mistakes |
 | `POST /runs/{id}/solve` | `entries` | Sudoku: solved, or 422 (counted as an attempt) |
 | `POST /runs/{id}/path` | `path` | Zip: solved, or 422 with the reason |

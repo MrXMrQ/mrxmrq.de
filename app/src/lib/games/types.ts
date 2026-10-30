@@ -13,6 +13,8 @@ export interface Run {
 	finishedAt: number | null;
 	/** server time since the start (up to the end), when the response was sent */
 	elapsedMs: number;
+	/** Wordle: started, but the clock waits for the first letter */
+	idle: boolean;
 	durationMs: number | null;
 	score: number | null;
 	attempts: number | null;

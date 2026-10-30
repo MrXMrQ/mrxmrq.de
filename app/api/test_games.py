@@ -224,6 +224,50 @@ class GamesTest(unittest.TestCase):
         none = user.post("/api/games/sudoku/start", json={"mode": "free", "difficulty": "hard", "peek": True}).json()
         self.assertIsNone(none["run"])
 
+    def test_wordle_clock_starts_with_the_first_letter(self):
+        guest = TestClient(main.app)
+        run = self.start(guest, "wordle")
+        ref = {"id": run["run"]["id"], "token": run["run"]["token"]}
+        headers = {"x-run-token": ref["token"]}
+        self.assertTrue(run["run"]["idle"])
+        self.assertEqual(run["run"]["elapsedMs"], 0)
+
+        later(60_000)
+        waiting = self.start(guest, "wordle", resume=ref)
+        self.assertTrue(waiting["run"]["idle"])
+        self.assertEqual(waiting["run"]["elapsedMs"], 0)
+
+        begun = guest.post(f"/api/games/runs/{ref['id']}/begin", headers=headers).json()
+        self.assertFalse(begun["run"]["idle"])
+        self.assertLess(begun["run"]["elapsedMs"], 1000)
+
+        # a second call must not hand the time back
+        later(5_000)
+        again = guest.post(f"/api/games/runs/{ref['id']}/begin", headers=headers).json()
+        self.assertGreaterEqual(again["run"]["elapsedMs"], 5_000)
+        # only the owner: without its token the run doesn't exist
+        self.assertEqual(guest.post(f"/api/games/runs/{ref['id']}/begin").status_code, 404)
+
+    def test_the_first_guess_starts_the_wordle_clock_at_the_latest(self):
+        guest = TestClient(main.app)
+        run = self.start(guest, "wordle")
+        later(60_000)
+        res = self.guess(guest, run, wordle.answer(daily.today()), run["run"]["token"]).json()
+        self.assertEqual(res["run"]["status"], "won")
+        self.assertLess(res["run"]["durationMs"], 1000)
+
+    def test_a_refused_word_does_not_start_the_clock(self):
+        guest = TestClient(main.app)
+        run = self.start(guest, "wordle")
+        self.assertEqual(self.guess(guest, run, "zzzzz", run["run"]["token"]).status_code, 422)
+        again = self.start(guest, "wordle", resume={"id": run["run"]["id"], "token": run["run"]["token"]})
+        self.assertTrue(again["run"]["idle"])
+
+    def test_other_games_never_wait(self):
+        guest = TestClient(main.app)
+        run = self.start(guest, "sudoku")
+        self.assertFalse(run["run"]["idle"])
+
     def test_peeking_uses_up_no_limit(self):
         guest = TestClient(main.app)
         for _ in range(games.limits["guest_daily"].max + 1):
@@ -359,6 +403,7 @@ class GamesTest(unittest.TestCase):
         for i in range(boards.TOP + 2):
             self.fake_run(f"P{i:03d}", 1000 + i, i)
         run = self.start(a, "wordle")
+        a.post(f"/api/games/runs/{run['run']['id']}/begin")
         later(5000)
         self.guess(a, run, wordle.answer(daily.today()))
         data = self.board(a, "wordle-fastest")
