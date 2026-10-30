@@ -24,7 +24,7 @@
 	});
 
 	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
-	const banded = $derived(!!sectionOf(page.url.pathname)?.banded);
+	const banded = $derived(!!page.error || !!sectionOf(page.url.pathname)?.banded);
 
 	/**
 	 * Back/forward: the stats of a page are fetched after it rendered, so it is still short when
