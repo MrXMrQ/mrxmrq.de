@@ -391,6 +391,7 @@ export const SERVER_PATTERNS: [RegExp, string | ((...values: string[]) => string
 	[/^(.+) ist am Zug\.$/, 'It’s $1’s turn.'],
 	[/^Dafür brauchst du (\d+) Energie\.$/, 'That takes $1 energy.'],
 	[/^Zu viele Versuche\. Bitte warte (\d+) Minuten\.$/, 'Too many attempts. Please wait $1 minutes.'],
+	[/^Zu viele Versuche\. Bitte warte 1 Minute\.$/, 'Too many attempts. Please wait a minute.'],
 	[/^Der Pfad beginnt bei 1 und endet bei (\d+)\.$/, 'The path starts at 1 and ends at $1.'],
 	[/^Das Passwort braucht mindestens (\d+) Zeichen\.$/, 'The password needs at least $1 characters.'],
 	[/^Das Passwort darf höchstens (\d+) Zeichen haben\.$/, 'The password may have at most $1 characters.'],

@@ -16,7 +16,8 @@ SESSION_DAYS = 30
 
 def too_many(seconds: int) -> ApiError:
     minutes = max(1, -(-seconds // 60))
-    return ApiError(429, f"Zu viele Versuche. Bitte warte {minutes} Minuten.", retryAfter=seconds)
+    unit = "Minute" if minutes == 1 else "Minuten"
+    return ApiError(429, f"Zu viele Versuche. Bitte warte {minutes} {unit}.", retryAfter=seconds)
 
 
 def client_ip(request: Request) -> str:
