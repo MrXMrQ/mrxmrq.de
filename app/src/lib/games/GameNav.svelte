@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { GAMES, gameHref, type Game } from '$lib/games';
+	import { tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	/**
@@ -36,7 +37,7 @@
 	});
 </script>
 
-<nav class="game-nav" style:--nav-h="{height}px" aria-label="Games">
+<nav class="game-nav" style:--nav-h="{height}px" aria-label={tr('Spiel wechseln', 'Switch game')}>
 	<div class="wrap row">
 		<ul class="games" class:more-left={more.left} class:more-right={more.right} bind:this={list} onscroll={measure}>
 			{#each GAMES as other (other.id)}

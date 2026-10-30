@@ -34,7 +34,7 @@
 				<span class="aname">
 					<span class="tier" data-tier={a.tier}>{TIERS[a.tier].name}</span>
 					<strong>{a.name}</strong>
-					<span class="cost" title={tr(`${a.cost} Energie`, `${a.cost} energy`)} aria-label={tr(`${a.cost} Energie`, `${a.cost} energy`)}>
+					<span class="cost" role="img" title={tr(`${a.cost} Energie`, `${a.cost} energy`)} aria-label={tr(`${a.cost} Energie`, `${a.cost} energy`)}>
 						{#each { length: a.cost }, i (i)}<span class="bolt"></span>{/each}
 					</span>
 				</span>

@@ -127,6 +127,6 @@
 	.hint {
 		font-size: 0.88rem;
 		font-weight: 650;
-		opacity: 0.8;
+		opacity: 0.92;
 	}
 </style>

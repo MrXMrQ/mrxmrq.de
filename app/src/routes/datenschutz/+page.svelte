@@ -277,7 +277,8 @@
 		Diese Website setzt keine Tracking-, Analyse- oder Werbe-Cookies. Es gibt nur technisch notwendige Speicherungen,
 		für die keine Einwilligung nötig ist (§ 25 Abs. 2 Nr. 2 TDDDG):
 	</p>
-	<div class="table">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex: scrolls sideways on phones, also by keyboard -->
+	<div class="table" role="region" aria-label="Einträge im lokalen Speicher" tabindex="0">
 		<table>
 			<thead>
 				<tr><th>Name</th><th>Art</th><th>Zweck</th><th>Dauer</th></tr>
