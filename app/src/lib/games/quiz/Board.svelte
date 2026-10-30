@@ -115,13 +115,29 @@
 			line-height: 1;
 		}
 
-		/* syllable breaks where the browser knows German, any break rather than cutting a word off */
+		/* six columns leave 55px for a name: phones get one row per category instead, with the
+		   whole name above its fields (only a word longer than the screen may still break) */
+		.board {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 8px;
+		}
+
+		.col {
+			grid-template-columns: repeat(var(--rows), minmax(0, 1fr));
+			gap: 4px;
+		}
+
 		.cat {
-			height: 48px;
-			padding: 2px 3px;
-			font-size: 0.6rem;
-			letter-spacing: -0.01em;
+			grid-column: 1 / -1;
+			height: auto;
+			min-height: 26px;
+			padding: 3px 8px;
+			font-size: 0.75rem;
 			overflow-wrap: anywhere;
+		}
+
+		.field {
+			height: 42px;
 		}
 	}
 
