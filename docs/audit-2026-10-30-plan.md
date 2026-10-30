@@ -138,9 +138,7 @@ Alles, was noch nicht erledigt ist. Die Abschnitte stehen in der Reihenfolge, in
 | Aufgabe | Zu Befund | Status |
 |---|---|---|
 | Branch testen und freigeben: Danach beginnt der Deploy | Abschluss | wartet auf dich |
-| `git push` von `site-audit`, nach dem Merge auch von `main` | – | wartet auf dich |
-| Prüfen, ob große Downloads zu den Cloudflare-Bedingungen passen | SEC-08 | wartet auf dich |
-| Außerhalb des Projekts: Klartext-Zugangsdaten in deinen Server-Notizen ändern und die Datei absichern | – | wartet auf dich |
+| `git push` von `main` nach dem Merge (`site-audit` ist gepusht) | – | wartet auf dich |
 
 ### 2. Deploy, nach deiner Freigabe
 
@@ -162,3 +160,10 @@ Diese Schritte erledige ich, in dieser Reihenfolge.
 | SEC-03 | Pixel-Link für jedes neue Konto offen | Mittel | Doku erledigt, `.env` beim Deploy | `ebe189a` |
 | PRIV-04 | Alte DB-Kopien im Volume | Mittel | Löschung beim Deploy, nach geprüftem Backup | |
 | FAIR-01 | Als Gast aufgeben, mit Konto sofort lösen | Niedrig | bewusst offen: Bei einer Runde, die sich kennt, lohnt der Aufwand nicht | |
+
+### 4. Von dir entschieden: bleibt so
+
+| Thema | Entscheidung |
+|---|---|
+| Große Downloads und Cloudflare-Bedingungen (SEC-08) | Kein Thema bei diesem Datenvolumen |
+| Klartext-Zugangsdaten in den Server-Notizen | Bleibt wie es ist |
