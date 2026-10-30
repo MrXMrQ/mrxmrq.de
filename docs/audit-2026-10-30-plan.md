@@ -126,7 +126,7 @@ Diese Punkte sind erledigt, nur anders gelöst als im Audit vorgeschlagen.
 | Thema | Lösung | Status | Commit |
 |---|---|---|---|
 | Kamera nach Reconnect | Der Server vergaß den Kamera-Status, der Browser nicht: Die anderen sahen nur noch Initialen. Zusammen mit PRIV-01 behoben, Kamera und Zustimmung werden nach dem Reconnect neu gemeldet | erledigt | `3c67bc5` |
-| Sonne und Mond laufen beim Theme-Wechsel über das Spiel | Das Spiel bekommt beim Wechsel eine eigene Ebene über dem Himmel, die Animation bleibt im Hintergrund (von dir beim Test gefunden) | erledigt | `f36459f` |
+| Sonne und Mond laufen beim Theme-Wechsel über das Spiel | Das Spiel bekommt beim Wechsel eine eigene Ebene über dem Himmel. Das reichte nicht, weil die Sonne durch die halbtransparenten Felder schien: Auf Spielseiten bleiben Sonne und Mond jetzt im Kopfbereich und erreichen das Spiel nicht mehr (von dir beim Test gefunden) | erledigt | `f36459f`, `5a2d251` |
 
 ---
 
