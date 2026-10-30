@@ -53,6 +53,7 @@ export default defineConfig({
 				}
 			},
 			prerender: {
+				entries: ['*', '/sitemap.xml'],
 				// routes/games/[game] serves the "kommt bald" page of planned games: without one
 				// it has nothing to render, which is fine; any other unseen route is a mistake
 				handleUnseenRoutes: ({ routes, message }) => {
