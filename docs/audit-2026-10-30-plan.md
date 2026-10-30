@@ -22,7 +22,7 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 
 | Aufgabe | Zu Befund | Status |
 |---|---|---|
-| Fertige Branch testen und freigeben | Paket 8 | offen |
+| Fertige Branch testen und freigeben | Paket 8 | wartet auf dich |
 | `git push` von `site-audit` und `main` | – | offen |
 | `www`-CNAME und Redirect-Regel in Cloudflare | OPS-02 | offen |
 | `ACCOUNTS_PEPPER` in den Passwort-Manager (ohne ihn ist das Backup wertlos) | OPS-01 | offen |
@@ -105,8 +105,8 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 
 | Schritt | Status |
 |---|---|
-| Kompletter Browser-Durchlauf | offen |
-| Test und Freigabe durch dich | offen |
+| Kompletter Browser-Durchlauf (132 Seitenaufrufe, axe, echtes nginx, Backup und Restore in Testumgebung, Kamera-Ablauf) | erledigt |
+| Test und Freigabe durch dich | wartet auf dich |
 | Merge nach `main` und Deploy | offen |
 | `LINKS_CREATORS` in `app/.env` | offen |
 | Erstes Backup, Restore-Test im Temp-Verzeichnis | offen |
