@@ -816,10 +816,32 @@ class QuizApiTest(unittest.TestCase):
                 self.assertEqual(scores, {"Anna": -200, "Ben": 400})
                 self.assertEqual(final["game"]["turn"], ben["id"])  # Anna picked, Ben is next
 
-                # camera handshake: relayed to exactly the addressed seat
+                # camera handshake: nothing passes until both sides agreed (it shows their IP addresses)
+                def nothing_relayed():
+                    a.send_json({"type": "ping"})
+                    receive(a, "pong")
+                    host.send_json({"type": "ping"})
+                    while (msg := host.receive_json())["type"] != "pong":
+                        self.assertNotEqual(msg["type"], "signal")
+
                 a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
-                relayed = receive(host, "signal")
+                nothing_relayed()
+                a.send_json({"type": "camera", "on": True})
+                receive(host, "state", lambda m: m["game"]["players"][0]["watching"])
+                a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
+                nothing_relayed()
+
+                host.send_json({"type": "watch", "on": True})
+                state = receive(a, "state", lambda m: m["lobby"]["hostSeat"]["watching"])
+                self.assertFalse(state["lobby"]["hostSeat"]["camera"])
+                a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
+                relayed = receive(host, "signal")  # to exactly the addressed seat
                 self.assertEqual((relayed["from"], relayed["data"]), (anna["id"], {"sdp": "x"}))
+
+                host.send_json({"type": "watch", "on": False})
+                receive(a, "state", lambda m: not m["lobby"]["hostSeat"]["watching"])
+                a.send_json({"type": "signal", "to": "host", "data": {"sdp": "x"}})
+                nothing_relayed()
 
     def seats(self, client, stack, lobby: dict, *players: dict) -> list:
         """Host and players connected (each past its first state)."""

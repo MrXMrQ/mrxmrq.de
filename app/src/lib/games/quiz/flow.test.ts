@@ -9,7 +9,7 @@ const players: QuizPlayer[] = ['Anna', 'Ben', 'Cleo'].map((name, i) => ({
 	guest: true,
 	score: 0,
 	connected: true,
-	camera: false,
+	camera: false, watching: false,
 	rounds: [0]
 }));
 

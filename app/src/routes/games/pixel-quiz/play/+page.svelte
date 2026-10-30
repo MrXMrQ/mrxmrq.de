@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { tr } from '$lib/i18n';
 	import { st } from '$lib/server-text';
 	import { goto } from '$app/navigation';
@@ -54,14 +55,13 @@
 		if (play?.results) finalResults = play.results;
 		else if (play) finalResults = null;
 	});
-	// the other seats that are connected right now (for the camera connections)
-	const others = $derived(
-		info
-			? [...(info.lobby.hostSeat.connected ? ['host'] : []), ...info.game.players.filter((p) => p.connected).map((p) => p.id)].filter(
-					(id) => id !== info.you
-				)
-			: []
+	// the other seats, connected right now
+	const seats = $derived(
+		info ? [info.lobby.hostSeat, ...info.game.players].filter((seat) => seat.connected && seat.id !== info.you) : []
 	);
+	// camera connections only go to seats that agreed to them
+	const others = $derived(seats.filter((seat) => seat.watching).map((seat) => seat.id));
+	const cameraOffer = $derived(!!cameras && !cameras.on && (cameras.watching || seats.some((seat) => seat.camera)));
 
 	const EVENT_SOUNDS: Partial<Record<QuizEvent['event'], () => void>> = {
 		open: sounds.open,
@@ -135,6 +135,20 @@
 	$effect(() => {
 		cameras?.sync(others);
 	});
+
+	// a reconnect is a fresh seat on the server: it hears again what this seat agreed to
+	$effect(() => {
+		if (conn?.status !== 'open' || !cameras) return;
+		const [sending, watching] = untrack(() => [cameras?.on, cameras?.watching]);
+		if (sending) conn.send({ type: 'camera', on: true });
+		else if (watching) conn.send({ type: 'watch', on: true });
+	});
+
+	function toggleWatching() {
+		if (!cameras) return;
+		cameras.watch(!cameras.watching);
+		conn?.send({ type: 'watch', on: cameras.watching });
+	}
 
 	async function toggleCamera() {
 		if (!cameras) return;
@@ -316,6 +330,22 @@
 				{#if conn?.status === 'reconnecting'}{tr('Verbindung weg, verbinde neu …', 'Connection lost, reconnecting …')}{:else if conn?.error}{conn.error}{:else if cameras?.error}{cameras.error}{/if}
 			</p>
 
+			{#if cameraOffer}
+				<div class="camera-offer box flat">
+					<p class="small">
+						{#if cameras?.watching}
+							{tr('Du siehst die Kameras der anderen.', 'You’re seeing the others’ cameras.')}
+						{:else}
+							{tr('Jemand hat die Kamera an. Wenn du sie anzeigst, sehen die anderen und der STUN-Dienst von Cloudflare deine IP-Adresse.', 'Someone has their camera on. If you show it, the others and Cloudflare’s STUN service see your IP address.')}
+							<a href="/datenschutz/">{tr('Mehr dazu', 'More about this')}</a>
+						{/if}
+					</p>
+					<button class="btn small" onclick={toggleWatching}>
+						{cameras?.watching ? tr('Kameras ausblenden', 'Hide cameras') : tr('Kameras der anderen anzeigen', 'Show the others’ cameras')}
+					</button>
+				</div>
+			{/if}
+
 			<Contestants state={info} streams={cameras?.streams ?? {}} onkick={(id) => conn?.action('kick', { player: id })} />
 		{/if}
 	</div>
@@ -418,6 +448,22 @@
 
 	.wait {
 		margin: 0 8px 0 0;
+	}
+
+	.camera-offer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 16px;
+		width: min(100%, 720px);
+		margin-inline: auto;
+		padding: 10px 14px;
+	}
+
+	.camera-offer p {
+		flex: 1 1 260px;
+		margin: 0;
 	}
 
 	.note-line {

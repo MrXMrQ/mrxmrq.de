@@ -146,8 +146,10 @@
 		Schaltest du sie ein, geht dein Kamerabild direkt von deinem Browser zu den Browsern der anderen in der Lobby
 		(Peer-to-Peer, WebRTC); es läuft nicht über unseren Server und wird nirgends aufgezeichnet. Dabei sehen die anderen
 		Teilnehmenden technisch deine IP-Adresse, und deine IP-Adresse wird dem STUN-Dienst von Cloudflare übermittelt, der
-		den Browsern hilft, sich zu finden. Rechtsgrundlage ist deine Einwilligung, die du mit dem Einschalten gibst und mit
-		dem Ausschalten jederzeit widerrufst (Art. 6 Abs. 1 lit. a DSGVO).
+		den Browsern hilft, sich zu finden. Dasselbe gilt, wenn du ohne eigene Kamera auf „Kameras der anderen anzeigen“
+		klickst: Dein Browser verbindet sich dann mit denen, die ihre Kamera an haben. Ohne einen dieser Klicks baut dein
+		Browser keine Verbindung auf. Rechtsgrundlage ist deine Einwilligung, die du mit dem Klick gibst und mit dem
+		Ausschalten oder Ausblenden jederzeit widerrufst (Art. 6 Abs. 1 lit. a DSGVO).
 	</p>
 
 	<h2>Schach</h2>

@@ -10,7 +10,8 @@ time left). Running out only shows 0 and plays a sound; the game itself doesn't 
 Every seat (the host and each player) has a token, given when the lobby is created or joined
 and sent as the first WebSocket message; only its HMAC is kept. The host needs an account,
 players may be guests with a name. Camera pictures don't pass through here: the WebSocket only
-relays the WebRTC handshake ("signal") between two seats.
+relays the WebRTC handshake ("signal") between two seats, and only between seats that agreed to it
+(a camera switched on, or "watch"): the handshake shows both browsers' IP addresses.
 """
 
 import asyncio
@@ -61,7 +62,14 @@ class Seat:
     name: str
     guest: bool
     camera: bool = False
+    # agreed to see the others' cameras without sending one
+    viewing: bool = False
     socket: WebSocket | None = None
+
+    @property
+    def watching(self) -> bool:
+        """Takes part in camera connections: its browser's IP address goes to the other side."""
+        return self.camera or self.viewing
 
 
 @dataclass
@@ -119,6 +127,12 @@ def _host(lobby: Lobby, request: Request) -> Seat:
     return seat
 
 
+def _sync_cameras(lobby: Lobby, seat: Seat) -> None:
+    """The camera flags of a seat in the game's list of players."""
+    if player := lobby.game.player(seat.id):
+        player.camera, player.watching = seat.camera, seat.watching
+
+
 def _status(lobby: Lobby) -> str:
     return {"lobby": "waiting", "end": "ended"}.get(lobby.game.phase, "playing")
 
@@ -144,7 +158,10 @@ def _state(lobby: Lobby, seat: Seat) -> dict:
         "role": "host" if host else "player",
         "lobby": {
             **_public(lobby),
-            "hostSeat": {"id": "host", "name": lobby.host.name, "camera": lobby.host.camera, "connected": lobby.host.socket is not None},
+            "hostSeat": {
+                "id": "host", "name": lobby.host.name, "camera": lobby.host.camera, "watching": lobby.host.watching,
+                "connected": lobby.host.socket is not None,
+            },
         },
         "game": lobby.game.view(host, _media(lobby)),
     }
@@ -437,16 +454,17 @@ async def _handle(lobby: Lobby, seat: Seat, msg: dict) -> None:
         await rooms.send(seat.socket, {"type": "pong"})
         return
     if kind == "signal":
-        # WebRTC handshake for the cameras: passed on to exactly one other seat
+        # WebRTC handshake for the cameras: passed on to exactly one other seat, if both agreed
         target = lobby.host if msg.get("to") == "host" else lobby.seats.get(str(msg.get("to")))
-        if target is not None and target is not seat and isinstance(msg.get("data"), dict):
+        if target is not None and target is not seat and seat.watching and target.watching and isinstance(msg.get("data"), dict):
             await rooms.send(target.socket, {"type": "signal", "from": seat.id, "data": msg["data"]})
         return
-    if kind == "camera":
-        seat.camera = bool(msg.get("on"))
-        player = lobby.game.player(seat.id)
-        if player:
-            player.camera = seat.camera
+    if kind in ("camera", "watch"):
+        if kind == "camera":
+            seat.camera = bool(msg.get("on"))
+        else:
+            seat.viewing = bool(msg.get("on"))
+        _sync_cameras(lobby, seat)
         await broadcast(lobby)
         return
     lobby.last_action = time.monotonic()
@@ -500,12 +518,12 @@ async def play(socket: WebSocket, lobby_id: str):
     finally:
         if seat is not None and seat.socket is socket:
             seat.socket = None
-            seat.camera = False
+            seat.camera = seat.viewing = False
+            _sync_cameras(lobby, seat)
             if seat is lobby.host:
                 lobby.host_gone = time.monotonic()
             elif player := lobby.game.player(seat.id):
                 player.connected = False
-                player.camera = False
             passed = lobby.game.disconnected(seat.id)
             if lobby.id in lobbies:
                 _sync_timer(lobby)

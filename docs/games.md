@@ -243,7 +243,7 @@ WebSocket `/api/quiz/ws/<lobby>` (receive loop, limits and room codes from `app/
 |---|---|---|
 | host | `{"type":"action","action":"start"\|"pick"\|"mode"\|"reveal"\|"hint"\|"release"\|"judge"\|"solve"\|"countdown"\|"close"\|"next-round"\|"end"\|"again"\|"jingle"\|"kick", …}` | `pick` with `cat`, `q`; `mode` with `mode` (`picker`/`open`); `judge` with `correct` and `player` (optional: who is meant); `countdown` with `op` (`start`/`pause`/`reset`/`cancel`) and `timer` (its id); `kick` with `player` |
 | player | `{"type":"buzz"}`, `{"type":"leave"}` | every `action` is refused |
-| everyone | `{"type":"camera","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; WebRTC handshake relayed to one seat |
+| everyone | `{"type":"camera","on":true}`, `{"type":"watch","on":true}`, `{"type":"signal","to":"<seat>","data":{…}}`, `{"type":"ping"}` | camera flag; agreeing to see the others' cameras; WebRTC handshake relayed to one seat, only if both agreed (camera on or `watch`) |
 | server | `state` (each seat its own view: answers only for the host), `event` (for sounds: open, mode, reveal, release (`reason` gone when the picker dropped), buzz, judge, solve, countdown (with `op`), timeout (a countdown ran out), close, round, end, again, jingle (with a counting `id`), leave, gone; a click that changed nothing sends none), `signal`, `error`, `closed`, `kicked` | |
 
 The WebSocket refuses other origins, ignores more than 30 messages per second and messages over 32 KB. nginx upgrades `/api/quiz/ws/`, `/api/chess/ws/` and `/api/pasch/ws/` (1 h timeouts) and allows 20 MB only for `/api/quiz/lobbies/<id>/board`; the camera is allowed site-wide (`Permissions-Policy: camera=(self)` in `nginx-headers.conf`): the header counts per document, pages change without a new one, so a limit to the quiz pages would lock out everyone arriving by a click. It only starts on a click and the browser still asks; the microphone stays off.
@@ -251,6 +251,8 @@ The WebSocket refuses other origins, ignores more than 30 messages per second an
 ### Cameras
 
 `src/lib/games/quiz/rtc.svelte.ts`: video only, 320 × 240 at 15 fps, every seat sends to every other (mesh, at most 7). Perfect negotiation per pair (the larger seat id is polite), so cameras can be switched on and off at any time. STUN from Cloudflare, no TURN: no ports on the router and the home IP stays hidden, but in rare networks (some mobile or company networks) a picture stays black; the game works anyway. A seat that drops gets a fresh connection when it is back.
+
+A connection shows both IP addresses to each other and to the STUN service, so it needs consent on both sides: a seat takes part once its camera is on or it clicked "Kameras der anderen anzeigen" (`watching` in the state). Browsers ignore offers without it, and the server doesn't relay `signal` unless both seats agreed. Both flags are gone with the connection; the page sends them again after a reconnect.
 
 ### Files
 

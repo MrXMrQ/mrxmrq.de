@@ -45,6 +45,8 @@ class Player:
     score: int = 0
     connected: bool = False
     camera: bool = False
+    # takes part in camera connections (quizroutes.Seat.watching)
+    watching: bool = False
     # points won or lost per round, for the results
     by_round: list[int] = field(default_factory=lambda: [0, 0])
 
@@ -439,7 +441,7 @@ class Game:
             "board": board,
             "players": [
                 {"id": p.id, "name": p.name, "guest": p.guest, "score": p.score, "connected": p.connected, "camera": p.camera,
-                 "rounds": p.by_round[: self.round + 1]}
+                 "watching": p.watching, "rounds": p.by_round[: self.round + 1]}
                 for p in self.players
             ],
             "turn": picker,

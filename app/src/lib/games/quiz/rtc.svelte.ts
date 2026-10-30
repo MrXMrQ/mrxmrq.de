@@ -4,6 +4,10 @@
  * handshake ("signal"); the pictures go browser to browser. STUN from Cloudflare helps the
  * browsers find each other; there is no relay, so in rare networks a picture stays black.
  *
+ * A connection shows both browsers' IP addresses to each other and to the STUN service, so a seat
+ * only takes part with its consent: its camera is on, or it chose to see the others' (`watch`).
+ * Without it, offers are ignored here and the server doesn't even pass them on.
+ *
  * Each pair uses the "perfect negotiation" pattern: either side may switch its camera on or off
  * at any time; when both offer at once, the polite side (the larger id) gives way.
  */
@@ -27,6 +31,8 @@ export class Cameras {
 	/** pictures by seat id, the own one included */
 	streams = $state<Record<string, MediaStream>>({});
 	on = $state(false);
+	/** agreed to see the others' cameras without sending one */
+	watching = $state(false);
 	error = $state<string | null>(null);
 
 	private local: MediaStream | null = null;
@@ -67,6 +73,7 @@ export class Cameras {
 
 	/** A handshake message from another seat (relayed by the WebSocket). */
 	async signal(from: string, data: Signal) {
+		if (!this.on && !this.watching) return;
 		const peer = this.peer(from);
 		const pc = peer.pc;
 		try {
@@ -126,6 +133,13 @@ export class Cameras {
 		const { [this.me]: _own, ...rest } = this.streams;
 		this.streams = rest;
 		this.on = false;
+		if (!this.watching) this.dropAll();
+	}
+
+	/** Agrees to see the others' cameras, or takes that back. */
+	watch(on: boolean) {
+		this.watching = on;
+		if (!on && !this.on) this.dropAll();
 	}
 
 	/** The seats that are there now: connections to new ones (while sending), none to gone ones. */
@@ -144,8 +158,12 @@ export class Cameras {
 		}
 	}
 
+	private dropAll() {
+		for (const id of [...this.peers.keys()]) this.drop(id);
+	}
+
 	destroy() {
 		this.stop();
-		for (const id of [...this.peers.keys()]) this.drop(id);
+		this.dropAll();
 	}
 }

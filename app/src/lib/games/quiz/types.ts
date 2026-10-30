@@ -18,6 +18,8 @@ export interface QuizPlayer {
 	score: number;
 	connected: boolean;
 	camera: boolean;
+	/** takes part in camera connections (camera on, or agreed to see the others) */
+	watching: boolean;
 	/** points per round so far */
 	rounds: number[];
 }
@@ -107,7 +109,7 @@ export interface QuizState {
 	type: 'state';
 	you: string;
 	role: 'host' | 'player';
-	lobby: QuizLobby & { hostSeat: { id: 'host'; name: string; camera: boolean; connected: boolean } };
+	lobby: QuizLobby & { hostSeat: { id: 'host'; name: string; camera: boolean; watching: boolean; connected: boolean } };
 	game: QuizGame;
 }
 
