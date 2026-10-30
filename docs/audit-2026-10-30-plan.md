@@ -2,7 +2,7 @@
 
 Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist die einzige Liste mit Status. Beschreibung und Nachweis jedes Befunds stehen im Audit.
 
-**Fortschritt: 16 von 39 erledigt** · 1 bewusst offen · Branch `site-audit`
+**Fortschritt: 35 von 39 erledigt** · 2 warten auf den Deploy (SEC-03, PRIV-04) · 1 liegt bei dir (OPS-02) · 1 bewusst offen (FAIR-01) · Branch `site-audit`
 
 **Status:** `offen`, `in Arbeit`, `erledigt`, `wartet auf dich`, `bewusst offen`. Die Spalte *Commit* füllt sich am Ende jedes Pakets.
 
@@ -70,36 +70,36 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
-| BUG-03 | Keine eigene Fehlerseite | Mittel | offen | |
-| BUG-04 | Ships und Pasch: untätiger Spieler blockiert das Spiel | Mittel | offen | |
-| BUG-05 | Tagesrätsel: Uhr läuft beim Öffnen | Mittel | offen | |
-| BUG-06 | Konto gelöscht in Lobby: Start scheitert | Mittel | offen | |
-| BUG-08 | Schachbrett schrumpft nicht mit dem Fenster | Niedrig | offen | |
-| BUG-09 | Ships: Fähigkeits-Karte läuft über | Niedrig | offen | |
-| BUG-10 | Fehlerhafte WebSocket-Nachrichten beenden die Verbindung | Niedrig | offen | |
-| BUG-11 | Kniffel-Weiterleitung, „1 Minuten“, Titel | Niedrig | offen | |
+| BUG-03 | Keine eigene Fehlerseite | Mittel | erledigt | `4e400da` |
+| BUG-04 | Ships und Pasch: untätiger Spieler blockiert das Spiel | Mittel | erledigt | `8a65699` |
+| BUG-05 | Tagesrätsel: Uhr läuft beim Öffnen | Mittel | erledigt | `48fff34` |
+| BUG-06 | Konto gelöscht in Lobby: Start scheitert | Mittel | erledigt | `2939fba` |
+| BUG-08 | Schachbrett schrumpft nicht mit dem Fenster | Niedrig | erledigt | `8b12a4f` |
+| BUG-09 | Ships: Fähigkeits-Karte läuft über | Niedrig | erledigt | `0c410b6` |
+| BUG-10 | Fehlerhafte WebSocket-Nachrichten beenden die Verbindung | Niedrig | erledigt | `2939fba` |
+| BUG-11 | Kniffel-Weiterleitung, „1 Minuten“, Titel | Niedrig | erledigt | `2a8bd7c` |
 
 ## Paket 6: Polish
 
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
-| PERF-02 | Monocraft als WOFF2 | Niedrig | offen | |
-| SEO-01 | Link-Vorschau und Sitemap | Niedrig | offen | |
-| A11Y-01 | Barrierefreiheit: vier axe-Befunde | Niedrig | offen | |
-| A11Y-02 | Kontrast: Grenzfälle und Schachkoordinaten | Niedrig | offen | |
-| DES-02 | Handy: Tabs im Streifen versteckt | Niedrig | offen | |
-| DES-03 | Spielseiten: Inhalt fluchtet nicht mit dem Titel | Niedrig | offen | |
-| DES-04 | Wolken liegen hinter Text | Niedrig | offen | |
-| DES-05 | Switch-Zeilen quetschen ihren Text | Niedrig | offen | |
-| KLEIN | Kleinigkeiten aus dem Audit | Niedrig | offen | |
+| PERF-02 | Monocraft als WOFF2 | Niedrig | erledigt | `decb490` |
+| SEO-01 | Link-Vorschau und Sitemap | Niedrig | erledigt | `decb490` |
+| A11Y-01 | Barrierefreiheit: vier axe-Befunde | Niedrig | erledigt | `da59588` |
+| A11Y-02 | Kontrast: Grenzfälle und Schachkoordinaten | Niedrig | erledigt | `da59588` |
+| DES-02 | Handy: Tabs im Streifen versteckt | Niedrig | erledigt | `996a574` |
+| DES-03 | Spielseiten: Inhalt fluchtet nicht mit dem Titel | Niedrig | erledigt | `996a574` |
+| DES-04 | Wolken liegen hinter Text | Niedrig | erledigt | `996a574` |
+| DES-05 | Switch-Zeilen quetschen ihren Text | Niedrig | erledigt | `996a574` |
+| KLEIN | Kleinigkeiten aus dem Audit | Niedrig | erledigt | `996a574` |
 
 ## Paket 7: Große Punkte
 
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
-| DES-06 | Pixel-Link auf dem Handy: sechs Buttons pro Link | Niedrig | offen | |
-| DES-07 | Ships auf dem Handy: eigenes Meer weit weg | Niedrig | offen | |
-| DES-01 | Startseite als Schaufenster | Mittel | offen | |
+| DES-06 | Pixel-Link auf dem Handy: sechs Buttons pro Link | Niedrig | erledigt | `37f11f0` |
+| DES-07 | Ships auf dem Handy: eigenes Meer weit weg | Niedrig | erledigt | `9bd6bff` |
+| DES-01 | Startseite als Schaufenster | Mittel | erledigt | `5d985b9` |
 
 ## Paket 8: Abschluss und Deploy
 
@@ -126,3 +126,14 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 | ID | Abweichung |
 |---|---|
 | BUG-06 | Prüfung beim Spielstart statt Hook bei der Löschung, weil `admin.py` ein eigener Prozess ist und den Speicher der API nicht erreicht |
+| BUG-07 | Statt kleinerer Schrift eine Zeile pro Kategorie auf dem Handy: Kein Name wird mehr geteilt, die Felder sind leichter zu treffen |
+| BUG-08 | Die Ursache lag in drei Ebenen (`.arena`, `.board-col`, `min-width`), und 320 px hat sich dabei mit erledigt |
+| BUG-11 | Die zwei „deutschen“ Titel waren ein Artefakt des Audit-Browsers, dort gab es nichts zu ändern |
+| PERF-02 | WOFF2 spart 85 % (210 auf 32 KB), nicht nur die im Audit geschätzte Hälfte |
+| DES-02 | Rand-Ausblendung und nicht-sticky Header wie geplant; das Einklappen beim Scrollen entfällt dadurch |
+
+## Während der Umsetzung gefunden
+
+| Thema | Lösung |
+|---|---|
+| Kamera nach Reconnect | Der Server vergaß den Kamera-Status, der Browser nicht: Die anderen sahen nur noch Initialen. Zusammen mit PRIV-01 behoben, Kamera und Zustimmung werden nach dem Reconnect neu gemeldet |
