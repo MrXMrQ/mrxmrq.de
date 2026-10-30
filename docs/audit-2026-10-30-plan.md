@@ -127,6 +127,9 @@ Diese Punkte sind erledigt, nur anders gelöst als im Audit vorgeschlagen.
 |---|---|---|---|
 | Kamera nach Reconnect | Der Server vergaß den Kamera-Status, der Browser nicht: Die anderen sahen nur noch Initialen. Zusammen mit PRIV-01 behoben, Kamera und Zustimmung werden nach dem Reconnect neu gemeldet | erledigt | `3c67bc5` |
 | Sonne und Mond laufen beim Theme-Wechsel über das Spiel | Das Spiel bekommt beim Wechsel eine eigene Ebene über dem Himmel. Das reichte nicht, weil die Sonne durch die halbtransparenten Felder schien: Auf Spielseiten bleiben Sonne und Mond jetzt im Kopfbereich und erreichen das Spiel nicht mehr (von dir beim Test gefunden) | erledigt | `f36459f`, `5a2d251` |
+| Handy-Leisten zeigen nicht, dass sie seitlich scrollen | Tab-Streifen und Spielleiste bekommen Pfeile an den Enden, die auch mit der Maus funktionieren. Wischen geht weiter und reißt die Seite nicht mehr mit (von dir beim Test gefunden) | erledigt | `127106c` |
+| Mond im Theme-Button sieht kaputt aus | Gefüllte Sichel statt dünnem Umriss mit Lücken (von dir beim Test gefunden) | erledigt | `127106c` |
+| aio2: Sterne langsam und ruckelig | Sterne ziehen etwa 6- bis 20-mal so schnell in echten Pixeln bei voller Bildrate, geworfene Sterne fallen in 9 statt 16 Sekunden (von dir beim Test gewünscht) | erledigt | `e9669e0` |
 
 ---
 
