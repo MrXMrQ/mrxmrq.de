@@ -108,6 +108,14 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 |---|---|---|
 | `main` mit den aio-Szenen eingemergt. Deren nginx-Block bekommt HSTS, Link-Vorschau und Font-Preload bleiben von den geheimen Seiten fern, alle Tests und die Szenen unter der CSP geprüft | erledigt | `f499f10` |
 
+## Neu auf dieser Branch
+
+Kein Befund aus dem Audit, sondern dein Wunsch während des Tests.
+
+| Thema | Umsetzung | Status | Commit |
+|---|---|---|---|
+| Sudoku-Auswahlseite und Start der Tagesrätsel | Sudoku beginnt mit der Wahl zwischen Tagesrätsel und freiem Spiel. Alle drei Tagesrätsel zeigen vor dem Start ein verpixeltes Abbild. Das echte Rätsel kommt weiter erst mit dem Start vom Server, sonst könnte man es vor dem Start der Uhr lösen | erledigt | `c9d97e3` |
+
 ## Abweichungen vom Audit
 
 Diese Punkte sind erledigt, nur anders gelöst als im Audit vorgeschlagen.
