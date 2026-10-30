@@ -15,7 +15,8 @@
 		"api:dev": "mkdir -p .dev-data && cd api && ACCOUNTS_PEPPER=dededededededededededededededededededededededededededededededede ACCOUNTS_DB=../.dev-data/accounts.db COOKIE_SECURE=0 .venv/bin/uvicorn main:app --reload --port 3000 --no-access-log",
 		"api:test": "cd api && .venv/bin/python -m unittest",
 		"test:games": "node --test 'src/lib/games/**/*.test.ts'",
-		"test:links": "node --test 'src/lib/links/**/*.test.ts'"
+		"test:links": "node --test 'src/lib/links/**/*.test.ts'",
+		"test:aio": "node --test 'src/lib/aio/**/*.test.ts'"
 	},
 	"devDependencies": {
 		"@fontsource-variable/bricolage-grotesque": "^5.3.0",
