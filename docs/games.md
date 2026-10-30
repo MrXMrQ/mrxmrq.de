@@ -46,7 +46,7 @@ Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its le
 
 ### Start of the daily puzzles
 
-Before a daily puzzle is started, its page shows a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs.
+Before a daily puzzle is started, its page shows a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs. From the start on the picture is gone for that day: the choice of Sudoku shows the real board, also once it is finished.
 
 ### Zip
 

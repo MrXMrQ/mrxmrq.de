@@ -2,8 +2,11 @@
 	import Piece from '$lib/games/chess/Piece.svelte';
 	import Die from '$lib/games/pasch/Die.svelte';
 
-	/** Static pixel picture of a game for its card and its page (decoration, no game logic). */
-	let { id, large = false }: { id: string; large?: boolean } = $props();
+	/**
+	 * Static pixel picture of a game for its card and its page (decoration, no game logic). A little
+	 * night screen; `themed` paints it in the colors of the page instead, like the real boards.
+	 */
+	let { id, large = false, themed = false }: { id: string; large?: boolean; themed?: boolean } = $props();
 
 	// Snake: body cells from tail to head on a 12 × 7 board, and the apple
 	const SNAKE = [[1, 5], [2, 5], [3, 5], [4, 5], [4, 4], [4, 3], [5, 3], [6, 3], [7, 3], [7, 2]];
@@ -42,7 +45,7 @@
 	const SOLVED = [1, 8, 15, 22];
 </script>
 
-<div class="preview" class:large aria-hidden="true">
+<div class="preview" class:large class:themed aria-hidden="true">
 	{#if id === 'snake'}
 		<div class="board snake-board">
 			{#each SNAKE as [x, y], i (i)}
@@ -116,6 +119,11 @@
 			var(--night);
 		color: var(--night-fg);
 		box-shadow: inset 0 0 0 var(--px) var(--line);
+	}
+
+	.preview.themed {
+		--night: var(--white);
+		--night-fg: var(--ink);
 	}
 
 	.preview.large {

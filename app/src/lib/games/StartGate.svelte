@@ -5,25 +5,20 @@
 	/**
 	 * In front of a daily puzzle that isn't started yet: opening the page starts nothing, the clock
 	 * of the run begins with this button (GameRun.peek, then GameRun.start). Behind it a pixelated
-	 * picture of a board; the real puzzle only arrives with the start (veil.ts).
+	 * picture of a board; the real puzzle only arrives with the start (veil.ts). Once started it never
+	 * comes back that day: what is there to see then is the board itself.
 	 */
 	let {
 		kind,
 		day,
 		tone,
 		busy = false,
-		title,
-		label = 'Start',
-		note,
 		onstart
 	}: {
 		kind: VeilKind;
 		day: string;
 		tone: string;
 		busy?: boolean;
-		title?: string;
-		label?: string;
-		note?: string;
 		onstart: () => void;
 	} = $props();
 
@@ -37,9 +32,9 @@
 		{/each}
 	</svg>
 	<div class="panel box flat">
-		<p class="big">{title ?? tr('Bereit?', 'Ready?')}</p>
-		<button class="btn" data-tone={tone} disabled={busy} onclick={onstart}>{label}</button>
-		<p class="small">{note ?? tr('Die Zeit läuft erst, wenn du startest.', 'The clock only runs once you start.')}</p>
+		<p class="big">{tr('Bereit?', 'Ready?')}</p>
+		<button class="btn" data-tone={tone} disabled={busy} onclick={onstart}>Start</button>
+		<p class="small">{tr('Die Zeit läuft erst, wenn du startest.', 'The clock only runs once you start.')}</p>
 	</div>
 </div>
 
