@@ -2,7 +2,7 @@
 
 Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist die einzige Liste mit Status. Beschreibung und Nachweis jedes Befunds stehen im Audit.
 
-**Fortschritt: 0 von 39 erledigt** · 1 bewusst offen · Branch `site-audit`
+**Fortschritt: 16 von 39 erledigt** · 1 bewusst offen · Branch `site-audit`
 
 **Status:** `offen`, `in Arbeit`, `erledigt`, `wartet auf dich`, `bewusst offen`. Die Spalte *Commit* füllt sich am Ende jedes Pakets.
 
@@ -32,39 +32,39 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
-| PRIV-02 | IP-Adressen bleiben länger im Speicher als zugesagt | Hoch | offen | |
-| BUG-01 | Quiz: Kamera blockiert nach Klick auf der Website | Hoch | offen | |
-| BUG-02 | Ships: Energie-Kasten bricht jedes Wort um | Mittel | offen | |
-| PRIV-03 | Kino: „Auf diesem Gerät merken“ vorangekreuzt | Mittel | offen | |
-| BUG-07 | Quiz auf dem Handy: Kategorien brechen mitten im Wort | Mittel | offen | |
-| PERF-01 | Gehashte Dateien nur 4 Stunden gecacht | Niedrig | offen | |
-| SEC-04 | WebSocket-Nachrichten bis 16 MiB | Niedrig | offen | |
+| PRIV-02 | IP-Adressen bleiben länger im Speicher als zugesagt | Hoch | erledigt | `0d83546` |
+| BUG-01 | Quiz: Kamera blockiert nach Klick auf der Website | Hoch | erledigt | `835b4b6` |
+| BUG-02 | Ships: Energie-Kasten bricht jedes Wort um | Mittel | erledigt | `0a8c857` |
+| PRIV-03 | Kino: „Auf diesem Gerät merken“ vorangekreuzt | Mittel | erledigt | `327c0b8` |
+| BUG-07 | Quiz auf dem Handy: Kategorien brechen mitten im Wort | Mittel | erledigt | `8a96e52` |
+| PERF-01 | Gehashte Dateien nur 4 Stunden gecacht | Niedrig | erledigt | `835b4b6` |
+| SEC-04 | WebSocket-Nachrichten bis 16 MiB | Niedrig | erledigt | `a2a18cb` |
 
 ## Paket 2: Daten absichern
 
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
-| OPS-01 | Kein Backup der Kontodatenbank | Hoch | offen | |
-| PRIV-04 | Alte DB-Kopien im Volume | Mittel | offen (Löschung in Paket 8) | |
+| OPS-01 | Kein Backup der Kontodatenbank | Hoch | erledigt | `49db27c` |
+| PRIV-04 | Alte DB-Kopien im Volume | Mittel | wartet auf Paket 8 | |
 
 ## Paket 3: Datenschutz
 
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
-| PRIV-01 | Quiz: Gäste ohne Kamera geben ihre IP weiter | Hoch | offen | |
-| PRIV-05 | Datenschutz-Details: Export, Sitzungen | Niedrig | offen | |
+| PRIV-01 | Quiz: Gäste ohne Kamera geben ihre IP weiter | Hoch | erledigt | `3c67bc5` |
+| PRIV-05 | Datenschutz-Details: Export, Sitzungen | Niedrig | erledigt | `82f00a0` |
 
 ## Paket 4: Härtung
 
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
-| SEC-02 | Fremde können Konten vom Login aussperren | Mittel | offen | |
-| SEC-03 | Pixel-Link für jedes neue Konto offen | Mittel | offen (`.env` in Paket 8) | |
-| SEC-05 | Passwort-Endpunkte ohne Limit | Niedrig | offen | |
-| SEC-06 | Pixel-Link: Kettenschutz und Tageslimit umgehbar | Niedrig | offen | |
-| SEC-07 | Abhängigkeiten aktualisieren | Niedrig | offen | |
-| SEC-08 | Welt-ZIPs ohne Bandbreitenlimit | Niedrig | offen | |
-| SEC-01 | Keine CSP und kein HSTS | Mittel | offen | |
+| SEC-02 | Fremde können Konten vom Login aussperren | Mittel | erledigt | `fb5e2a4` |
+| SEC-03 | Pixel-Link für jedes neue Konto offen | Mittel | wartet auf Paket 8 | `ebe189a` |
+| SEC-05 | Passwort-Endpunkte ohne Limit | Niedrig | erledigt | `fb5e2a4` |
+| SEC-06 | Pixel-Link: Kettenschutz und Tageslimit umgehbar | Niedrig | erledigt | `ebe189a` |
+| SEC-07 | Abhängigkeiten aktualisieren | Niedrig | erledigt | `4068823` |
+| SEC-08 | Welt-ZIPs ohne Bandbreitenlimit | Niedrig | erledigt | `951e2f4` |
+| SEC-01 | Keine CSP und kein HSTS | Mittel | erledigt | `acd3ca2` |
 
 ## Paket 5: Bugs
 
