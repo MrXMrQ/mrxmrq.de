@@ -28,5 +28,6 @@ USER app
 
 EXPOSE 3000
 
-# one process: the attempt limits live in memory; no access log (no IP addresses on disk)
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "3000", "--workers", "1", "--no-server-header", "--no-access-log"]
+# one process: the attempt limits live in memory; no access log (no IP addresses on disk);
+# WebSocket messages up to 64 KiB (rooms.py takes 32 KiB, uvicorn would read 16 MiB first)
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "3000", "--workers", "1", "--no-server-header", "--no-access-log", "--ws-max-size", "65536"]
