@@ -5,6 +5,7 @@
 	import { getGame } from '$lib/games';
 	import { DIFFICULTY_NAMES, fmtTime } from '$lib/games/format';
 	import GameShell from '$lib/games/GameShell.svelte';
+	import StartGate from '$lib/games/StartGate.svelte';
 	import Leaderboard from '$lib/games/Leaderboard.svelte';
 	import PlayerStats from '$lib/games/PlayerStats.svelte';
 	import ResultCard from '$lib/games/ResultCard.svelte';
@@ -70,7 +71,18 @@
 	async function load(options: { new?: boolean } = {}) {
 		loadError = null;
 		try {
-			take(await run.start(options));
+			// a daily puzzle waits for its start button, a free one was just chosen
+			const next = mode === 'daily' ? await run.peek() : await run.start(options);
+			if (next) take(next);
+		} catch (err) {
+			loadError = errorText(err);
+		}
+	}
+
+	async function begin() {
+		loadError = null;
+		try {
+			take(await run.start());
 		} catch (err) {
 			loadError = errorText(err);
 		}
@@ -273,6 +285,8 @@
 				<p>{loadError}</p>
 				<button class="btn small" onclick={() => load()}>{tr('Nochmal', 'Try again')}</button>
 			</div>
+		{:else if run.waiting}
+			<StartGate tone={game.tone} busy={run.busy} onstart={begin} />
 		{:else if !puzzle}
 			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}

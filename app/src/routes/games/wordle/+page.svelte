@@ -6,6 +6,7 @@
 	import { getGame } from '$lib/games';
 	import { fmtTime } from '$lib/games/format';
 	import GameShell from '$lib/games/GameShell.svelte';
+	import StartGate from '$lib/games/StartGate.svelte';
 	import Leaderboard from '$lib/games/Leaderboard.svelte';
 	import PlayerStats from '$lib/games/PlayerStats.svelte';
 	import ResultCard from '$lib/games/ResultCard.svelte';
@@ -45,15 +46,17 @@
 
 	$effect(() => ticker.start());
 
-	// start (or continue) once it is known who is playing; again after logging in or out
+	const load = (action: () => Promise<unknown>) =>
+		action()
+			.then(() => (loadError = null))
+			.catch((err) => (loadError = errorText(err)));
+
+	// continue what is going once it is known who is playing; again after logging in or out
 	$effect(() => {
 		if (!account.ready) return;
 		void account.user?.name;
 		typed = '';
-		run
-			.start()
-			.then(() => (loadError = null))
-			.catch((err) => (loadError = errorText(err)));
+		load(() => run.peek());
 	});
 
 	function say(text: string) {
@@ -169,8 +172,10 @@
 		{#if loadError}
 			<div class="box flat problem" role="alert">
 				<p>{loadError}</p>
-				<button class="btn small" onclick={() => run.start().then(() => (loadError = null)).catch((e) => (loadError = errorText(e)))}>{tr('Nochmal', 'Try again')}</button>
+				<button class="btn small" onclick={() => load(() => run.peek())}>{tr('Nochmal', 'Try again')}</button>
 			</div>
+		{:else if run.waiting}
+			<StartGate tone={game.tone} busy={run.busy} onstart={() => load(() => run.start())} />
 		{:else if !puzzle}
 			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}

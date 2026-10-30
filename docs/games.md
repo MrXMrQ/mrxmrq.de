@@ -128,7 +128,7 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token` |
+| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}`. Daily pages ask that first and show the start button (`StartGate.svelte`), so opening a page starts no clock |
 | `GET /runs/{id}` | | the run |
 | `POST /runs/{id}/state` | `state` (Sudoku `entries` + `notes`, Zip `path`; at most 4 KB) | progress saved |
 | `POST /runs/{id}/give-up` | | not solved, solution shown (Sudoku, Zip, Wordle) |

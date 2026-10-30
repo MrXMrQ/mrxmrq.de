@@ -193,6 +193,24 @@ class GamesTest(unittest.TestCase):
 
     # ----- guests -----
 
+    def test_opening_a_page_starts_nothing(self):
+        guest = TestClient(main.app)
+        res = guest.post("/api/games/wordle/start", json={"mode": "daily", "peek": True}).json()
+        self.assertIsNone(res["run"])
+        self.assertEqual(res["today"], daily.today())
+        self.assertEqual(db._one("SELECT COUNT(*) FROM runs")[0], 0)
+
+        run = self.start(guest, "wordle", mode="daily")["run"]
+        ref = {"id": run["id"], "token": run["token"]}
+        again = guest.post("/api/games/wordle/start", json={"mode": "daily", "peek": True, "resume": ref}).json()
+        self.assertEqual(again["run"]["id"], run["id"])
+
+    def test_peeking_uses_up_no_limit(self):
+        guest = TestClient(main.app)
+        for _ in range(games.limits["guest_daily"].max + 1):
+            res = guest.post("/api/games/wordle/start", json={"mode": "daily", "peek": True})
+            self.assertEqual(res.status_code, 200)
+
     def test_guests_play_with_a_run_token(self):
         guest = TestClient(main.app)
         run = self.start(guest, "wordle")

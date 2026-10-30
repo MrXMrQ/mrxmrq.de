@@ -69,6 +69,8 @@ class Start(BaseModel):
     resume: RunRef | None = None
     # free Sudoku: start a new one instead of continuing the open one
     new: StrictBool = False
+    # only look for the run already going: opening a page must not start the clock
+    peek: StrictBool = False
 
 
 class Guess(BaseModel):
@@ -301,6 +303,9 @@ def start(game_id: str, body: Start, request: Request):
     else:
         if run := _guest_resume(body.resume, game.ID, body.mode, key):
             return present(run)
+
+    if body.peek:
+        return {"run": None, "today": day, "nextAt": daily.start_ms(daily.shift(day, 1)), "serverNow": daily.now_ms()}
 
     ip = client_ip(request)
     if wait := limits["start_ip"].blocked(ip):
