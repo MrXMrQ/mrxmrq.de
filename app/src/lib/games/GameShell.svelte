@@ -106,6 +106,12 @@
 		gap: 16px;
 	}
 
+	/* the sky is lifted out of the page while the theme changes: the game gets a layer above it,
+	   or sun and moon would pass in front of it (layout.css) */
+	:global(.theme-switch) .frame {
+		view-transition-name: game-frame;
+	}
+
 	.head {
 		display: flex;
 		flex-wrap: wrap;

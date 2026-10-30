@@ -990,6 +990,19 @@ a.box:active {
 	animation: 560ms ease both vt-fade;
 }
 
+/* the game stays above the sky and fades like the page (GameShell.svelte) */
+::view-transition-group(game-frame) {
+	animation: none;
+}
+
+::view-transition-old(game-frame) {
+	animation: 560ms ease both vt-out;
+}
+
+::view-transition-new(game-frame) {
+	animation: 560ms ease both vt-fade;
+}
+
 ::view-transition-old(sky),
 ::view-transition-old(theme-orb) {
 	display: none;
