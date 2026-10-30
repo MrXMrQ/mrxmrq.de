@@ -114,7 +114,7 @@
 						oninput={typed}
 						onkeydown={(e) => next(e, i)}
 					/>
-					<span class="hint">{state === 'letter' ? tr(`Muss mit ${view.letter} beginnen`, `Must start with ${view.letter}`) : ' '}</span>
+					{#if state === 'letter'}<span class="hint">{tr(`Muss mit ${view.letter} beginnen`, `Must start with ${view.letter}`)}</span>{/if}
 				</label>
 			{/each}
 		</div>
@@ -155,6 +155,14 @@
 		display: grid;
 		justify-items: center;
 		gap: 6px;
+	}
+
+	/* the list can be long: letter and time stay beside it */
+	@media (min-width: 760px) {
+		.letter-col {
+			position: sticky;
+			top: calc(var(--header-h) + 12px);
+		}
 	}
 
 	.letter-col p {
@@ -252,15 +260,17 @@
 		animation: pop var(--fast) var(--ease) both;
 	}
 
+	/* one category per row: name on the left, the field beside it (above it on phones) */
 	.fields {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 8px 16px;
+		gap: 8px;
 	}
 
 	.field {
 		display: grid;
-		gap: 2px;
+		grid-template-columns: 190px minmax(0, 1fr);
+		align-items: center;
+		gap: 2px 14px;
 		min-width: 0;
 	}
 
@@ -270,10 +280,17 @@
 	}
 
 	.field .input {
-		width: 100%;
+		width: calc(100% - 6px);
+		max-width: none;
 		box-sizing: border-box;
 		margin: 3px;
-		max-width: calc(100% - 6px);
+		padding-block: 8px;
+	}
+
+	@media (max-width: 759px) {
+		.field {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	.field.good .input {
@@ -298,7 +315,7 @@
 	}
 
 	.hint {
-		min-height: 1.1em;
+		grid-column: -2 / -1;
 		color: var(--redstone);
 		font-size: 0.78rem;
 		font-weight: 800;

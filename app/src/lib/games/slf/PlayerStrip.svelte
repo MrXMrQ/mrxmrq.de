@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { OUT_LABELS } from './rules';
 	import type { GameView, PlayerView } from './types';
 
@@ -24,7 +25,7 @@
 			<span class="dot" class:on={p.connected} title={p.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
 			<span class="name">{p.name}{p.seat === view.you ? tr(' (du)', ' (you)') : ''}</span>
 			<span class="num score">{p.score}</span>
-			{#if state}<span class="state" class:on={state.on}>{state.text}</span>{/if}
+			{#if state}<span class="state" class:on={state.on}>{#if state.on}<PixelIcon name="check" size={12} />{/if}{state.text}</span>{/if}
 		</li>
 	{/each}
 </ul>
@@ -81,6 +82,9 @@
 	}
 
 	.state {
+		display: flex;
+		align-items: center;
+		gap: 4px;
 		grid-column: 2 / -1;
 		color: var(--ink-soft);
 		font-size: 0.75rem;
@@ -90,9 +94,5 @@
 
 	.state.on {
 		color: var(--ink);
-	}
-
-	.state.on::before {
-		content: '✓ ';
 	}
 </style>

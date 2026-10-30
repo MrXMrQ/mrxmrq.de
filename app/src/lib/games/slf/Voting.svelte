@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { requiredVotes, thresholdNote } from './rules';
 	import { sounds } from './sounds';
 	import type { BallotRow, GameView } from './types';
@@ -51,8 +52,8 @@
 						<span class="text">{row.text || '–'}</span>
 						{#if row.rule === 'ok'}
 							<span class="buttons" role="group" aria-label={tr(`Stimme für ${row.text}`, `Vote for ${row.text}`)}>
-								<button type="button" class="vote valid" aria-pressed={row.vote === true} disabled={!can} onclick={() => vote(row, true)}>✓ {tr('Gültig', 'Valid')}</button>
-								<button type="button" class="vote invalid" aria-pressed={row.vote === false} disabled={!can} onclick={() => vote(row, false)}>✕ {tr('Ungültig', 'Invalid')}</button>
+								<button type="button" class="vote valid" aria-pressed={row.vote === true} disabled={!can} onclick={() => vote(row, true)}><PixelIcon name="check" size={16} /> {tr('Gültig', 'Valid')}</button>
+								<button type="button" class="vote invalid" aria-pressed={row.vote === false} disabled={!can} onclick={() => vote(row, false)}><PixelIcon name="cross" size={16} /> {tr('Ungültig', 'Invalid')}</button>
 							</span>
 						{:else}
 							<span class="auto">{row.rule === 'letter' ? tr('Falscher Anfangsbuchstabe: 0 Punkte', 'Wrong first letter: 0 points') : tr('Keine Antwort: 0 Punkte', 'No answer: 0 points')}</span>
@@ -118,10 +119,10 @@
 		text-transform: uppercase;
 	}
 
+	/* one answer per row: who, what, the vote; stacked on phones */
 	.cards {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-		gap: 8px;
+		gap: 6px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -129,14 +130,22 @@
 
 	.card-row {
 		display: grid;
-		align-content: start;
-		gap: 4px;
-		padding: 8px 10px;
+		grid-template-columns: 150px minmax(0, 1fr) 250px;
+		align-items: center;
+		gap: 4px 14px;
+		padding: 6px 10px;
 		background: var(--white);
 		color: var(--ink);
 		box-shadow: var(--outline-thin);
 		margin: 2px;
 		min-width: 0;
+	}
+
+	@media (max-width: 759px) {
+		.card-row {
+			grid-template-columns: minmax(0, 1fr);
+			padding-block: 8px;
+		}
 	}
 
 	.card-row.mine {
@@ -176,6 +185,10 @@
 	}
 
 	.vote {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
 		min-height: 38px;
 		padding: 4px 6px;
 		border: 0;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { points as pointsText } from '../quiz/flow';
 	import { clock, STATUS_LABELS } from './rules';
 	import type { GameView, ResultRow, RoundSummary } from './types';
@@ -58,8 +59,8 @@
 							{STATUS_LABELS[row.status]}
 							{#if voted(row)}
 								<span class="votes">
-									<span title={tr('Dafür', 'For')}>✓ {row.yes}</span>
-									<span title={tr('Dagegen', 'Against')}>✕ {row.no}</span>
+									<span title={tr('Dafür', 'For')}><PixelIcon name="check" size={12} /> {row.yes}</span>
+									<span title={tr('Dagegen', 'Against')}><PixelIcon name="cross" size={12} /> {row.no}</span>
 									{#if row.missing}<span title={tr('Nicht abgestimmt', 'Didn’t vote')}>– {row.missing}</span>{/if}
 								</span>
 							{/if}
@@ -145,10 +146,10 @@
 		text-transform: uppercase;
 	}
 
+	/* one answer per row: who, what, why, points; stacked beside the points on phones */
 	.cards {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-		gap: 8px;
+		gap: 6px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -156,10 +157,10 @@
 
 	.row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-columns: 150px minmax(0, 1fr) auto 44px;
 		align-items: center;
-		gap: 2px 10px;
-		padding: 8px 10px;
+		gap: 2px 14px;
+		padding: 6px 10px;
 		background: var(--white);
 		color: var(--ink);
 		box-shadow: var(--outline-thin);
@@ -182,14 +183,16 @@
 	}
 
 	.text {
-		grid-column: 1;
 		font-size: 1.05rem;
 		font-weight: 800;
 		overflow-wrap: anywhere;
 	}
 
 	.why {
-		grid-column: 1;
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
 		color: var(--ink-soft);
 		font-size: 0.8rem;
 		font-weight: 700;
@@ -201,9 +204,13 @@
 		margin-left: 6px;
 	}
 
+	.votes span {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+	}
+
 	.points {
-		grid-column: 2;
-		grid-row: 1 / span 3;
 		display: grid;
 		place-items: center;
 		min-width: 44px;
@@ -211,6 +218,25 @@
 		background: var(--paper-2);
 		color: var(--ink-soft);
 		animation: pop var(--slow) var(--ease) both;
+	}
+
+	@media (max-width: 759px) {
+		.row {
+			grid-template-columns: minmax(0, 1fr) 44px;
+			padding-block: 8px;
+		}
+
+		.who,
+		.text,
+		.why {
+			grid-column: 1;
+			justify-content: flex-start;
+		}
+
+		.points {
+			grid-column: 2;
+			grid-row: 1 / span 3;
+		}
 	}
 
 	.win .points {
