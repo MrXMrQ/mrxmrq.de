@@ -153,6 +153,8 @@ def _active_match(user_id: int, modes=("ranked", "tournament")) -> Match | None:
 
 def _busy(user_id: int) -> str | None:
     """Why the account can't look for a ranked game right now (None: it can)."""
+    if not db.user_by_id(user_id):
+        return "Dieses Konto gibt es nicht mehr."
     if _active_match(user_id):
         return "Du spielst gerade noch eine Partie."
     if chessdb.user_tournament(user_id):
@@ -224,7 +226,24 @@ async def _lobby_message(lobby: Lobby, side: Side, msg: dict) -> None:
     await _broadcast_lobby(lobby)
 
 
+async def _drop_gone(lobby: Lobby) -> bool:
+    """Deleted accounts leave the lobby before a game with them fails; True if someone had to."""
+    gone = rooms.gone_accounts((lobby.host, lobby.guest))
+    if not gone:
+        return False
+    if any(side is lobby.host for side in gone):
+        await _close_lobby(lobby, "Der Host hat sein Konto gelöscht.")
+        return True
+    guest, lobby.guest, lobby.ready = lobby.guest, None, False
+    await rooms.close(guest.socket, {"type": "closed", "reason": "Dein Konto gibt es nicht mehr."})
+    await rooms.send(lobby.host.socket, {"type": "error", "error": "Dein Gegner hat sein Konto gelöscht."})
+    await _broadcast_lobby(lobby)
+    return True
+
+
 async def _start_lobby(lobby: Lobby) -> None:
+    if await _drop_gone(lobby):
+        return
     now = now_ms()
     host_color = lobby.color if lobby.color in COLORS else secrets.choice(COLORS)
     host, guest = lobby.host, lobby.guest
@@ -307,6 +326,8 @@ async def _rematch(match: Match, side: Side) -> None:
         if not (match.white.rematch and match.black.rematch):
             await broadcast(match)
             return
+        if rooms.gone_accounts((match.white, match.black)):
+            raise ApiError(409, "Eine Revanche geht nicht mehr, ein Konto wurde gelöscht.")
         # colours swapped, same time control, same seats (their tokens stay valid)
         now = now_ms()
         white, black = (Side(s.user_id, s.name, s.token_hash, _rating(s.user_id), gone_ms=now) for s in (match.black, match.white))

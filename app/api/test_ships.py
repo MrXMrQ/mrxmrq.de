@@ -6,6 +6,7 @@ WebSockets (ShipsApiTest).
     cd app/api && .venv/bin/python -m unittest -v test_ships
 """
 
+import asyncio
 import json
 import os
 import random
@@ -562,6 +563,17 @@ class ShipsApiTest(unittest.TestCase):
         h.send_json({"type": "start", "fleet": host[1], "character": host[0]})
         receive(g, "state")
         return receive(h, "state")["game"]
+
+    def test_a_lobby_survives_a_deleted_account(self):
+        host, guest = self.account("Host1"), self.account("Gast1")
+        gid = self.lobby(host)
+        self.assertEqual(guest.post(f"/api/ships/lobbies/{gid}/join", json={}).status_code, 200)
+        room = shipsroutes.lobbies[gid]
+        self.assertEqual(guest.post("/api/delete", json={"password": PASSWORD}).status_code, 200)
+        asyncio.run(shipsroutes._start_lobby(room))
+        self.assertIn(gid, shipsroutes.lobbies)
+        self.assertIsNone(room.guest)
+        self.assertEqual(len(shipsroutes.games), 0)
 
     def test_lobby_rules(self):
         anna = self.account("Anna")

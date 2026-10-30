@@ -8,6 +8,7 @@ keeps its own rooms and rules and calls `serve()` for every connection.
 
 import asyncio
 import json
+import logging
 import re
 import secrets
 import time
@@ -18,8 +19,11 @@ from urllib.parse import urlsplit
 from fastapi import WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketDisconnected
 
+import db
 import security
 from errors import ApiError
+
+log = logging.getLogger("uvicorn.error")
 
 MESSAGE_MAX = 32 * 1024
 MESSAGES_PER_SECOND = 30
@@ -60,6 +64,12 @@ def find_seat(seats: Iterable[Any], token: str, user_id: int | None) -> Any:
     return None
 
 
+def gone_accounts(seats: Iterable[Any]) -> list[Any]:
+    """Seats whose account was deleted while they sat in a lobby (on the site, or with admin.py from
+    another process, so the rooms can't be told). A game stores its accounts: it can't start with these."""
+    return [s for s in seats if s is not None and s.user_id is not None and not db.user_by_id(s.user_id)]
+
+
 def origin_ok(socket: WebSocket) -> bool:
     """Browsers don't apply CORS to WebSockets: only the site itself may connect."""
     origin = socket.headers.get("origin")
@@ -88,14 +98,19 @@ async def close(socket: WebSocket | None, message: dict | None = None) -> None:
 
 async def hello(socket: WebSocket) -> dict:
     """The first message (who is connecting), within a few seconds; {} if it isn't an object."""
-    msg = json.loads(await asyncio.wait_for(socket.receive_text(), timeout=HELLO_TIMEOUT))
+    text = await asyncio.wait_for(socket.receive_text(), timeout=HELLO_TIMEOUT)
+    try:
+        msg = json.loads(text)
+    except RecursionError:
+        return {}
     return msg if isinstance(msg, dict) else {}
 
 
 async def serve(socket: WebSocket, handle: Callable[[dict], Awaitable[None]]) -> None:
     """Receives JSON objects until the socket closes and hands each one to `handle`. Messages over
     the size or rate limit are dropped; an ApiError goes back to this socket as an error. Ends
-    when the browser leaves or the server closed the socket (another window took the seat)."""
+    when the browser leaves or the server closed the socket (another window took the seat). Anything
+    else that goes wrong with one message stays with that message."""
     window, count = 0.0, 0
     try:
         while True:
@@ -113,7 +128,12 @@ async def serve(socket: WebSocket, handle: Callable[[dict], Awaitable[None]]) ->
                 await handle(msg)
             except ApiError as err:
                 await send(socket, {"type": "error", "error": err.message})
-            except ValueError:
+            except (ValueError, RecursionError):
                 await send(socket, {"type": "error", "error": "Ungültige Nachricht."})
+            except (WebSocketDisconnect, WebSocketDisconnected):
+                raise
+            except Exception as err:  # a bug or a message nobody expected: the connection stays
+                log.error("websocket message failed: %s", type(err).__name__)
+                await send(socket, {"type": "error", "error": "Da ist etwas schiefgelaufen. Bitte versuch es später nochmal."})
     except (WebSocketDisconnect, WebSocketDisconnected):
         pass
