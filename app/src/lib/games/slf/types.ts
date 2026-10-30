@@ -1,7 +1,7 @@
 /** What the server sends (slfgame.Game.view, slfroutes._lobby_view). */
 
 export type StopRule = 'stop' | 'all' | 'timer';
-export type Phase = 'play' | 'voting' | 'results' | 'end';
+export type Phase = 'roll' | 'play' | 'voting' | 'results' | 'end';
 export type Rule = 'ok' | 'empty' | 'letter';
 export type Status = 'empty' | 'letter' | 'rejected' | 'unique' | 'duplicate';
 export type Out = 'gone' | 'left' | 'removed';

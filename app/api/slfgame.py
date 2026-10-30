@@ -1,17 +1,21 @@
 """Stadt, Land, Fluss: the state of one match, without any networking (slfroutes.py sends it around).
 
-A round goes play → voting → results; after the last one comes end. Every phase has a deadline, so
-nobody can hold up the others (`tick` applies them, the ticker calls it four times a second):
+A round goes roll → play → voting → results; after the last one comes end. Every phase has a
+deadline, so nobody can hold up the others (`tick` applies them, the ticker calls it four times a
+second):
 
+- **roll**: a few seconds to get ready. The letter is drawn already, but stays on the server: every
+  browser shows a spinning letter and gets the real one when the round starts, all at once.
 - **play**: everyone gets the same letter and types; the browser keeps sending what is in the
   fields, so what stands there when the round locks counts, also without a click. The stop rule
   decides who may end it early: `stop` a player with every field filled (the others get
   STOP_GRACE_MS to finish their word), `all` once everyone connected has handed in, `timer` only
   the clock.
 - **voting**: the voters are fixed when the round locks: everyone still in the match, connected or
-  not, each answer's owner among them with one vote like any other. Votes stay hidden until the
-  phase ends and can be changed until the voter is done. A missing vote is no approval, and the
-  threshold never drops because of it. Whoever leaves now stays counted for this round.
+  not. Nobody votes on their own answers, so an answer has one voter less than the round. Votes stay
+  hidden until the phase ends and can be changed until the voter is done. A missing vote is no
+  approval, and the threshold never drops because of it. Whoever leaves now stays counted for this
+  round.
 - **results**: everyone says "weiter", or the clock moves on.
 
 Whoever is disconnected for OUT_GRACE_MS is out from then on (back in if they return before the
@@ -28,6 +32,7 @@ import slfrules
 from errors import ApiError
 from slfrules import Settings
 
+ROLL_MS = 4_000  # the letter spins, everyone gets ready; the round's clock starts after it
 STOP_GRACE_MS = 3_000
 VOTE_GRACE_MS = 15_000  # all connected voters are done: how long a disconnected one may return
 RESULTS_MS = 120_000
@@ -113,6 +118,10 @@ class Game:
     def _active(self) -> list[int]:
         return [s for s, p in enumerate(self.players) if p.out is None]
 
+    def _eligible(self) -> int:
+        """How many may vote on one answer: the voters of the round, without its owner."""
+        return max(1, (len(self.voters) or len(self._active())) - 1)
+
     def score(self, seat: int) -> int:
         return sum(r.points.get(seat, 0) for r in self.history)
 
@@ -130,11 +139,20 @@ class Game:
         self.round += 1
         self.letter = slfrules.draw_letter(s.letters, self.letters, s.repeat_letters, self.rng)
         self.letters.append(self.letter)
-        self.phase = "play"
-        self.deadline = now + s.round_seconds * 1000
+        self.phase = "roll"
+        self.deadline = now + ROLL_MS
         self.stopped_by = None
         self.drafts, self.submitted = {}, set()
         self.voters, self.answers, self.votes, self.done, self.ready = [], {}, {}, set(), set()
+
+    def _begin(self, now: int) -> None:
+        """The letter is out, the round's clock runs."""
+        self.phase = "play"
+        self.deadline = now + self.settings.round_seconds * 1000
+
+    def _own_ballots(self, seat: int) -> list[tuple[int, int]]:
+        """What this voter decides: every answer in the vote except their own."""
+        return [ballot for ballot in self.votes if ballot[0] != seat]
 
     def _ballots(self) -> list[tuple[int, int]]:
         """The answers that go to the vote: not empty, right first letter."""
@@ -152,12 +170,13 @@ class Game:
         self.votes = {b: {} for b in ballots}
         self.phase = "voting"
         self.deadline = self.vote_until = now + self.settings.vote_seconds * 1000
+        self.done = {s for s in self.voters if not self._own_ballots(s)}  # only their own answers count
         if not ballots:  # nobody wrote anything that could count: nothing to vote on
             self._score(now)
 
     def _score(self, now: int) -> None:
         """Voting → results, the only place that writes points."""
-        scored = slfrules.score_round(self.answers, self.votes, len(self.voters), self.settings.approval, self.letter)
+        scored = slfrules.score_round(self.answers, self.votes, self._eligible(), self.settings.approval, self.letter)
         answers = scored["players"]
         self.history.append(Round(
             self.round, self.letter, scored["required"], scored["voters"], answers,
@@ -211,7 +230,9 @@ class Game:
         if self.phase == "end":
             return True
         if now >= self.deadline:
-            if self.phase == "play":
+            if self.phase == "roll":
+                self._begin(now)
+            elif self.phase == "play":
                 self._lock(now)
             elif self.phase == "voting":
                 self._score(now)
@@ -269,21 +290,23 @@ class Game:
             raise ApiError(409, "Du bist mit dieser Abstimmung schon fertig.")
 
     def vote(self, seat: int, round_number, owner, cat, valid) -> None:
-        """One vote per voter and answer: a second one replaces the first."""
+        """One vote per voter and answer: a second one replaces the first. Never on one's own."""
         self._voter(seat, round_number)
         if type(valid) is not bool or type(owner) is not int or type(cat) is not int or (owner, cat) not in self.votes:
             raise ApiError(400, "Über diese Antwort wird nicht abgestimmt.")
+        if owner == seat:
+            raise ApiError(403, "Über deine eigenen Antworten stimmen die anderen ab.")
         self.votes[(owner, cat)][seat] = valid
 
     def vote_rest(self, seat: int, round_number) -> None:
         """Everything the voter hasn't decided counts as valid: most answers are fine."""
         self._voter(seat, round_number)
-        for ballots in self.votes.values():
-            ballots.setdefault(seat, True)
+        for ballot in self._own_ballots(seat):
+            self.votes[ballot].setdefault(seat, True)
 
     def finish_voting(self, seat: int, round_number, now: int) -> None:
         self._voter(seat, round_number)
-        if any(seat not in ballots for ballots in self.votes.values()):
+        if any(seat not in self.votes[ballot] for ballot in self._own_ballots(seat)):
             raise ApiError(409, "Stimm erst über alle Antworten ab.")
         self.done.add(seat)
         self._check(now)
@@ -356,6 +379,7 @@ class Game:
     def view(self, seat: int, now: int) -> dict:
         """The state for one seat. Other players' fields never leave the server before the round
         locks, nor anyone's votes before the voting ends."""
+        hidden = self.phase == "roll"  # the letter leaves the server when the round starts
         out = {
             "id": self.id,
             "you": seat,
@@ -364,14 +388,14 @@ class Game:
             "round": self.round,
             "rounds": self.settings.rounds,
             "played": len(self.history),
-            "letter": self.letter,
-            "letters": list(self.letters),
+            "letter": "" if hidden else self.letter,
+            "letters": self.letters[:-1] if hidden else list(self.letters),
             "categories": list(self.categories),
             "settings": self.settings.view(),
             "left": None if self.deadline is None else max(0, self.deadline - now),
             "stoppedBy": self.stopped_by,
-            "voters": len(self.voters) or len(self._active()),
-            "required": slfrules.required_votes(len(self.voters) or len(self._active()), self.settings.approval),
+            "voters": self._eligible(),
+            "required": slfrules.required_votes(self._eligible(), self.settings.approval),
             "players": [
                 {
                     "seat": s,
@@ -407,8 +431,8 @@ class Game:
         return {
             "answers": rows,
             "voter": seat in self.voters and self.players[seat].out is None,
-            "total": len(self.votes),
-            "cast": sum(1 for ballots in self.votes.values() if seat in ballots),
+            "total": len(self._own_ballots(seat)),
+            "cast": sum(1 for ballot in self._own_ballots(seat) if seat in self.votes[ballot]),
             "done": seat in self.done,
         }
 

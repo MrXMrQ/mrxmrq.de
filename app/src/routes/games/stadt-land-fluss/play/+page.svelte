@@ -214,7 +214,7 @@
 <GameShell {game} eyebrow={view ? phaseLine(view) : lobby ? `Lobby ${lobby.id}` : tr('Wörter mit Freunden', 'Words with friends')} jumps={false}>
 	{#snippet status()}
 		<!-- while a round runs, letter and time stand next to the fields -->
-		{#if view && view.phase !== 'end' && view.phase !== 'play'}
+		{#if view && view.phase !== 'end' && view.phase !== 'play' && view.phase !== 'roll'}
 			<Stat label={tr('Runde', 'Round')} value="{view.round}/{view.rounds}" />
 			<Stat label={tr('Buchstabe', 'Letter')} value={view.letter} tone="gold" />
 			<Stat label={tr('Zeit', 'Time')} value={clock(left)} />
@@ -387,7 +387,7 @@
 				<p class="box flat warn">{tr(`Du bist nicht mehr im Spiel (${OUT_LABELS[mine.out]}).`, `You’re no longer in the game (${OUT_LABELS[mine.out]}).`)}</p>
 			{/if}
 			<PlayerStrip view={v} />
-			{#if v.phase === 'play'}
+			{#if v.phase === 'roll' || v.phase === 'play'}
 				{#key v.round}
 					{#if inGame}<RoundPlay view={v} {left} connected={live} {send} />{/if}
 				{/key}

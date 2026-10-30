@@ -9,6 +9,7 @@
 
 	const mark = (p: PlayerView): { text: string; on: boolean } | null => {
 		if (p.out) return { text: OUT_LABELS[p.out], on: false };
+		if (view.phase === 'roll') return { text: tr('Macht sich bereit', 'Getting ready'), on: false };
 		if (view.phase === 'play' && view.settings.stopRule !== 'timer') return p.submitted ? { text: tr('Abgegeben', 'Handed in'), on: true } : { text: tr('Schreibt', 'Writing'), on: false };
 		if (view.phase === 'voting') return p.done ? { text: tr('Fertig', 'Done'), on: true } : { text: tr('Stimmt ab', 'Voting'), on: false };
 		if (view.phase === 'results') return p.ready ? { text: tr('Weiter', 'Ready'), on: true } : { text: tr('Liest', 'Reading'), on: false };
@@ -25,7 +26,8 @@
 			<span class="dot" class:on={p.connected} title={p.connected ? tr('Verbunden', 'Connected') : tr('Nicht verbunden', 'Not connected')}></span>
 			<span class="name">{p.name}{p.seat === view.you ? tr(' (du)', ' (you)') : ''}</span>
 			<span class="num score">{p.score}</span>
-			{#if state}<span class="state" class:on={state.on}>{#if state.on}<PixelIcon name="check" size={12} />{/if}{state.text}</span>{/if}
+			<!-- always there, even empty: the rows below don't jump between the phases -->
+			<span class="state" class:on={state?.on}>{#if state?.on}<PixelIcon name="check" size={12} />{/if}{state?.text ?? ' '}</span>
 		</li>
 	{/each}
 </ul>

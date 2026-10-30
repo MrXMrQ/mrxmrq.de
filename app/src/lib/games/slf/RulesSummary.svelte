@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
-	import { clock, letterHint, STOP_HELP, STOP_LABELS, thresholdLine, thresholdNote } from './rules';
+	import { clock, letterHint, STOP_HELP, STOP_LABELS, thresholdLine, thresholdNote, votersPerAnswer } from './rules';
 	import type { Settings } from './types';
 
 	/**
@@ -9,7 +9,7 @@
 	 */
 	let { settings, players, facts = true }: { settings: Settings; players: number; facts?: boolean } = $props();
 
-	const voters = $derived(Math.max(2, players));
+	const voters = $derived(votersPerAnswer(players));
 	const note = $derived(thresholdNote(voters, settings.approval));
 </script>
 
@@ -18,8 +18,8 @@
 	{#if note}<p class="small">{note}</p>{/if}
 	<p class="small">
 		{tr(
-			'Alle stimmen über alle Antworten ab, auch über die eigene. Wer nicht abstimmt, stimmt nicht zu.',
-			'Everyone votes on every answer, including their own. Whoever doesn’t vote doesn’t approve.'
+			'Über jede Antwort stimmen die anderen ab, nie die Person, die sie geschrieben hat. Wer nicht abstimmt, stimmt nicht zu.',
+			'The others vote on every answer, never the person who wrote it. Whoever doesn’t vote doesn’t approve.'
 		)}
 	</p>
 </div>

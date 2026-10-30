@@ -643,7 +643,7 @@ Placing: a ship from the dock is held by its bow, a placed one picked up where i
 
 ## Stadt, Land, Fluss
 
-The classic word game at `/games/stadt-land-fluss/` for 2 to 8 players, with categories of your own. The name is the game's common name, no brand. An answer only counts if enough players approve it; the host sets how many. The lobby works like Pixel-Pasch's, because the host plays too: an account opens it and chooses the rules, the others join by code or link (accounts, or guests with a name) and say "Bereit", the host starts. It needs two seats.
+The classic word game at `/games/stadt-land-fluss/` for 2 to 8 players, with categories of your own. The name is the game's common name, no brand. An answer only counts if enough of the other players approve it; the host sets how many. The lobby works like Pixel-Pasch's, because the host plays too: an account opens it and chooses the rules, the others join by code or link (accounts, or guests with a name) and say "Bereit", the host starts. It needs two seats.
 
 ```
 browser ──HTTP /api/slf/…─────▶ api (slfroutes.py)  rooms in memory, nothing in the database
@@ -671,15 +671,16 @@ Only the host changes settings (messages from others are refused); every change 
 
 ### A round
 
-1. **play**: the server draws one letter, without repeats until all were played; then the pool starts anew, without the letter just played. Q, X and Y stay in but are a quarter as likely (they make most categories a matter of luck). The browser sends the fields 300 ms after every change and once more 1.2 s before the end, so what stands in a field when the round locks counts, without a click. By rule: `stop` needs every field filled with the right letter and gives the others 3 seconds (never more than the clock has left); `all` ends once everyone connected has handed in, and handing in can't be taken back; `timer` has no button.
-2. **voting**: everything that isn't empty and starts with the letter goes to the vote. Answers are compared with `compare_key` (case, spaces, punctuation and accents don't count, ä = ae, ß = ss) and checked with `starts_with` (Ä counts as A). Votes can be changed until the voter says "Fertig", which needs every vote cast; "Rest gültig" fills the open ones. A round where nothing can count skips the vote.
-3. **results**: every answer with its reason, votes for and against, the votes needed and the points. Everyone says "weiter", or it moves on after 2 minutes.
+1. **roll**: 4 seconds to get ready. The categories are visible and a letter spins in the tile, but that is only for show: the server has drawn the real letter already and sends it when the round starts (`Game.view` leaves it out, also from the list of played letters), so all browsers get it at once. The round's clock starts then.
+2. **play**: the letter comes out of a pool, without repeats until all were played; then the pool starts anew, without the letter just played. Q, X and Y stay in but are a quarter as likely (they make most categories a matter of luck). The browser sends the fields 300 ms after every change and once more 1.2 s before the end, so what stands in a field when the round locks counts, without a click. By rule: `stop` needs every field filled with the right letter and gives the others 3 seconds (never more than the clock has left); `all` ends once everyone connected has handed in, and handing in can't be taken back; `timer` has no button.
+3. **voting**: everything that isn't empty and starts with the letter goes to the vote. Answers are compared with `compare_key` (case, spaces, punctuation and accents don't count, ä = ae, ß = ss) and checked with `starts_with` (Ä counts as A). Votes can be changed until the voter says "Fertig", which needs a vote on every answer of the others; "Rest gültig" fills the open ones. Whoever has only their own answers in the vote is done at once. A round where nothing can count skips the vote.
+4. **results**: every answer with its reason, votes for and against, the votes needed and the points. Everyone says "weiter", or it moves on after 2 minutes.
 
 After the last round comes the end: the shared podium and table (`quiz/Results.svelte`) with the letters as columns; equal points share a place (1, 1, 3). "Nochmal spielen" returns to the same room: same code, rules and players.
 
 ### Votes and points
 
-`required_votes = ceil(voters × percent / 100)`, in whole numbers, so 75 % of 4 is exactly 3.
+`required_votes = ceil(voters × percent / 100)`, in whole numbers, so 75 % of 4 is exactly 3. `voters` is how many may vote on one answer: the players of the round minus its owner, so the first column of this table is one less than the players at the table.
 
 | Voters | 50 % | 66 % | 75 % | 100 % |
 |---:|---:|---:|---:|---:|
@@ -689,7 +690,7 @@ After the last round comes the end: the shared podium and table (`quiz/Results.s
 | 5 | 3 | 4 | 4 | 5 |
 | 6 | 3 | 4 | 5 | 6 |
 
-- **The voters** are fixed when the round locks: everyone still in the match, connected or not. The owner of an answer is one of them, with one vote like anyone else: nothing counts for them by itself. With two players at 66 % both have to approve; at 50 % one vote is enough, also the owner's own (the lobby says so). The first-letter rule holds in any case.
+- **The voters** are fixed when the round locks: everyone still in the match, connected or not. Nobody votes on their own answers (the server refuses it). So with two players the other one decides alone, at any percentage (the lobby says so); with four at 66 % an answer needs 2 of 3. The first-letter rule holds in any case.
 - **Missing votes** are no approvals, and the threshold never drops because of them. Whoever leaves during the voting stays counted for that round.
 - **The voting ends** when everyone in the match is done, or at its deadline. If only disconnected voters are missing it waits 15 seconds more (they get the full time back if they return), so a refresh loses nothing and a lost player holds nobody up.
 
@@ -714,7 +715,7 @@ WebSocket `/api/slf/ws/<id>`; first message `{"token": …}` (accounts may leave
 | `ready`, `public`, `settings`, `kick`, `close`, `start`, `leave` | lobby | as in Pixel-Pasch; `settings` takes any of the fields of `Settings.view` |
 | `answers` | player | the fields as they stand; after the lock it is simply too late, no error |
 | `submit`, `stop` | player | hands in (`all`) or ends the round (`stop`), with the fields |
-| `vote`, `vote-rest`, `vote-done` | voter | one vote (`seat`, `cat`, `valid`), all open ones valid, done |
+| `vote`, `vote-rest`, `vote-done` | voter | one vote (`seat`, `cat`, `valid`, never on one's own), all open ones valid, done |
 | `continue` | player | ready for what follows the results |
 | `leave`, `remove`, `rematch` | player, host, host | out of the match; another player out; back to the lobby |
 
@@ -735,5 +736,5 @@ HTTP under `/api/slf/`: `templates`, `lobbies` (list and create), `lobbies/<id>`
 
 - 2 to 8 players, no joining after the start, no spectators, no chat (voice happens in Discord).
 - Rooms are in memory: a restart of the api ends lobbies and running games.
-- The server checks only the first letter; whether an answer fits the category is up to the players. With two players at 50 % that means everyone can approve their own answers.
+- The server checks only the first letter; whether an answer fits the category is up to the players. With two players the percentage has no effect.
 - Players can't suggest categories: the host decides alone.

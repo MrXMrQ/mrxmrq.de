@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { approvalExample, approvalHint, categoriesMissing, categoryNames, categoryProblem, clock, compareKey, firstLetter, leftEarly, letterHint, missingFields, moved, placedResults, requiredVotes, ruleOf, thresholdLine, thresholdNote } from './rules.ts';
+import { approvalExample, approvalHint, categoriesMissing, categoryNames, categoryProblem, clock, compareKey, firstLetter, leftEarly, letterHint, missingFields, moved, placedResults, requiredVotes, ruleOf, thresholdLine, thresholdNote, votersPerAnswer } from './rules.ts';
 import type { FinalRow, Template } from './types.ts';
 
 test('the threshold is the same as on the server', () => {
@@ -11,16 +11,20 @@ test('the threshold is the same as on the server', () => {
 });
 
 test('the threshold in words names the real number of votes', () => {
-	assert.match(thresholdLine(4, 66), /3 von 4 Stimmen \(66 %\)/);
-	assert.match(thresholdNote(2, 50) ?? '', /eine einzige Stimme/);
-	assert.match(thresholdNote(2, 66) ?? '', /alle zustimmen/);
+	assert.match(thresholdLine(3, 66), /2 von 3 Stimmen \(66 %\)/);
+	assert.match(thresholdLine(1, 66), /andere Person zustimmt/);
+	assert.match(thresholdNote(2, 50) ?? '', /einzige Stimme/);
+	assert.match(thresholdNote(2, 66) ?? '', /alle anderen/);
 	assert.equal(thresholdNote(4, 66), null);
+	assert.equal(thresholdNote(1, 66), null);
 });
 
-test('a percentage in words names the votes for the seats taken', () => {
-	assert.equal(approvalHint(2, 66), 'Bei 2 Spielern braucht eine Antwort 2 von 2 Stimmen.');
-	assert.equal(approvalHint(1, 50), 'Bei 2 Spielern braucht eine Antwort 1 von 2 Stimmen.');
-	assert.equal(approvalHint(6, 75), 'Bei 6 Spielern braucht eine Antwort 5 von 6 Stimmen.');
+test('nobody votes on their own answers: the percentage counts the others', () => {
+	assert.equal(votersPerAnswer(2), 1);
+	assert.equal(votersPerAnswer(6), 5);
+	assert.match(approvalHint(2, 66), /andere Person allein/);
+	assert.equal(approvalHint(4, 66), 'Bei 4 Spielern braucht eine Antwort 2 von 3 Stimmen der anderen.');
+	assert.equal(approvalHint(6, 75), 'Bei 6 Spielern braucht eine Antwort 4 von 5 Stimmen der anderen.');
 });
 
 test('every percentage has a simple example, and it is what the threshold really does', () => {

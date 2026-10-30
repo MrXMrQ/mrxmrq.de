@@ -53,10 +53,12 @@ def settings(**extra) -> Settings:
 
 
 def match(*names: str, **extra) -> Game:
-    """A running match; the first letter is fixed to B."""
+    """A running match, past the roll; the first letter is fixed to B."""
     game = Game("G1", seated(*(names or ("Anna", "Ben"))), settings(**extra), T0, random.Random(1))
     game.letter = "B"
     game.letters = ["B"]
+    game.tick(game.deadline)
+    game.deadline = T0 + game.settings.round_seconds * 1000
     return game
 
 
@@ -67,12 +69,17 @@ def play_answers(game: Game, *rows: list[str]) -> None:
     game.tick(game.deadline)
 
 
-def everyone_votes(game: Game, valid=True, voters=None) -> None:
-    now = game.deadline - 1000
-    for seat in voters if voters is not None else game.voters:
+def everyone_votes(game: Game, valid=True) -> None:
+    for seat in game.voters:
         for owner, cat in list(game.votes):
-            game.vote(seat, game.round, owner, cat, valid)
-    game.tick(now)
+            if owner != seat:
+                game.vote(seat, game.round, owner, cat, valid)
+
+
+def all_done(game: Game) -> None:
+    for seat in game.voters:
+        game.vote_rest(seat, game.round)
+        game.finish_voting(seat, game.round, T0)
 
 
 class ThresholdTest(unittest.TestCase):
@@ -187,24 +194,21 @@ class ScoringTest(unittest.TestCase):
         self.assertEqual((result[0][1]["status"], result[0][1]["points"]), ("unique", 10))
         self.assertEqual((result[1][1]["status"], result[1][1]["points"]), ("rejected", 0))
 
-    def test_two_players_at_66_need_both(self):
+    def test_two_voters_at_66_need_both(self):
         one = {(0, 0): {0: True, 1: False}}
         both = {(0, 0): {0: True, 1: True}}
         self.assertEqual(self.score(one, percent=66)["players"][0][0]["points"], 0)
         self.assertEqual(self.score(both, percent=66)["players"][0][0]["points"], 10)
 
-    def test_two_players_at_50_need_one_but_the_basic_rules_stay(self):
+    def test_two_voters_at_50_need_one_but_the_basic_rules_stay(self):
         one = {(0, 0): {0: False, 1: True}}
         self.assertEqual(self.score(one, percent=50)["players"][0][0]["points"], 10)
         answers = {0: ["Hamburg", "", ""], 1: ["", "", ""]}
         self.assertEqual(score_round(answers, {(0, 0): {1: True}}, 2, 50, "B")["players"][0][0]["points"], 0)
 
-    def test_the_owner_has_one_vote_like_anyone(self):
-        """Nothing counts for the owner by itself; their own yes is one vote out of three."""
-        nobody = self.score({(0, 0): {}}, voters=3, percent=66)["players"][0][0]
-        self.assertEqual((nobody["yes"], nobody["points"]), (0, 0))
-        own_only = self.score({(0, 0): {0: True}}, voters=3, percent=66)["players"][0][0]
-        self.assertEqual((own_only["yes"], own_only["points"]), (1, 0))
+    def test_nothing_counts_without_a_vote(self):
+        cell = self.score({(0, 0): {}}, voters=2, percent=66)["players"][0][0]
+        self.assertEqual((cell["yes"], cell["missing"], cell["points"]), (0, 2, 0))
 
     def test_missing_votes_are_no_approvals_and_the_threshold_stays(self):
         votes = {(0, 0): {0: True}}
@@ -316,13 +320,64 @@ class LetterTest(unittest.TestCase):
         game = Game("G", seated("Anna", "Ben"), settings(rounds=15), T0, random.Random(7))
         seen = [game.letter]
         while game.round < 15:
+            game.tick(game.deadline)  # the roll is over
+            self.assertEqual(game.view(0, T0)["letter"], game.view(1, T0)["letter"])
             game.tick(game.deadline)  # to voting (nothing written: straight to results)
             game.tick(game.deadline)  # the next round
             seen.append(game.letter)
         self.assertEqual(len(set(seen)), 15)
-        self.assertEqual(game.view(0, T0)["letter"], game.view(1, T0)["letter"])
         again = Game("G", seated("Anna", "Ben"), settings(rounds=15), T0, random.Random(7))
         self.assertEqual(again.letters, seen[:1])
+
+
+class RollTest(unittest.TestCase):
+    def rolling(self) -> Game:
+        return Game("G", seated("Anna", "Ben"), settings(), T0, random.Random(1))
+
+    def test_every_round_starts_with_the_roll(self):
+        game = self.rolling()
+        self.assertEqual((game.phase, game.round, game.deadline), ("roll", 1, T0 + slfgame.ROLL_MS))
+        self.assertFalse(game.tick(game.deadline - 1))
+        self.assertEqual(game.phase, "roll")
+        self.assertTrue(game.tick(game.deadline))
+        self.assertEqual((game.phase, game.deadline), ("play", T0 + slfgame.ROLL_MS + 120_000))
+
+    def test_the_letter_stays_on_the_server_until_the_start(self):
+        game = self.rolling()
+        letter = game.letter
+        for seat in (0, 1):
+            view = game.view(seat, T0)
+            self.assertEqual((view["letter"], view["letters"]), ("", []))
+            self.assertNotIn(f'"{letter}"', json.dumps(view["letters"]))
+        game.tick(game.deadline)
+        self.assertEqual(game.view(0, T0)["letter"], letter)
+        self.assertEqual(game.view(1, T0)["letters"], [letter])
+
+    def test_played_letters_stay_visible_during_the_next_roll(self):
+        game = self.rolling()
+        first = game.letter
+        game.tick(game.deadline)
+        game.tick(game.deadline)
+        game.tick(game.deadline)
+        self.assertEqual((game.phase, game.round), ("roll", 2))
+        view = game.view(0, T0)
+        self.assertEqual((view["letter"], view["letters"]), ("", [first]))
+
+    def test_nobody_writes_during_the_roll(self):
+        game = self.rolling()
+        game.type_in(0, 1, ["Bonn", "", ""])
+        self.assertNotIn(0, game.drafts)
+        with self.assertRaises(ApiError):
+            game.stop(0, 1, ["Bonn", "Bär", "Bauer"], T0)
+
+    def test_leaving_during_the_roll_ends_the_match_for_the_last_one(self):
+        game = self.rolling()
+        game.leave(1, "left", T0)
+        self.assertEqual((game.phase, game.reason, game.history), ("end", "alone", []))
+
+    def test_a_rematch_rolls_again_with_a_full_pool(self):
+        game = self.rolling()
+        self.assertEqual(game.letters, [game.letter])
 
 
 class RoundTest(unittest.TestCase):
@@ -462,19 +517,55 @@ class VotingTest(unittest.TestCase):
         self.assertEqual(game.history[0].points, {0: 15, 1: 15})
 
     def test_the_deadline_ends_it_and_missing_votes_count_as_no(self):
-        game = self.voting(approval=66)
+        game = self.voting("Anna", "Ben", "Cleo", approval=66)
         game.vote_rest(0, 1)
+        game.vote_rest(1, 1)
         game.tick(game.deadline)
         self.assertEqual(game.phase, "results")
-        self.assertEqual(game.history[0].required, 2)
-        self.assertEqual(game.history[0].points, {0: 0, 1: 0})
+        self.assertEqual((game.history[0].voters, game.history[0].required), (2, 2))
+        self.assertEqual(game.history[0].points[0], 0)  # Cleo didn't vote: one of two approvals
+        self.assertGreater(game.history[0].points[2], 0)  # Anna and Ben approved Cleo's answers
 
-    def test_50_percent_with_two_players(self):
-        game = self.voting(approval=50)
-        game.vote_rest(1, 1)  # only Ben votes: one approval is enough
-        game.tick(game.deadline)
-        self.assertEqual(game.history[0].required, 1)
-        self.assertEqual(game.history[0].points, {0: 15, 1: 15})
+    def test_nobody_votes_on_their_own_answers(self):
+        game = self.voting()
+        with self.assertRaises(ApiError):
+            game.vote(0, 1, 0, 0, True)
+        self.assertEqual(game.votes[(0, 0)], {})
+        game.vote_rest(0, 1)
+        self.assertEqual(game.votes[(0, 0)], {})
+        self.assertEqual(game.votes[(1, 0)], {0: True})
+        game.finish_voting(0, 1, T0)  # done with the others' answers
+        self.assertIn(0, game.done)
+
+    def test_the_view_counts_only_the_others_answers(self):
+        game = self.voting()
+        ballot = game.view(0, T0)["ballot"]
+        self.assertEqual((ballot["total"], ballot["cast"]), (2, 0))
+
+    def test_with_two_players_the_other_one_decides_at_any_percentage(self):
+        for approval in slfrules.APPROVALS:
+            game = self.voting(approval=approval)
+            self.assertEqual((game.view(0, T0)["voters"], game.view(0, T0)["required"]), (1, 1))
+            game.vote_rest(1, 1)  # only Ben votes: Anna's answers count, his own don't
+            game.tick(game.deadline)
+            self.assertEqual(game.history[0].required, 1)
+            self.assertEqual(game.history[0].points, {0: 20, 1: 0})
+
+    def test_the_threshold_counts_the_others(self):
+        for names, approval, required in [(("Anna", "Ben", "Cleo"), 66, 2), (("Anna", "Ben", "Cleo"), 50, 1), (("Anna", "Ben", "Cleo", "Dora"), 66, 2), (("Anna", "Ben", "Cleo", "Dora"), 100, 3)]:
+            game = match(*names, approval=approval)
+            game.type_in(0, 1, ["Bonn", "", ""])
+            game.tick(game.deadline)
+            self.assertEqual((game.view(0, T0)["voters"], game.view(0, T0)["required"]), (len(names) - 1, required))
+
+    def test_who_has_nothing_to_decide_is_done_at_once(self):
+        game = match()
+        play_answers(game, ["Berlin", "", ""], ["", "", ""])
+        self.assertEqual((game.phase, game.done), ("voting", {0}))
+        game.vote_rest(1, 1)
+        game.finish_voting(1, 1, T0)
+        self.assertEqual(game.phase, "results")
+        self.assertEqual(game.history[0].points, {0: 10, 1: 0})
 
     def test_a_refusing_voter_blocks_nobody(self):
         game = self.voting("Anna", "Ben", "Cleo")
@@ -496,7 +587,7 @@ class VotingTest(unittest.TestCase):
         self.assertEqual(game.deadline, T0 + 1000 + VOTE_GRACE_MS)
         game.tick(game.deadline)
         self.assertEqual(game.phase, "results")
-        self.assertEqual(game.history[0].voters, 3)  # still counted
+        self.assertEqual(game.history[0].voters, 2)  # still counted: two may vote on each answer
 
     def test_coming_back_gives_the_voter_the_full_time_back(self):
         game = self.voting("Anna", "Ben", "Cleo")
@@ -518,8 +609,8 @@ class VotingTest(unittest.TestCase):
         game.finish_voting(0, 1, T0)
         game.finish_voting(1, 1, T0)
         self.assertEqual(game.phase, "results")
-        self.assertEqual((game.history[0].voters, game.history[0].required), (3, 3))
-        self.assertEqual(sum(game.history[0].points.values()), 0)
+        self.assertEqual((game.history[0].voters, game.history[0].required), (2, 2))
+        self.assertEqual((game.history[0].points[0], game.history[0].points[1]), (0, 0))
 
     def test_votes_stay_hidden_until_the_end(self):
         game = self.voting()
@@ -575,7 +666,7 @@ class MatchTest(unittest.TestCase):
         self.assertFalse(game.go_on(0, 1, T0))
         self.assertEqual(game.round, 1)
         self.assertTrue(game.go_on(1, 1, T0))
-        self.assertEqual((game.round, game.phase), (2, "play"))
+        self.assertEqual((game.round, game.phase), (2, "roll"))
         with self.assertRaises(ApiError):
             game.go_on(0, 1, T0)  # the click for the old round
         self.assertEqual(game.round, 2)
@@ -588,12 +679,14 @@ class MatchTest(unittest.TestCase):
         game.tick(now + RESULTS_MS - 1)
         self.assertEqual(game.phase, "results")
         game.tick(now + RESULTS_MS)
-        self.assertEqual(game.phase, "play")
+        self.assertEqual(game.phase, "roll")
 
     def test_a_whole_match_for_two(self):
         game = match(rounds=3, approval=66)
         letters = [game.letter]
         for r in range(3):
+            if game.phase == "roll":
+                game.tick(game.deadline)
             letter = game.letter
             play_answers(game, [f"{letter}erlin", "", ""], [f"{letter}onn", "", ""])
             for seat in (0, 1):
@@ -692,6 +785,7 @@ class SlfApiTest(unittest.TestCase):
         for limiter in [*main.limits.values(), *slfroutes.limits.values()]:
             limiter._hits.clear()
         slfroutes.lobbies.clear()
+        self.enterContext(mock.patch.object(slfgame, "ROLL_MS", 0))  # the ticker starts each round at once
         self.host = TestClient(main.app)
         res = self.host.post("/api/register", json={"name": "Spielleiter", "password": PASSWORD, "adult": True})
         self.assertEqual(res.status_code, 201)
@@ -791,7 +885,7 @@ class SlfApiTest(unittest.TestCase):
             self.until(host, "lobby", lambda m: m["startable"])
             host.send_json({"type": "settings", "settings": {"approval": 100, "rounds": 3}})
             view = self.until(a, "lobby", lambda m: m["settings"]["approval"] == 100)
-            self.assertEqual((view["settings"]["rounds"], view["required"], view["startable"]), (3, 2, False))
+            self.assertEqual((view["settings"]["rounds"], view["required"], view["startable"]), (3, 1, False))
             self.assertFalse(view["players"][1]["ready"])
             host.send_json({"type": "settings", "settings": {"approval": 7}})
             self.assertEqual(self.until(host, "error")["error"], "Diese Zustimmung gibt es nicht.")
@@ -854,16 +948,20 @@ class SlfApiTest(unittest.TestCase):
                 game.deadline = 0  # the three seconds are over
                 await_tick(client)
                 voting = self.phase(host, "voting", r)
-                self.assertEqual(voting["required"], 2)
+                self.assertEqual(voting["required"], 1)
                 self.assertFalse(any(row["vote"] is not None for row in voting["ballot"]["answers"]))
-                for ws in (host, a):
-                    ws.send_json({"type": "vote-rest", "round": r})
-                    self.until(ws, "state", lambda m: m["game"].get("ballot", {}).get("cast") == 4 and m["game"]["round"] == r)
-                    ws.send_json({"type": "vote", "round": r, "seat": 1, "cat": 1, "valid": False})
-                    self.until(ws, "state", lambda m: any(row["vote"] is False for row in m["game"].get("ballot", {}).get("answers", [])) and m["game"]["round"] == r)
-                    ws.send_json({"type": "vote-done", "round": r})
+                host.send_json({"type": "vote-rest", "round": r})
+                self.until(host, "state", lambda m: m["game"].get("ballot", {}).get("cast") == 3 and m["game"]["round"] == r)
+                host.send_json({"type": "vote", "round": r, "seat": 1, "cat": 1, "valid": False})
+                self.until(host, "state", lambda m: any(row["vote"] is False for row in m["game"].get("ballot", {}).get("answers", [])) and m["game"]["round"] == r)
+                host.send_json({"type": "vote-done", "round": r})
+                a.send_json({"type": "vote", "round": r, "seat": 1, "cat": 0, "valid": True})  # one's own: refused
+                self.assertEqual(self.until(a, "error")["error"], "Über deine eigenen Antworten stimmen die anderen ab.")
+                a.send_json({"type": "vote-rest", "round": r})
+                self.until(a, "state", lambda m: m["game"].get("ballot", {}).get("cast") == 1 and m["game"]["round"] == r)
+                a.send_json({"type": "vote-done", "round": r})
                 results = self.phase(a, "results", r)
-                self.assertEqual(results["last"]["required"], 2)
+                self.assertEqual(results["last"]["required"], 1)
                 self.assertEqual(sorted(row["points"] for row in results["last"]["answers"] if row["seat"] == 1), [0, 10, 10])
                 # a repeated "done" changes nothing
                 host.send_json({"type": "vote-done", "round": r})
@@ -874,7 +972,8 @@ class SlfApiTest(unittest.TestCase):
                 host.send_json({"type": "continue", "round": r})  # twice: still one step
                 a.send_json({"type": "continue", "round": r})
                 if r < 3:
-                    self.until(a, "state", lambda m: m["game"]["round"] == r + 1)
+                    self.phase(a, "play", r + 1)
+                    self.phase(host, "play", r + 1)
             final = self.phase(a, "end")
             self.assertEqual(game.round, 3)
             self.assertEqual([(row["name"], row["score"], row["place"]) for row in final["results"]], [("Anna", 60, 1), ("Spielleiter", 30, 2)])

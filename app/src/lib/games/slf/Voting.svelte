@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
-	import { requiredVotes, thresholdNote } from './rules';
+	import { thresholdLine, thresholdNote } from './rules';
 	import { sounds } from './sounds';
 	import type { BallotRow, GameView } from './types';
 
 	/**
-	 * The vote on one round's answers, grouped by category. Each voter sees only their own votes;
-	 * how the others voted stays on the server until the voting ends.
+	 * The vote on one round's answers, grouped by category. Own answers are shown, but the others
+	 * decide on them. Each voter sees only their own votes; how the others voted stays on the
+	 * server until the voting ends.
 	 */
 	let { view, send }: { view: GameView; send: (type: string, extra: Record<string, unknown>) => void } = $props();
 
@@ -27,16 +28,11 @@
 
 <div class="voting">
 	<div class="explain box flat">
-		<p class="strong">
-			{tr(
-				`Passt das zur Kategorie? Jede Antwort braucht ${requiredVotes(view.voters, view.settings.approval)} von ${view.voters} Stimmen (${view.settings.approval} %).`,
-				`Does it fit the category? Every answer needs ${requiredVotes(view.voters, view.settings.approval)} of ${view.voters} votes (${view.settings.approval} %).`
-			)}
-		</p>
+		<p class="strong">{tr('Passt das zur Kategorie?', 'Does it fit the category?')} {thresholdLine(view.voters, view.settings.approval)}</p>
 		<p class="soft small">
 			{tr(
-				`Der Buchstabe war ${view.letter}. Du stimmst auch über deine eigenen Antworten ab. Keine Stimme heißt: keine Zustimmung.`,
-				`The letter was ${view.letter}. You vote on your own answers too. No vote means no approval.`
+				`Der Buchstabe war ${view.letter}. Über deine eigenen Antworten stimmen die anderen ab. Keine Stimme heißt: keine Zustimmung.`,
+				`The letter was ${view.letter}. The others vote on your own answers. No vote means no approval.`
 			)}
 			{#if note}{note}{/if}
 		</p>
@@ -50,7 +46,9 @@
 					<li class="card-row" class:mine={row.seat === view.you} class:off={row.rule !== 'ok'} class:yes={row.vote === true} class:no={row.vote === false}>
 						<span class="who">{nameOf(row.seat)}{row.seat === view.you ? tr(' (du)', ' (you)') : ''}</span>
 						<span class="text">{row.text || '–'}</span>
-						{#if row.rule === 'ok'}
+						{#if row.rule === 'ok' && row.seat === view.you}
+							<span class="auto">{tr('Darüber stimmen die anderen ab', 'The others vote on this')}</span>
+						{:else if row.rule === 'ok'}
 							<span class="buttons" role="group" aria-label={tr(`Stimme für ${row.text}`, `Vote for ${row.text}`)}>
 								<button type="button" class="vote valid" aria-pressed={row.vote === true} disabled={!can} onclick={() => vote(row, true)}><PixelIcon name="check" size={16} /> {tr('Gültig', 'Valid')}</button>
 								<button type="button" class="vote invalid" aria-pressed={row.vote === false} disabled={!can} onclick={() => vote(row, false)}><PixelIcon name="cross" size={16} /> {tr('Ungültig', 'Invalid')}</button>
@@ -68,7 +66,9 @@
 		{#if ballot.voter}
 			<p class="strong" role="status">
 				{ballot.done
-					? tr('Deine Stimmen sind drin. Warte auf die anderen …', 'Your votes are in. Waiting for the others …')
+					? ballot.total
+						? tr('Deine Stimmen sind drin. Warte auf die anderen …', 'Your votes are in. Waiting for the others …')
+						: tr('Für dich gibt es hier nichts abzustimmen. Warte auf die anderen …', 'There’s nothing for you to vote on here. Waiting for the others …')
 					: tr(`${ballot.cast} von ${ballot.total} abgestimmt`, `${ballot.cast} of ${ballot.total} voted`)}
 			</p>
 			{#if !ballot.done}

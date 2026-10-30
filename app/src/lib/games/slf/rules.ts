@@ -123,28 +123,29 @@ export function approvalExample(percent: number): string {
 	return tr(`${requiredVotes(voters, percent)} von ${voters}`, `${requiredVotes(voters, percent)} of ${voters}`);
 }
 
-/** What a percentage means for the seats taken now (at least two: a match needs them). */
+/** Who may vote on one answer: everyone but its owner. */
+export const votersPerAnswer = (players: number) => Math.max(1, players - 1);
+
+/** What a percentage means for the seats taken now. */
 export function approvalHint(players: number, percent: number): string {
-	const voters = Math.max(2, players);
+	const voters = votersPerAnswer(players);
+	if (voters === 1) return tr('Zu zweit entscheidet die andere Person allein, egal bei welcher Prozentzahl.', 'With two players the other person decides alone, whatever the percentage.');
 	const need = requiredVotes(voters, percent);
-	return tr(`Bei ${voters} Spielern braucht eine Antwort ${need} von ${voters} Stimmen.`, `With ${voters} players an answer needs ${need} of ${voters} votes.`);
+	return tr(`Bei ${players} Spielern braucht eine Antwort ${need} von ${voters} Stimmen der anderen.`, `With ${players} players an answer needs ${need} of ${voters} votes from the others.`);
 }
 
 /** What a player reads about the threshold, with the real number of votes. */
 export function thresholdLine(voters: number, percent: number): string {
-	const need = requiredVotes(voters, percent);
-	return tr(
-		`Eine Antwort zählt mit mindestens ${need} von ${voters} ${voters === 1 ? 'Stimme' : 'Stimmen'} (${percent} %).`,
-		`An answer counts with at least ${need} of ${voters} ${voters === 1 ? 'vote' : 'votes'} (${percent} %).`
-	);
+	if (voters === 1) return tr('Eine Antwort zählt, wenn die andere Person zustimmt.', 'An answer counts if the other person approves.');
+	return tr(`Eine Antwort zählt mit mindestens ${requiredVotes(voters, percent)} von ${voters} Stimmen (${percent} %).`, `An answer counts with at least ${requiredVotes(voters, percent)} of ${voters} votes (${percent} %).`);
 }
 
-/** The extra word for two players: there the own vote is one of two. */
+/** The extra word where the percentage has a special effect. */
 export function thresholdNote(voters: number, percent: number): string | null {
+	if (voters < 2) return null;
 	const need = requiredVotes(voters, percent);
-	if (voters >= 2 && need === 1)
-		return tr('Hier reicht eine einzige Stimme, auch die eigene. Falscher Anfangsbuchstabe zählt trotzdem nie.', 'A single vote is enough here, even your own. A wrong first letter still never counts.');
-	if (voters >= 2 && need === voters) return tr('Hier müssen alle zustimmen, auch wer die Antwort geschrieben hat.', 'Everyone has to agree here, including whoever wrote the answer.');
+	if (need === 1) return tr('Hier reicht eine einzige Stimme der anderen.', 'A single vote from the others is enough here.');
+	if (need === voters) return tr('Hier müssen alle anderen zustimmen.', 'All the others have to agree here.');
 	return null;
 }
 
@@ -174,7 +175,7 @@ export const leftEarly = (rows: FinalRow[]) => rows.filter((r) => r.place === nu
 
 /** Where the match stands, for the line above the title. */
 export function phaseLine(v: GameView): string {
-	if (v.phase === 'play') return tr(`Runde ${v.round} von ${v.rounds}`, `Round ${v.round} of ${v.rounds}`);
+	if (v.phase === 'play' || v.phase === 'roll') return tr(`Runde ${v.round} von ${v.rounds}`, `Round ${v.round} of ${v.rounds}`);
 	if (v.phase === 'voting') return tr('Abstimmung', 'Voting');
 	if (v.phase === 'results') return tr('Ergebnis', 'Results');
 	return tr('Endstand', 'Final score');

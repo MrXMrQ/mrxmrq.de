@@ -10,6 +10,8 @@ export const isMuted = () => beeper.muted;
 export const setMuted = (muted: boolean) => beeper.setMuted(muted);
 
 export const sounds = {
+	/** the letter spins past */
+	reel: () => tone(520, 0.02, 0, 'square', 0.02),
 	/** a new round: the letter lands */
 	letter: () => [392, 587].forEach((f, i) => tone(f, 0.09, i * 0.08)),
 	stop: () => [880, 660].forEach((f, i) => tone(f, 0.08, i * 0.08, 'square', 0.05)),

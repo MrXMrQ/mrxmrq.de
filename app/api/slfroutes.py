@@ -105,7 +105,7 @@ def _in_game(room: Room) -> list[Player]:
 
 
 def _lobby_view(room: Room, seat: Player) -> dict:
-    count = len(room.seats)
+    voters = max(1, len(room.seats) - 1)  # nobody votes on their own answers
     return {
         "type": "lobby",
         "id": room.id,
@@ -118,7 +118,7 @@ def _lobby_view(room: Room, seat: Player) -> dict:
             for p in room.seats
         ],
         "settings": room.settings.view(),
-        "required": slfrules.required_votes(count, room.settings.approval),
+        "required": slfrules.required_votes(voters, room.settings.approval),
         "startable": room.startable,
     }
 

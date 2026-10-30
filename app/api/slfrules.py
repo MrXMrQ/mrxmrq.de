@@ -2,8 +2,8 @@
 templates, the letters, the comparison of answers, the approval threshold and the scoring of a
 round. Plain functions, so they can be tested alone; slfgame.py keeps the state.
 
-The owner of an answer is one voter among all others: nothing counts for them on its own, their
-vote weighs the same and has to be cast like everyone else's.
+Nobody votes on their own answers: an answer is judged by the other players alone, so with two
+players the other one decides, whatever the percentage.
 """
 
 import random
@@ -258,9 +258,10 @@ def required_votes(eligible: int, percent: int) -> int:
 
 def score_round(answers: dict[str, list[str]], votes: dict[tuple[str, int], dict[str, bool]], voters: int, percent: int, letter: str) -> dict:
     """The points of a round: one result per player and category, from the locked answers, the
-    votes per (player, category) and the number of voters fixed when the round locked. A voter
-    without a vote is simply not among the approvals, and the threshold stays. Only approved answers
-    are compared with each other, so a rejected one never costs anyone points.
+    votes per (player, category) and `voters`, how many may vote on an answer (everyone fixed when
+    the round locked, without its owner). A voter without a vote is simply not among the approvals,
+    and the threshold stays. Only approved answers are compared with each other, so a rejected one
+    never costs anyone points.
 
     Returns {player: [result per category]}; deterministic, nothing is changed."""
     required = required_votes(voters, percent)

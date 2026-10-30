@@ -245,6 +245,7 @@ export const SERVER_EN: Record<string, string> = {
 	'Du bist mit dieser Abstimmung schon fertig.': 'You’re already done with this vote.',
 	'Über diese Antwort wird nicht abgestimmt.': 'This answer isn’t up for a vote.',
 	'Stimm erst über alle Antworten ab.': 'Vote on all answers first.',
+	'Über deine eigenen Antworten stimmen die anderen ab.': 'The others vote on your own answers.',
 	'Das Spiel ist schon vorbei.': 'The game is already over.',
 	'Dieser Spieler ist schon raus.': 'This player is already out.',
 	'Ungültige Antworten.': 'Invalid answers.',

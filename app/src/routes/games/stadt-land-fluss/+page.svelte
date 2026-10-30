@@ -97,7 +97,7 @@
 			<h2 id="rules-h" class="eyebrow">{tr('So wird gespielt', 'How it’s played')}</h2>
 			<ul>
 				<li>{tr('Alle bekommen denselben Buchstaben und füllen die Kategorien aus, bis die Runde endet.', 'Everyone gets the same letter and fills in the categories until the round ends.')}</li>
-				<li>{tr('Danach stimmt ihr über jede Antwort ab. Wie viele Stimmen sie braucht, legt der Host vorher fest.', 'Then you vote on every answer. How many votes it needs is set by the host beforehand.')}</li>
+				<li>{tr('Danach stimmt ihr über die Antworten der anderen ab, nie über die eigenen. Wie viele Stimmen eine Antwort braucht, legt der Host vorher fest.', 'Then you vote on the others’ answers, never on your own. How many votes an answer needs is set by the host beforehand.')}</li>
 				<li>{tr('Gültig und einzigartig: 10 Punkte. Gültig, aber doppelt: 5. Alles andere: 0.', 'Valid and unique: 10 points. Valid but a duplicate: 5. Anything else: 0.')}</li>
 			</ul>
 			<h2 class="eyebrow">Fair Play</h2>
