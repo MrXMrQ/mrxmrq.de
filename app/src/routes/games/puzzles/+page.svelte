@@ -128,7 +128,7 @@
 			<Stat label={tr('Raster', 'Grid')} value="{puzzle.size}×{puzzle.size}" />
 			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
 			<Stat label={tr('Hinweise', 'Hints')} value={view.run.hints} />
-			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone="gold" />{/if}
+			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone={view.streak.current ? 'gold' : undefined} />{/if}
 		{/if}
 	{/snippet}
 

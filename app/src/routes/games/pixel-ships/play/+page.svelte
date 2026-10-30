@@ -1050,6 +1050,10 @@
 		gap: 10px 20px;
 	}
 
+	.lobby-head :global(.eyebrow) {
+		margin-bottom: 8px;
+	}
+
 	.invite {
 		display: flex;
 		flex-wrap: wrap;

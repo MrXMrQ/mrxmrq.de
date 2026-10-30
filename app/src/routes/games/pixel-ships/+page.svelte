@@ -104,7 +104,7 @@
 	/>
 </svelte:head>
 
-<GameShell {game} eyebrow={tr('Seeschlacht zu zweit', 'Naval battle for two')} jumps={false}>
+<GameShell {game} eyebrow={tr('Seeschlacht zu zweit', 'Naval battle for two')} jumps={false} start>
 	{#snippet status()}
 		{#if me?.wins}<Stat label={tr('Deine Siege', 'Your wins')} value={me.wins} tone={game.tone} />{/if}
 		<Stat label={tr('Spiele laufen', 'Games running')} value={overview?.playing ?? '–'} />

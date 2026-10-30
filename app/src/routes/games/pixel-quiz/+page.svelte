@@ -101,7 +101,7 @@
 		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow={tr('Quizshow', 'Quiz show')} jumps={false}>
+<GameShell {game} eyebrow={tr('Quizshow', 'Quiz show')} jumps={false} start>
 	{#snippet status()}
 		<Stat label={tr('Offene Lobbys', 'Open lobbies')} value={lobbies?.length ?? '–'} />
 	{/snippet}

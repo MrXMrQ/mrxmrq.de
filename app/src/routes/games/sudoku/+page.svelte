@@ -220,7 +220,7 @@
 			<Stat label={tr('Stufe', 'Level')} value={DIFFICULTY_NAMES[puzzle.difficulty] ?? puzzle.difficulty} />
 			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
 			<Stat label={tr('Fehler', 'Mistakes')} value={view.run.mistakes} />
-			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone="gold" />{/if}
+			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone={view.streak.current ? 'gold' : undefined} />{/if}
 		{/if}
 	{/snippet}
 

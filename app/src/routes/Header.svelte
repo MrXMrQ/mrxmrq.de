@@ -19,6 +19,12 @@
 	// Phones: the tabs scroll sideways and the last ones may sit outside the strip. Keep the
 	// current one in view; only the strip scrolls, never the page.
 	let strip = $state<HTMLElement>();
+	// the strip fades out at the edge that has more, so the tabs behind it can be guessed
+	let more = $state({ left: false, right: false });
+	function measure() {
+		if (strip) more = { left: strip.scrollLeft > 1, right: strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1 };
+	}
+
 	function showCurrentTab() {
 		const tab = strip?.querySelector<HTMLElement>('.tab.active');
 		if (!strip || !tab || strip.scrollWidth <= strip.clientWidth) return;
@@ -28,8 +34,16 @@
 		}
 	}
 
+	$effect(() => {
+		if (!strip) return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(strip);
+		return () => observer.disconnect();
+	});
+
 	afterNavigate(() => {
 		showCurrentTab();
+		measure();
 		open = null;
 		rest = document.querySelector<HTMLElement>('.has-menu:hover')?.dataset.menu ?? null;
 	});
@@ -99,7 +113,7 @@
 			<span>mrxmrq</span>
 		</a>
 
-		<nav aria-label={tr('Hauptnavigation', 'Main navigation')} bind:this={strip}>
+		<nav aria-label={tr('Hauptnavigation', 'Main navigation')} bind:this={strip} class:more-left={more.left} class:more-right={more.right} onscroll={measure}>
 			<ul class="tabs">
 				{#each SECTIONS as section (section.id)}
 					<li
@@ -661,6 +675,11 @@
 	/* Phones and small tablets: logo and buttons in the first row, the tabs below without
 	   submenus (the hub pages /games/ and /minecraft/ list everything), scrolling sideways */
 	@media (max-width: 760px) {
+		/* two rows of a small screen stay out of the way of the content */
+		header {
+			position: relative;
+		}
+
 		.bar {
 			gap: 8px 12px;
 		}
@@ -676,6 +695,18 @@
 			flex-basis: 100%;
 			overflow-x: auto;
 			scrollbar-width: none;
+		}
+
+		nav.more-right {
+			mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+		}
+
+		nav.more-left {
+			mask-image: linear-gradient(90deg, transparent, #000 40px);
+		}
+
+		nav.more-left.more-right {
+			mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 		}
 
 		.tabs {

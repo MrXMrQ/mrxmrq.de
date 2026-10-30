@@ -122,7 +122,7 @@
 		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow="Online-Schach">
+<GameShell {game} eyebrow="Online-Schach" start>
 	{#snippet status()}
 		{#if me}<Stat label={tr('Deine Wertung', 'Your rating')} value={me.rating} tone={game.tone} />{/if}
 		<Stat label={tr('Partien laufen', 'Games running')} value={overview?.playing ?? '–'} />

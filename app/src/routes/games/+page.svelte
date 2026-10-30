@@ -41,8 +41,8 @@
 	eyebrow="Games"
 	title="Games"
 	lead={tr(
-		'Kleine Spiele für zwischendurch, direkt im Browser: jeden Tag ein Wordle, ein Sudoku und ein Logikrätsel für alle, dazu Snake. Mit Serien und Bestenlisten.',
-		'Little games for in between, right in the browser: a Wordle, a Sudoku and a logic puzzle for everyone every day, plus Snake. With streaks and leaderboards.'
+		'Spiele für zwischendurch und für die Runde mit Freunden, direkt im Browser: jeden Tag Wordle, Sudoku und ein Logikrätsel, dazu Snake, Schach, Pixel-Quiz, Pixel-Pasch und Pixel-Ships.',
+		'Games for in between and for a round with friends, right in the browser: Wordle, Sudoku and a logic puzzle every day, plus Snake, chess, Pixel-Quiz, Pixel-Pasch and Pixel-Ships.'
 	)}
 />
 
@@ -141,7 +141,7 @@
 
 	.tagline {
 		font-weight: 600;
-		opacity: 0.8;
+		opacity: 0.92;
 	}
 
 	.today {

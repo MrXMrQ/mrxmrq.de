@@ -117,7 +117,7 @@
 		)} />
 </svelte:head>
 
-<GameShell {game} eyebrow={tr('Würfeln mit Freunden', 'Dice with friends')} jumps={false}>
+<GameShell {game} eyebrow={tr('Würfeln mit Freunden', 'Dice with friends')} jumps={false} start>
 	{#snippet status()}
 		{#if me?.best}<Stat label={tr('Dein Bestes', 'Your best')} value={me.best} tone={game.tone} />{/if}
 		<Stat label={tr('Spiele laufen', 'Games running')} value={overview?.playing ?? '–'} />

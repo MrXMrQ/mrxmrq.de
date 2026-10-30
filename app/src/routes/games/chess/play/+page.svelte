@@ -880,7 +880,9 @@
 		gap: 0 6px;
 	}
 
+	/* the buttons share the row, none is left alone in a second one */
 	.buttons .btn {
+		flex: 1 1 auto;
 		margin-block: 0 8px;
 	}
 

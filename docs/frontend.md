@@ -37,7 +37,7 @@ Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, sc
 - `also`: further path prefixes of a section (Pixel-Link's `/s/`, where its status pages appear)
 - `planned: true` marks a placeholder page ("bald" in menus and footer), `live: true` a running Minecraft server; `separate: true` draws a line above an item in the header menu (Downloads below the browser games)
 
-Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Five tabs, logo, the theme and language buttons and the account need about 1200px in one row, so the header steps down: up to 1210px the account button shows only its icon (above that a name is cut at 7 characters, the full one in the title), up to 1110px the tabs move closer, up to 1080px the tabs get their own centred row under logo and buttons (dropdowns stay; `--header-h` in `layout.css` is 112px from here down), up to 760px the phone version: no dropdowns, the hub pages `/games/` and `/minecraft/` list everything, the tab strip scrolls sideways and keeps the current tab in view (only the strip moves).
+Header: tabs in their section's tone; Games and Minecraft open a dropdown on hover or with the caret button (keyboard and touch; Escape and a click outside close it). Five tabs, logo, the theme and language buttons and the account need about 1200px in one row, so the header steps down: up to 1210px the account button shows only its icon (above that a name is cut at 7 characters, the full one in the title), up to 1110px the tabs move closer, up to 1080px the tabs get their own centred row under logo and buttons (dropdowns stay; `--header-h` in `layout.css` is 112px from here down), up to 760px the phone version: not sticky (`--header-h` is 0 there), no dropdowns, the hub pages `/games/` and `/minecraft/` list everything, the tab strip scrolls sideways, fades out at the edge that has more and keeps the current tab in view (only the strip moves).
 
 ### Footer
 
@@ -169,7 +169,7 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 - no `em` letter-spacing, no rotation, no lasting fractional transforms (parallax only moves decoration), no synthetic bold (`font-synthesis: none` on `body`)
 - labels that need to be smaller than 18px use the body font (bold, uppercase) instead
 
-- Monocraft: `static/fonts/Monocraft.ttf` (OFL), loaded with `@font-face` and preloaded in `src/app.html`.
+- Monocraft: `src/lib/assets/Monocraft.woff2` (OFL, license in `static/fonts/`), bundled with a hash, loaded with `@font-face` and preloaded in `+layout.svelte`.
 - Bricolage Grotesque: `@fontsource-variable/bricolage-grotesque` (dev dependency, bundled at build time).
 
 ## Minecraft Code (`src/lib/minecraft/`)

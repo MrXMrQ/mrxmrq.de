@@ -302,7 +302,7 @@
 					{:else if phase === 'ready'}
 						<p class="big">{tr('Bereit?', 'Ready?')}</p>
 						<button class="btn" data-tone="grass" onclick={begin}>Start</button>
-						<p class="small">{tr('oder Enter', 'or Enter')}</p>
+						<p class="small keyboard">{tr('oder Enter', 'or Enter')}</p>
 					{:else}
 						<p class="big">Game over</p>
 						<button class="btn" data-tone="grass" onclick={begin}>{tr('Nochmal', 'Again')}</button>
@@ -414,6 +414,13 @@
 		aspect-ratio: 4 / 3;
 		image-rendering: pixelated;
 		touch-action: none;
+	}
+
+	/* no keyboard on a phone */
+	@media (hover: none) {
+		.keyboard {
+			display: none;
+		}
 	}
 
 	.overlay {

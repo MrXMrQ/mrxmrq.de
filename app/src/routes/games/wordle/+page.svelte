@@ -121,7 +121,7 @@
 			<Stat label={tr('Versuch', 'Guess')} value="{Math.min(puzzle.guesses.length + (playing ? 1 : 0), puzzle.tries)}/{puzzle.tries}" />
 			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
 			{#if run.view?.streak}
-				<Stat label={tr('Serie', 'Streak')} value={run.view.streak.current} tone="gold" />
+				<Stat label={tr('Serie', 'Streak')} value={run.view.streak.current} tone={run.view.streak.current ? 'gold' : undefined} />
 			{/if}
 		{/if}
 	{/snippet}
