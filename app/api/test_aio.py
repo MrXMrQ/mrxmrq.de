@@ -1,4 +1,4 @@
-"""The shared scene of /aio/: the fire over time, the limits, the worlds, and the WebSocket.
+"""The shared scenes of /aio1/ to /aio3/: the fire over time, the limits, and the WebSocket.
 
     cd app/api && .venv/bin/python -m unittest -v test_aio
 """
@@ -23,67 +23,61 @@ from starlette.websockets import WebSocketDisconnect  # noqa: E402
 import aioroutes  # noqa: E402
 import db  # noqa: E402
 import main  # noqa: E402
-from aioroutes import EVENTS, FIRE_LOG, FIRE_MAX, FIRE_START, SCENE_ACTIONS_PER_SECOND, SCENE_VERSION, ZOOM_PETS, Scene  # noqa: E402
+from aioroutes import FIRE_LOG, FIRE_MAX, FIRE_START, SCENE_ACTIONS_PER_SECOND, SCENE_VERSION, WORLDS, Scene  # noqa: E402
 
-URL = "/api/aio/ws/scene"
+HOUSE = "/api/aio/ws/house"
+SPACE = "/api/aio/ws/space"
+GOLD = "/api/aio/ws/gold"
 
 
 class SceneTest(unittest.TestCase):
+    def setUp(self):
+        self.scene = Scene(WORLDS["house"])
+
     def test_the_fire_burns_down_to_its_embers_and_no_further(self):
-        scene = Scene()
-        start = scene.fire_at
-        self.assertEqual(scene.fire_now(start), FIRE_START)
-        self.assertLess(scene.fire_now(start + 3600), FIRE_START)
-        self.assertEqual(scene.fire_now(start + 24 * 3600), 0)
+        start = self.scene.fire_at
+        self.assertEqual(self.scene.fire_now(start), FIRE_START)
+        self.assertLess(self.scene.fire_now(start + 3600), FIRE_START)
+        self.assertEqual(self.scene.fire_now(start + 24 * 3600), 0)
 
     def test_wood_feeds_the_fire_up_to_its_maximum(self):
-        scene = Scene()
-        self.assertFalse(scene.add_log(scene.fire_at))
-        self.assertEqual(scene.fire, FIRE_START + FIRE_LOG)
-        filled = [scene.add_log(scene.fire_at) for _ in range(20)]
-        self.assertEqual(scene.fire, FIRE_MAX)
-        self.assertEqual(filled.count(True), 1)
+        self.scene.add_log(self.scene.fire_at)
+        self.assertEqual(self.scene.fire, FIRE_START + FIRE_LOG)
+        for _ in range(20):
+            self.scene.add_log(self.scene.fire_at)
+        self.assertEqual(self.scene.fire, FIRE_MAX)
 
     def test_wood_counts_from_what_is_left_of_the_fire(self):
-        scene = Scene()
-        later = scene.fire_at + 24 * 3600
-        scene.add_log(later)
-        self.assertEqual(scene.fire, FIRE_LOG)
-        self.assertEqual(scene.fire_at, later)
+        later = self.scene.fire_at + 24 * 3600
+        self.scene.add_log(later)
+        self.assertEqual(self.scene.fire, FIRE_LOG)
+        self.assertEqual(self.scene.fire_at, later)
 
     def test_the_scene_limits_actions_per_second(self):
-        scene = Scene()
         now = time.monotonic()
-        allowed = [scene.allow(now) for _ in range(SCENE_ACTIONS_PER_SECOND + 5)]
+        allowed = [self.scene.allow(now) for _ in range(SCENE_ACTIONS_PER_SECOND + 5)]
         self.assertEqual(allowed.count(True), SCENE_ACTIONS_PER_SECOND)
-        self.assertTrue(scene.allow(now + 2))
+        self.assertTrue(self.scene.allow(now + 2))
 
 
 class SocketTest(unittest.TestCase):
     def setUp(self):
         # `with TestClient(app)` runs the app's shutdown, which would close the database
         self.enterContext(mock.patch.object(db, "close"))
-        # the limits per connection have their own test
+        # the limit per connection has its own test
         self.enterContext(mock.patch.object(aioroutes, "ACTION_SECONDS", 0))
-        self.enterContext(mock.patch.object(aioroutes, "MOVE_SECONDS", 0))
-        aioroutes.scene = Scene()
+        self.enterContext(mock.patch.dict(aioroutes.scenes, {name: Scene(actions) for name, actions in WORLDS.items()}))
 
     def test_a_new_connection_gets_the_scene(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as socket:
+        with TestClient(main.app) as client, client.websocket_connect(HOUSE) as socket:
             state = socket.receive_json()
             self.assertEqual(state["type"], "state")
             self.assertEqual(state["scene"], SCENE_VERSION)
-            self.assertEqual(state["world"], "space")
             self.assertEqual(state["snow"], False)
-            self.assertGreater(state["you"], 0)
             self.assertAlmostEqual(state["fire"], FIRE_START, delta=0.1)
 
-    def test_every_connection_flies_its_own_ship(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as a, client.websocket_connect(URL) as b:
-            self.assertNotEqual(a.receive_json()["you"], b.receive_json()["you"])
-
-    def test_what_one_does_reaches_everybody(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as a, client.websocket_connect(URL) as b:
+    def test_what_one_does_reaches_everybody_in_that_world(self):
+        with TestClient(main.app) as client, client.websocket_connect(HOUSE) as a, client.websocket_connect(HOUSE) as b:
             a.receive_json(), b.receive_json()
 
             a.send_json({"type": "log"})
@@ -91,7 +85,11 @@ class SocketTest(unittest.TestCase):
                 self.assertEqual(socket.receive_json(), {"type": "event", "kind": "log"})
                 self.assertAlmostEqual(socket.receive_json()["fire"], FIRE_START + FIRE_LOG, delta=0.1)
 
-            b.send_json({"type": "lantern", "x": 0.25})
+            b.send_json({"type": "pet"})
+            for socket in (a, b):
+                self.assertEqual(socket.receive_json(), {"type": "event", "kind": "pet"})
+
+            b.send_json({"type": "lantern", "x": 0.25, "y": 0.5})
             for socket in (a, b):
                 self.assertEqual(socket.receive_json(), {"type": "event", "kind": "lantern", "x": 0.25})
 
@@ -99,97 +97,51 @@ class SocketTest(unittest.TestCase):
             for socket in (a, b):
                 self.assertTrue(socket.receive_json()["snow"])
 
-    def test_a_comet_feeds_the_black_hole(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as socket:
+    def test_the_worlds_know_nothing_of_each_other(self):
+        with TestClient(main.app) as client, client.websocket_connect(HOUSE) as house, client.websocket_connect(GOLD) as gold:
+            house.receive_json(), gold.receive_json()
+            house.send_json({"type": "log"})
+            self.assertEqual(house.receive_json()["kind"], "log")
+            self.assertAlmostEqual(house.receive_json()["fire"], FIRE_START + FIRE_LOG, delta=0.1)
+            gold.send_json({"type": "ping"})
+            self.assertEqual(gold.receive_json(), {"type": "pong"})
+            self.assertAlmostEqual(aioroutes.scenes["gold"].fire, FIRE_START, delta=0.1)
+
+    def test_a_star_feeds_the_black_hole(self):
+        with TestClient(main.app) as client, client.websocket_connect(SPACE) as socket:
             socket.receive_json()
-            socket.send_json({"type": "comet", "x": 0.1, "y": 0.9})
-            self.assertEqual(socket.receive_json(), {"type": "event", "kind": "comet", "x": 0.1, "y": 0.9})
+            socket.send_json({"type": "star", "x": 0.1, "y": 0.9})
+            self.assertEqual(socket.receive_json(), {"type": "event", "kind": "star", "x": 0.1, "y": 0.9})
             self.assertAlmostEqual(socket.receive_json()["fire"], FIRE_START + FIRE_LOG, delta=0.1)
 
-    def test_every_secret_is_shown_to_everybody(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as a, client.websocket_connect(URL) as b:
-            a.receive_json(), b.receive_json()
-            for kind in sorted(EVENTS):
-                a.send_json({"type": kind})
-                for socket in (a, b):
-                    self.assertEqual(socket.receive_json(), {"type": "event", "kind": kind})
-                # one past the scene's limit per second would be dropped
-                aioroutes.scene.window = 0.0
-
-    def test_a_swallowed_ship_does_not_eat_the_click_after_it(self):
-        with mock.patch.object(aioroutes, "ACTION_SECONDS", 60), TestClient(main.app) as client:
-            with client.websocket_connect(URL) as socket:
+    def test_each_world_has_its_own_things_to_do(self):
+        for url, kinds in ((SPACE, ("slow", "pet")), (GOLD, ("praise", "leaves", "pet"))):
+            with TestClient(main.app) as client, client.websocket_connect(url) as socket:
                 socket.receive_json()
-                socket.send_json({"type": "swallow"})
-                self.assertEqual(socket.receive_json()["kind"], "swallow")
-                socket.send_json({"type": "pulse"})
-                self.assertEqual(socket.receive_json()["kind"], "pulse")
+                for kind in kinds:
+                    socket.send_json({"type": kind})
+                    self.assertEqual(socket.receive_json(), {"type": "event", "kind": kind})
 
-    def test_a_ship_is_swallowed_only_once_in_a_while(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as socket:
+    def test_things_of_another_world_do_nothing(self):
+        with TestClient(main.app) as client, client.websocket_connect(GOLD) as socket:
             socket.receive_json()
-            socket.send_json({"type": "swallow"})
-            self.assertEqual(socket.receive_json()["kind"], "swallow")
-            socket.send_json({"type": "swallow"})
+            for msg in ({"type": "snow"}, {"type": "lantern", "x": 0.5}, {"type": "slow"}, {"type": "star", "x": 0.5, "y": 0.5}):
+                socket.send_json(msg)
             socket.send_json({"type": "ping"})
             self.assertEqual(socket.receive_json(), {"type": "pong"})
-
-    def test_a_full_fire_is_an_event_once(self):
-        aioroutes.scene.fire = FIRE_MAX - 1
-        with TestClient(main.app) as client, client.websocket_connect(URL) as socket:
-            socket.receive_json()
-            socket.send_json({"type": "log"})
-            self.assertEqual(socket.receive_json()["kind"], "log")
-            self.assertEqual(socket.receive_json()["kind"], "full")
-            self.assertEqual(socket.receive_json()["type"], "state")
-            socket.send_json({"type": "log"})
-            self.assertEqual(socket.receive_json()["kind"], "log")
-            self.assertEqual(socket.receive_json()["type"], "state")
-
-    def test_the_ninth_pet_is_too_much_for_the_cat(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as socket:
-            socket.receive_json()
-            kinds = []
-            for _ in range(ZOOM_PETS):
-                socket.send_json({"type": "pet"})
-                kinds.append(socket.receive_json()["kind"])
-            self.assertEqual(kinds, ["pet"] * (ZOOM_PETS - 1) + ["zoom"])
-
-    def test_the_portal_leads_to_the_campfire_and_back(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as socket:
-            socket.receive_json()
-            socket.send_json({"type": "world"})
-            self.assertEqual(socket.receive_json()["world"], "campfire")
-            socket.send_json({"type": "world"})
-            self.assertEqual(socket.receive_json()["world"], "space")
-
-    def test_the_campfire_is_only_a_visit(self):
-        with mock.patch.object(aioroutes, "WORLD_SECONDS", 0), TestClient(main.app) as client:
-            with client.websocket_connect(URL) as socket:
-                socket.receive_json()
-                socket.send_json({"type": "world"})
-                self.assertEqual(socket.receive_json()["world"], "campfire")
-                self.assertEqual(socket.receive_json()["world"], "space")
+            self.assertFalse(aioroutes.scenes["gold"].snow)
 
     def test_a_new_connection_sees_what_happened_before(self):
         with TestClient(main.app) as client:
-            with client.websocket_connect(URL) as a:
+            with client.websocket_connect(HOUSE) as a:
                 a.receive_json()
                 a.send_json({"type": "snow"})
                 self.assertTrue(a.receive_json()["snow"])
-            with client.websocket_connect(URL) as b:
+            with client.websocket_connect(HOUSE) as b:
                 self.assertTrue(b.receive_json()["snow"])
 
-    def test_ships_reach_everybody_with_their_place(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as a, client.websocket_connect(URL) as b:
-            me = a.receive_json()["you"]
-            b.receive_json()
-            a.send_json({"type": "move", "x": 0.5, "y": 0.25})
-            for socket in (a, b):
-                self.assertEqual(socket.receive_json(), {"type": "ships", "ships": [[me, 0.5, 0.25]]})
-
     def test_nonsense_changes_nothing(self):
-        with TestClient(main.app) as client, client.websocket_connect(URL) as socket:
+        with TestClient(main.app) as client, client.websocket_connect(HOUSE) as socket:
             socket.receive_json()
             for msg in (
                 {"type": "lantern"},
@@ -198,13 +150,7 @@ class SocketTest(unittest.TestCase):
                 {"type": "lantern", "x": True},
                 {"type": "lantern", "x": "0.5"},
                 {"type": "lantern", "x": float("nan")},
-                {"type": "comet", "x": 0.5},
-                {"type": "comet", "x": 0.5, "y": 7},
-                {"type": "move", "x": 0.5},
-                {"type": "move", "x": 5, "y": 0.5},
-                {"type": "move", "x": float("inf"), "y": 0.5},
                 {"type": "fire", "fire": 100},
-                {"type": "state", "world": "campfire"},
                 {"type": ["log"]},
                 {"type": {"a": 1}},
                 {"type": None},
@@ -214,27 +160,39 @@ class SocketTest(unittest.TestCase):
             socket.send_json({"type": "ping"})
             self.assertEqual(socket.receive_json(), {"type": "pong"})
 
+    def test_a_star_needs_a_place(self):
+        with TestClient(main.app) as client, client.websocket_connect(SPACE) as socket:
+            socket.receive_json()
+            socket.send_json({"type": "star", "x": 0.5})
+            socket.send_json({"type": "ping"})
+            self.assertEqual(socket.receive_json(), {"type": "pong"})
+
     def test_a_connection_can_not_click_faster_than_the_limit(self):
         with mock.patch.object(aioroutes, "ACTION_SECONDS", 60), TestClient(main.app) as client:
-            with client.websocket_connect(URL) as socket:
+            with client.websocket_connect(HOUSE) as socket:
                 socket.receive_json()
-                socket.send_json({"type": "moon"})
-                self.assertEqual(socket.receive_json()["kind"], "moon")
-                socket.send_json({"type": "moon"})
+                socket.send_json({"type": "pet"})
+                self.assertEqual(socket.receive_json()["kind"], "pet")
+                socket.send_json({"type": "pet"})
                 socket.send_json({"type": "ping"})
                 self.assertEqual(socket.receive_json(), {"type": "pong"})
 
     def test_a_full_scene_turns_new_connections_away(self):
         with mock.patch.object(aioroutes, "SOCKETS_MAX", 1), TestClient(main.app) as client:
-            with client.websocket_connect(URL) as socket:
+            with client.websocket_connect(HOUSE) as socket:
                 socket.receive_json()
-                with self.assertRaises(WebSocketDisconnect), client.websocket_connect(URL):
+                with self.assertRaises(WebSocketDisconnect), client.websocket_connect(HOUSE):
                     pass
+
+    def test_an_unknown_world_turns_connections_away(self):
+        with TestClient(main.app) as client:
+            with self.assertRaises(WebSocketDisconnect), client.websocket_connect("/api/aio/ws/scene"):
+                pass
 
     def test_other_sites_can_not_connect(self):
         with TestClient(main.app) as client:
             with self.assertRaises(WebSocketDisconnect):
-                with client.websocket_connect(URL, headers={"origin": "https://example.com"}):
+                with client.websocket_connect(HOUSE, headers={"origin": "https://example.com"}):
                     pass
 
 
