@@ -17,7 +17,8 @@ COPY api/main.py api/web.py api/errors.py api/db.py api/gamedb.py api/security.p
      api/paschrules.py api/paschgame.py api/paschdb.py api/paschroutes.py \
      api/shipsrules.py api/shipsgame.py api/shipsdb.py api/shipsroutes.py \
      api/linkrules.py api/linkdb.py api/linkroutes.py \
-     api/kino.py api/kinoroutes.py ./
+     api/kino.py api/kinoroutes.py \
+     api/aioroutes.py ./
 COPY api/words ./words
 COPY api/quiz-presets ./quiz-presets
 

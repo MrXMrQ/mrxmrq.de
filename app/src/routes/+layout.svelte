@@ -25,6 +25,8 @@
 
 	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
 	const banded = $derived(!!sectionOf(page.url.pathname)?.banded);
+	// The scene of /aio/ is shown on an LCD: it fills the window, without the site around it.
+	const bare = $derived(!page.error && page.url.pathname === '/aio/');
 
 	/**
 	 * Back/forward: the stats of a page are fetched after it rendered, so it is still short when
@@ -74,15 +76,19 @@
 	<link rel="icon" href={logo} type="image/svg+xml" />
 </svelte:head>
 
-<div class="app" id="top">
-	<Header />
+{#if bare}
+	{@render children()}
+{:else}
+	<div class="app" id="top">
+		<Header />
 
-	<main class:banded>
-		{@render children()}
-	</main>
+		<main class:banded>
+			{@render children()}
+		</main>
 
-	<SiteFooter />
-</div>
+		<SiteFooter />
+	</div>
+{/if}
 
 <style>
 	.app {
