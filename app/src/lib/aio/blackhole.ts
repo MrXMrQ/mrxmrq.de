@@ -113,8 +113,6 @@ export type Lens = {
 	skyX: Int16Array;
 	skyY: Int16Array;
 	shadow: Uint8Array;
-	/** shadow or disk: what hides the stars in front of the sky */
-	solid: Uint8Array;
 	/** distance to the hole and direction away from it */
 	dist: Float32Array;
 	outX: Float32Array;
@@ -177,7 +175,6 @@ export function lensMap({ W, H, cx, cy, M, tilt, roll, depth }: LensOptions): Le
 		skyX: new Int16Array(n),
 		skyY: new Int16Array(n),
 		shadow: new Uint8Array(n),
-		solid: new Uint8Array(n),
 		dist: new Float32Array(n),
 		outX: new Float32Array(n),
 		outY: new Float32Array(n),
@@ -208,7 +205,6 @@ export function lensMap({ W, H, cx, cy, M, tilt, roll, depth }: LensOptions): Le
 			const ray = nearest(all, b);
 			if (ray.captured) {
 				lens.shadow[i] = 1;
-				lens.solid[i] = 1;
 			} else {
 				const seen = rho - depth * M * Math.min(deflection(ray), 7);
 				lens.skyX[i] = Math.round(cx + (dx / rho) * seen);
@@ -245,7 +241,6 @@ export function lensMap({ W, H, cx, cy, M, tilt, roll, depth }: LensOptions): Le
 					lens.lightB[i] = light;
 				}
 				hits++;
-				lens.solid[i] = 1;
 			}
 
 			// the thin ring of light that has circled the hole
@@ -254,7 +249,6 @@ export function lensMap({ W, H, cx, cy, M, tilt, roll, depth }: LensOptions): Le
 				lens.ringA[i] = 0;
 				lens.turnA[i] = Math.floor(((Math.atan2(up, across) + Math.PI) / (2 * Math.PI)) * TURN) & (TURN - 1);
 				lens.lightA[i] = 0.55 * (1 - 0.5 * across);
-				lens.solid[i] = 1;
 			}
 		}
 	}

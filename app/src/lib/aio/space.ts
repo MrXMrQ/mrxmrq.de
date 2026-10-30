@@ -32,6 +32,9 @@ const STAR_SECONDS = 9;
 const STARS_MAX = 6;
 const STAR_SPIN = 6;
 const TRAIL_EVERY = 1 / 30;
+const TRAIL_POINTS = 60;
+/** how long before the end a falling star starts to shrink, as a part of its way */
+const STAR_SHRINK = 0.12;
 const STAR_TRAIL = ['#ffffff', '#ffe9c0', '#f4c98a', '#c08a70', '#7a5a70', '#4a3a60'];
 const SLOW_SECONDS = 7;
 const SLOW_PACE = 0.05;
@@ -91,6 +94,7 @@ const ASTRONAUT_WAVE = [
 
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number };
 type Layer = ReturnType<typeof layer>;
+/** A falling star; once `age` reaches STAR_SECONDS it has fallen in and only its trail runs out. */
 type Star = { r0: number; phi: number; age: number; trail: number[]; sinceTrail: number };
 
 let textures: Float32Array | undefined;
@@ -167,7 +171,7 @@ export class Space extends Stage {
 	private skyStep = -1;
 	private skyImage!: ImageData;
 	private skyPixels!: Uint32Array;
-	/** all that stays pixel art in front of the stars: the disk, the shadow, the rock */
+	/** the disk, over the stars of the sky; what falls in and the rock go on top of it */
 	private front!: Layer;
 	private image!: ImageData;
 	private pixels!: Uint32Array;
@@ -182,6 +186,8 @@ export class Space extends Stage {
 	private level = 0.45;
 	private shown = 0.45;
 	private burn = 0;
+	/** what stars have fed the disk, and how bright that shows: it brightens over a moment */
+	private fed = 0;
 	private glow = 0;
 	/** how fast time runs here */
 	private pace = 1;
@@ -230,7 +236,7 @@ export class Space extends Stage {
 	}
 
 	event({ kind, x = 0.5, y = 0.5 }: SceneEvent) {
-		if (kind === 'star' && this.stars.length < STARS_MAX) {
+		if (kind === 'star' && this.stars.filter((star) => star.age < STAR_SECONDS).length < STARS_MAX) {
 			const dx = x * this.W - this.cx;
 			const dy = this.cy - y * this.H;
 			const r0 = Math.max(this.M * 10, Math.hypot(dx, dy));
@@ -252,25 +258,31 @@ export class Space extends Stage {
 
 		this.level = Math.max(0, this.level - this.burn * dt);
 		this.shown += (this.level - this.shown) * Math.min(1, dt * 0.12);
-		this.glow = Math.max(0, this.glow - dt * 0.12);
+		this.fed = Math.max(0, this.fed - dt * 0.12);
+		this.glow += (this.fed - this.glow) * Math.min(1, dt * 1.5);
 		this.wave = Math.max(0, this.wave - dt);
 		this.drift += step;
 		for (let ring = 0; ring < RINGS; ring++) this.turned[ring] = (this.turned[ring] + this.speeds[ring] * TURN * step) % TURN;
 
 		for (const star of this.stars) {
+			star.sinceTrail += dt;
+			const sample = star.sinceTrail >= TRAIL_EVERY;
+			if (sample) star.sinceTrail = 0;
+			if (star.age >= STAR_SECONDS) {
+				if (sample) star.trail.splice(0, 2);
+				continue;
+			}
 			star.age += step;
 			const s = Math.min(1, star.age / STAR_SECONDS);
 			const { x, y, r } = this.starAt(star, s);
 			star.phi += step * STAR_SPIN * Math.pow(4 / (r / this.M), 1.1);
-			star.sinceTrail += dt;
-			if (star.sinceTrail >= TRAIL_EVERY) {
-				star.sinceTrail = 0;
+			if (sample) {
 				star.trail.push(x, y);
-				if (star.trail.length > 2 * 60) star.trail.splice(0, 2);
+				if (star.trail.length > 2 * TRAIL_POINTS) star.trail.splice(0, 2);
 			}
-			if (s === 1) this.glow = Math.min(1, this.glow + 0.7);
+			if (s === 1) this.fed = Math.min(1, this.fed + 0.7);
 		}
-		this.stars = this.stars.filter((star) => star.age < STAR_SECONDS);
+		this.stars = this.stars.filter((star) => star.age < STAR_SECONDS || star.trail.length);
 
 		for (const p of this.hearts) {
 			p.life += dt;
@@ -280,18 +292,22 @@ export class Space extends Stage {
 		this.hearts = this.hearts.filter((p) => p.life < p.max);
 	}
 
-	/** Where a star is: it falls in along a spiral that flattens into the disk. */
+	/**
+	 * Where a star is: it falls in along a spiral that flattens into the disk on the near side. The
+	 * far side stays round, for the same reason the far side of the disk stands up over the hole: the
+	 * light bends over it. So a star is always in sight and never passes behind the shadow.
+	 */
 	private starAt(star: Star, s: number) {
 		const end = CRITICAL * this.M * 1.15;
 		const r = end + (star.r0 - end) * Math.pow(1 - s, 0.62);
 		const flat = 1 + (Math.cos(TILT) * 1.6 - 1) * s * s * (3 - 2 * s);
 		const ix = r * Math.cos(star.phi);
-		const iy = r * Math.sin(star.phi) * flat;
+		const far = Math.max(0, Math.sin(star.phi));
+		const iy = r * Math.sin(star.phi) * (flat + (1 - flat) * far * far * (3 - 2 * far));
 		return {
 			x: this.cx + ix * Math.cos(ROLL) - iy * Math.sin(ROLL),
 			y: this.cy - ix * Math.sin(ROLL) - iy * Math.cos(ROLL),
-			r,
-			behind: Math.sin(star.phi) > 0 && s > 0.3
+			r
 		};
 	}
 
@@ -381,51 +397,50 @@ export class Space extends Stage {
 		this.front.ctx.putImageData(this.image, 0, 0);
 	}
 
-	private drawTrails() {
-		const { ctx } = this.front;
-		const { lens, W, H } = this;
-		const hidden = (x: number, y: number, behind: boolean) => x < 0 || y < 0 || x >= W || y >= H || (behind && lens.solid[y * W + x] === 1);
-		for (const star of this.stars) {
-			const s = Math.min(1, star.age / STAR_SECONDS);
-			const head = this.starAt(star, s);
-			const count = star.trail.length / 2;
-			for (let i = 1; i < count; i++) {
-				const fromX = star.trail[i * 2 - 2];
-				const fromY = star.trail[i * 2 - 1];
-				const toX = star.trail[i * 2];
-				const toY = star.trail[i * 2 + 1];
-				const steps = Math.ceil(Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY)));
-				ctx.fillStyle = STAR_TRAIL[Math.min(STAR_TRAIL.length - 1, Math.floor(((count - i) / count) * STAR_TRAIL.length))];
-				for (let k = 0; k < steps; k++) {
-					const x = Math.round(fromX + ((toX - fromX) * k) / steps);
-					const y = Math.round(fromY + ((toY - fromY) * k) / steps);
-					if (!hidden(x, y, head.behind)) ctx.fillRect(x, y, 1, 1);
-				}
+	/** One color runs along the trail in one stroke; a trail losing its end grows darker as it goes. */
+	private drawTrail(star: Star, points: number[]) {
+		const { ctx } = this;
+		const count = points.length / 2;
+		const lost = star.age < STAR_SECONDS ? 0 : TRAIL_POINTS - count;
+		for (let i = 1, band = -1; i < count; i++) {
+			const next = Math.min(STAR_TRAIL.length - 1, Math.floor(((count - i + lost) / TRAIL_POINTS) * STAR_TRAIL.length));
+			if (next !== band) {
+				if (band >= 0) ctx.stroke();
+				band = next;
+				ctx.strokeStyle = STAR_TRAIL[band];
+				ctx.beginPath();
+				ctx.moveTo(points[i * 2 - 2] + 0.5, points[i * 2 - 1] + 0.5);
 			}
+			ctx.lineTo(points[i * 2] + 0.5, points[i * 2 + 1] + 0.5);
+			if (i === count - 1) ctx.stroke();
 		}
 	}
 
-	/** The head of a falling star, in real pixels like the stars of the sky. */
-	private drawHeads() {
-		const { ctx, lens, W, H, scale } = this;
+	/** What falls in, over the disk and in real pixels: it stays in sight until it is gone. */
+	private drawFalling() {
+		const { ctx } = this;
+		ctx.lineWidth = 1;
 		for (const star of this.stars) {
-			const head = this.starAt(star, Math.min(1, star.age / STAR_SECONDS));
-			const x = Math.round(head.x);
-			const y = Math.round(head.y);
-			if (x < 0 || y < 0 || x >= W || y >= H || (head.behind && lens.solid[y * W + x] === 1)) continue;
-			const px = head.x * scale;
-			const py = head.y * scale;
+			if (star.age >= STAR_SECONDS) {
+				this.drawTrail(star, star.trail);
+				continue;
+			}
+			const s = star.age / STAR_SECONDS;
+			const { x, y } = this.starAt(star, s);
+			this.drawTrail(star, [...star.trail, x, y]);
+			const size = Math.min(1, (1 - s) / STAR_SHRINK);
+			const left = x + 0.5 - size / 2;
+			const top = y + 0.5 - size / 2;
 			ctx.fillStyle = '#ffe9c0';
-			ctx.fillRect(px - scale, py, scale * 3, scale);
-			ctx.fillRect(px, py - scale, scale, scale * 3);
+			ctx.fillRect(left - size, top, size * 3, size);
+			ctx.fillRect(left, top - size, size, size * 3);
 			ctx.fillStyle = '#ffffff';
-			ctx.fillRect(px, py, scale, scale);
+			ctx.fillRect(left, top, size, size);
 		}
 	}
 
 	private drawRock() {
-		const { rock, t } = this;
-		const { ctx } = this.front;
+		const { ctx, rock, t } = this;
 		const y = Math.round(rock.y + Math.sin(t * 0.35));
 		const x = rock.x - 31;
 		ctx.drawImage(this.art.rock, x, y - 14);
@@ -445,16 +460,16 @@ export class Space extends Stage {
 		this.drawSky();
 		this.drawSkyStars();
 		this.renderDisk();
-		this.drawTrails();
-		this.drawRock();
-		const front = this.front.ctx;
-		for (const p of this.hearts) {
-			front.globalAlpha = Math.min(1, (p.max - p.life) * 1.5);
-			front.drawImage(this.art.heart, Math.round(p.x), Math.round(p.y));
-		}
-		front.globalAlpha = 1;
 		ctx.drawImage(this.front.canvas, 0, 0, W * scale, H * scale);
-		this.drawHeads();
+		ctx.save();
+		ctx.scale(scale, scale);
+		this.drawFalling();
+		this.drawRock();
+		for (const p of this.hearts) {
+			ctx.globalAlpha = Math.min(1, (p.max - p.life) * 1.5);
+			ctx.drawImage(this.art.heart, Math.round(p.x), Math.round(p.y));
+		}
+		ctx.restore();
 		// slowed time: the whole picture holds its breath, a little colder
 		ctx.fillStyle = '#3a5a9a';
 		ctx.globalAlpha = (1 - this.pace) * 0.14;

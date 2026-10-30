@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/aio")
 
 # the browser's src/lib/aio/world.ts knows it too: a page from an older deploy reloads itself, or
 # the LCD would keep showing it forever
-SCENE_VERSION = 3
+SCENE_VERSION = 4
 
 # what can be done in each world: a campfire, a black hole, a bonfire under the golden tree
 WORLDS = {
