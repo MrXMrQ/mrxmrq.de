@@ -42,7 +42,7 @@ No external API is used: the NYT's daily word is not an official API, its terms 
 
 The daily Sudoku's difficulty follows the weekday: Monday easy, Tuesday/Wednesday/Sunday medium, Thursday/Friday hard, Saturday expert. Free Sudokus are taken from a pool of five ready puzzles per difficulty.
 
-Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock.
+Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock. Today's puzzle, once started, opens directly when someone comes back; the way back from a board (`?play=choice`) still shows the choice, so a free game stays within reach.
 
 ### Start of the daily puzzles
 

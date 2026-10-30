@@ -27,7 +27,8 @@
 	const ticker = new Ticker();
 
 	// the address says what is on the board (`?play=daily` or a level), so a reload stays there and
-	// the back button leads to the choice; without it the choice is shown
+	// the back button leads to the choice; without it the choice is shown, unless today's puzzle is
+	// going: that continues, and only `?play=choice`, the way back from a board, shows the choice then
 	const wanted = $derived(browser ? page.url.searchParams.get('play') : null);
 	const choice = $derived(wanted === 'daily' || LEVELS.includes(wanted ?? '') ? wanted : null);
 	const mode = $derived(choice && choice !== 'daily' ? 'free' : 'daily');
@@ -35,6 +36,7 @@
 	let clicked = false;
 
 	let run = $state(new GameRun<SudokuPuzzle>('sudoku', 'daily'));
+	const continuing = $derived(!choice && wanted !== 'choice' && run.view?.run.status === 'playing');
 	let saver = $derived(new Saver(run as GameRun<unknown>));
 
 	let grid = $state<Grid>({ entries: '0'.repeat(81), notes: Array(81).fill(0) });
@@ -88,6 +90,7 @@
 			if (current !== run) return;
 			if (next) take(next);
 			else if (choice) goto('/games/sudoku/', { replaceState: true });
+			if (continuing) goto('/games/sudoku/?play=daily', { replaceState: true });
 		} catch (err) {
 			loadError = errorText(err);
 		}
@@ -232,6 +235,8 @@
 			<p>{loadError}</p>
 			<button class="btn small" onclick={() => load()}>{tr('Nochmal', 'Try again')}</button>
 		</div>
+	{:else if continuing || (!run.view && !run.waiting)}
+		<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 	{:else}
 		<Hub {run} levels={LEVELS} tone={game.tone} onplay={play} />
 	{/if}
@@ -248,7 +253,7 @@
 	{/snippet}
 
 	{#snippet aside()}
-		<a class="back" href="/games/sudoku/">{tr('← Zur Auswahl', '← Back to the choice')}</a>
+		<a class="back" href="/games/sudoku/?play=choice">{tr('← Zur Auswahl', '← Back to the choice')}</a>
 
 		{#if view && puzzle && !playing}
 			<ResultCard

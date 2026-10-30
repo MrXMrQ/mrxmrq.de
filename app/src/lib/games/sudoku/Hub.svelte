@@ -23,26 +23,22 @@
 			<h2 id="daily-h" class="eyebrow">{tr('Tagesrätsel', 'Daily puzzle')}</h2>
 			{#if level}<span class="tag">{DIFFICULTY_NAMES[level]}</span>{/if}
 		</header>
-		{#if view || run.waiting}
-			<StartGate
-				kind="sudoku"
-				day={view?.today ?? run.today}
-				{tone}
-				busy={run.busy}
-				title={status === 'won' ? tr('Geschafft', 'Done') : status === 'playing' ? tr('Läuft', 'Going') : status ? tr('Vorbei', 'Over') : undefined}
-				label={status === 'playing' ? tr('Weiterspielen', 'Continue') : status ? tr('Ansehen', 'View') : 'Start'}
-				note={status === 'won'
-					? tr(`Gelöst in ${fmtTime(view?.run.durationMs)}`, `Solved in ${fmtTime(view?.run.durationMs)}`)
-					: status === 'playing'
-						? tr('Deine Zeit läuft seit dem Start.', 'Your time has been running since the start.')
-						: status
-							? tr('Morgen gibt es ein neues.', 'There’s a new one tomorrow.')
-							: undefined}
-				onstart={() => onplay('daily')}
-			/>
-		{:else}
-			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
-		{/if}
+		<StartGate
+			kind="sudoku"
+			day={view?.today ?? run.today}
+			{tone}
+			busy={run.busy}
+			title={status === 'won' ? tr('Geschafft', 'Done') : status === 'playing' ? tr('Läuft', 'Going') : status ? tr('Vorbei', 'Over') : undefined}
+			label={status === 'playing' ? tr('Weiterspielen', 'Continue') : status ? tr('Ansehen', 'View') : 'Start'}
+			note={status === 'won'
+				? tr(`Gelöst in ${fmtTime(view?.run.durationMs)}`, `Solved in ${fmtTime(view?.run.durationMs)}`)
+				: status === 'playing'
+					? tr('Deine Zeit läuft seit dem Start.', 'Your time has been running since the start.')
+					: status
+						? tr('Morgen gibt es ein neues.', 'There’s a new one tomorrow.')
+						: undefined}
+			onstart={() => onplay('daily')}
+		/>
 	</section>
 
 	<section class="tile" aria-labelledby="free-h">
@@ -110,10 +106,5 @@
 
 	.tile :global(.gate) {
 		margin-inline: 0;
-	}
-
-	.loading .skeleton {
-		width: 100%;
-		aspect-ratio: 1;
 	}
 </style>
