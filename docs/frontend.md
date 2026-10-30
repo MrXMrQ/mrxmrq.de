@@ -24,6 +24,8 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/minecraft/[slug]/spieler/` | `src/routes/minecraft/[slug]/spieler/` | player page (`?name=` / `?uuid=`) |
 | `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | legal pages (noindex) in `LegalText`; operator details from `app/.env` via `src/lib/legal.ts`, the build stops while one is missing |
 
+Wrong addresses and failed page loads show `src/routes/+error.svelte` in the site's layout, in both languages. The adapter writes it as `404.html` (a client-rendered fallback), and nginx serves that with `error_page 404`, so a wrong address stays a real 404.
+
 Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, scroll handling), `src/routes/Header.svelte` (navigation), `src/routes/layout.css` (design system).
 
 ### Navigation

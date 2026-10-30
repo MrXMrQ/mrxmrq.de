@@ -25,7 +25,8 @@ export default defineConfig({
 			adapter: adapter({
 				pages: 'build',
 				assets: 'build',
-				fallback: undefined,
+				// the site's own 404 page (nginx: error_page 404); it renders in the browser
+				fallback: '404.html',
 				precompress: false,
 				strict: true
 			}),
