@@ -14,8 +14,10 @@ Rules (shipsrules.py has the fleet and the abilities):
 - A ship sinks once all its cells are hit; then the attacker sees the whole ship. Whoever sinks
   the last ship wins at once, also in the middle of an ability's cells.
 - A player who leaves is out and loses. The player to move who is disconnected for more than
-  GRACE_MS while the opponent is connected is out too ("abandoned"). If both are gone for
-  IDLE_MS the game is aborted (no result).
+  GRACE_MS while the opponent is connected is out too ("abandoned"), and so is one who is
+  connected but does nothing for TURN_MS while the opponent waits ("timeout"): a lost game
+  can't be held up by leaving the tab open. If both are gone for IDLE_MS the game is aborted
+  (no result).
 
 What a seat sees (view): its own fleet with the opponent's shots and the cells the opponent
 scanned; of the opponent's sea only its own shots, the ships it sank and what its scans showed.
@@ -31,8 +33,9 @@ from shipsrules import (
 )
 
 GRACE_MS = 90_000
+TURN_MS = 5 * 60_000  # per action: a hit starts it anew
 IDLE_MS = 24 * 3600 * 1000
-OUT_REASONS = ("left", "abandoned")
+OUT_REASONS = ("left", "abandoned", "timeout")
 LOG_MAX = 12
 
 
@@ -240,7 +243,7 @@ class Game:
     # ---------- leaving and the end ----------
 
     def forfeit(self, seat: int, reason: str, now: int) -> None:
-        """The seat is out (left, abandoned): the opponent wins."""
+        """The seat is out (left, abandoned, timeout): the opponent wins."""
         if self.status != "active":
             raise ApiError(409, "Das Spiel ist vorbei.")
         player = self.players[seat]
@@ -269,6 +272,9 @@ class Game:
         mover, other = self.mover, self.players[1 - self.turn]
         if mover.gone_ms is not None and other.connected and now - max(mover.gone_ms, self.turn_ms) > GRACE_MS:
             self.forfeit(self.turn, "abandoned", now)
+            return True
+        if other.connected and now - self.turn_ms > TURN_MS:
+            self.forfeit(self.turn, "timeout", now)
             return True
         if all(p.gone_ms is not None for p in self.players):
             if now - max(self.turn_ms, *(p.gone_ms for p in self.players)) > IDLE_MS:
@@ -336,6 +342,7 @@ class Game:
                 ],
             },
             "used": me.used,
+            "turnLeft": max(0, TURN_MS - (now - self.turn_ms)) if active else None,
             "grace": grace,
             "log": self.log,
             "rematch": self.rematch,

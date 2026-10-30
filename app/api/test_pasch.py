@@ -29,7 +29,7 @@ import paschroutes  # noqa: E402
 import knockout  # noqa: E402
 import main  # noqa: E402
 from errors import ApiError  # noqa: E402
-from paschgame import GRACE_MS, IDLE_MS, ROLL_GAP_MS, TURN_MS, Game, Player  # noqa: E402
+from paschgame import CASUAL_TURN_MS, GRACE_MS, IDLE_MS, ROLL_GAP_MS, TURN_MS, Game, Player  # noqa: E402
 from paschrules import BOXES, LOWER, UPPER, bonus_earned, options, score, totals  # noqa: E402
 
 PASSWORD = "gutesPasswort9"
@@ -291,6 +291,19 @@ class GameTest(unittest.TestCase):
         self.assertEqual(g.view(0, 1000 + TURN_MS - 1000)["turnLeft"], 1000)
         self.assertTrue(g.tick(1000 + TURN_MS + 1))
         self.assertEqual((g.status, g.reason, g.players[0].out, g.winner()), ("finished", "forfeit", "timeout", 1))
+
+    def test_casual_turn_limit(self):
+        g = self.game("Anna", "Ben")
+        g.players[0].socket = g.players[1].socket = object()
+        self.assertFalse(g.tick(1000 + CASUAL_TURN_MS))
+        self.assertEqual(g.view(0, 1000 + CASUAL_TURN_MS - 1000)["turnLeft"], 1000)
+        self.assertTrue(g.tick(1000 + CASUAL_TURN_MS + 1))
+        self.assertEqual((g.status, g.reason, g.players[0].out, g.winner()), ("finished", "forfeit", "timeout", 1))
+
+    def test_casual_turn_limit_needs_someone_waiting(self):
+        g = self.game("Anna", "Ben")
+        g.players[0].socket = object()
+        self.assertFalse(g.tick(1000 + CASUAL_TURN_MS + 1))
 
     def test_tiebreak_decides_a_tied_tournament_game(self):
         g = self.game("Anna", "Ben", mode="tournament", dice=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1] + [2, 2, 2, 2, 2, 1, 2, 2, 2, 2] + [6, 6, 6, 6, 6, 1, 1, 1, 1, 1])

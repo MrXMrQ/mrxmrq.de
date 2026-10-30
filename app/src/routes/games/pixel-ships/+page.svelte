@@ -139,8 +139,8 @@
 			<h2 class="eyebrow">Fair Play</h2>
 			<p class="soft">
 				{tr(
-					'Nur der Server kennt beide Flotten und wertet jeden Schuss. Wer am Zug ist und 90 Sekunden nicht verbunden ist, verliert.',
-					'Only the server knows both fleets and judges every shot. Whoever is on turn and disconnected for 90 seconds loses.'
+					'Nur der Server kennt beide Flotten und wertet jeden Schuss. Wer am Zug ist und 90 Sekunden nicht verbunden ist oder 5 Minuten nichts tut, verliert.',
+					'Only the server knows both fleets and judges every shot. Whoever is on turn and disconnected for 90 seconds or does nothing for 5 minutes loses.'
 				)}
 			</p>
 		</section>

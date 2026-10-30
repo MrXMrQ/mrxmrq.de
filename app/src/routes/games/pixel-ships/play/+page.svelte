@@ -80,6 +80,7 @@
 	const selected = $derived(ability ? ABILITIES[ability] : null);
 	const since = $derived(now && conn ? Math.max(0, now - conn.at) : 0);
 	const grace = $derived(view?.grace != null ? Math.max(0, view.grace - since) : null);
+	const turnLeft = $derived(view?.turnLeft != null ? Math.max(0, view.turnLeft - since) : null);
 
 	/** cells of the opponent's sea already shot, and those whose state is known */
 	const shot = $derived(new Set(view ? [...view.sea.hits, ...view.sea.misses] : []));
@@ -462,6 +463,7 @@
 	{#snippet status()}
 		{#if view && active}
 			<Stat label={tr('Zug', 'Turn')} value={view.turns + 1} />
+			{#if turnLeft !== null && turnLeft <= 60_000}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 			{#if them}<Stat label={tr('Gegner schwimmt', 'Enemy afloat')} value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
 		{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
@@ -736,6 +738,9 @@
 									? tr('Ein Schuss oder eine Fähigkeit …', 'A shot or an ability …')
 									: tr('zielt …', 'aiming …')}
 						</p>
+					{/if}
+					{#if turnLeft !== null && myTurn && turnLeft <= 30_000}
+						<p class="warn small">{tr(`Noch ${seconds(turnLeft)}, sonst hast du verloren.`, `${seconds(turnLeft)} left, or you lose.`)}</p>
 					{/if}
 					{#if grace !== null && !myTurn}
 						<p class="warn small">

@@ -112,7 +112,7 @@ function view(patch: Partial<GameView> = {}): GameView {
 		],
 		own: { ships: [], hits: [], misses: [], scanned: [], charted: false },
 		sea: { hits: [], misses: [], sunk: [], seenShips: [], seenWater: [], chart: null, ships: null },
-		used: {}, grace: null, log: [], rematch: null,
+		used: {}, turnLeft: null, grace: null, log: [], rematch: null,
 		...patch
 	};
 }

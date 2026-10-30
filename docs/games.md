@@ -432,6 +432,7 @@ The server is the referee: it rolls the dice (`random.SystemRandom`), knows whic
 | Rolling faster than the dice land | Within a turn the next roll counts only `ROLL_GAP_MS` (350 ms) after the last one, a little less than the browser's roll animation (420 ms); the browser locks its roll button from the click until the dice lie still, so a fair click is never refused. |
 | Leaving | A player who leaves (or whom the host takes out) is **out**: the sheet stays as it is, the player ranks behind everyone who stayed. Only the host of a casual game can take players out, and only while still playing. |
 | Disconnect | The player to move who is disconnected for more than **90 s** while another player is connected is out ("war zu lange nicht verbunden"). Disconnected players whose turn it isn't lose nothing. If everyone is gone, the game waits; after 24 h it is aborted (no result). |
+| Turn time | A turn has **5 minutes** while another player is connected, also for someone who stays connected and does nothing ("hat die Zugzeit überschritten"); the time shows in the last minute. Tournament games have 2 minutes per turn. |
 | Turn limit | Tournament games only: **2 minutes** per turn (shown as a countdown, a beep at 30 and 10 s), then the player is out and loses the game. Casual games have no turn limit. |
 | One left | If only one player is left of several, the game ends at once and that player wins. A solo game that is left is aborted. |
 | Places | Those who stayed by total (equal totals share), then those who are out, by total. |
@@ -568,6 +569,7 @@ Chosen secretly in the lobby (the opponent only sees "Bereit"), revealed at the 
 | Wrong seat, double click, retry | Only the seat to move may act. Every action names the game's `version`; a repeated or outdated one is refused ("Das Spiel hat sich inzwischen geändert") and changes nothing. The browser also locks its input from sending until the new state arrives |
 | Leaving | "Aufgeben" ends the game, the opponent wins (`forfeit`) |
 | Disconnect | The player to move who is disconnected for more than **90 s** while the opponent is connected loses ("war zu lange nicht verbunden"). If both are gone the game waits; after 24 h it is aborted (no result) |
+| Turn time | Every action has **5 minutes** while the opponent is connected, also for someone who stays connected and does nothing ("hat die Zugzeit überschritten"): a lost game can't be held up by leaving the tab open. The time shows in the last minute. |
 | Next round | The host opens a new lobby with the same mode and the opponent; fleets are placed anew ("Letzte Aufstellung" brings back the last one, kept in the browser) |
 
 Everything runs on the event loop (like Pixel-Pasch), so two messages never change a game at the same time.

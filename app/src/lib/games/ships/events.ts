@@ -14,6 +14,9 @@ export const OUT_TEXT = {
 	},
 	get abandoned() {
 		return tr('war zu lange nicht verbunden', 'was disconnected for too long');
+	},
+	get timeout() {
+		return tr('hat die Zugzeit überschritten', 'ran out of turn time');
 	}
 };
 

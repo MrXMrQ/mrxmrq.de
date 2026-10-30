@@ -366,7 +366,7 @@
 	{#snippet status()}
 		{#if view && active}
 			<Stat label={tr('Runde', 'Round')} value="{view.round}/{BOX_COUNT}" />
-			{#if turnLeft !== null}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
+			{#if turnLeft !== null && (view?.mode === 'tournament' || turnLeft <= 60_000)}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 		{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
@@ -550,7 +550,7 @@
 						</p>
 					{/if}
 					{#if turnLeft !== null && myTurn && turnLeft <= 30_000}
-						<p class="warn small">{tr(`Noch ${seconds(turnLeft)}, sonst ist das Spiel verloren.`, `${seconds(turnLeft)} left, or the game is lost.`)}</p>
+						<p class="warn small">{view?.mode === 'tournament' ? tr(`Noch ${seconds(turnLeft)}, sonst ist das Spiel verloren.`, `${seconds(turnLeft)} left, or the game is lost.`) : tr(`Noch ${seconds(turnLeft)}, sonst bist du raus.`, `${seconds(turnLeft)} left, or you’re out.`)}</p>
 					{/if}
 					{#if conn?.error}<p class="error">{conn.error}</p>{/if}
 				</div>
