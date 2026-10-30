@@ -4,7 +4,7 @@ Personal website of MrXMrQ, served from the home server through a Cloudflare tun
 
 | Section | Route | Status |
 |---|---|---|
-| Portfolio | `/` | placeholder |
+| Portfolio | `/` | start page: today's puzzles, the running Minecraft server, the tools; the portfolio itself comes later |
 | Games | `/games/` | live: Wordle, Sudoku, the logic puzzle Zip and Snake (`/games/<id>/`) with daily puzzles, streaks and leaderboards; the Pixel-Quiz (`/games/pixel-quiz/`), a quiz show with lobbies, buzzer and optional cameras; Schach (`/games/chess/`) with ranked games, private lobbies and tournaments; Pixel-Pasch (`/games/pixel-pasch/`), dice for up to four, with lobbies and knockout tournaments; the game downloads (`/games/downloads/`) are a "kommt bald" page |
 | Konto | `/account/` | live: sign-up and login with username + password (no e-mail), settings, data export, deletion |
 | Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | texts written; operator details only in `app/.env` (the production build stops until they are filled in) |

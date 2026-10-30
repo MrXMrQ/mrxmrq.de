@@ -44,7 +44,7 @@ const PROJECT_LIMIT = 5;
 const projects = [...registry.filter((p) => !p.archived), ...registry.filter((p) => p.archived)];
 
 export const SECTIONS: NavSection[] = [
-	{ id: 'portfolio', href: '/', label: 'Portfolio', tone: 'gold', icon: 'star' },
+	{ id: 'portfolio', href: '/', label: 'Portfolio', tone: 'gold', icon: 'star', banded: true },
 	{
 		id: 'games',
 		href: '/games/',

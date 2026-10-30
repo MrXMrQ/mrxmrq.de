@@ -6,7 +6,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 
 | Route | File | Content |
 |---|---|---|
-| `/` | `src/routes/+page.svelte` | Portfolio (placeholder) |
+| `/` | `src/routes/+page.svelte` | Start page: today's puzzles, the running Minecraft server, tools (the portfolio itself comes later) |
 | `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`, with today's status for accounts) and downloads (coming) |
 | `/games/wordle/`, `/games/sudoku/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
 | `/games/pixel-quiz/`, `host/`, `play/?lobby=…` | `src/routes/games/pixel-quiz/` | Pixel-Quiz: lobby list, hosting, the game (`src/lib/games/quiz/`, see [games.md](games.md#pixel-quiz)) |
