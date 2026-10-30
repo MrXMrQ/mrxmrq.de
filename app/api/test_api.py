@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import db  # noqa: E402
 import main  # noqa: E402
+from limits import Limiter, sweep_all  # noqa: E402
 
 PASSWORD = "gutesPasswort9"
 
@@ -202,6 +203,22 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/nope").status_code, 404)
         self.assertEqual(self.client.post("/api/login", json={"name": "x" * 500, "password": "y"}).status_code, 400)
         self.assertIsNone(self.client.get("/docs").json().get("openapi"))
+
+
+class LimiterTest(unittest.TestCase):
+    def test_expired_counters_leave_memory(self):
+        limiter = Limiter(5, 0.01)
+        limiter.hit("203.0.113.7")
+        self.assertIn("203.0.113.7", limiter._hits)
+        time.sleep(0.02)
+        sweep_all()
+        self.assertNotIn("203.0.113.7", limiter._hits)
+
+    def test_running_counters_stay(self):
+        limiter = Limiter(1, 60)
+        limiter.hit("203.0.113.8")
+        sweep_all()
+        self.assertTrue(limiter.blocked("203.0.113.8"))
 
 
 if __name__ == "__main__":

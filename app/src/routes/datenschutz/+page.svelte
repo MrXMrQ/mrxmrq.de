@@ -116,7 +116,7 @@
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
 		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach, bei Pixel-Pasch und Pixel-Ships, bei Kurzlinks
 		außerdem Aufrufe, unbekannte Codes, neue Links und Meldungen. Dafür nutzt
-		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, höchstens 60 Minuten; sie wird nicht auf die Festplatte
+		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, etwa 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
 		DSGVO).
 	</p>
@@ -253,8 +253,8 @@
 		nur die Zahl der Aufrufe pro Tag, pro Herkunfts-Domain (zum Beispiel „reddit.com“, nur wenn der Browser sie mitschickt,
 		nie die ganze Adresse) und die Uhrzeit des letzten Aufrufs, außerdem wie viele Aufrufe von Bots und Link-Vorschauen
 		kamen; ob es ein Bot war, erkennen wir an der Browserkennung, die wir nicht speichern. Es gibt dabei keine Cookies und
-		keine Daten zu einzelnen Personen. Damit ein Neuladen nicht doppelt zählt, hält der Server die IP-Adresse 30 Sekunden
-		im Arbeitsspeicher; gegen Missbrauch wie oben beschrieben höchstens 60 Minuten. Sie wird nicht auf die Festplatte
+		keine Daten zu einzelnen Personen. Damit ein Neuladen nicht doppelt zählt, hält der Server die IP-Adresse etwa 30 Sekunden
+		im Arbeitsspeicher; gegen Missbrauch wie oben beschrieben etwa 60 Minuten. Sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse, Kurzlinks zuverlässig und sicher weiterzuleiten und
 		ihren Erstellern zu zeigen, wie oft sie geöffnet werden (Art. 6 Abs. 1 lit. f DSGVO).
 	</p>

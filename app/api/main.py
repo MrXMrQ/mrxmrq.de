@@ -42,7 +42,7 @@ import quizroutes
 import security
 import shipsdb
 import shipsroutes
-from limits import Limiter
+from limits import Limiter, sweep_all
 from web import COOKIE, ApiError, client_ip, current_session, end_session, require_session, start_session, too_many
 
 # uvicorn's logger, so the messages show up in `docker compose logs api`
@@ -63,6 +63,13 @@ limits = {
     "recover_ip": Limiter(10, 60 * MINUTE),
     "recover_name": Limiter(5, 60 * MINUTE),
 }
+
+
+async def sweeper() -> None:
+    """IP addresses leave the attempt limits as soon as their window has passed."""
+    while True:
+        await asyncio.sleep(MINUTE)
+        sweep_all()
 
 
 @asynccontextmanager
@@ -87,6 +94,7 @@ async def lifespan(_app: FastAPI):
     kino_ticker = asyncio.create_task(kinoroutes.ticker())
     # Pixel-Link counts clicks in memory and stores them every few seconds
     link_clicks = asyncio.create_task(linkroutes.flusher())
+    limit_sweeper = asyncio.create_task(sweeper())
     log.info("accounts api ready, %d accounts", db.count_users())
     yield
     janitor.cancel()
@@ -95,6 +103,7 @@ async def lifespan(_app: FastAPI):
     fleet.cancel()
     kino_ticker.cancel()
     link_clicks.cancel()
+    limit_sweeper.cancel()
     await asyncio.gather(link_clicks, return_exceptions=True)
     db.close()
 

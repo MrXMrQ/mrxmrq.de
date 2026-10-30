@@ -119,6 +119,12 @@ class Clicks:
                     self._last[k] = max(at, self._last.get(k, ""))
             raise
 
+    def sweep(self) -> None:
+        """Forgets the visitors whose REPEAT_SECONDS have passed."""
+        now = time.monotonic()
+        with self._lock:
+            self._seen = {k: until for k, until in self._seen.items() if until > now}
+
     def forget(self) -> None:
         """Tests: drop everything not yet stored and every remembered visitor."""
         with self._lock:
@@ -134,6 +140,7 @@ async def flusher() -> None:
     try:
         while True:
             await asyncio.sleep(FLUSH_SECONDS)
+            clicks.sweep()
             try:
                 await asyncio.to_thread(clicks.flush)
             except Exception as err:
