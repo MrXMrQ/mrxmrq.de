@@ -8,6 +8,9 @@
     docker compose exec -T api python admin.py password <name> < file   new password from stdin
                                                                         (app/scripts/set-password.sh)
 
+    docker compose exec -T api python admin.py backup > file        a consistent copy of the database
+                                                                    (app/scripts/backup-db.sh)
+
 Pixel-Link (short links):
 
     docker compose exec api python admin.py links [text]           newest links, or those whose code,
@@ -19,7 +22,9 @@ Pixel-Link (short links):
     docker compose exec api python admin.py links delete <code>
 """
 
+import os
 import re
+import shutil
 import sys
 
 import db
@@ -49,6 +54,21 @@ def set_password(name: str, password: str) -> None:
     print(f"Neues Passwort für {user['name']} gesetzt; alle Geräte sind abgemeldet.")
     if problem := security.password_problem(password, user["name"]):
         print(f"Hinweis: auf der Seite selbst wäre es nicht erlaubt ({problem})")
+
+
+def backup() -> None:
+    """A copy of the database on stdout, consistent while the API is writing (a plain copy of the
+    file would miss what is still in the WAL). It passes through the volume: /tmp is too small."""
+    path = f"{db.FILE}.backup"
+    if os.path.exists(path):
+        os.remove(path)
+    try:
+        db._run("VACUUM INTO ?", path)
+        with open(path, "rb") as f:
+            shutil.copyfileobj(f, sys.stdout.buffer)
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
 
 
 def links(args: list[str]) -> None:
@@ -107,10 +127,12 @@ def main(args: list[str]) -> None:
         print(f"{user['name']} gelöscht.")
     elif command == "password" and len(args) == 2:
         set_password(args[1], sys.stdin.read())
+    elif command == "backup":
+        backup()
     elif command == "links":
         links(args[1:])
     else:
-        print("Befehle: list | names | rename <name> <neuer name> | delete <name> | password <name> (von stdin) | links …")
+        print("Befehle: list | names | rename <name> <neuer name> | delete <name> | password <name> (von stdin) | backup | links …")
 
 
 if __name__ == "__main__":

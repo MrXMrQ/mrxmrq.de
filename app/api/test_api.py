@@ -3,10 +3,14 @@
     cd app/api && .venv/bin/python -m unittest -v
 """
 
+import contextlib
+import io
 import os
 import secrets
+import sqlite3
 import tempfile
 import time
+import types
 import unittest
 
 os.environ["ACCOUNTS_PEPPER"] = secrets.token_hex(32)
@@ -15,6 +19,7 @@ os.environ["COOKIE_SECURE"] = "0"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+import admin  # noqa: E402
 import db  # noqa: E402
 import main  # noqa: E402
 from limits import Limiter, sweep_all  # noqa: E402
@@ -203,6 +208,26 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/nope").status_code, 404)
         self.assertEqual(self.client.post("/api/login", json={"name": "x" * 500, "password": "y"}).status_code, 400)
         self.assertIsNone(self.client.get("/docs").json().get("openapi"))
+
+
+class BackupTest(unittest.TestCase):
+    def test_backup_is_a_database_with_the_accounts(self):
+        client = TestClient(main.app)
+        client.post("/api/register", json={"name": "Gesichert", "password": PASSWORD, "adult": True})
+        out = io.BytesIO()
+        with contextlib.redirect_stdout(types.SimpleNamespace(buffer=out)):
+            admin.backup()
+        self.assertEqual(out.getvalue()[:15], b"SQLite format 3")
+        self.assertFalse(os.path.exists(f"{db.FILE}.backup"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "copy.db")
+            with open(path, "wb") as f:
+                f.write(out.getvalue())
+            copy = sqlite3.connect(path)
+            self.assertEqual(copy.execute("SELECT name FROM users").fetchall(), [("Gesichert",)])
+            copy.close()
+        for user in db.list_users():
+            db.delete_user(user["id"])
 
 
 class LimiterTest(unittest.TestCase):

@@ -92,6 +92,12 @@
 		<a href="/account/">Kontoseite</a> kannst du es jederzeit sofort und vollständig löschen, samt allem, was dazugehört.
 		Sitzungen enden mit der Abmeldung oder 30 Tage nach der letzten Nutzung.
 	</p>
+	<p>
+		Damit bei einem Defekt nichts verloren geht, sichern wir die Datenbank einmal täglich auf einer zweiten Festplatte
+		desselben Servers. Sicherungen löschen wir nach 30 Tagen; ein gelöschtes Konto ist also spätestens 30 Tage später
+		auch dort verschwunden. Rechtsgrundlage ist unser berechtigtes Interesse, die Daten vor Verlust zu schützen (Art. 6
+		Abs. 1 lit. f DSGVO).
+	</p>
 
 	<h3>Bestenlisten</h3>
 	<p>
