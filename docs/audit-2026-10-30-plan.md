@@ -123,17 +123,19 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 
 ## Abweichungen vom Audit
 
-| ID | Abweichung |
-|---|---|
-| BUG-06 | Prüfung beim Spielstart statt Hook bei der Löschung, weil `admin.py` ein eigener Prozess ist und den Speicher der API nicht erreicht |
-| BUG-07 | Statt kleinerer Schrift eine Zeile pro Kategorie auf dem Handy: Kein Name wird mehr geteilt, die Felder sind leichter zu treffen |
-| BUG-08 | Die Ursache lag in drei Ebenen (`.arena`, `.board-col`, `min-width`), und 320 px hat sich dabei mit erledigt |
-| BUG-11 | Die zwei „deutschen“ Titel waren ein Artefakt des Audit-Browsers, dort gab es nichts zu ändern |
-| PERF-02 | WOFF2 spart 85 % (210 auf 32 KB), nicht nur die im Audit geschätzte Hälfte |
-| DES-02 | Rand-Ausblendung und nicht-sticky Header wie geplant; das Einklappen beim Scrollen entfällt dadurch |
+Diese Punkte sind erledigt, nur anders gelöst als im Audit vorgeschlagen.
+
+| ID | Abweichung | Status | Commit |
+|---|---|---|---|
+| BUG-06 | Prüfung beim Spielstart statt Hook bei der Löschung, weil `admin.py` ein eigener Prozess ist und den Speicher der API nicht erreicht | erledigt | `2939fba` |
+| BUG-07 | Statt kleinerer Schrift eine Zeile pro Kategorie auf dem Handy: Kein Name wird mehr geteilt, die Felder sind leichter zu treffen | erledigt | `8a96e52` |
+| BUG-08 | Die Ursache lag in drei Ebenen (`.arena`, `.board-col`, `min-width`), und 320 px hat sich dabei mit erledigt | erledigt | `8b12a4f` |
+| BUG-11 | Die zwei „deutschen“ Titel waren ein Artefakt des Audit-Browsers, dort gab es nichts zu ändern | erledigt | `2a8bd7c` |
+| PERF-02 | WOFF2 spart 85 % (210 auf 32 KB), nicht nur die im Audit geschätzte Hälfte | erledigt | `decb490` |
+| DES-02 | Rand-Ausblendung und nicht-sticky Header wie geplant; das Einklappen beim Scrollen entfällt dadurch | erledigt | `996a574` |
 
 ## Während der Umsetzung gefunden
 
-| Thema | Lösung |
-|---|---|
-| Kamera nach Reconnect | Der Server vergaß den Kamera-Status, der Browser nicht: Die anderen sahen nur noch Initialen. Zusammen mit PRIV-01 behoben, Kamera und Zustimmung werden nach dem Reconnect neu gemeldet |
+| Thema | Lösung | Status | Commit |
+|---|---|---|---|
+| Kamera nach Reconnect | Der Server vergaß den Kamera-Status, der Browser nicht: Die anderen sahen nur noch Initialen. Zusammen mit PRIV-01 behoben, Kamera und Zustimmung werden nach dem Reconnect neu gemeldet | erledigt | `3c67bc5` |
