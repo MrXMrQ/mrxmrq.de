@@ -1,6 +1,6 @@
 """Accounts API of mrxmrq.de: username + password, no e-mail; the browser games' routes come from games.py,
 the Pixel-Quiz (lobbies, WebSocket) from quizroutes.py, chess (lobbies, ranked, tournaments) from chessroutes.py,
-Pixel-Pasch (lobbies, tournaments) from paschroutes.py, the short links of Pixel-Link (/s/<code>, /api/links/)
+Pixel-Pasch (lobbies, tournaments) from paschroutes.py, Stadt, Land, Fluss from slfroutes.py, the short links of Pixel-Link (/s/<code>, /api/links/)
 from linkroutes.py, the Pixel-Kino rooms (watching YouTube together) from kinoroutes.py, Pixel-Ships (naval
 battle for two) from shipsroutes.py, the shared scenes of /aio1/ to /aio3/ from aioroutes.py.
 
@@ -43,6 +43,7 @@ import quizroutes
 import security
 import shipsdb
 import shipsroutes
+import slfroutes
 from limits import Limiter, sweep_all
 from web import COOKIE, ApiError, client_ip, current_session, end_session, require_session, start_session, too_many
 
@@ -96,6 +97,8 @@ async def lifespan(_app: FastAPI):
     # Pixel-Ships games too; its ticker applies the reconnect limit
     shipsroutes.restore()
     fleet = asyncio.create_task(shipsroutes.ticker())
+    # Stadt, Land, Fluss: rooms in memory; the ticker runs the round, voting and result clocks
+    words = asyncio.create_task(slfroutes.ticker())
     # Pixel-Kino rooms: the ticker hands the host's role on and closes empty rooms
     kino_ticker = asyncio.create_task(kinoroutes.ticker())
     # Pixel-Link counts clicks in memory and stores them every few seconds
@@ -107,6 +110,7 @@ async def lifespan(_app: FastAPI):
     ticker.cancel()
     dice.cancel()
     fleet.cancel()
+    words.cancel()
     kino_ticker.cancel()
     link_clicks.cancel()
     limit_sweeper.cancel()
@@ -121,6 +125,7 @@ app.include_router(quizroutes.router)
 app.include_router(chessroutes.router)
 app.include_router(paschroutes.router)
 app.include_router(shipsroutes.router)
+app.include_router(slfroutes.router)
 app.include_router(linkroutes.router)
 app.include_router(kinoroutes.router)
 app.include_router(aioroutes.router)
