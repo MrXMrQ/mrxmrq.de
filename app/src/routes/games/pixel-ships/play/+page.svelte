@@ -82,6 +82,12 @@
 	const grace = $derived(view?.grace != null ? Math.max(0, view.grace - since) : null);
 	const turnLeft = $derived(view?.turnLeft != null ? Math.max(0, view.turnLeft - since) : null);
 
+	// phones show one sea at a time: the one where something happens now, until someone chooses
+	let shownSea = $state<'theirs' | 'mine'>('theirs');
+	$effect(() => {
+		shownSea = myTurn ? 'theirs' : 'mine';
+	});
+
 	/** cells of the opponent's sea already shot, and those whose state is known */
 	const shot = $derived(new Set(view ? [...view.sea.hits, ...view.sea.misses] : []));
 	const known = $derived(new Set(view ? [...shot, ...view.sea.seenShips, ...view.sea.seenWater] : []));
@@ -323,6 +329,7 @@
 	}
 
 	function choose(a: AbilityId) {
+		shownSea = 'theirs';
 		if (!myTurn || sent) return;
 		if (ability === a) {
 			cancelAim();
@@ -695,7 +702,7 @@
 {#snippet arena(v: GameView)}
 	{@const opponent = v.players[1 - v.you]}
 	{@const me_ = v.players[v.you]}
-	<div class="arena">
+	<div class="arena" class:one-sea={v.status === 'active'} data-sea={shownSea}>
 		<div class="main-col">
 			{#if v.status !== 'active'}
 				{@render results(v)}
@@ -754,6 +761,12 @@
 				</div>
 			{/if}
 
+			{#if v.status === 'active'}
+				<div class="sea-switch" role="group" aria-label={tr('Meer wählen', 'Choose sea')}>
+					<button type="button" class="btn small" aria-pressed={shownSea === 'theirs'} onclick={() => (shownSea = 'theirs')}>{tr('Gegner', 'Opponent')}</button>
+					<button type="button" class="btn small" aria-pressed={shownSea === 'mine'} onclick={() => (shownSea = 'mine')}>{tr('Mein Meer', 'My sea')}</button>
+				</div>
+			{/if}
 			<section class="sea-box target" class:aiming={myTurn} aria-labelledby="sea-them">
 				<div class="sea-head">
 					<h3 id="sea-them" class="eyebrow">{tr(`Meer von ${opponent.name}`, `${opponent.name}’s sea`)}</h3>
@@ -1297,6 +1310,33 @@
 		min-width: 0;
 	}
 
+	.sea-switch {
+		display: none;
+	}
+
+	/* up to here the seas stand below each other: one at a time keeps the game on the screen */
+	@media (max-width: 959px) {
+		.sea-switch {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px;
+		}
+
+		.sea-switch .btn {
+			margin-block: 0;
+		}
+
+		.sea-switch .btn[aria-pressed='true'] {
+			background: var(--gold);
+			color: var(--on-tone);
+		}
+
+		.one-sea[data-sea='mine'] .target,
+		.one-sea[data-sea='theirs'] .own {
+			display: none;
+		}
+	}
+
 	.status {
 		display: grid;
 		gap: 2px;
@@ -1451,9 +1491,12 @@
 		gap: 8px;
 	}
 
+	/* phones: three small buttons; a chosen ability explains itself below them (.aim) */
 	@media (max-width: 520px) {
-		.abilities {
-			grid-template-columns: minmax(0, 1fr);
+		.ab .kind,
+		.ab .ab-short,
+		.ab .key {
+			display: none;
 		}
 	}
 
