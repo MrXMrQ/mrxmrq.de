@@ -5,7 +5,6 @@
 	import { loadAccount } from '$lib/account.svelte';
 	import { preferredLang, setLang } from '$lib/i18n';
 	// imported (not in static/) so it is bundled with the build and never served stale from a cache
-	import logo from '$lib/assets/logo.svg';
 	import monocraft from '$lib/assets/Monocraft.woff2?url';
 	import ogImage from '$lib/assets/og.png';
 	import SiteFooter from '$lib/components/SiteFooter.svelte';
@@ -77,7 +76,6 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={logo} type="image/svg+xml" />
 	{#if !bare}<link rel="preload" href={monocraft} as="font" type="font/woff2" crossorigin="anonymous" />{/if}
 	<!-- link previews (Discord, messengers): title and description come from the page itself; the
 	     scenes stay a secret -->
