@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CRITICAL, deflection, lensMap, NO_RING, trace } from './blackhole.ts';
+import { CRITICAL, deflection, imagesOf, lensMap, NO_RING, trace } from './blackhole.ts';
 
 test('light closer than the critical distance falls in, further out it escapes', () => {
 	assert.equal(trace(CRITICAL - 0.02).captured, true);
@@ -43,4 +43,37 @@ test('the side of the disk turning towards the camera is brighter', () => {
 test('far away from the hole the sky stays where it is, almost', () => {
 	const lens = lensMap(options);
 	assert.ok(Math.abs(lens.skyX[2 * options.W + 2] - 2) < 20);
+});
+
+test('a star of the sky shows up at the pixels that look at it, on both sides of the hole', () => {
+	const lens = lensMap(options);
+	const { W, cx, cy } = { ...options };
+	let near = 0;
+	let bent = 0;
+	for (const [x, y] of [[40, 30], [280, 150], [100, 20], [160, 170], [127, 60], [196, 118], [122, 90]]) {
+		const i = y * W + x;
+		if (lens.shadow[i]) continue;
+		const vx = lens.skyX[i] - cx;
+		const vy = lens.skyY[i] - cy;
+		const d = Math.hypot(vx, vy);
+		const images = imagesOf(lens.images, d);
+		const here = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+		// the pixel sees the sky on its own side, or, inside the ring of images, across the hole
+		const across = (x + 0.5 - cx) * vx + (y + 0.5 - cy) * vy < 0;
+		assert.ok(Math.abs((across ? images.bent : images.near) - here) < 2.5, `(${x}, ${y})`);
+		if (across) bent++;
+		else near++;
+	}
+	assert.ok(near > 0 && bent > 0);
+});
+
+test('the images of a star move without jumps', () => {
+	const lens = lensMap(options);
+	let last = imagesOf(lens.images, 0.5);
+	for (let d = 0.6; d < 300; d += 0.1) {
+		const now = imagesOf(lens.images, d);
+		assert.ok(now.near >= last.near && Math.abs(now.near - last.near) < 0.5);
+		assert.ok(Math.abs(now.bent - last.bent) < 0.5);
+		last = now;
+	}
 });

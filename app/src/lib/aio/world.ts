@@ -6,11 +6,12 @@
  */
 
 /** the server's SCENE_VERSION: a page from an older deploy reloads itself */
-export const SCENE_VERSION = 2;
+export const SCENE_VERSION = 3;
 
 const SCENE_MIN = 180;
 const FPS = 30;
 const FPS_CALM = 6;
+const FPS_SCREEN = Infinity;
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type SceneState = { fire: number; burn: number; snow: boolean };
@@ -37,14 +38,17 @@ export abstract class Stage implements World {
 	private last = 0;
 	private raf = 0;
 	private readonly fps: number;
+	private readonly smooth: boolean;
 	protected readonly canvas: HTMLCanvasElement;
 	protected readonly hooks: Hooks;
 
-	constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
+	/** `smooth`: every frame of the screen, on a canvas of real pixels, for what moves slower than a scene pixel can show */
+	constructor(canvas: HTMLCanvasElement, hooks: Hooks, smooth = false) {
 		this.canvas = canvas;
 		this.hooks = hooks;
 		this.ctx = canvas.getContext('2d', { alpha: false })!;
-		this.fps = hooks.calm ? FPS_CALM : FPS;
+		this.smooth = smooth;
+		this.fps = hooks.calm ? FPS_CALM : smooth ? FPS_SCREEN : FPS;
 	}
 
 	protected abstract build(): void;
@@ -71,8 +75,8 @@ export abstract class Stage implements World {
 		this.scale = Math.max(1, Math.floor(Math.min(pw, ph) / SCENE_MIN));
 		this.W = Math.ceil(pw / this.scale);
 		this.H = Math.ceil(ph / this.scale);
-		this.canvas.width = this.W;
-		this.canvas.height = this.H;
+		this.canvas.width = this.smooth ? this.W * this.scale : this.W;
+		this.canvas.height = this.smooth ? this.H * this.scale : this.H;
 		this.canvas.style.width = `${(this.W * this.scale) / dpr}px`;
 		this.canvas.style.height = `${(this.H * this.scale) / dpr}px`;
 		this.ctx.imageSmoothingEnabled = false;

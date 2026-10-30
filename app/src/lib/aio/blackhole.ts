@@ -21,6 +21,9 @@ const STEP = 0.015;
 const LAST = Math.ceil((3.4 * Math.PI) / STEP);
 const RAYS_PER_SIDE = 260;
 const HORIZON_U = 0.5;
+/** how far from the hole the images of the sky are known, in pixels, and how finely */
+const SKY_REACH = 400;
+const SKY_STEPS = 2;
 
 export type Ray = { b: number; u: Float32Array; end: number; captured: boolean };
 
@@ -66,7 +69,7 @@ function rays() {
 	return list;
 }
 
-function nearest(list: Ray[], b: number) {
+function around(list: Ray[], b: number) {
 	let low = 0;
 	let high = list.length - 1;
 	while (high - low > 1) {
@@ -74,7 +77,20 @@ function nearest(list: Ray[], b: number) {
 		if (list[mid].b < b) low = mid;
 		else high = mid;
 	}
-	return b - list[low].b < list[high].b - b ? list[low] : list[high];
+	return { low: list[low], high: list[high] };
+}
+
+function nearest(list: Ray[], b: number) {
+	const { low, high } = around(list, b);
+	return b - low.b < high.b - b ? low : high;
+}
+
+/** The deflection between two rays, so what moves past the hole moves without steps. */
+function bending(list: Ray[], b: number) {
+	const { low, high } = around(list, b);
+	if (low.captured) return deflection(high);
+	const part = Math.min(1, Math.max(0, (b - low.b) / (high.b - low.b)));
+	return deflection(low) + (deflection(high) - deflection(low)) * part;
 }
 
 export type LensOptions = {
@@ -110,12 +126,48 @@ export type Lens = {
 	ringB: Uint8Array;
 	turnB: Uint8Array;
 	lightB: Float32Array;
+	/** the other way round: where a point of the sky shows up (`skyImages`) */
+	images: Float32Array;
 };
 
 function brightness(r: number) {
 	const inner = Math.min(1, 0.25 + (r - DISK_IN) / 1.4);
 	const outer = Math.min(1, (DISK_OUT - r) / 8);
 	return Math.pow(DISK_IN / r, 1.25) * inner * outer * outer;
+}
+
+/**
+ * Every pixel knows which point of the sky it sees; this is the same bend read backwards. For a
+ * signed distance on the sky, how far from the hole its image is on the screen.
+ */
+function skyImages(all: Ray[], M: number, depth: number) {
+	const seen = (rho: number) => rho - depth * M * Math.min(bending(all, rho / M), 7);
+	const images = new Float32Array(2 * SKY_REACH * SKY_STEPS + 1);
+	let low = CRITICAL * M + 0.01;
+	for (let i = 0; i < images.length; i++) {
+		const target = i / SKY_STEPS - SKY_REACH;
+		let high = low;
+		while (seen(high) < target) high += 1;
+		for (let k = 0; k < 24; k++) {
+			const mid = (low + high) / 2;
+			if (seen(mid) < target) low = mid;
+			else high = mid;
+		}
+		images[i] = low = high;
+	}
+	return images;
+}
+
+/**
+ * The two images of a point of the sky, as distances from the hole: `near` on the point's own side,
+ * `bent` on the far side of the hole, close to the shadow.
+ */
+export function imagesOf(images: Float32Array, distance: number) {
+	const at = (place: number) => {
+		const i = Math.min(images.length - 2, Math.max(0, Math.floor(place)));
+		return images[i] + (images[i + 1] - images[i]) * (place - i);
+	};
+	return { near: at((SKY_REACH + distance) * SKY_STEPS), bent: at((SKY_REACH - distance) * SKY_STEPS) };
 }
 
 export function lensMap({ W, H, cx, cy, M, tilt, roll, depth }: LensOptions): Lens {
@@ -134,7 +186,8 @@ export function lensMap({ W, H, cx, cy, M, tilt, roll, depth }: LensOptions): Le
 		lightA: new Float32Array(n),
 		ringB: new Uint8Array(n).fill(NO_RING),
 		turnB: new Uint8Array(n),
-		lightB: new Float32Array(n)
+		lightB: new Float32Array(n),
+		images: skyImages(all, M, depth)
 	};
 	const cosRoll = Math.cos(roll);
 	const sinRoll = Math.sin(roll);
