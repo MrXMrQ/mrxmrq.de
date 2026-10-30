@@ -93,6 +93,12 @@
 		right: calc(50% - 28px);
 	}
 
+	/* they set within the head: the boards are translucent, on the full arc of the page headers the
+	   sun would shine through the game. 18px is the room left below it on the tightest pages */
+	.stage :global(.sky) {
+		--arc-y: 18px;
+	}
+
 	@media (max-width: 760px) {
 		.stage :global(.orbit) {
 			top: 14px;
@@ -107,7 +113,7 @@
 	}
 
 	/* the sky is lifted out of the page while the theme changes: the game gets a layer above it,
-	   or sun and moon would pass in front of it (layout.css) */
+	   or clouds and stars would pass in front of it (layout.css) */
 	:global(.theme-switch) .frame {
 		view-transition-name: game-frame;
 	}
