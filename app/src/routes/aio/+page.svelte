@@ -1,40 +1,111 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { AioScene, type Rect, type SceneEvent, type Spots } from '$lib/aio/scene';
+	import { Campfire } from '$lib/aio/campfire';
+	import { Ships } from '$lib/aio/ships';
+	import { Space } from '$lib/aio/space';
+	import { cheatCode, SCENE_VERSION, type Hooks, type Message, type Rect, type SceneEvent, type SceneState, type Spot, type World, type WorldName } from '$lib/aio/world';
 	import { GameSocket } from '$lib/games/socket.svelte';
 	import { tr } from '$lib/i18n';
 
+	const MOVE_MS = 100;
+	const FLASH_MS = 350;
+
 	// A little secret: no link leads here, on purpose. See docs/aio.md.
 	let canvas: HTMLCanvasElement;
-	let scene: AioScene;
+	let stage: World;
+	let shown: WorldName = 'space';
+	let scene: SceneState = { fire: 45, burn: 0, snow: false, world: 'space' };
 	let socket: GameSocket;
-	let spots = $state<Spots | null>(null);
+	let moved = 0;
+	const ships = new Ships();
+	let spots = $state<Spot[]>([]);
+	let flash = $state(false);
+
+	function enter(world: WorldName, hooks: Hooks) {
+		stage?.stop();
+		stage = world === 'space' ? new Space(canvas, hooks) : new Campfire(canvas, hooks);
+		shown = world;
+		stage.setState(scene);
+		stage.start();
+	}
 
 	onMount(() => {
-		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		scene = new AioScene(canvas, (next) => (spots = next), calm);
+		const hooks: Hooks = {
+			spots: (next) => (spots = next),
+			send: (message) => socket.send(message),
+			ships,
+			calm: matchMedia('(prefers-reduced-motion: reduce)').matches
+		};
+		let travelling = false;
+
+		function travel(world: WorldName) {
+			if (travelling || world === shown) return;
+			travelling = true;
+			setTimeout(() => {
+				flash = true;
+				setTimeout(() => {
+					enter(world, hooks);
+					flash = false;
+					travelling = false;
+					travel(scene.world);
+				}, FLASH_MS);
+			}, stage.leave());
+		}
+
 		socket = new GameSocket('/api/aio/ws/scene');
 		socket.onMessage = (msg) => {
-			if (msg.type === 'state') scene.setState(Number(msg.fire), Number(msg.burn), !!msg.snow);
-			else if (msg.type === 'event') scene.event(msg as unknown as SceneEvent);
+			if (msg.type === 'state') {
+				if (msg.scene !== SCENE_VERSION) setTimeout(() => location.reload(), 3000);
+				if (typeof msg.you === 'number') ships.you = msg.you;
+				scene = { fire: Number(msg.fire), burn: Number(msg.burn), snow: !!msg.snow, world: msg.world === 'campfire' ? 'campfire' : 'space' };
+				stage.setState(scene);
+				travel(scene.world);
+			} else if (msg.type === 'event') {
+				stage.event(msg as unknown as SceneEvent);
+			} else if (msg.type === 'ships') {
+				ships.receive(msg.ships as [number, number, number][]);
+			}
 		};
+		enter('space', hooks);
 		socket.connect();
-		scene.start();
-		const resize = () => scene.resize();
+
+		const resize = () => stage.resize();
+		const cheat = cheatCode();
+		const key = (event: KeyboardEvent) => {
+			if (cheat(event.key)) socket.send({ type: 'rainbow' });
+		};
 		addEventListener('resize', resize);
+		addEventListener('pointermove', move);
+		addEventListener('pointerdown', move);
+		addEventListener('keydown', key);
 		return () => {
 			removeEventListener('resize', resize);
-			scene.stop();
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerdown', move);
+			removeEventListener('keydown', key);
+			stage.stop();
 			socket.disconnect();
 		};
 	});
 
+	/** Your ship follows the pointer at once, the others get to see it ten times a second. */
+	function move(event: PointerEvent) {
+		const x = Math.min(1, Math.max(0, event.clientX / innerWidth));
+		const y = Math.min(1, Math.max(0, event.clientY / innerHeight));
+		ships.own(x, y);
+		const now = performance.now();
+		if (now - moved < MOVE_MS) return;
+		moved = now;
+		socket.send({ type: 'move', x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
+	}
+
 	const place = (rect: Rect) => `left:${rect.x}%;top:${rect.y}%;width:${rect.w}%;height:${rect.h}%`;
 
-	/** The whole sky is a button: the lantern rises where the click was (a key press: anywhere). */
-	function lantern(event: MouseEvent) {
-		const x = event.detail === 0 ? Math.random() : event.clientX / innerWidth;
-		socket.send({ type: 'lantern', x: Math.min(1, Math.max(0, x)) });
+	/** Everything that isn't a spot: the world decides. A key press has no place, so somewhere. */
+	function click(event: MouseEvent) {
+		const keyboard = event.detail === 0;
+		const message: Message = stage.pick(keyboard ? Math.random() : event.clientX / innerWidth, keyboard ? Math.random() : event.clientY / innerHeight);
+		socket.send(message);
 	}
 </script>
 
@@ -45,12 +116,11 @@
 
 <div class="scene">
 	<canvas bind:this={canvas}></canvas>
-	<button class="sky" aria-label={tr('Laterne steigen lassen', 'Release a lantern')} onclick={lantern}></button>
-	{#if spots}
-		<button class="spot" style={place(spots.moon)} aria-label={tr('Schnee an oder aus', 'Snow on or off')} onclick={() => socket.send({ type: 'snow' })}></button>
-		<button class="spot" style={place(spots.fire)} aria-label={tr('Holz nachlegen', 'Add wood to the fire')} onclick={() => socket.send({ type: 'log' })}></button>
-		<button class="spot" style={place(spots.cat)} aria-label={tr('Katze streicheln', 'Pet the cat')} onclick={() => socket.send({ type: 'pet' })}></button>
-	{/if}
+	<button class="sky" aria-label={tr('Etwas in den Himmel schicken', 'Send something into the sky')} onclick={click}></button>
+	{#each spots as spot (spot.key)}
+		<button class="spot" style={place(spot.rect)} aria-label={tr(spot.label[0], spot.label[1])} onclick={() => socket.send(spot.message)}></button>
+	{/each}
+	<div class="flash" class:on={flash}></div>
 </div>
 
 <style>
@@ -58,8 +128,8 @@
 		position: fixed;
 		inset: 0;
 		overflow: hidden;
-		background: #090c22;
-		touch-action: manipulation;
+		background: #04050d;
+		touch-action: none;
 		user-select: none;
 	}
 
@@ -76,14 +146,28 @@
 
 	.sky {
 		inset: 0;
+		cursor: none;
 	}
 
 	.spot {
-		cursor: pointer;
+		cursor: none;
 	}
 
 	button:focus-visible {
 		outline: 2px solid #ffc65c;
 		outline-offset: -2px;
+	}
+
+	.flash {
+		position: absolute;
+		inset: 0;
+		background: #fff;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.35s ease-out;
+	}
+
+	.flash.on {
+		opacity: 1;
 	}
 </style>

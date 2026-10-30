@@ -1,30 +1,27 @@
+import { BAYER, glow, hue, layer, random, sprite } from './pixels';
+import { drawFirefly } from './ships';
+import { pumpkinDay, santaTime, Stage, wishTime, type Hooks, type Message, type SceneEvent, type SceneState, type Spot } from './world';
+
 /**
- * The cozy pixel scene of /aio/: a campfire at night with a cabin, a cat, lanterns and snow. It is
- * drawn at a low resolution and scaled by a whole number, so every pixel stays crisp; made for the
- * cooler's LCD (1280×720 is 320×180 scene pixels) and it fills any other window around the same
- * middle. What stays still is drawn once into layers; each frame only adds what moves.
- *
- * The scene knows nothing about the server: `setState` and `event` come from the WebSocket, and
- * `spots` tells the page where the fire, the cat and the moon are, for its buttons.
+ * The hidden world of /aio/, behind the little rock in space: a campfire at night with a cabin, a
+ * cat, lanterns and snow, and more to find in it (docs/aio.md lists it all). It fills any window
+ * around the same middle. What stays still is drawn once into layers; each frame only adds what
+ * moves.
  */
 
-const SCENE_MIN = 180;
-const FPS = 30;
-const FPS_CALM = 6;
 const FIRE_STEP = 1 / 14;
 const HEAT_MAX = 26;
 const LANTERNS_MAX = 24;
 const SPARKS_MAX = 60;
-
-export type Rect = { x: number; y: number; w: number; h: number };
-/** in percent of the window */
-export type Spots = { fire: Rect; cat: Rect; moon: Rect };
-export type SceneEvent = { kind: 'log' | 'pet' } | { kind: 'lantern'; x: number };
+const ZOOM_SECONDS = 4;
+const OWL_SECONDS = 11;
+const DOOR_SECONDS = 7;
+const WINDOW_SECONDS = 8;
+const ROCKETS = ['#ff6f7f', '#ffd35a', '#7fe3ff', '#a6ff7a', '#ff8fd0', '#c6a1ff'];
 
 const SKY = ['#090c22', '#0e1130', '#14153c', '#1c1949', '#291f57', '#3b2665', '#552e6e', '#763870'];
 const FAR = '#2a2159';
 const NEAR = '#1b1742';
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
 const GROUND = {
 	clear: { dark: '#0f1f24', mid: '#14292a', light: '#1b3531', tuft: '#2a4a3c', path: '#2c2a2b', pathEdge: '#232a2a' },
@@ -98,56 +95,39 @@ const LANTERN_COLORS = { d: '#8a4a24', f: '#e8772a', y: '#ffc65c', w: '#fff3c0' 
 
 const Z = ['ppp', '..p', '.p.', 'p..', 'ppp'];
 
-/** A small repeatable random source: the world looks the same after a resize. */
-function random(seed: number) {
-	return () => {
-		seed = (seed + 0x6d2b79f5) | 0;
-		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
+const CAT_RUN = [
+	[
+		'...........d.d',
+		'oo........oooo',
+		'.oo..ooooooook',
+		'..oooooooooooo',
+		'...ooooooooww.',
+		'...ooo....oo..',
+		'..oo.......oo.',
+		'.oo.........oo'
+	],
+	[
+		'...........d.d',
+		'oo........oooo',
+		'.oo..ooooooook',
+		'..oooooooooooo',
+		'...ooooooooww.',
+		'....oo...oo...',
+		'....ooo.ooo...',
+		'..............'
+	]
+];
 
-function layer(w: number, h: number) {
-	const canvas = document.createElement('canvas');
-	canvas.width = w;
-	canvas.height = h;
-	const ctx = canvas.getContext('2d', { willReadFrequently: false })!;
-	ctx.imageSmoothingEnabled = false;
-	return { canvas, ctx };
-}
+const WINDOW_CAT = ['k.....k..', 'kk...kk..', 'kkkkkkk..', 'kykkkyk..', 'kkkkkkk..', '.kkkkk...', 'kkkkkkk.k', 'kkkkkkkkk'];
 
-function sprite(rows: string[], colors: Record<string, string>) {
-	const { canvas, ctx } = layer(rows[0].length, rows.length);
-	rows.forEach((row, y) => {
-		[...row].forEach((c, x) => {
-			if (colors[c]) {
-				ctx.fillStyle = colors[c];
-				ctx.fillRect(x, y, 1, 1);
-			}
-		});
-	});
-	return canvas;
-}
+const OWL = ['.b...b.', '.bbbbb.', 'byybyyb', 'bykbkyb', 'bbbtbbb', 'bllllbb', 'bllllbb', '.bbbbb.', '..t.t..'];
+const OWL_ASLEEP = ['.b...b.', '.bbbbb.', 'bbbbbbb', 'bkkbkkb', 'bbbtbbb', 'bllllbb', 'bllllbb', '.bbbbb.', '..t.t..'];
+const OWL_COLORS = { b: '#6b4a32', y: '#ffd34d', k: '#1a1210', t: '#e09a3c', l: '#a98a62' };
 
-/** A soft light made of hard pixel rings: `rings` from the middle out, as [end of ring, opacity]. */
-function glow(radius: number, rgb: string, rings: [number, number][]) {
-	const size = radius * 2 + 1;
-	const { canvas, ctx } = layer(size, size);
-	const image = ctx.createImageData(size, size);
-	const [r, g, b] = [1, 3, 5].map((i) => parseInt(rgb.slice(i, i + 2), 16));
-	for (let y = 0; y < size; y++) {
-		for (let x = 0; x < size; x++) {
-			const d = Math.hypot(x - radius, y - radius) / radius + (BAYER[(y % 4) * 4 + (x % 4)] - 0.5) * 0.06;
-			const ring = rings.find(([end]) => d <= end);
-			if (!ring) continue;
-			const i = (y * size + x) * 4;
-			image.data.set([r, g, b, ring[1] * 255], i);
-		}
-	}
-	ctx.putImageData(image, 0, 0);
-	return canvas;
-}
+const FROG = ['.ee.ee.', 'ggggggg', 'gwwwwwg', 'gg.g.gg', 'g..g..g'];
+const FROG_COLORS = { e: '#c9f07a', g: '#4f9a3a', w: '#bfe08a' };
+
+const HAT = ['...rrrr..', '..rrrrrr.', '.rrrrrrrw', 'wwwwwwwww'];
 
 /** Snow on everything that has open air above it. */
 function snowCaps(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, depth: number, top = '#dfe6f7', under = '#b4c0e0') {
@@ -321,11 +301,7 @@ function hearth(ctx: CanvasRenderingContext2D, fx: number, fy: number, snowy: bo
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number };
 type Lantern = { x: number; y: number; phase: number };
 
-export class AioScene {
-	private readonly ctx: CanvasRenderingContext2D;
-	private scale = 1;
-	private W = 0;
-	private H = 0;
+export class Campfire extends Stage {
 	private gy = 0;
 	private fx = 0;
 	private fy = 0;
@@ -334,6 +310,10 @@ export class AioScene {
 	private moon = { x: 0, y: 0 };
 	private win = { x: 0, y: 0 };
 	private chimney = { x: 0, y: 0 };
+	private door = { x: 0, y: 0 };
+	private pine = { x: 0, y: 0 };
+	private frog = { x: 0, y: 0 };
+	private portal = { x: 0, y: 0 };
 
 	private sky!: HTMLCanvasElement;
 	private land!: HTMLCanvasElement;
@@ -355,12 +335,16 @@ export class AioScene {
 		awake: sprite(CAT_AWAKE, CAT),
 		heart: sprite(HEART, { p: '#ff7a8e' }),
 		lantern: sprite(LANTERN, LANTERN_COLORS),
-		z: sprite(Z, { p: '#b9b4d8' })
+		z: sprite(Z, { p: '#b9b4d8' }),
+		smokeHeart: sprite(HEART, { p: '#8d86ac' }),
+		run: CAT_RUN.map((rows) => sprite(rows, CAT)),
+		windowCat: sprite(WINDOW_CAT, { k: '#1c1216', y: '#ffe35a' }),
+		owl: sprite(OWL, OWL_COLORS),
+		owlAsleep: sprite(OWL_ASLEEP, OWL_COLORS),
+		frog: sprite(FROG, FROG_COLORS),
+		hat: sprite(HAT, { r: '#d8303a', w: '#ffffff' })
 	};
 
-	private t = 0;
-	private last = 0;
-	private raf = 0;
 	private fireClock = 0;
 	private smokeClock = 0;
 	private sparkClock = 0;
@@ -378,57 +362,49 @@ export class AioScene {
 	private zs: Particle[] = [];
 	private zClock = 3;
 	private lanterns: Lantern[] = [];
+	private puffs: Particle[] = [];
+	private rockets: (Particle & { color: string })[] = [];
+	private rocketsLeft = 0;
+	private rocketClock = 0;
+	private rainbow = 0;
+	private zoom = 0;
+	private owl = 0;
+	private doorOpen = 0;
+	private windowCat = 0;
+	private frogHop = 0;
+	private clock = 0;
+	private today = new Date();
 	private readonly rand = Math.random;
-	private readonly fps: number;
 
-	constructor(
-		private readonly canvas: HTMLCanvasElement,
-		private readonly onSpots: (spots: Spots) => void,
-		calm: boolean
-	) {
-		this.ctx = canvas.getContext('2d', { alpha: false })!;
-		this.fps = calm ? FPS_CALM : FPS;
+	constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
+		super(canvas, hooks);
 		this.fireHeat = new Float32Array(40 * 46);
 		this.fireImage = this.fireArt.ctx.createImageData(40, 46);
 		for (let i = 0; i < 90; i++) this.stepFire();
 	}
 
-	start() {
-		this.resize();
-		this.last = performance.now();
-		this.raf = requestAnimationFrame(this.frame);
+	protected spots(): Spot[] {
+		return [
+			{ key: 'moon', rect: this.percent({ x: this.moon.x - 15, y: this.moon.y - 15, w: 30, h: 30 }), message: { type: 'snow' }, label: ['Schnee an oder aus', 'Snow on or off'] },
+			{ key: 'fire', rect: this.percent({ x: this.fx - 20, y: this.fy - 36, w: 40, h: 44 }), message: { type: 'log' }, label: ['Holz nachlegen', 'Add wood to the fire'] },
+			{ key: 'cat', rect: this.percent({ x: this.catX - 4, y: this.catY - 8, w: 28, h: 20 }), message: { type: 'pet' }, label: ['Katze streicheln', 'Pet the cat'] }
+		];
 	}
 
-	stop() {
-		cancelAnimationFrame(this.raf);
+	pick(x: number, y: number): Message {
+		const px = x * this.W;
+		const py = y * this.H;
+		const inside = (left: number, top: number, w: number, h: number) => px >= left && px < left + w && py >= top && py < top + h;
+		if (Math.hypot(px - this.portal.x, py - this.portal.y) < 7) return { type: 'world' };
+		if (inside(this.win.x - 2, this.win.y - 2, 20, 15)) return { type: 'window' };
+		if (inside(this.door.x, this.door.y, 13, 20)) return { type: 'door' };
+		if (inside(this.chimney.x - 6, this.chimney.y - 2, 12, 24)) return { type: 'smoke' };
+		if (inside(this.frog.x - 3, this.frog.y - 3, 13, 11)) return { type: 'frog' };
+		if (inside(this.pine.x - 22, this.pine.y - 30, 44, 64)) return { type: 'owl' };
+		return { type: 'lantern', x: Math.round(x * 1000) / 1000 };
 	}
 
-	/** The fire comes first: anything it spreads out of the window is only sky and ground. */
-	resize() {
-		const dpr = window.devicePixelRatio || 1;
-		const pw = Math.round(innerWidth * dpr);
-		const ph = Math.round(innerHeight * dpr);
-		this.scale = Math.max(1, Math.floor(Math.min(pw, ph) / SCENE_MIN));
-		this.W = Math.ceil(pw / this.scale);
-		this.H = Math.ceil(ph / this.scale);
-		this.canvas.width = this.W;
-		this.canvas.height = this.H;
-		this.canvas.style.width = `${(this.W * this.scale) / dpr}px`;
-		this.canvas.style.height = `${(this.H * this.scale) / dpr}px`;
-		this.ctx.imageSmoothingEnabled = false;
-		this.build();
-		this.onSpots({
-			fire: this.percent({ x: this.fx - 20, y: this.fy - 36, w: 40, h: 44 }),
-			cat: this.percent({ x: this.catX - 4, y: this.catY - 8, w: 28, h: 20 }),
-			moon: this.percent({ x: this.moon.x - 15, y: this.moon.y - 15, w: 30, h: 30 })
-		});
-	}
-
-	private percent(rect: Rect): Rect {
-		return { x: (rect.x / this.W) * 100, y: (rect.y / this.H) * 100, w: (rect.w / this.W) * 100, h: (rect.h / this.H) * 100 };
-	}
-
-	private build() {
+	protected build() {
 		const { W, H } = this;
 		const groundH = Math.max(46, Math.min(72, Math.round(H * 0.3)));
 		const gy = (this.gy = H - groundH);
@@ -441,6 +417,10 @@ export class AioScene {
 		const cabinX = cx - 100;
 		this.win = { x: cabinX + 32, y: gy + 3 - 24 + 6 };
 		this.chimney = { x: cabinX + 46, y: gy + 3 - 24 - 29 };
+		this.door = { x: cabinX + 10, y: gy + 3 - 24 + 6 };
+		this.pine = { x: this.fx + 56, y: gy - 44 };
+		this.frog = { x: Math.max(8, this.fx - 74), y: this.H - 9 };
+		this.portal = { x: cx - Math.min(Math.round(W * 0.3), 96), y: Math.max(16, Math.round(gy * 0.16)) };
 
 		this.sky = this.paintSky();
 		this.land = this.paintLand(false, cabinX);
@@ -502,6 +482,20 @@ export class AioScene {
 				ctx.fillStyle = shade;
 				ctx.fillRect(x + dx, y + dy, 1, 1);
 			}
+		}
+		if (pumpkinDay(this.today)) {
+			for (let dy = -r; dy <= r; dy++) {
+				for (let dx = -r; dx <= r; dx++) {
+					if (dx * dx + dy * dy > r * r + 2) continue;
+					ctx.fillStyle = Math.abs(dx) % 6 === 2 ? '#c8651a' : dx > 5 ? '#d8751e' : '#f08a24';
+					ctx.fillRect(x + dx, y + dy, 1, 1);
+				}
+			}
+			ctx.fillStyle = '#ffe35a';
+			for (const [dx, dy, w, h] of [[-6, -4, 4, 1], [-5, -5, 2, 1], [2, -4, 4, 1], [3, -5, 2, 1], [-7, 3, 14, 2], [-5, 5, 10, 1]]) ctx.fillRect(x + dx, y + dy, w, h);
+			ctx.fillStyle = '#3f7a2a';
+			ctx.fillRect(x - 1, y - r - 2, 3, 3);
+			return canvas;
 		}
 		ctx.fillStyle = '#d8c8a4';
 		for (const [dx, dy, s] of [[-4, -3, 4], [3, 2, 3], [-2, 5, 2], [5, -5, 2]]) ctx.fillRect(x + dx, y + dy, s, s);
@@ -578,16 +572,16 @@ export class AioScene {
 		return canvas;
 	}
 
-	setState(fire: number, burn: number, snow: boolean) {
-		this.level = fire;
-		this.burn = burn;
-		this.snow = snow;
+	setState(state: SceneState) {
+		this.level = state.fire;
+		this.burn = state.burn;
+		this.snow = state.snow;
 	}
 
-	event(event: SceneEvent) {
-		if (event.kind === 'log') {
+	event({ kind, x = 0.5 }: SceneEvent) {
+		if (kind === 'log') {
 			for (let i = 0; i < 18; i++) this.spark(1.8);
-		} else if (event.kind === 'pet') {
+		} else if (kind === 'pet') {
 			this.awake = 6;
 			for (let i = 0; i < 3; i++) {
 				this.hearts.push({
@@ -599,8 +593,37 @@ export class AioScene {
 					max: 2 + i * 0.3
 				});
 			}
-		} else if (event.kind === 'lantern' && this.lanterns.length < LANTERNS_MAX) {
-			this.lanterns.push({ x: event.x * this.W, y: this.gy + 8, phase: this.rand() * 6.28 });
+		} else if (kind === 'lantern' && this.lanterns.length < LANTERNS_MAX) {
+			this.lanterns.push({ x: x * this.W, y: this.gy + 8, phase: this.rand() * 6.28 });
+		} else if (kind === 'zoom') {
+			this.zoom = ZOOM_SECONDS;
+		} else if (kind === 'window') {
+			this.windowCat = WINDOW_SECONDS;
+		} else if (kind === 'door') {
+			this.doorOpen = DOOR_SECONDS;
+		} else if (kind === 'owl') {
+			this.owl = OWL_SECONDS;
+		} else if (kind === 'frog') {
+			this.frogHop = 1;
+		} else if (kind === 'smoke') {
+			for (let i = 0; i < 6; i++) {
+				this.puffs.push({ x: this.chimney.x - 2 + (i % 2) * 3, y: this.chimney.y, vx: 1.4, vy: -8, life: -i * 0.7, max: 6 });
+			}
+		} else if (kind === 'full') {
+			this.rocketsLeft = 7;
+		} else if (kind === 'rainbow') {
+			this.rainbow = 20;
+		}
+	}
+
+	private burst() {
+		const color = ROCKETS[Math.floor(this.rand() * ROCKETS.length)];
+		const x = this.W * (0.15 + this.rand() * 0.7);
+		const y = this.gy * (0.15 + this.rand() * 0.4);
+		for (let i = 0; i < 34; i++) {
+			const a = this.rand() * 6.283;
+			const speed = 12 + this.rand() * 26;
+			this.rockets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 0, max: 1 + this.rand() * 0.8, color });
 		}
 	}
 
@@ -615,16 +638,6 @@ export class AioScene {
 			max: 0.9 + this.rand() * 1.4
 		});
 	}
-
-	private frame = (now: number) => {
-		this.raf = requestAnimationFrame(this.frame);
-		const elapsed = now - this.last;
-		if (elapsed < 1000 / this.fps - 2) return;
-		this.last = now;
-		const dt = Math.min(elapsed, 250) / 1000;
-		this.update(dt);
-		this.draw();
-	};
 
 	/** The classic fire effect: each cell is the blurred heat below it, a little cooler. */
 	private stepFire() {
@@ -660,6 +673,14 @@ export class AioScene {
 				continue;
 			}
 			const rgb = FLAME[Math.min(FLAME.length - 1, Math.floor(Math.pow(v / HEAT_MAX, 0.62) * FLAME.length))];
+			if (this.rainbow > 0) {
+				const paint = hue((v / 12 + this.t * 0.4) % 1, 1);
+				data[i * 4] = paint & 255;
+				data[i * 4 + 1] = (paint >> 8) & 255;
+				data[i * 4 + 2] = (paint >> 16) & 255;
+				data[i * 4 + 3] = 255;
+				continue;
+			}
 			data[i * 4] = rgb[0];
 			data[i * 4 + 1] = rgb[1];
 			data[i * 4 + 2] = rgb[2];
@@ -668,12 +689,44 @@ export class AioScene {
 		this.fireArt.ctx.putImageData(this.fireImage, 0, 0);
 	}
 
-	private update(dt: number) {
-		this.t += dt;
+	protected update(dt: number) {
 		this.level = Math.max(0, this.level - this.burn * dt);
 		this.shown += (this.level - this.shown) * Math.min(1, dt * 1.6);
 		this.snowAmount += ((this.snow ? 1 : 0) - this.snowAmount) * Math.min(1, dt / 5);
 		this.awake = Math.max(0, this.awake - dt);
+		this.rainbow = Math.max(0, this.rainbow - dt);
+		this.zoom = Math.max(0, this.zoom - dt);
+		this.owl = Math.max(0, this.owl - dt);
+		this.doorOpen = Math.max(0, this.doorOpen - dt);
+		this.windowCat = Math.max(0, this.windowCat - dt);
+		this.frogHop = Math.max(0, this.frogHop - dt * 0.55);
+
+		this.clock += dt;
+		if (this.clock >= 1) {
+			this.clock = 0;
+			this.today = new Date();
+			if (wishTime(this.today)) this.shootIn = Math.min(this.shootIn, 0.6);
+		}
+		if (this.rocketsLeft > 0 && (this.rocketClock -= dt) <= 0) {
+			this.rocketClock = 0.55;
+			this.rocketsLeft--;
+			this.burst();
+		}
+		for (const p of this.rockets) {
+			p.life += dt;
+			p.x += p.vx * dt;
+			p.y += p.vy * dt;
+			p.vy += 16 * dt;
+		}
+		this.rockets = this.rockets.filter((p) => p.life < p.max);
+		for (const p of this.puffs) {
+			p.life += dt;
+			if (p.life > 0) {
+				p.x += p.vx * dt;
+				p.y += p.vy * dt;
+			}
+		}
+		this.puffs = this.puffs.filter((p) => p.life < p.max);
 
 		this.fireClock += dt;
 		while (this.fireClock >= FIRE_STEP) {
@@ -736,11 +789,68 @@ export class AioScene {
 		if (this.shoot && (this.shoot.age += dt) > 0.7) this.shoot = null;
 	}
 
+	private drawCabinSecrets() {
+		const { ctx, door, win } = this;
+		if (this.doorOpen > 0) {
+			const wave = Math.sin(this.t * 9) > 0;
+			ctx.fillStyle = '#ffcf7a';
+			ctx.fillRect(door.x, door.y, 11, 18);
+			ctx.fillStyle = '#6a4630';
+			ctx.fillRect(door.x - 1, door.y, 2, 18);
+			ctx.fillStyle = '#2a1a18';
+			ctx.fillRect(door.x + 5, door.y + 6, 3, 3);
+			ctx.fillRect(door.x + 4, door.y + 9, 5, 6);
+			ctx.fillRect(door.x + 4, door.y + 15, 2, 3);
+			ctx.fillRect(door.x + 7, door.y + 15, 2, 3);
+			ctx.fillRect(door.x + 9, door.y + (wave ? 7 : 9), 1, 3);
+		}
+		if (this.windowCat > 0) {
+			ctx.drawImage(this.art.windowCat, win.x + 9, win.y + 3);
+		}
+	}
+
+	private drawOwl() {
+		const { ctx, pine, owl } = this;
+		if (owl <= 0) return;
+		if (owl < 2) {
+			const away = 2 - owl;
+			const wing = Math.sin(this.t * 22) > 0 ? -1 : 1;
+			const x = pine.x - away * 120;
+			const y = pine.y - away * away * 26;
+			ctx.fillStyle = '#6b4a32';
+			ctx.fillRect(Math.round(x), Math.round(y), 5, 3);
+			ctx.fillRect(Math.round(x) - 3, Math.round(y) + wing, 3, 1);
+			ctx.fillRect(Math.round(x) + 5, Math.round(y) + wing, 3, 1);
+			return;
+		}
+		const blink = Math.sin(this.t * 1.7) > 0.93;
+		ctx.drawImage(blink ? this.art.owlAsleep : this.art.owl, pine.x - 3, pine.y);
+	}
+
+	private drawCat() {
+		const { ctx, catX, catY } = this;
+		if (this.zoom > 0) {
+			const s = 1 - this.zoom / ZOOM_SECONDS;
+			const across = this.W + 40;
+			const run = catX + s * across;
+			const x = run > this.W + 16 ? run - across : run;
+			ctx.drawImage(this.art.run[Math.floor(this.t * 12) % 2], Math.round(x), catY + 1);
+			return;
+		}
+		if (this.awake > 0) {
+			ctx.drawImage(this.art.awake, catX - 2, catY - 4);
+			if (santaTime(this.today)) ctx.drawImage(this.art.hat, catX + 5, catY - 8);
+		} else {
+			ctx.drawImage(Math.sin(this.t * 1.5) > 0 ? this.art.breath : this.art.asleep, catX, catY);
+			if (santaTime(this.today)) ctx.drawImage(this.art.hat, catX + 11, catY - 3);
+		}
+	}
+
 	private blit(art: HTMLCanvasElement, x: number, y: number) {
 		this.ctx.drawImage(art, Math.round(x), Math.round(y));
 	}
 
-	private draw() {
+	protected draw() {
 		const { ctx, W, t, fx, fy } = this;
 		ctx.globalAlpha = 1;
 		ctx.globalCompositeOperation = 'source-over';
@@ -783,6 +893,7 @@ export class AioScene {
 		ctx.fillStyle = '#26181a';
 		ctx.fillRect(this.win.x + 7, this.win.y, 2, 11);
 		ctx.fillRect(this.win.x, this.win.y + 5, 16, 1);
+		this.drawCabinSecrets();
 
 		for (const p of this.smoke) {
 			const age = p.life / p.max;
@@ -815,11 +926,7 @@ export class AioScene {
 			ctx.fillRect(Math.round(p.x + Math.sin(p.life * 6) * 1.2), Math.round(p.y), 1, 1);
 		}
 
-		if (this.awake > 0) {
-			this.blit(this.art.awake, this.catX - 2, this.catY - 4);
-		} else {
-			this.blit(Math.sin(t * 1.5) > 0 ? this.art.breath : this.art.asleep, this.catX, this.catY);
-		}
+		this.drawCat();
 		for (const p of this.zs) {
 			ctx.globalAlpha = 1 - p.life / p.max;
 			this.blit(this.art.z, p.x, p.y);
@@ -837,6 +944,35 @@ export class AioScene {
 			this.blit(this.art.lantern, l.x - 3, l.y);
 		}
 
+		this.drawOwl();
+		ctx.globalAlpha = 1;
+		const hop = Math.sin(this.frogHop * Math.PI * 6);
+		ctx.drawImage(this.art.frog, this.frog.x, this.frog.y - Math.round(Math.max(0, hop) * 9));
+		for (const p of this.puffs) {
+			if (p.life < 0) continue;
+			ctx.globalAlpha = (1 - p.life / p.max) * 0.8;
+			this.blit(this.art.smokeHeart, p.x, p.y);
+		}
+		ctx.globalAlpha = 1;
+		for (const p of this.rockets) {
+			ctx.fillStyle = p.color;
+			ctx.globalAlpha = 1 - p.life / p.max;
+			ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+		}
+		ctx.globalAlpha = 1;
+
+		// a star that doesn't belong: the way back to space
+		const beat = Math.sin(t * 2.6);
+		ctx.fillStyle = beat > 0 ? '#7fe8ff' : '#3f7fb8';
+		ctx.fillRect(this.portal.x - 1, this.portal.y, 3, 1);
+		ctx.fillRect(this.portal.x, this.portal.y - 1, 1, 3);
+		if (beat > 0.6) {
+			ctx.fillRect(this.portal.x - 3, this.portal.y, 1, 1);
+			ctx.fillRect(this.portal.x + 3, this.portal.y, 1, 1);
+			ctx.fillRect(this.portal.x, this.portal.y - 3, 1, 1);
+			ctx.fillRect(this.portal.x, this.portal.y + 3, 1, 1);
+		}
+
 		// fireflies leave when the snow comes
 		ctx.fillStyle = '#d9f27a';
 		ctx.globalAlpha = 1 - this.snowAmount;
@@ -851,5 +987,8 @@ export class AioScene {
 			for (const f of this.flakes) ctx.fillRect(Math.round(f.x) % W, Math.round(f.y), f.size, f.size);
 		}
 		ctx.globalAlpha = 1;
+
+		const { ships } = this.hooks;
+		for (const ship of ships.fleet.values()) drawFirefly(ctx, ships, ship, W, this.H, t);
 	}
 }
