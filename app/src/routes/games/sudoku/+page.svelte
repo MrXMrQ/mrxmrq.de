@@ -1,17 +1,21 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { tr } from '$lib/i18n';
 	import { account, ApiError, errorText } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import { getGame } from '$lib/games';
 	import { DIFFICULTY_NAMES, fmtTime } from '$lib/games/format';
 	import GameShell from '$lib/games/GameShell.svelte';
-	import StartGate from '$lib/games/StartGate.svelte';
 	import Leaderboard from '$lib/games/Leaderboard.svelte';
 	import PlayerStats from '$lib/games/PlayerStats.svelte';
 	import ResultCard from '$lib/games/ResultCard.svelte';
 	import { GameRun, Saver, Ticker } from '$lib/games/run.svelte';
 	import Stat from '$lib/games/Stat.svelte';
 	import Board from '$lib/games/sudoku/Board.svelte';
+	import Hub from '$lib/games/sudoku/Hub.svelte';
 	import { conflicts, countOf, History, isFull, move, place, toggleNote, type Grid } from '$lib/games/sudoku/logic';
 	import Pad from '$lib/games/sudoku/Pad.svelte';
 	import type { RunView, SudokuPuzzle } from '$lib/games/types';
@@ -22,8 +26,14 @@
 	const LEVELS = ['easy', 'medium', 'hard', 'expert'];
 	const ticker = new Ticker();
 
-	let mode = $state<'daily' | 'free'>('daily');
-	let level = $state('medium');
+	// the address says what is on the board (`?play=daily` or a level), so a reload stays there and
+	// the back button leads to the choice; without it the choice is shown
+	const wanted = $derived(browser ? page.url.searchParams.get('play') : null);
+	const choice = $derived(wanted === 'daily' || LEVELS.includes(wanted ?? '') ? wanted : null);
+	const mode = $derived(choice && choice !== 'daily' ? 'free' : 'daily');
+	// only a click starts a clock: an address alone continues what is going, or leads to the choice
+	let clicked = false;
+
 	let run = $state(new GameRun<SudokuPuzzle>('sudoku', 'daily'));
 	let saver = $derived(new Saver(run as GameRun<unknown>));
 
@@ -69,39 +79,40 @@
 	}
 
 	async function load(options: { new?: boolean } = {}) {
+		const current = run;
+		const start = clicked || options.new;
+		clicked = false;
 		loadError = null;
 		try {
-			// a daily puzzle waits for its start button, a free one was just chosen
-			const next = mode === 'daily' ? await run.peek() : await run.start(options);
+			const next = start ? await current.start(options) : await current.peek();
+			if (current !== run) return;
 			if (next) take(next);
+			else if (choice) goto('/games/sudoku/', { replaceState: true });
 		} catch (err) {
 			loadError = errorText(err);
 		}
 	}
 
-	async function begin() {
-		loadError = null;
-		try {
-			take(await run.start());
-		} catch (err) {
-			loadError = errorText(err);
-		}
-	}
-
-	function choose(nextMode: 'daily' | 'free', nextLevel = level) {
-		if (nextMode === mode && (nextMode === 'daily' || nextLevel === level) && run.view) return;
+	function open(next: string | null) {
 		saver.flush();
-		mode = nextMode;
-		level = nextLevel;
-		run = new GameRun<SudokuPuzzle>('sudoku', nextMode, nextMode === 'free' ? nextLevel : null);
+		const free = !!next && next !== 'daily';
+		run = new GameRun<SudokuPuzzle>('sudoku', free ? 'free' : 'daily', free ? next : null);
+		selected = null;
 		load();
 	}
 
-	// start (or continue) once it is known who is playing; again after logging in or out
+	function play(next: string) {
+		clicked = true;
+		if (next === choice) load();
+		else goto(`/games/sudoku/?play=${next}`);
+	}
+
+	// once it is known who is playing, and again after logging in or out
 	$effect(() => {
 		if (!account.ready) return;
 		void account.user?.name;
-		load();
+		const next = choice;
+		untrack(() => open(next));
 	});
 
 	function change(next: Grid) {
@@ -214,6 +225,18 @@
 		)} />
 </svelte:head>
 
+{#if !choice}
+<GameShell {game} eyebrow={tr('Spiel wählen', 'Choose a game')} start>
+	{#if loadError}
+		<div class="box flat problem" role="alert">
+			<p>{loadError}</p>
+			<button class="btn small" onclick={() => load()}>{tr('Nochmal', 'Try again')}</button>
+		</div>
+	{:else}
+		<Hub {run} levels={LEVELS} tone={game.tone} onplay={play} />
+	{/if}
+</GameShell>
+{:else}
 <GameShell {game} eyebrow={mode === 'daily' ? tr('Tägliches Rätsel', 'Daily puzzle') : tr('Freies Sudoku', 'Free Sudoku')}>
 	{#snippet status()}
 		{#if view && puzzle}
@@ -225,12 +248,7 @@
 	{/snippet}
 
 	{#snippet aside()}
-		<div class="modes" role="group" aria-label={tr('Spielart', 'Kind of game')}>
-			<button class="mode" aria-pressed={mode === 'daily'} onclick={() => choose('daily')}>{tr('Tagesrätsel', 'Daily')}</button>
-			{#each LEVELS as l (l)}
-				<button class="mode" aria-pressed={mode === 'free' && level === l} onclick={() => choose('free', l)}>{DIFFICULTY_NAMES[l]}</button>
-			{/each}
-		</div>
+		<a class="back" href="/games/sudoku/">{tr('← Zur Auswahl', '← Back to the choice')}</a>
 
 		{#if view && puzzle && !playing}
 			<ResultCard
@@ -247,7 +265,7 @@
 			>
 				{#if view.run.status !== 'won'}<p class="note">{tr('Die Lösung steht jetzt grau im Brett.', 'The solution is now shown in grey on the board.')}</p>{/if}
 				{#if mode === 'free'}
-					<button class="btn small" data-tone="sky" onclick={() => load({ new: true })}>{tr('Neues Sudoku', 'New Sudoku')}</button>
+					<button class="btn small" data-tone="sky" disabled={run.busy} onclick={() => load({ new: true })}>{tr('Neues Sudoku', 'New Sudoku')}</button>
 				{/if}
 			</ResultCard>
 		{:else if puzzle}
@@ -285,8 +303,6 @@
 				<p>{loadError}</p>
 				<button class="btn small" onclick={() => load()}>{tr('Nochmal', 'Try again')}</button>
 			</div>
-		{:else if run.waiting}
-			<StartGate tone={game.tone} busy={run.busy} onstart={begin} />
 		{:else if !puzzle}
 			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}
@@ -307,6 +323,7 @@
 		{/if}
 	</div>
 </GameShell>
+{/if}
 
 <section id="bestenlisten" class="band teeth" aria-labelledby="boards-h">
 	<div class="wrap">
@@ -383,28 +400,10 @@
 		font-weight: 600;
 	}
 
-	.modes {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.back {
+		display: inline-block;
 		margin-bottom: 14px;
-	}
-
-	.mode {
-		min-height: 34px;
-		padding: 4px 10px;
-		border: 0;
-		background: color-mix(in srgb, var(--white) 60%, transparent);
-		color: inherit;
-		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 25%, transparent);
 		font-weight: 800;
-		cursor: pointer;
-	}
-
-	.mode[aria-pressed='true'] {
-		background: var(--sky);
-		color: var(--on-tone);
-		box-shadow: var(--bevel);
 	}
 
 	.actions {
@@ -426,7 +425,7 @@
 			display: none;
 		}
 
-		.modes {
+		.back {
 			margin-bottom: 8px;
 		}
 	}

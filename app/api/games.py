@@ -305,7 +305,10 @@ def start(game_id: str, body: Start, request: Request):
             return present(run)
 
     if body.peek:
-        return {"run": None, "today": day, "nextAt": daily.start_ms(daily.shift(day, 1)), "serverNow": daily.now_ms()}
+        peeked = {"run": None, "today": day, "nextAt": daily.start_ms(daily.shift(day, 1)), "serverNow": daily.now_ms()}
+        if game is sudoku and body.mode == "daily":
+            peeked["difficulty"] = sudoku.daily_level(day)
+        return peeked
 
     ip = client_ip(request)
     if wait := limits["start_ip"].blocked(ip):

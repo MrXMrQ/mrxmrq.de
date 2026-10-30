@@ -42,6 +42,12 @@ No external API is used: the NYT's daily word is not an official API, its terms 
 
 The daily Sudoku's difficulty follows the weekday: Monday easy, Tuesday/Wednesday/Sunday medium, Thursday/Friday hard, Saturday expert. Free Sudokus are taken from a pool of five ready puzzles per difficulty.
 
+Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock.
+
+### Start of the daily puzzles
+
+Before a daily puzzle is started, its page shows a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs.
+
 ### Zip
 
 `app/api/zipgame.py`: a random path through all cells (a serpentine shuffled with backbite moves) and numbers on some of its cells. A solver counts the paths that fit (it stops at two); while there is another one, a wall goes on one of its edges that the intended path does not use (up to a budget), then a number in the middle of where it leaves the intended path. Every puzzle therefore has exactly one solution. Size, numbers and walls change with the weekday (6 × 6 to 8 × 8). The puzzle data has a `format` field, so other daily puzzle types can be added later.
@@ -128,7 +134,7 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}`. Daily pages ask that first and show the start button (`StartGate.svelte`), so opening a page starts no clock |
+| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}` with today's date and, for the daily Sudoku, its level. It never contains the puzzle. Daily pages ask that first and show the start button (`StartGate.svelte`), so opening a page starts no clock |
 | `GET /runs/{id}` | | the run |
 | `POST /runs/{id}/state` | `state` (Sudoku `entries` + `notes`, Zip `path`; at most 4 KB) | progress saved |
 | `POST /runs/{id}/give-up` | | not solved, solution shown (Sudoku, Zip, Wordle) |

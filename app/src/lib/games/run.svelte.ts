@@ -40,6 +40,9 @@ export class GameRun<P> {
 	view = $state<RunView<P> | null>(null);
 	/** nothing started yet: the page waits for its start button (see peek) */
 	waiting = $state(false);
+	/** today, and the level of today's Sudoku, known before anything is started */
+	today = $state('');
+	level = $state<string | null>(null);
 	/** no answer from the server right now; requests are being retried */
 	offline = $state(false);
 	busy = $state(false);
@@ -120,7 +123,7 @@ export class GameRun<P> {
 	async peek() {
 		const saved = readSaved()[this.slot];
 		const view = await this.call(() =>
-			api<RunView<P> | { run: null }>(`games/${this.game}/start`, {
+			api<RunView<P> | { run: null; today: string; difficulty?: string }>(`games/${this.game}/start`, {
 				mode: this.mode,
 				difficulty: this.difficulty,
 				resume: saved ?? null,
@@ -130,6 +133,8 @@ export class GameRun<P> {
 		if (view.run === null) {
 			this.view = null;
 			this.waiting = true;
+			this.today = view.today;
+			this.level = view.difficulty ?? null;
 			return null;
 		}
 		const found = view as RunView<P>;

@@ -175,7 +175,7 @@
 				<button class="btn small" onclick={() => load(() => run.peek())}>{tr('Nochmal', 'Try again')}</button>
 			</div>
 		{:else if run.waiting}
-			<StartGate tone={game.tone} busy={run.busy} onstart={() => load(() => run.start())} />
+			<StartGate kind="wordle" day={run.today} tone={game.tone} busy={run.busy} onstart={() => load(() => run.start())} />
 		{:else if !puzzle}
 			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}

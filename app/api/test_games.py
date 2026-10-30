@@ -24,6 +24,7 @@ import gamedb  # noqa: E402
 import games  # noqa: E402
 import main  # noqa: E402
 import snake  # noqa: E402
+import sudoku  # noqa: E402
 import wordle  # noqa: E402
 import zipgame  # noqa: E402
 from db import _all, _run  # noqa: E402
@@ -204,6 +205,24 @@ class GamesTest(unittest.TestCase):
         ref = {"id": run["id"], "token": run["token"]}
         again = guest.post("/api/games/wordle/start", json={"mode": "daily", "peek": True, "resume": ref}).json()
         self.assertEqual(again["run"]["id"], run["id"])
+
+    def test_peeking_at_a_daily_shows_nothing_of_the_puzzle(self):
+        guest = TestClient(main.app)
+        res = guest.post("/api/games/sudoku/start", json={"mode": "daily", "peek": True}).json()
+        self.assertEqual(set(res), {"run", "today", "nextAt", "serverNow", "difficulty"})
+        self.assertEqual(res["difficulty"], sudoku.daily_level(daily.today()))
+        self.assertEqual(db._one("SELECT COUNT(*) FROM runs")[0], 0)
+
+    def test_a_free_sudoku_leaves_the_daily_alone(self):
+        user = self.user("Frei")
+        free = self.start(user, "sudoku", mode="free", difficulty="easy")
+        self.assertEqual(free["run"]["mode"], "free")
+        self.assertIsNone(user.post("/api/games/sudoku/start", json={"mode": "daily", "peek": True}).json()["run"])
+        # peeking finds the open free game again, and starts none when there is none
+        again = user.post("/api/games/sudoku/start", json={"mode": "free", "difficulty": "easy", "peek": True}).json()
+        self.assertEqual(again["run"]["id"], free["run"]["id"])
+        none = user.post("/api/games/sudoku/start", json={"mode": "free", "difficulty": "hard", "peek": True}).json()
+        self.assertIsNone(none["run"])
 
     def test_peeking_uses_up_no_limit(self):
         guest = TestClient(main.app)
