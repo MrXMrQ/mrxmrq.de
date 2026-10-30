@@ -1,0 +1,334 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { tr } from '$lib/i18n';
+	import { ANSWER_MAX, clock, missingFields, ruleOf, STOP_HELP } from './rules';
+	import { sounds } from './sounds';
+	import type { GameView } from './types';
+
+	/**
+	 * One round: the fields. What stands in them goes to the server a moment after every change,
+	 * and the fields come from it after a refresh, so what is written stays written. Only the
+	 * server's lock counts: a field that closes here has only followed it.
+	 */
+	let {
+		view,
+		left,
+		connected,
+		send
+	}: {
+		view: GameView;
+		left: number;
+		connected: boolean;
+		send: (type: string, extra: Record<string, unknown>) => void;
+	} = $props();
+
+	const DEBOUNCE_MS = 300;
+	/** a last round of what stands in the fields, just before the server locks them */
+	const LAST_CALL_MS = 1200;
+
+	// svelte-ignore state_referenced_locally
+	let fields = $state<string[]>([...(view.mine?.answers ?? [])]);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let inputs = $state<HTMLInputElement[]>([]);
+	let lastCall = false;
+	let wasConnected = true;
+
+	const submitted = $derived(view.mine?.submitted ?? false);
+	const missing = $derived(missingFields(fields, view.letter));
+	const rule = $derived(view.settings.stopRule);
+	const stopper = $derived(view.stoppedBy !== null ? view.players[view.stoppedBy]?.name : null);
+
+	const flush = () => {
+		clearTimeout(timer);
+		send('answers', { round: view.round, answers: [...fields] });
+	};
+
+	function typed() {
+		clearTimeout(timer);
+		timer = setTimeout(flush, DEBOUNCE_MS);
+	}
+
+	function next(event: KeyboardEvent, index: number) {
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		inputs[index + 1]?.focus();
+	}
+
+	// the first free field is ready when the letter lands
+	onMount(() => {
+		if (!submitted) inputs[fields.findIndex((f) => !f)]?.focus({ preventScroll: true });
+	});
+
+	$effect(() => {
+		if (left <= LAST_CALL_MS && !lastCall && !submitted) {
+			lastCall = true;
+			flush();
+		}
+	});
+
+	// back after a lost connection: what was written meanwhile goes up
+	$effect(() => {
+		if (connected && !wasConnected && !submitted) flush();
+		wasConnected = connected;
+	});
+
+	$effect(() => () => clearTimeout(timer));
+
+	const handIn = () => {
+		clearTimeout(timer);
+		sounds.vote();
+		send(rule === 'stop' ? 'stop' : 'submit', { round: view.round, answers: [...fields] });
+	};
+</script>
+
+<div class="round">
+	<div class="letter-col">
+		<p class="eyebrow">{tr('Buchstabe', 'Letter')}</p>
+		<span class="letter" aria-live="polite">{view.letter}</span>
+		<p class="time num" class:hurry={left <= 10_000} role="timer" aria-label={tr('Verbleibende Zeit', 'Time left')}>{clock(left)}</p>
+		<p class="count soft">{tr(`Runde ${view.round} von ${view.rounds}`, `Round ${view.round} of ${view.rounds}`)}</p>
+		{#if view.letters.length > 1}
+			<p class="played soft" title={tr('Schon gespielt', 'Played already')}>{view.letters.slice(0, -1).join(' ')}</p>
+		{/if}
+	</div>
+
+	<div class="sheet">
+		{#if stopper}
+			<p class="stopped" role="alert">{tr(`${stopper} ruft Stopp!`, `${stopper} calls stop!`)}</p>
+		{/if}
+		<div class="fields">
+			{#each view.categories as category, i (i)}
+				{@const state = ruleOf(fields[i] ?? '', view.letter)}
+				<label class="field" class:good={state === 'ok'} class:bad={state === 'letter'}>
+					<span class="name">{category}</span>
+					<input
+						class="input"
+						bind:this={inputs[i]}
+						bind:value={fields[i]}
+						maxlength={ANSWER_MAX}
+						disabled={submitted}
+						autocomplete="off"
+						autocapitalize="words"
+						spellcheck="false"
+						enterkeyhint={i === view.categories.length - 1 ? 'done' : 'next'}
+						oninput={typed}
+						onkeydown={(e) => next(e, i)}
+					/>
+					<span class="hint">{state === 'letter' ? tr(`Muss mit ${view.letter} beginnen`, `Must start with ${view.letter}`) : ' '}</span>
+				</label>
+			{/each}
+		</div>
+
+		<div class="actions">
+			{#if rule === 'stop'}
+				<button class="btn" data-tone="redstone" disabled={missing > 0 || view.stoppedBy !== null || submitted || !connected} onclick={handIn}>{tr('Stopp!', 'Stop!')}</button>
+				<p class="soft small">
+					{#if view.stoppedBy !== null}{tr('Gleich ist Schluss.', 'Almost over.')}{:else if missing}{tr(
+							`Noch ${missing} ${missing === 1 ? 'Feld' : 'Felder'} bis zum Stopp.`,
+							`${missing} ${missing === 1 ? 'field' : 'fields'} left until you can stop.`
+						)}{:else}{tr('Alles ausgefüllt: ruf Stopp!', 'All filled in: call stop!')}{/if}
+				</p>
+			{:else if rule === 'all'}
+				<button class="btn" data-tone="grass" disabled={submitted || !connected} onclick={handIn}>{submitted ? tr('Abgegeben ✓', 'Handed in ✓') : tr('Abgeben', 'Hand in')}</button>
+				<p class="soft small">{submitted ? tr('Warte auf die anderen …', 'Waiting for the others …') : STOP_HELP.all}</p>
+			{:else}
+				<p class="soft small">{STOP_HELP.timer}</p>
+			{/if}
+		</div>
+	</div>
+</div>
+
+<style>
+	.round {
+		display: grid;
+		gap: 12px 24px;
+	}
+
+	@media (min-width: 760px) {
+		.round {
+			grid-template-columns: 170px minmax(0, 1fr);
+			align-items: start;
+		}
+	}
+
+	.letter-col {
+		display: grid;
+		justify-items: center;
+		gap: 6px;
+	}
+
+	.letter-col p {
+		margin: 0;
+	}
+
+	.letter {
+		display: grid;
+		place-items: center;
+		width: 144px;
+		height: 144px;
+		background: var(--gold);
+		color: var(--on-tone);
+		box-shadow: var(--bevel), var(--outline), var(--drop);
+		font-family: var(--font-display);
+		font-size: var(--pix-12);
+		line-height: 1;
+		animation: pop var(--slow) var(--ease) both;
+	}
+
+	.time {
+		font-size: var(--pix-4);
+		line-height: 1;
+	}
+
+	.time.hurry {
+		color: var(--redstone);
+	}
+
+	.count {
+		font-size: 0.85rem;
+		font-weight: 700;
+	}
+
+	.played {
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1.4;
+		text-align: center;
+		text-decoration: line-through;
+	}
+
+	/* phones: letter and time stay in sight while the fields scroll under them (no grid around
+	   them here: sticky would end at the edge of their grid row) */
+	@media (max-width: 759px) {
+		.round {
+			display: block;
+		}
+
+		.letter-col {
+			position: sticky;
+			top: 6px;
+			z-index: 6;
+			grid-template-columns: auto auto minmax(0, 1fr);
+			align-items: center;
+			justify-items: start;
+			gap: 0 14px;
+			padding: 6px 10px;
+			background: var(--white);
+			color: var(--ink);
+			box-shadow: var(--outline-thin);
+			margin: 2px 2px 14px;
+		}
+
+		.letter-col .eyebrow,
+		.played {
+			display: none;
+		}
+
+		.letter {
+			width: 54px;
+			height: 54px;
+			font-size: var(--pix-4);
+			box-shadow: var(--bevel), var(--outline-thin);
+		}
+
+		.count {
+			justify-self: end;
+		}
+	}
+
+	.sheet {
+		display: grid;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.stopped {
+		margin: 0;
+		padding: 8px 12px;
+		background: var(--redstone);
+		color: var(--on-tone);
+		box-shadow: var(--bevel), var(--outline-thin);
+		font-weight: 800;
+		animation: pop var(--fast) var(--ease) both;
+	}
+
+	.fields {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 8px 16px;
+	}
+
+	.field {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.name {
+		font-weight: 800;
+		overflow-wrap: anywhere;
+	}
+
+	.field .input {
+		width: 100%;
+		box-sizing: border-box;
+		margin: 3px;
+		max-width: calc(100% - 6px);
+	}
+
+	.field.good .input {
+		box-shadow:
+			var(--outline),
+			inset 4px 0 0 var(--grass);
+	}
+
+	.field.bad .input {
+		box-shadow:
+			var(--outline),
+			inset 4px 0 0 var(--redstone);
+	}
+
+	.field .input:focus {
+		box-shadow: var(--outline), 0 0 0 calc(var(--px) + 3px) var(--gold);
+	}
+
+	.field .input:disabled {
+		background: var(--paper-2);
+		color: var(--ink-soft);
+	}
+
+	.hint {
+		min-height: 1.1em;
+		color: var(--redstone);
+		font-size: 0.78rem;
+		font-weight: 800;
+		line-height: 1.1;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 16px;
+	}
+
+	.actions .btn {
+		margin-block: 0 8px;
+	}
+
+	.actions .btn:disabled {
+		cursor: default;
+		filter: grayscale(1);
+		opacity: 0.55;
+		transform: none;
+	}
+
+	.actions p {
+		margin: 0;
+	}
+
+	.small {
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
+</style>
