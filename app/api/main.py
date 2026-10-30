@@ -2,7 +2,7 @@
 the Pixel-Quiz (lobbies, WebSocket) from quizroutes.py, chess (lobbies, ranked, tournaments) from chessroutes.py,
 Pixel-Pasch (lobbies, tournaments) from paschroutes.py, the short links of Pixel-Link (/s/<code>, /api/links/)
 from linkroutes.py, the Pixel-Kino rooms (watching YouTube together) from kinoroutes.py, Pixel-Ships (naval
-battle for two) from shipsroutes.py.
+battle for two) from shipsroutes.py, the shared scenes of /aio1/ to /aio3/ from aioroutes.py.
 
 Served by nginx under /api/, JSON only. A forgotten password is reset with the recovery code
 shown once at sign-up. Endpoints are plain `def` functions, so FastAPI runs them in its thread
@@ -28,6 +28,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 
+import aioroutes
 import chessdb
 import chessroutes
 import db
@@ -122,6 +123,7 @@ app.include_router(paschroutes.router)
 app.include_router(shipsroutes.router)
 app.include_router(linkroutes.router)
 app.include_router(kinoroutes.router)
+app.include_router(aioroutes.router)
 
 
 # ---------- errors ----------

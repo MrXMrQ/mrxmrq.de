@@ -22,6 +22,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
 | `/minecraft/[slug]/` | `src/routes/minecraft/[slug]/` | project overview |
 | `/minecraft/[slug]/spieler/` | `src/routes/minecraft/[slug]/spieler/` | player page (`?name=` / `?uuid=`) |
+| `/aio1/`, `/aio2/`, `/aio3/` | `src/routes/aio1/` … `aio3/` | secret scenes for the cooler's LCD, without header and footer, linked from nowhere (`src/lib/aio/`, see [aio.md](aio.md)) |
 | `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | legal pages (noindex) in `LegalText`; operator details from `app/.env` via `src/lib/legal.ts`, the build stops while one is missing |
 
 Wrong addresses and failed page loads show `src/routes/+error.svelte` in the site's layout, in both languages. The adapter writes it as `404.html` (a client-rendered fallback), and nginx serves that with `error_page 404`, so a wrong address stays a real 404.

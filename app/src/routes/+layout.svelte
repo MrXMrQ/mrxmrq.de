@@ -29,6 +29,8 @@
 
 	// Pages made of bands (Minecraft, Games, Konto) run straight into the footer band.
 	const banded = $derived(!!page.error || !!sectionOf(page.url.pathname)?.banded);
+	// The scenes of /aio1/ to /aio3/ are shown on an LCD: they fill the window, without the site around them.
+	const bare = $derived(!page.error && /^\/aio[123]\/$/.test(page.url.pathname));
 
 	/**
 	 * Back/forward: the stats of a page are fetched after it rendered, so it is still short when
@@ -76,9 +78,10 @@
 
 <svelte:head>
 	<link rel="icon" href={logo} type="image/svg+xml" />
-	<link rel="preload" href={monocraft} as="font" type="font/woff2" crossorigin="anonymous" />
-	<!-- link previews (Discord, messengers): title and description come from the page itself -->
-	{#if !page.error}
+	{#if !bare}<link rel="preload" href={monocraft} as="font" type="font/woff2" crossorigin="anonymous" />{/if}
+	<!-- link previews (Discord, messengers): title and description come from the page itself; the
+	     scenes stay a secret -->
+	{#if !page.error && !bare}
 		<link rel="canonical" href="{SITE}{page.url.pathname}" />
 		<meta property="og:site_name" content="mrxmrq" />
 		<meta property="og:type" content="website" />
@@ -90,15 +93,19 @@
 	{/if}
 </svelte:head>
 
-<div class="app" id="top">
-	<Header />
+{#if bare}
+	{@render children()}
+{:else}
+	<div class="app" id="top">
+		<Header />
 
-	<main class:banded>
-		{@render children()}
-	</main>
+		<main class:banded>
+			{@render children()}
+		</main>
 
-	<SiteFooter />
-</div>
+		<SiteFooter />
+	</div>
+{/if}
 
 <style>
 	.app {
