@@ -1,6 +1,6 @@
 # Browser Games
 
-Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) **Pixel-Pasch** (dice with friends) and **Pixel-Ships** (naval battle for two) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Pixel-Pasch](#pixel-pasch), [Pixel-Ships](#pixel-ships)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
+Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) **Pixel-Pasch** (dice with friends), **Pixel-Ships** (naval battle for two) and **Stadt, Land, Fluss** (words with friends) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Pixel-Pasch](#pixel-pasch), [Pixel-Ships](#pixel-ships), [Stadt, Land, Fluss](#stadt-land-fluss)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
 
 ```
 browser (static page) ──/api/games/…──▶ api (games.py) ──▶ SQLite: puzzles, runs, streaks
@@ -640,3 +640,100 @@ Placing: a ship from the dock is held by its bow, a placed one picked up where i
 - No turn time limit: a connected player who stops playing blocks until the opponent gives up (as in casual Pixel-Pasch).
 - The balance comes from a bot simulation, not from real games yet.
 - Lobbies are in memory: a restart of the api closes open lobbies (running games go on).
+
+## Stadt, Land, Fluss
+
+The classic word game at `/games/stadt-land-fluss/` for 2 to 8 players, with categories of your own. The name is the game's common name, no brand. An answer only counts if enough players approve it; the host sets how many. The lobby works like Pixel-Pasch's, because the host plays too: an account opens it and chooses the rules, the others join by code or link (accounts, or guests with a name) and say "Bereit", the host starts. It needs two seats.
+
+```
+browser ──HTTP /api/slf/…─────▶ api (slfroutes.py)  rooms in memory, nothing in the database
+   └──── ──WS /api/slf/ws/<id>─▶   fields, votes        the server draws, locks, counts
+```
+
+The server is the referee. The browser sends what stands in the fields and how its player votes, each naming the round; it never sends a letter, a threshold, a result or a point, and the seat comes from the socket, never from the message. Each seat gets its own view: nobody sees other players' fields before the lock, or anyone's votes before the voting ends.
+
+Like the Pixel-Quiz a room lives only in memory: a party game, and answers are free text nobody needs to keep. So there is no statistic, no leaderboard and no database table, and a restart of the api ends running games.
+
+### Lobby
+
+| Setting | Choices | Default |
+|---|---|---|
+| Categories | a template (Klassisch, Essen & Trinken, Popkultur, Gaming, Lustig & kreativ, Gemischt), then add, rename, sort, remove: 3 to 12, 1 to 28 characters, no empty names, no two that compare the same | Klassisch |
+| Approval | 50, 66, 75, 100 % | 66 % |
+| Rounds | 3, 5, 10, 15 | 5 |
+| Time per round | 1:00 to 5:00 | 2:00 |
+| Time to vote | 1:00 to 5:00 | 2:00 |
+| Round ends | `stop` (a player calls stop), `all` (everyone hands in), `timer` (only the clock) | `stop` |
+| Letters | any of A–Z, at least 3 | all 26 |
+| Letters may repeat | yes or no | no |
+
+Only the host changes settings (messages from others are refused); every change goes to everyone at once and takes back the guests' "Bereit", they agreed to the old rules. Once the match starts it has its own copy. **A new template is one more entry in `TEMPLATES` in `slfrules.py`** (German and English names); the lobby and the hub read them from `GET /api/slf/templates`. A template's names go into the list in the host's language, and everyone sees them as the host chose them.
+
+### A round
+
+1. **play**: the server draws one letter, without repeats until all were played; then the pool starts anew, without the letter just played. Q, X and Y stay in but are a quarter as likely (they make most categories a matter of luck). The browser sends the fields 300 ms after every change and once more 1.2 s before the end, so what stands in a field when the round locks counts, without a click. By rule: `stop` needs every field filled with the right letter and gives the others 3 seconds (never more than the clock has left); `all` ends once everyone connected has handed in, and handing in can't be taken back; `timer` has no button.
+2. **voting**: everything that isn't empty and starts with the letter goes to the vote. Answers are compared with `compare_key` (case, spaces, punctuation and accents don't count, ä = ae, ß = ss) and checked with `starts_with` (Ä counts as A). Votes can be changed until the voter says "Fertig", which needs every vote cast; "Rest gültig" fills the open ones. A round where nothing can count skips the vote.
+3. **results**: every answer with its reason, votes for and against, the votes needed and the points. Everyone says "weiter", or it moves on after 2 minutes.
+
+After the last round comes the end: the shared podium and table (`quiz/Results.svelte`) with the letters as columns; equal points share a place (1, 1, 3). "Nochmal spielen" returns to the same room: same code, rules and players.
+
+### Votes and points
+
+`required_votes = ceil(voters × percent / 100)`, in whole numbers, so 75 % of 4 is exactly 3.
+
+| Voters | 50 % | 66 % | 75 % | 100 % |
+|---:|---:|---:|---:|---:|
+| 2 | 1 | 2 | 2 | 2 |
+| 3 | 2 | 2 | 3 | 3 |
+| 4 | 2 | 3 | 3 | 4 |
+| 5 | 3 | 4 | 4 | 5 |
+| 6 | 3 | 4 | 5 | 6 |
+
+- **The voters** are fixed when the round locks: everyone still in the match, connected or not. The owner of an answer is one of them, with one vote like anyone else: nothing counts for them by itself. With two players at 66 % both have to approve; at 50 % one vote is enough, also the owner's own (the lobby says so). The first-letter rule holds in any case.
+- **Missing votes** are no approvals, and the threshold never drops because of them. Whoever leaves during the voting stays counted for that round.
+- **The voting ends** when everyone in the match is done, or at its deadline. If only disconnected voters are missing it waits 15 seconds more (they get the full time back if they return), so a refresh loses nothing and a lost player holds nobody up.
+
+| Outcome | Points |
+|---|---:|
+| empty, wrong first letter, or too few votes | 0 |
+| approved, and another approved answer in the category is the same | 5 |
+| approved and unique | 10 |
+
+Only approved answers are compared with each other, so a rejected twin costs nobody points. `score_round` is a pure function; `Game._score` is the only place that calls it, on the single step from voting to results, and a score is always the sum of the rounds in `history`, so nothing can count twice.
+
+### Leaving and reconnecting
+
+A refresh or lost connection comes back to the same seat (session cookie, or the seat token in local storage) with its fields, votes and points. Disconnected for 2 minutes means out, back in on return; leaving, or being removed by the host, is final. Out players keep their points but get no place. The host's role passes on if they leave. Fewer than two left end the match at once; a round already in its voting still counts.
+
+### Protocol
+
+WebSocket `/api/slf/ws/<id>`; first message `{"token": …}` (accounts may leave it out). The server sends `lobby` before the start and `state` after it, each seat its own view (`slfgame.Game.view`), `closed` and `kicked`. Game messages carry `round`, so a late or repeated one changes nothing.
+
+| Message | Who | Effect |
+|---|---|---|
+| `ready`, `public`, `settings`, `kick`, `close`, `start`, `leave` | lobby | as in Pixel-Pasch; `settings` takes any of the fields of `Settings.view` |
+| `answers` | player | the fields as they stand; after the lock it is simply too late, no error |
+| `submit`, `stop` | player | hands in (`all`) or ends the round (`stop`), with the fields |
+| `vote`, `vote-rest`, `vote-done` | voter | one vote (`seat`, `cat`, `valid`), all open ones valid, done |
+| `continue` | player | ready for what follows the results |
+| `leave`, `remove`, `rematch` | player, host, host | out of the match; another player out; back to the lobby |
+
+HTTP under `/api/slf/`: `templates`, `lobbies` (list and create), `lobbies/<id>`, `lobbies/<id>/join`, `me`.
+
+### Files
+
+| File | Content |
+|---|---|
+| `app/api/slfrules.py` | settings, templates, category and letter checks, drawing letters, comparing answers, threshold, scoring |
+| `app/api/slfgame.py` | one match: phases, deadlines, votes, leaving, ranking, views |
+| `app/api/slfroutes.py` | rooms, WebSocket, ticker, housekeeping |
+| `app/api/test_slf.py` | threshold, comparing, scoring, settings, letters, rounds, voting, whole matches, leavers, lobbies, reconnects and rematch over WebSockets |
+| `src/lib/games/slf/` | `rules.ts` (the same choices and checks for the screens, tested in `rules.test.ts`), `CategoryEditor`, `RulesEditor`, `RulesSummary`, `Segmented`, `PlayerStrip`, `RoundPlay`, `Voting`, `RoundResults`, `connection.svelte.ts`, `sounds.ts`, `types.ts` |
+| `src/routes/games/stadt-land-fluss/` | hub (`+page`) and `play/` (invitation, lobby, game, end) |
+
+### Limits
+
+- 2 to 8 players, no joining after the start, no spectators, no chat (voice happens in Discord).
+- Rooms are in memory: a restart of the api ends lobbies and running games.
+- The server checks only the first letter; whether an answer fits the category is up to the players. With two players at 50 % that means everyone can approve their own answers.
+- Players can't suggest categories: the host decides alone.

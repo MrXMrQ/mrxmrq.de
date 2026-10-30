@@ -120,7 +120,7 @@
 	<h3>Schutz vor Missbrauch</h3>
 	<p>
 		Um Passwörter vor Ausprobieren zu schützen, begrenzen wir fehlgeschlagene Anmeldungen und neue Konten, gegen
-		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach, bei Pixel-Pasch und Pixel-Ships, bei Kurzlinks
+		Massen-Einträge auch neue Partien, Lobbys und Beitritte im Pixel-Quiz, im Schach, bei Pixel-Pasch, Pixel-Ships und Stadt, Land, Fluss, bei Kurzlinks
 		außerdem Aufrufe, unbekannte Codes, neue Links und Meldungen. Dafür nutzt
 		der Server deine IP-Adresse kurzzeitig im Arbeitsspeicher, etwa 60 Minuten; sie wird nicht auf die Festplatte
 		geschrieben. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f
@@ -218,6 +218,23 @@
 		bleiben als Spielverlauf gespeichert, solange es die Konten gibt. Löschst du dein Konto, steht in den Spielen der
 		anderen „Gelöschtes Konto“ statt deines Namens. Rechtsgrundlage ist die Bereitstellung des Spiels, das du nutzt (Art.
 		6 Abs. 1 lit. b DSGVO).
+	</p>
+
+	<h2 id="stadt-land-fluss">Stadt, Land, Fluss</h2>
+	<p>
+		Für eine Lobby von Stadt, Land, Fluss verarbeiten wir nur, was das Spiel braucht: den Benutzernamen des Hosts, die
+		Namen der Mitspielenden (ohne Konto frei gewählt), die Kategorien und Regeln, eure Antworten, eure Stimmen und die
+		Punkte. All das hält der Server ausschließlich im Arbeitsspeicher und vergisst es, sobald die Lobby endet: 2 Minuten
+		nachdem der Host eine wartende Lobby verlassen hat, 30 Minuten ohne Aktion in einer wartenden Lobby oder 30 Minuten
+		nach Spielende. Ein Neustart des Servers beendet alle Lobbys und Spiele. Es gibt keine Statistik und keine
+		Bestenliste für dieses Spiel.
+	</p>
+	<p>
+		Antworten sehen die anderen erst, wenn die Runde zu Ende ist, und dann nur die Mitspielenden. Wie jemand abgestimmt
+		hat, sieht niemand: Nach der Abstimmung werden nur die Summen gezeigt. Schreibe bitte nichts in die Felder, was die
+		anderen nicht lesen sollen. Machst du eine Lobby öffentlich, steht sie mit deinem Namen, der Zahl der Spielenden und
+		der Zahl der Kategorien in der Liste offener Lobbys, bis das Spiel startet. Rechtsgrundlage ist die Bereitstellung
+		des Spiels, das ihr nutzt (Art. 6 Abs. 1 lit. b DSGVO).
 	</p>
 
 	<h2 id="pixel-kino">Pixel-Kino (Videos zusammen schauen)</h2>
@@ -354,6 +371,18 @@
 					<td><code>ships:name</code>, <code>ships:muted</code>, <code>ships:setup</code></td>
 					<td>lokaler Speicher</td>
 					<td>dein zuletzt benutzter Name für Pixel-Ships ohne Konto, ob die Pixel-Ships-Töne aus sind, und deine letzte Flotte mit Kommandant (für „Letzte Aufstellung“)</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>slf:seats</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein Platz in Lobbys und Spielen von Stadt, Land, Fluss (Schlüssel), damit du nach dem Neuladen weiterspielst</td>
+					<td>bis du ihn im Browser löschst oder das Spiel für dich endet</td>
+				</tr>
+				<tr>
+					<td><code>slf:name</code>, <code>slf:muted</code></td>
+					<td>lokaler Speicher</td>
+					<td>dein zuletzt benutzter Name für Stadt, Land, Fluss ohne Konto und ob die Töne dieses Spiels aus sind</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>
