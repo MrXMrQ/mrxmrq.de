@@ -2,7 +2,7 @@
 
 Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist die einzige Liste mit Status. Beschreibung und Nachweis jedes Befunds stehen im Audit.
 
-**Fortschritt: 35 von 39 erledigt** · 2 warten auf den Deploy (SEC-03, PRIV-04) · 1 liegt bei dir (OPS-02) · 1 bewusst offen (FAIR-01) · Branch `site-audit`
+**Fortschritt: 35 von 39 erledigt** · alles Offene steht gesammelt [ganz unten](#noch-offen) · Branch `site-audit`
 
 **Status:** `offen`, `in Arbeit`, `erledigt`, `wartet auf dich`, `bewusst offen`. Die Spalte *Commit* füllt sich am Ende jedes Pakets.
 
@@ -17,16 +17,6 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 | OPS-01 | Nächtlich nach `/home/server/backups/mrxmrq` auf `sda`, 30 Tage, Cron des Nutzers `server` |
 | FAIR-01 | So lassen, bleibt dokumentierte Grenze |
 | Deploy | Alles auf `site-audit`, am Ende Test und Freigabe durch dich, dann Merge und Deploy |
-
-## Wartet auf dich
-
-| Aufgabe | Zu Befund | Status |
-|---|---|---|
-| Fertige Branch testen und freigeben | Paket 8 | wartet auf dich |
-| `git push` von `site-audit` und `main` | – | offen |
-| `www`-CNAME und Redirect-Regel in Cloudflare | OPS-02 | offen |
-| `ACCOUNTS_PEPPER` in den Passwort-Manager (ohne ihn ist das Backup wertlos) | OPS-01 | offen |
-| Prüfen, ob große Downloads zu den Cloudflare-Bedingungen passen | SEC-08 | offen |
 
 ## Paket 1: Schnelle Fixes
 
@@ -45,7 +35,6 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
 | OPS-01 | Kein Backup der Kontodatenbank | Hoch | erledigt | `49db27c` |
-| PRIV-04 | Alte DB-Kopien im Volume | Mittel | wartet auf Paket 8 | |
 
 ## Paket 3: Datenschutz
 
@@ -59,7 +48,6 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 | ID | Befund | Schwere | Status | Commit |
 |---|---|---|---|---|
 | SEC-02 | Fremde können Konten vom Login aussperren | Mittel | erledigt | `fb5e2a4` |
-| SEC-03 | Pixel-Link für jedes neue Konto offen | Mittel | wartet auf Paket 8 | `ebe189a` |
 | SEC-05 | Passwort-Endpunkte ohne Limit | Niedrig | erledigt | `fb5e2a4` |
 | SEC-06 | Pixel-Link: Kettenschutz und Tageslimit umgehbar | Niedrig | erledigt | `ebe189a` |
 | SEC-07 | Abhängigkeiten aktualisieren | Niedrig | erledigt | `4068823` |
@@ -101,25 +89,11 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 | DES-07 | Ships auf dem Handy: eigenes Meer weit weg | Niedrig | erledigt | `9bd6bff` |
 | DES-01 | Startseite als Schaufenster | Mittel | erledigt | `5d985b9` |
 
-## Paket 8: Abschluss und Deploy
+## Abschlussprüfung
 
 | Schritt | Status |
 |---|---|
 | Kompletter Browser-Durchlauf (132 Seitenaufrufe, axe, echtes nginx, Backup und Restore in Testumgebung, Kamera-Ablauf) | erledigt |
-| Test und Freigabe durch dich | wartet auf dich |
-| Merge nach `main` und Deploy | offen |
-| `LINKS_CREATORS` in `app/.env` | offen |
-| Erstes Backup, Restore-Test im Temp-Verzeichnis | offen |
-| Cron-Eintrag 03:30 | offen |
-| `.bak`-Dateien löschen (PRIV-04) | offen |
-| Live-Prüfung | offen |
-
-## Bewusst offen
-
-| ID | Befund | Grund |
-|---|---|---|
-| FAIR-01 | Als Gast aufgeben, mit Konto sofort lösen | Bei einer Runde, die sich kennt, lohnt der Aufwand nicht |
-| OPS-02 | `www.mrxmrq.de` existiert nicht | Liegt in Cloudflare, siehe „Wartet auf dich“ |
 
 ## Abweichungen vom Audit
 
@@ -139,3 +113,42 @@ Diese Punkte sind erledigt, nur anders gelöst als im Audit vorgeschlagen.
 | Thema | Lösung | Status | Commit |
 |---|---|---|---|
 | Kamera nach Reconnect | Der Server vergaß den Kamera-Status, der Browser nicht: Die anderen sahen nur noch Initialen. Zusammen mit PRIV-01 behoben, Kamera und Zustimmung werden nach dem Reconnect neu gemeldet | erledigt | `3c67bc5` |
+
+---
+
+## Noch offen
+
+Alles, was noch nicht erledigt ist. Die Abschnitte stehen in der Reihenfolge, in der sie drankommen.
+
+### 1. Wartet auf dich
+
+| Aufgabe | Zu Befund | Status |
+|---|---|---|
+| Branch testen und freigeben: Danach beginnt der Deploy | Abschluss | wartet auf dich |
+| `git push` von `site-audit`, nach dem Merge auch von `main` | – | wartet auf dich |
+| `ACCOUNTS_PEPPER` in den Passwort-Manager (ohne ihn ist das Backup wertlos) | OPS-01 | wartet auf dich |
+| `www`-CNAME und Redirect-Regel in Cloudflare | OPS-02 | wartet auf dich |
+| Prüfen, ob große Downloads zu den Cloudflare-Bedingungen passen | SEC-08 | wartet auf dich |
+| Außerhalb des Projekts: Klartext-Zugangsdaten in deinen Server-Notizen ändern und die Datei absichern | – | wartet auf dich |
+
+### 2. Deploy, nach deiner Freigabe
+
+Diese Schritte erledige ich, in dieser Reihenfolge.
+
+| Schritt | Zu Befund | Status |
+|---|---|---|
+| Merge nach `main`, Build, Deploy | – | offen |
+| `LINKS_CREATORS` in `app/.env` setzen | SEC-03 | offen |
+| Erstes Backup anlegen und prüfen, Restore-Test im Temp-Verzeichnis | OPS-01 | offen |
+| Cron-Eintrag 03:30 anlegen | OPS-01 | offen |
+| `.bak`-Dateien im Volume auflisten und löschen | PRIV-04 | offen |
+| Live-Prüfung: Header, Kamera nach Klick, 404-Seite, CSP, Startseite | – | offen |
+
+### 3. Offene Befunde
+
+| ID | Befund | Schwere | Status | Commit |
+|---|---|---|---|---|
+| SEC-03 | Pixel-Link für jedes neue Konto offen | Mittel | Doku erledigt, `.env` beim Deploy | `ebe189a` |
+| PRIV-04 | Alte DB-Kopien im Volume | Mittel | Löschung beim Deploy, nach geprüftem Backup | |
+| OPS-02 | `www.mrxmrq.de` existiert nicht | Niedrig | wartet auf dich | |
+| FAIR-01 | Als Gast aufgeben, mit Konto sofort lösen | Niedrig | bewusst offen: Bei einer Runde, die sich kennt, lohnt der Aufwand nicht | |
