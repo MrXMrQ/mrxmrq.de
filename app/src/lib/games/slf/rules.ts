@@ -116,6 +116,13 @@ export function categoryNames(names: string[], templates: Template[], lang: stri
 	return new Set(local).size === local.length ? local : names;
 }
 
+/** A percentage as a fraction anyone can picture, whatever the number of players. */
+export function approvalExample(percent: number): string {
+	const voters = { 50: 2, 66: 3, 75: 4 }[percent];
+	if (!voters) return tr('alle', 'all');
+	return tr(`${requiredVotes(voters, percent)} von ${voters}`, `${requiredVotes(voters, percent)} of ${voters}`);
+}
+
 /** What a percentage means for the seats taken now (at least two: a match needs them). */
 export function approvalHint(players: number, percent: number): string {
 	const voters = Math.max(2, players);

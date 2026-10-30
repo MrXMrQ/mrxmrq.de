@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { approvalHint, categoriesMissing, categoryNames, categoryProblem, clock, compareKey, firstLetter, leftEarly, letterHint, missingFields, moved, placedResults, requiredVotes, ruleOf, thresholdLine, thresholdNote } from './rules.ts';
+import { approvalExample, approvalHint, categoriesMissing, categoryNames, categoryProblem, clock, compareKey, firstLetter, leftEarly, letterHint, missingFields, moved, placedResults, requiredVotes, ruleOf, thresholdLine, thresholdNote } from './rules.ts';
 import type { FinalRow, Template } from './types.ts';
 
 test('the threshold is the same as on the server', () => {
@@ -21,6 +21,13 @@ test('a percentage in words names the votes for the seats taken', () => {
 	assert.equal(approvalHint(2, 66), 'Bei 2 Spielern braucht eine Antwort 2 von 2 Stimmen.');
 	assert.equal(approvalHint(1, 50), 'Bei 2 Spielern braucht eine Antwort 1 von 2 Stimmen.');
 	assert.equal(approvalHint(6, 75), 'Bei 6 Spielern braucht eine Antwort 5 von 6 Stimmen.');
+});
+
+test('every percentage has a simple example, and it is what the threshold really does', () => {
+	assert.deepEqual([50, 66, 75, 100].map(approvalExample), ['1 von 2', '2 von 3', '3 von 4', 'alle']);
+	assert.equal(requiredVotes(2, 50), 1);
+	assert.equal(requiredVotes(3, 66), 2);
+	assert.equal(requiredVotes(4, 75), 3);
 });
 
 const templates: Template[] = [

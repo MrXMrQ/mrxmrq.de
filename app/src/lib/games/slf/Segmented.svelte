@@ -10,6 +10,7 @@
 		value,
 		disabled = false,
 		format = String,
+		detail,
 		onchange
 	}: {
 		label: string;
@@ -18,6 +19,8 @@
 		value: T;
 		disabled?: boolean;
 		format?: (option: T) => string;
+		/** a small second line in the segment */
+		detail?: (option: T) => string;
 		onchange: (option: T) => void;
 	} = $props();
 </script>
@@ -26,7 +29,7 @@
 	<span class="name">{label}{#if hint}<small>{hint}</small>{/if}</span>
 	<div class="segmented">
 		{#each options as option (option)}
-			<button type="button" class="seg" role="radio" aria-checked={value === option} {disabled} onclick={() => value !== option && onchange(option)}>{format(option)}</button>
+			<button type="button" class="seg" role="radio" aria-checked={value === option} {disabled} onclick={() => value !== option && onchange(option)}>{format(option)}{#if detail}<small class="detail">{detail(option)}</small>{/if}</button>
 		{/each}
 	</div>
 </div>
@@ -77,6 +80,15 @@
 		.seg:not([aria-checked='true']):hover {
 			background: var(--paper-2);
 		}
+	}
+
+	.detail {
+		display: block;
+		margin-top: 2px;
+		color: inherit;
+		font-size: 0.75rem;
+		font-weight: 700;
+		opacity: 0.75;
 	}
 
 	.seg + .seg {

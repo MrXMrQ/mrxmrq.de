@@ -659,7 +659,7 @@ Like the Pixel-Quiz a room lives only in memory: a party game, and answers are f
 | Setting | Choices | Default |
 |---|---|---|
 | Categories | a template (Klassisch, Essen & Trinken, Popkultur, Gaming, Lustig & kreativ, Gemischt) or "Eigene" (an empty list), then add, rename, sort, remove: 1 to 28 characters, no empty names, no two that compare the same. At most 12; the list may be short while the host works on it, the start needs 3 | Klassisch |
-| Approval | 50, 66, 75, 100 % | 66 % |
+| Approval | 50, 66, 75, 100 %, shown with a fixed example (1 of 2, 2 of 3, 3 of 4, all) and a sentence with the real votes for the seats taken | 66 % |
 | Rounds | 3, 5, 10, 15 | 5 |
 | Time per round | 1:00 to 5:00 | 2:00 |
 | Time to vote | 1:00 to 5:00 | 2:00 |
