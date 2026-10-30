@@ -58,10 +58,16 @@ RESERVED = {
 MINUTE = 60
 limits = {
     "login_ip": Limiter(20, 15 * MINUTE),
+    # per name and IP, so a stranger's wrong guesses don't lock the owner out; the higher limit
+    # per name alone is for guessing from many addresses
     "login_name": Limiter(8, 15 * MINUTE),
+    "login_name_all": Limiter(100, 15 * MINUTE),
     "register_ip": Limiter(5, 60 * MINUTE),
     "recover_ip": Limiter(10, 60 * MINUTE),
     "recover_name": Limiter(5, 60 * MINUTE),
+    "recover_name_all": Limiter(30, 60 * MINUTE),
+    # asking for the password while logged in: hashing is what costs, right or wrong
+    "password_user": Limiter(10, 15 * MINUTE),
 }
 
 
@@ -202,6 +208,10 @@ def check_password(password: str, name: str) -> None:
 
 
 def require_password(user: sqlite3.Row, password: str) -> None:
+    key = str(user["id"])
+    if wait := limits["password_user"].blocked(key):
+        raise too_many(wait)
+    limits["password_user"].hit(key)
     if not security.verify_password(password, user["password_hash"]):
         raise ApiError(403, "Das Passwort stimmt nicht.", field="current")
 
@@ -254,8 +264,9 @@ def register(body: Registration, request: Request, response: Response):
 
 @app.post("/api/login")
 def login(body: Credentials, request: Request, response: Response):
-    ip, key = client_ip(request), body.name.lower()
-    if wait := max(limits["login_ip"].blocked(ip), limits["login_name"].blocked(key)):
+    ip, name = client_ip(request), body.name.lower()
+    key = f"{ip}|{name}"
+    if wait := max(limits["login_ip"].blocked(ip), limits["login_name"].blocked(key), limits["login_name_all"].blocked(name)):
         raise too_many(wait)
 
     user = db.user_by_name(body.name)
@@ -263,9 +274,11 @@ def login(body: Credentials, request: Request, response: Response):
     if not ok:
         limits["login_ip"].hit(ip)
         limits["login_name"].hit(key)
+        limits["login_name_all"].hit(name)
         raise ApiError(401, "Name oder Passwort stimmt nicht.")
 
     limits["login_name"].reset(key)
+    limits["login_name_all"].reset(name)
     if security.needs_rehash(user["password_hash"]):
         db.set_password(user["id"], security.hash_password(body.password), changed=False)
     start_session(response, user["id"])
@@ -283,8 +296,9 @@ def logout(request: Request, response: Response):
 
 @app.post("/api/recover")
 def recover(body: Recovery, request: Request, response: Response):
-    ip, key = client_ip(request), body.name.lower()
-    if wait := max(limits["recover_ip"].blocked(ip), limits["recover_name"].blocked(key)):
+    ip, name = client_ip(request), body.name.lower()
+    key = f"{ip}|{name}"
+    if wait := max(limits["recover_ip"].blocked(ip), limits["recover_name"].blocked(key), limits["recover_name_all"].blocked(name)):
         raise too_many(wait)
 
     user = db.user_by_name(body.name)
@@ -292,6 +306,7 @@ def recover(body: Recovery, request: Request, response: Response):
     if not user or not security.same_secret(code_hash, user["recovery_hash"]):
         limits["recover_ip"].hit(ip)
         limits["recover_name"].hit(key)
+        limits["recover_name_all"].hit(name)
         raise ApiError(401, "Name oder Wiederherstellungscode stimmt nicht.")
     check_password(body.password, user["name"])
 
@@ -300,6 +315,7 @@ def recover(body: Recovery, request: Request, response: Response):
     code = new_recovery(user["id"])
     db.delete_all_sessions(user["id"])
     limits["recover_name"].reset(key)
+    limits["recover_name_all"].reset(name)
     start_session(response, user["id"])
     return {"user": public_user(db.user_by_id(user["id"])), "recoveryCode": code}
 

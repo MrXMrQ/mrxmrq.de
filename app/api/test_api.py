@@ -101,6 +101,30 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual(res.status_code, 429)
         self.assertIn("Retry-After", res.headers)
 
+    def test_strangers_cant_lock_an_account(self):
+        self.register()
+        other = TestClient(main.app)
+        for i in range(8):
+            other.post("/api/login", json={"name": "DunkleMelone", "password": f"falsch{i:06}"}, headers={"x-client-ip": "198.51.100.1"})
+        res = other.post("/api/login", json={"name": "DunkleMelone", "password": "falschesPasswort"}, headers={"x-client-ip": "198.51.100.1"})
+        self.assertEqual(res.status_code, 429)
+        res = other.post("/api/login", json={"name": "DunkleMelone", "password": PASSWORD}, headers={"x-client-ip": "203.0.113.5"})
+        self.assertEqual(res.status_code, 200)
+
+    def test_guessing_from_many_addresses_is_limited(self):
+        self.register()
+        for i in range(100):
+            main.limits["login_name_all"].hit("dunklemelone")
+        res = self.client.post("/api/login", json={"name": "DunkleMelone", "password": PASSWORD}, headers={"x-client-ip": "203.0.113.6"})
+        self.assertEqual(res.status_code, 429)
+
+    def test_asking_for_the_password_is_limited(self):
+        self.register()
+        for i in range(10):
+            res = self.client.post("/api/recovery-code", json={"password": f"falsch{i:06}"})
+            self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.client.post("/api/delete", json={"password": PASSWORD}).status_code, 429)
+
     # ----- recovery and password -----
 
     def test_recover_with_sloppy_code(self):
