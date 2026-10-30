@@ -32,6 +32,8 @@
 	} = $props();
 
 	let panel = $state<'stats' | 'qr' | 'edit' | 'delete' | null>(null);
+	// phones: the rarer actions stay behind "Mehr", so a long list stays a list
+	let more = $state(false);
 	let busy = $state(false);
 	let error = $state<{ text: string; field?: string } | null>(null);
 	let message = $state('');
@@ -129,18 +131,19 @@
 		<span class="lbl">{link.clicks === 1 ? tr('Aufruf', 'click') : tr('Aufrufe', 'clicks')}</span>
 	</div>
 
-	<div class="actions">
+	<div class="actions" class:more>
 		<CopyButton text={url} />
-		<button class="btn small" type="button" aria-expanded={panel === 'stats'} onclick={() => open('stats')}>{tr('Statistik', 'Statistics')}</button>
 		<button class="btn small" type="button" aria-expanded={panel === 'qr'} onclick={() => open('qr')}>QR</button>
+		<button class="btn small toggle" type="button" aria-expanded={more} onclick={() => (more = !more)}>{more ? tr('Weniger', 'Less') : tr('Mehr', 'More')}</button>
+		<button class="btn small extra" type="button" aria-expanded={panel === 'stats'} onclick={() => open('stats')}>{tr('Statistik', 'Statistics')}</button>
 		{#if !link.blocked}
-			<button class="btn small" type="button" aria-expanded={panel === 'edit'} onclick={() => open('edit')}>{tr('Bearbeiten', 'Edit')}</button>
+			<button class="btn small extra" type="button" aria-expanded={panel === 'edit'} onclick={() => open('edit')}>{tr('Bearbeiten', 'Edit')}</button>
 			{#if link.enabled}
-				<button class="btn small" type="button" disabled={busy} onclick={() => update({ enabled: false }, tr('Ausgeschaltet: der Link leitet nicht mehr weiter.', 'Turned off: the link no longer redirects.'))}
+				<button class="btn small extra" type="button" disabled={busy} onclick={() => update({ enabled: false }, tr('Ausgeschaltet: der Link leitet nicht mehr weiter.', 'Turned off: the link no longer redirects.'))}
 					>{tr('Ausschalten', 'Turn off')}</button
 				>
 			{:else}
-				<button class="btn small" type="button" data-tone="grass" disabled={busy} onclick={() =>
+				<button class="btn small extra" type="button" data-tone="grass" disabled={busy} onclick={() =>
 						update(
 							{ enabled: true },
 							link.state === 'expired'
@@ -150,7 +153,7 @@
 				>
 			{/if}
 		{/if}
-		<button class="btn small" type="button" data-tone="redstone" aria-expanded={panel === 'delete'} onclick={() => open('delete')}>{tr('Löschen', 'Delete')}</button>
+		<button class="btn small extra" type="button" data-tone="redstone" aria-expanded={panel === 'delete'} onclick={() => open('delete')}>{tr('Löschen', 'Delete')}</button>
 	</div>
 
 	{#if link.blocked}
@@ -327,6 +330,10 @@
 		margin-block: 0;
 	}
 
+	.toggle {
+		display: none;
+	}
+
 	.btn:disabled {
 		opacity: 0.55;
 		cursor: not-allowed;
@@ -411,8 +418,16 @@
 
 		.actions {
 			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 			gap: 6px 4px;
+		}
+
+		.toggle {
+			display: inline-flex;
+		}
+
+		.actions:not(.more) .extra {
+			display: none;
 		}
 
 		.actions :global(.btn) {
