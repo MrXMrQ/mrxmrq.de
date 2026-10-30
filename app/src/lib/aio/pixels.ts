@@ -2,6 +2,8 @@
 
 export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
+export const HEART = ['.pp.pp.', 'ppppppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...'];
+
 /** A small repeatable random source: the world looks the same after a resize. */
 export function random(seed: number) {
 	return () => {

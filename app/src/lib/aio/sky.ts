@@ -121,11 +121,10 @@ export function skyTile() {
 
 	galaxy(tile, 86, 392, rand);
 	const gas = ramp(['#1a1030', '#4a2a50', '#a8603f', '#e8b070', '#ffe8b8'], 9);
-	ring(tile, 196, 96, 19, abgr('#a08a70'), abgr('#6e5f58'), false);
-	planet(tile, 196, 96, 19, gas, 7);
-	ring(tile, 196, 96, 19, abgr('#c8ae8a'), abgr('#8a7868'), true);
-	planet(tile, 430, 300, 11, ramp(['#06122a', '#10305a', '#1f6a96', '#59c0c8', '#d8fff0'], 8), 3);
-	planet(tile, 300, 440, 7, ramp(['#20080a', '#6e1e18', '#c8502a', '#f8a860'], 6), 2);
+	ring(tile, 440, 70, 10, abgr('#8a7866'), abgr('#5e5250'), false);
+	planet(tile, 440, 70, 10, gas, 6);
+	ring(tile, 440, 70, 10, abgr('#a8947a'), abgr('#766660'), true);
+	planet(tile, 300, 440, 7, ramp(['#06122a', '#10305a', '#1f6a96', '#59c0c8', '#d8fff0'], 8), 3);
 	cached = tile;
 	return tile;
 }

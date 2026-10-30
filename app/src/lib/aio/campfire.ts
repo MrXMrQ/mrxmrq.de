@@ -1,23 +1,15 @@
-import { BAYER, glow, hue, layer, random, sprite } from './pixels';
-import { drawFirefly } from './ships';
-import { pumpkinDay, santaTime, Stage, wishTime, type Hooks, type Message, type SceneEvent, type SceneState, type Spot } from './world';
+import { Flame } from './flame';
+import { BAYER, glow, HEART, layer, random, sprite } from './pixels';
+import { Stage, type Hooks, type SceneEvent, type SceneState, type Spot } from './world';
 
 /**
- * The hidden world of /aio/, behind the little rock in space: a campfire at night with a cabin, a
- * cat, lanterns and snow, and more to find in it (docs/aio.md lists it all). It fills any window
- * around the same middle. What stays still is drawn once into layers; each frame only adds what
- * moves.
+ * /aio1/: a campfire at night with a cabin, a cat, lanterns and snow. It fills any window around
+ * the same middle. What stays still is drawn once into layers; each frame only adds what moves.
  */
 
 const FIRE_STEP = 1 / 14;
-const HEAT_MAX = 26;
 const LANTERNS_MAX = 24;
 const SPARKS_MAX = 60;
-const ZOOM_SECONDS = 4;
-const OWL_SECONDS = 11;
-const DOOR_SECONDS = 7;
-const WINDOW_SECONDS = 8;
-const ROCKETS = ['#ff6f7f', '#ffd35a', '#7fe3ff', '#a6ff7a', '#ff8fd0', '#c6a1ff'];
 
 const SKY = ['#090c22', '#0e1130', '#14153c', '#1c1949', '#291f57', '#3b2665', '#552e6e', '#763870'];
 const FAR = '#2a2159';
@@ -29,13 +21,7 @@ const GROUND = {
 };
 type Ground = typeof GROUND.clear;
 
-const FLAME = ['#5a1a14', '#8a2a14', '#b93e12', '#e0641a', '#f08a1e', '#f8b02c', '#fcd24e', '#fff0a0'].map((hex) => [
-	parseInt(hex.slice(1, 3), 16),
-	parseInt(hex.slice(3, 5), 16),
-	parseInt(hex.slice(5, 7), 16)
-]);
-
-const CAT = {
+export const CAT = {
 	o: '#d9843a',
 	d: '#a85a26',
 	l: '#eeb06a',
@@ -45,7 +31,7 @@ const CAT = {
 	g: '#8fd16b'
 };
 
-const CAT_ASLEEP = [
+export const CAT_ASLEEP = [
 	'..............d...d.',
 	'.....oooo.....oo.oo.',
 	'...ooddoooo...ooooo.',
@@ -58,7 +44,7 @@ const CAT_ASLEEP = [
 	'.llllllooolllllll...'
 ];
 
-const CAT_ASLEEP_BREATH = [
+export const CAT_ASLEEP_BREATH = [
 	'..............d...d.',
 	'....ooooo.....oo.oo.',
 	'...ooddoooo...ooooo.',
@@ -71,7 +57,7 @@ const CAT_ASLEEP_BREATH = [
 	'.llllllooolllllll...'
 ];
 
-const CAT_AWAKE = [
+export const CAT_AWAKE = [
 	'.........o....o.',
 	'.........oo..oo.',
 	'.........opoopo.',
@@ -88,46 +74,10 @@ const CAT_AWAKE = [
 	'...llllllllllll.'
 ];
 
-const HEART = ['.pp.pp.', 'ppppppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...'];
-
 const LANTERN = ['..ddd..', '.fffff.', 'ffyyyff', 'fyyyyyf', 'fyywyyf', 'fyyyyyf', '.fyyyf.', '..fff..', '...d...'];
 const LANTERN_COLORS = { d: '#8a4a24', f: '#e8772a', y: '#ffc65c', w: '#fff3c0' };
 
 const Z = ['ppp', '..p', '.p.', 'p..', 'ppp'];
-
-const CAT_RUN = [
-	[
-		'...........d.d',
-		'oo........oooo',
-		'.oo..ooooooook',
-		'..oooooooooooo',
-		'...ooooooooww.',
-		'...ooo....oo..',
-		'..oo.......oo.',
-		'.oo.........oo'
-	],
-	[
-		'...........d.d',
-		'oo........oooo',
-		'.oo..ooooooook',
-		'..oooooooooooo',
-		'...ooooooooww.',
-		'....oo...oo...',
-		'....ooo.ooo...',
-		'..............'
-	]
-];
-
-const WINDOW_CAT = ['k.....k..', 'kk...kk..', 'kkkkkkk..', 'kykkkyk..', 'kkkkkkk..', '.kkkkk...', 'kkkkkkk.k', 'kkkkkkkkk'];
-
-const OWL = ['.b...b.', '.bbbbb.', 'byybyyb', 'bykbkyb', 'bbbtbbb', 'bllllbb', 'bllllbb', '.bbbbb.', '..t.t..'];
-const OWL_ASLEEP = ['.b...b.', '.bbbbb.', 'bbbbbbb', 'bkkbkkb', 'bbbtbbb', 'bllllbb', 'bllllbb', '.bbbbb.', '..t.t..'];
-const OWL_COLORS = { b: '#6b4a32', y: '#ffd34d', k: '#1a1210', t: '#e09a3c', l: '#a98a62' };
-
-const FROG = ['.ee.ee.', 'ggggggg', 'gwwwwwg', 'gg.g.gg', 'g..g..g'];
-const FROG_COLORS = { e: '#c9f07a', g: '#4f9a3a', w: '#bfe08a' };
-
-const HAT = ['...rrrr..', '..rrrrrr.', '.rrrrrrrw', 'wwwwwwwww'];
 
 /** Snow on everything that has open air above it. */
 function snowCaps(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, depth: number, top = '#dfe6f7', under = '#b4c0e0') {
@@ -310,10 +260,6 @@ export class Campfire extends Stage {
 	private moon = { x: 0, y: 0 };
 	private win = { x: 0, y: 0 };
 	private chimney = { x: 0, y: 0 };
-	private door = { x: 0, y: 0 };
-	private pine = { x: 0, y: 0 };
-	private frog = { x: 0, y: 0 };
-	private portal = { x: 0, y: 0 };
 
 	private sky!: HTMLCanvasElement;
 	private land!: HTMLCanvasElement;
@@ -323,9 +269,7 @@ export class Campfire extends Stage {
 	private flakes: { x: number; y: number; speed: number; sway: number; size: number }[] = [];
 	private flies: { x: number; y: number; phase: number }[] = [];
 
-	private readonly fireHeat: Float32Array;
-	private readonly fireArt = layer(40, 46);
-	private readonly fireImage: ImageData;
+	private readonly flame = new Flame();
 	private readonly glowFire = glow(84, '#f4682a', [[0.28, 0.27], [0.5, 0.17], [0.74, 0.09], [1, 0.035]]);
 	private readonly glowLantern = glow(13, '#ffb050', [[0.4, 0.34], [0.7, 0.18], [1, 0.08]]);
 	private readonly glowWindow = glow(26, '#ffc060', [[0.35, 0.2], [0.65, 0.11], [1, 0.05]]);
@@ -335,14 +279,7 @@ export class Campfire extends Stage {
 		awake: sprite(CAT_AWAKE, CAT),
 		heart: sprite(HEART, { p: '#ff7a8e' }),
 		lantern: sprite(LANTERN, LANTERN_COLORS),
-		z: sprite(Z, { p: '#b9b4d8' }),
-		smokeHeart: sprite(HEART, { p: '#8d86ac' }),
-		run: CAT_RUN.map((rows) => sprite(rows, CAT)),
-		windowCat: sprite(WINDOW_CAT, { k: '#1c1216', y: '#ffe35a' }),
-		owl: sprite(OWL, OWL_COLORS),
-		owlAsleep: sprite(OWL_ASLEEP, OWL_COLORS),
-		frog: sprite(FROG, FROG_COLORS),
-		hat: sprite(HAT, { r: '#d8303a', w: '#ffffff' })
+		z: sprite(Z, { p: '#b9b4d8' })
 	};
 
 	private fireClock = 0;
@@ -362,46 +299,19 @@ export class Campfire extends Stage {
 	private zs: Particle[] = [];
 	private zClock = 3;
 	private lanterns: Lantern[] = [];
-	private puffs: Particle[] = [];
-	private rockets: (Particle & { color: string })[] = [];
-	private rocketsLeft = 0;
-	private rocketClock = 0;
-	private rainbow = 0;
-	private zoom = 0;
-	private owl = 0;
-	private doorOpen = 0;
-	private windowCat = 0;
-	private frogHop = 0;
-	private clock = 0;
-	private today = new Date();
 	private readonly rand = Math.random;
 
 	constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
 		super(canvas, hooks);
-		this.fireHeat = new Float32Array(40 * 46);
-		this.fireImage = this.fireArt.ctx.createImageData(40, 46);
-		for (let i = 0; i < 90; i++) this.stepFire();
 	}
 
 	protected spots(): Spot[] {
 		return [
+			{ key: 'sky', rect: { x: 0, y: 0, w: 100, h: 100 }, message: { type: 'lantern' }, label: ['Laterne steigen lassen', 'Release a lantern'], at: true },
 			{ key: 'moon', rect: this.percent({ x: this.moon.x - 15, y: this.moon.y - 15, w: 30, h: 30 }), message: { type: 'snow' }, label: ['Schnee an oder aus', 'Snow on or off'] },
 			{ key: 'fire', rect: this.percent({ x: this.fx - 20, y: this.fy - 36, w: 40, h: 44 }), message: { type: 'log' }, label: ['Holz nachlegen', 'Add wood to the fire'] },
 			{ key: 'cat', rect: this.percent({ x: this.catX - 4, y: this.catY - 8, w: 28, h: 20 }), message: { type: 'pet' }, label: ['Katze streicheln', 'Pet the cat'] }
 		];
-	}
-
-	pick(x: number, y: number): Message {
-		const px = x * this.W;
-		const py = y * this.H;
-		const inside = (left: number, top: number, w: number, h: number) => px >= left && px < left + w && py >= top && py < top + h;
-		if (Math.hypot(px - this.portal.x, py - this.portal.y) < 7) return { type: 'world' };
-		if (inside(this.win.x - 2, this.win.y - 2, 20, 15)) return { type: 'window' };
-		if (inside(this.door.x, this.door.y, 13, 20)) return { type: 'door' };
-		if (inside(this.chimney.x - 6, this.chimney.y - 2, 12, 24)) return { type: 'smoke' };
-		if (inside(this.frog.x - 3, this.frog.y - 3, 13, 11)) return { type: 'frog' };
-		if (inside(this.pine.x - 22, this.pine.y - 30, 44, 64)) return { type: 'owl' };
-		return { type: 'lantern', x: Math.round(x * 1000) / 1000 };
 	}
 
 	protected build() {
@@ -417,10 +327,6 @@ export class Campfire extends Stage {
 		const cabinX = cx - 100;
 		this.win = { x: cabinX + 32, y: gy + 3 - 24 + 6 };
 		this.chimney = { x: cabinX + 46, y: gy + 3 - 24 - 29 };
-		this.door = { x: cabinX + 10, y: gy + 3 - 24 + 6 };
-		this.pine = { x: this.fx + 56, y: gy - 44 };
-		this.frog = { x: Math.max(8, this.fx - 74), y: this.H - 9 };
-		this.portal = { x: cx - Math.min(Math.round(W * 0.3), 96), y: Math.max(16, Math.round(gy * 0.16)) };
 
 		this.sky = this.paintSky();
 		this.land = this.paintLand(false, cabinX);
@@ -482,20 +388,6 @@ export class Campfire extends Stage {
 				ctx.fillStyle = shade;
 				ctx.fillRect(x + dx, y + dy, 1, 1);
 			}
-		}
-		if (pumpkinDay(this.today)) {
-			for (let dy = -r; dy <= r; dy++) {
-				for (let dx = -r; dx <= r; dx++) {
-					if (dx * dx + dy * dy > r * r + 2) continue;
-					ctx.fillStyle = Math.abs(dx) % 6 === 2 ? '#c8651a' : dx > 5 ? '#d8751e' : '#f08a24';
-					ctx.fillRect(x + dx, y + dy, 1, 1);
-				}
-			}
-			ctx.fillStyle = '#ffe35a';
-			for (const [dx, dy, w, h] of [[-6, -4, 4, 1], [-5, -5, 2, 1], [2, -4, 4, 1], [3, -5, 2, 1], [-7, 3, 14, 2], [-5, 5, 10, 1]]) ctx.fillRect(x + dx, y + dy, w, h);
-			ctx.fillStyle = '#3f7a2a';
-			ctx.fillRect(x - 1, y - r - 2, 3, 3);
-			return canvas;
 		}
 		ctx.fillStyle = '#d8c8a4';
 		for (const [dx, dy, s] of [[-4, -3, 4], [3, 2, 3], [-2, 5, 2], [5, -5, 2]]) ctx.fillRect(x + dx, y + dy, s, s);
@@ -595,35 +487,6 @@ export class Campfire extends Stage {
 			}
 		} else if (kind === 'lantern' && this.lanterns.length < LANTERNS_MAX) {
 			this.lanterns.push({ x: x * this.W, y: this.gy + 8, phase: this.rand() * 6.28 });
-		} else if (kind === 'zoom') {
-			this.zoom = ZOOM_SECONDS;
-		} else if (kind === 'window') {
-			this.windowCat = WINDOW_SECONDS;
-		} else if (kind === 'door') {
-			this.doorOpen = DOOR_SECONDS;
-		} else if (kind === 'owl') {
-			this.owl = OWL_SECONDS;
-		} else if (kind === 'frog') {
-			this.frogHop = 1;
-		} else if (kind === 'smoke') {
-			for (let i = 0; i < 6; i++) {
-				this.puffs.push({ x: this.chimney.x - 2 + (i % 2) * 3, y: this.chimney.y, vx: 1.4, vy: -8, life: -i * 0.7, max: 6 });
-			}
-		} else if (kind === 'full') {
-			this.rocketsLeft = 7;
-		} else if (kind === 'rainbow') {
-			this.rainbow = 20;
-		}
-	}
-
-	private burst() {
-		const color = ROCKETS[Math.floor(this.rand() * ROCKETS.length)];
-		const x = this.W * (0.15 + this.rand() * 0.7);
-		const y = this.gy * (0.15 + this.rand() * 0.4);
-		for (let i = 0; i < 34; i++) {
-			const a = this.rand() * 6.283;
-			const speed = 12 + this.rand() * 26;
-			this.rockets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 0, max: 1 + this.rand() * 0.8, color });
 		}
 	}
 
@@ -639,99 +502,16 @@ export class Campfire extends Stage {
 		});
 	}
 
-	/** The classic fire effect: each cell is the blurred heat below it, a little cooler. */
-	private stepFire() {
-		const w = 40;
-		const h = 46;
-		const heat = this.fireHeat;
-		const level = this.shown / 100;
-		const peak = 9 + level * (HEAT_MAX - 9);
-		const half = 5 + level * 8;
-		for (let x = 0; x < w; x++) {
-			const d = (x - w / 2 + 0.5) / half;
-			const bell = Math.max(0, 1 - d * d);
-			const tongue = 0.72 + Math.sin(x * 0.9 + this.t * 5) * 0.2 + this.rand() * 0.42;
-			heat[(h - 1) * w + x] = peak * bell * tongue;
-		}
-		for (let y = 0; y < h - 1; y++) {
-			const row = y * w;
-			const next = Math.min(h - 1, y + 2) * w;
-			for (let x = 0; x < w; x++) {
-				const left = heat[row + w + Math.max(0, x - 1)];
-				const right = heat[row + w + Math.min(w - 1, x + 1)];
-				const blur = (left + heat[row + w + x] * 2 + right + heat[next + x]) / 5;
-				// gusts that run up the flame split it into tongues
-				const gust = 1 + Math.sin(x * 1.25 + y * 0.32 + this.t * 8) * 0.8;
-				heat[row + x] = Math.max(0, blur - (0.3 + this.rand() * 0.75) * gust);
-			}
-		}
-		const data = this.fireImage.data;
-		for (let i = 0; i < heat.length; i++) {
-			const v = heat[i];
-			if (v < 2.4) {
-				data[i * 4 + 3] = 0;
-				continue;
-			}
-			const rgb = FLAME[Math.min(FLAME.length - 1, Math.floor(Math.pow(v / HEAT_MAX, 0.62) * FLAME.length))];
-			if (this.rainbow > 0) {
-				const paint = hue((v / 12 + this.t * 0.4) % 1, 1);
-				data[i * 4] = paint & 255;
-				data[i * 4 + 1] = (paint >> 8) & 255;
-				data[i * 4 + 2] = (paint >> 16) & 255;
-				data[i * 4 + 3] = 255;
-				continue;
-			}
-			data[i * 4] = rgb[0];
-			data[i * 4 + 1] = rgb[1];
-			data[i * 4 + 2] = rgb[2];
-			data[i * 4 + 3] = 255;
-		}
-		this.fireArt.ctx.putImageData(this.fireImage, 0, 0);
-	}
-
 	protected update(dt: number) {
 		this.level = Math.max(0, this.level - this.burn * dt);
 		this.shown += (this.level - this.shown) * Math.min(1, dt * 1.6);
 		this.snowAmount += ((this.snow ? 1 : 0) - this.snowAmount) * Math.min(1, dt / 5);
 		this.awake = Math.max(0, this.awake - dt);
-		this.rainbow = Math.max(0, this.rainbow - dt);
-		this.zoom = Math.max(0, this.zoom - dt);
-		this.owl = Math.max(0, this.owl - dt);
-		this.doorOpen = Math.max(0, this.doorOpen - dt);
-		this.windowCat = Math.max(0, this.windowCat - dt);
-		this.frogHop = Math.max(0, this.frogHop - dt * 0.55);
-
-		this.clock += dt;
-		if (this.clock >= 1) {
-			this.clock = 0;
-			this.today = new Date();
-			if (wishTime(this.today)) this.shootIn = Math.min(this.shootIn, 0.6);
-		}
-		if (this.rocketsLeft > 0 && (this.rocketClock -= dt) <= 0) {
-			this.rocketClock = 0.55;
-			this.rocketsLeft--;
-			this.burst();
-		}
-		for (const p of this.rockets) {
-			p.life += dt;
-			p.x += p.vx * dt;
-			p.y += p.vy * dt;
-			p.vy += 16 * dt;
-		}
-		this.rockets = this.rockets.filter((p) => p.life < p.max);
-		for (const p of this.puffs) {
-			p.life += dt;
-			if (p.life > 0) {
-				p.x += p.vx * dt;
-				p.y += p.vy * dt;
-			}
-		}
-		this.puffs = this.puffs.filter((p) => p.life < p.max);
 
 		this.fireClock += dt;
 		while (this.fireClock >= FIRE_STEP) {
 			this.fireClock -= FIRE_STEP;
-			this.stepFire();
+			this.flame.step(this.shown / 100, this.t);
 		}
 
 		this.sparkClock -= dt;
@@ -789,63 +569,6 @@ export class Campfire extends Stage {
 		if (this.shoot && (this.shoot.age += dt) > 0.7) this.shoot = null;
 	}
 
-	private drawCabinSecrets() {
-		const { ctx, door, win } = this;
-		if (this.doorOpen > 0) {
-			const wave = Math.sin(this.t * 9) > 0;
-			ctx.fillStyle = '#ffcf7a';
-			ctx.fillRect(door.x, door.y, 11, 18);
-			ctx.fillStyle = '#6a4630';
-			ctx.fillRect(door.x - 1, door.y, 2, 18);
-			ctx.fillStyle = '#2a1a18';
-			ctx.fillRect(door.x + 5, door.y + 6, 3, 3);
-			ctx.fillRect(door.x + 4, door.y + 9, 5, 6);
-			ctx.fillRect(door.x + 4, door.y + 15, 2, 3);
-			ctx.fillRect(door.x + 7, door.y + 15, 2, 3);
-			ctx.fillRect(door.x + 9, door.y + (wave ? 7 : 9), 1, 3);
-		}
-		if (this.windowCat > 0) {
-			ctx.drawImage(this.art.windowCat, win.x + 9, win.y + 3);
-		}
-	}
-
-	private drawOwl() {
-		const { ctx, pine, owl } = this;
-		if (owl <= 0) return;
-		if (owl < 2) {
-			const away = 2 - owl;
-			const wing = Math.sin(this.t * 22) > 0 ? -1 : 1;
-			const x = pine.x - away * 120;
-			const y = pine.y - away * away * 26;
-			ctx.fillStyle = '#6b4a32';
-			ctx.fillRect(Math.round(x), Math.round(y), 5, 3);
-			ctx.fillRect(Math.round(x) - 3, Math.round(y) + wing, 3, 1);
-			ctx.fillRect(Math.round(x) + 5, Math.round(y) + wing, 3, 1);
-			return;
-		}
-		const blink = Math.sin(this.t * 1.7) > 0.93;
-		ctx.drawImage(blink ? this.art.owlAsleep : this.art.owl, pine.x - 3, pine.y);
-	}
-
-	private drawCat() {
-		const { ctx, catX, catY } = this;
-		if (this.zoom > 0) {
-			const s = 1 - this.zoom / ZOOM_SECONDS;
-			const across = this.W + 40;
-			const run = catX + s * across;
-			const x = run > this.W + 16 ? run - across : run;
-			ctx.drawImage(this.art.run[Math.floor(this.t * 12) % 2], Math.round(x), catY + 1);
-			return;
-		}
-		if (this.awake > 0) {
-			ctx.drawImage(this.art.awake, catX - 2, catY - 4);
-			if (santaTime(this.today)) ctx.drawImage(this.art.hat, catX + 5, catY - 8);
-		} else {
-			ctx.drawImage(Math.sin(this.t * 1.5) > 0 ? this.art.breath : this.art.asleep, catX, catY);
-			if (santaTime(this.today)) ctx.drawImage(this.art.hat, catX + 11, catY - 3);
-		}
-	}
-
 	private blit(art: HTMLCanvasElement, x: number, y: number) {
 		this.ctx.drawImage(art, Math.round(x), Math.round(y));
 	}
@@ -893,7 +616,6 @@ export class Campfire extends Stage {
 		ctx.fillStyle = '#26181a';
 		ctx.fillRect(this.win.x + 7, this.win.y, 2, 11);
 		ctx.fillRect(this.win.x, this.win.y + 5, 16, 1);
-		this.drawCabinSecrets();
 
 		for (const p of this.smoke) {
 			const age = p.life / p.max;
@@ -917,7 +639,7 @@ export class Campfire extends Stage {
 		ctx.globalAlpha = 1;
 		ctx.globalCompositeOperation = 'source-over';
 
-		ctx.drawImage(this.fireArt.canvas, fx - 20, fy - 44);
+		ctx.drawImage(this.flame.canvas, fx - 20, fy - 44);
 
 		// sparks and the cat in the warm light
 		for (const p of this.sparks) {
@@ -926,7 +648,11 @@ export class Campfire extends Stage {
 			ctx.fillRect(Math.round(p.x + Math.sin(p.life * 6) * 1.2), Math.round(p.y), 1, 1);
 		}
 
-		this.drawCat();
+		if (this.awake > 0) {
+			this.blit(this.art.awake, this.catX - 2, this.catY - 4);
+		} else {
+			this.blit(Math.sin(t * 1.5) > 0 ? this.art.breath : this.art.asleep, this.catX, this.catY);
+		}
 		for (const p of this.zs) {
 			ctx.globalAlpha = 1 - p.life / p.max;
 			this.blit(this.art.z, p.x, p.y);
@@ -944,35 +670,6 @@ export class Campfire extends Stage {
 			this.blit(this.art.lantern, l.x - 3, l.y);
 		}
 
-		this.drawOwl();
-		ctx.globalAlpha = 1;
-		const hop = Math.sin(this.frogHop * Math.PI * 6);
-		ctx.drawImage(this.art.frog, this.frog.x, this.frog.y - Math.round(Math.max(0, hop) * 9));
-		for (const p of this.puffs) {
-			if (p.life < 0) continue;
-			ctx.globalAlpha = (1 - p.life / p.max) * 0.8;
-			this.blit(this.art.smokeHeart, p.x, p.y);
-		}
-		ctx.globalAlpha = 1;
-		for (const p of this.rockets) {
-			ctx.fillStyle = p.color;
-			ctx.globalAlpha = 1 - p.life / p.max;
-			ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
-		}
-		ctx.globalAlpha = 1;
-
-		// a star that doesn't belong: the way back to space
-		const beat = Math.sin(t * 2.6);
-		ctx.fillStyle = beat > 0 ? '#7fe8ff' : '#3f7fb8';
-		ctx.fillRect(this.portal.x - 1, this.portal.y, 3, 1);
-		ctx.fillRect(this.portal.x, this.portal.y - 1, 1, 3);
-		if (beat > 0.6) {
-			ctx.fillRect(this.portal.x - 3, this.portal.y, 1, 1);
-			ctx.fillRect(this.portal.x + 3, this.portal.y, 1, 1);
-			ctx.fillRect(this.portal.x, this.portal.y - 3, 1, 1);
-			ctx.fillRect(this.portal.x, this.portal.y + 3, 1, 1);
-		}
-
 		// fireflies leave when the snow comes
 		ctx.fillStyle = '#d9f27a';
 		ctx.globalAlpha = 1 - this.snowAmount;
@@ -987,8 +684,5 @@ export class Campfire extends Stage {
 			for (const f of this.flakes) ctx.fillRect(Math.round(f.x) % W, Math.round(f.y), f.size, f.size);
 		}
 		ctx.globalAlpha = 1;
-
-		const { ships } = this.hooks;
-		for (const ship of ships.fleet.values()) drawFirefly(ctx, ships, ship, W, this.H, t);
 	}
 }

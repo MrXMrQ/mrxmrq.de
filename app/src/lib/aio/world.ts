@@ -1,10 +1,8 @@
-import type { Ships } from './ships';
-
 /**
- * What the worlds of /aio/ have in common: the black hole (space.ts) and the campfire
- * (campfire.ts) are drawn at a low resolution and scaled by a whole number, so every pixel stays
- * crisp; made for the cooler's LCD (1280×720 is 320×180 scene pixels). They know nothing about the
- * server: `setState` and `event` come from the WebSocket, `send` is how they answer.
+ * What the worlds of /aio1/ to /aio3/ have in common: drawn at a low resolution and scaled by a
+ * whole number, so every pixel stays crisp; made for the cooler's LCD (1280×720 is 320×180 scene
+ * pixels). A world knows nothing about the server: `setState` and `event` come from the WebSocket,
+ * and its `spots` are the buttons that send messages.
  */
 
 /** the server's SCENE_VERSION: a page from an older deploy reloads itself */
@@ -15,18 +13,12 @@ const FPS = 30;
 const FPS_CALM = 6;
 
 export type Rect = { x: number; y: number; w: number; h: number };
-export type WorldName = 'space' | 'campfire';
-export type SceneState = { fire: number; burn: number; snow: boolean; world: WorldName };
+export type SceneState = { fire: number; burn: number; snow: boolean };
 export type SceneEvent = { kind: string; x?: number; y?: number };
 export type Message = { type: string; x?: number; y?: number };
-/** A button over the canvas; rect in percent of the window, label in German and English. */
-export type Spot = { key: string; rect: Rect; message: Message; label: [string, string] };
-export type Hooks = {
-	spots: (spots: Spot[]) => void;
-	send: (message: Message) => void;
-	ships: Ships;
-	calm: boolean;
-};
+/** A button over the canvas: rect in percent of the window, label in German and English. `at`: the place of the click goes along. */
+export type Spot = { key: string; rect: Rect; message: Message; label: [string, string]; at?: boolean };
+export type Hooks = { spots: (spots: Spot[]) => void; calm: boolean };
 
 export interface World {
 	start(): void;
@@ -34,30 +26,6 @@ export interface World {
 	resize(): void;
 	setState(state: SceneState): void;
 	event(event: SceneEvent): void;
-	/** what a click at this place (0 to 1 across the window) does, for all that isn't a spot */
-	pick(x: number, y: number): Message;
-	/** the way out of this world starts now; how many ms it takes */
-	leave(): number;
-}
-
-// Hidden in the calendar
-export const pumpkinDay = (date: Date) => date.getMonth() === 9 && date.getDate() === 31;
-export const santaTime = (date: Date) => date.getMonth() === 11;
-/** 11:11 and 23:11: make a wish */
-export const wishTime = (date: Date) => date.getMinutes() === 11 && date.getHours() % 12 === 11;
-
-const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
-
-/** Feed it every key: true when the last ones were the old cheat code. */
-export function cheatCode() {
-	let seen = 0;
-	return (key: string) => {
-		const pressed = key.length === 1 ? key.toLowerCase() : key;
-		seen = pressed === KONAMI[seen] ? seen + 1 : pressed === KONAMI[0] ? (seen === 2 ? 2 : 1) : 0;
-		if (seen < KONAMI.length) return false;
-		seen = 0;
-		return true;
-	};
 }
 
 export abstract class Stage implements World {
@@ -85,11 +53,6 @@ export abstract class Stage implements World {
 	protected abstract draw(): void;
 	abstract setState(state: SceneState): void;
 	abstract event(event: SceneEvent): void;
-	abstract pick(x: number, y: number): Message;
-
-	leave() {
-		return 0;
-	}
 
 	start() {
 		this.resize();
@@ -128,7 +91,6 @@ export abstract class Stage implements World {
 		this.last = now;
 		const dt = Math.min(elapsed, 250) / 1000;
 		this.t += dt;
-		this.hooks.ships.step(dt);
 		this.update(dt);
 		this.draw();
 	};
