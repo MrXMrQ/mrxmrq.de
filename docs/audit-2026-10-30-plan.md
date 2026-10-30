@@ -102,6 +102,12 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 | `ACCOUNTS_PEPPER` im Passwort-Manager gesichert (zu OPS-01) | erledigt |
 | Kompletter Browser-Durchlauf (132 Seitenaufrufe, axe, echtes nginx, Backup und Restore in Testumgebung, Kamera-Ablauf) | erledigt |
 
+## Stand mit `main`
+
+| Thema | Status | Commit |
+|---|---|---|
+| `main` mit den aio-Szenen eingemergt. Deren nginx-Block bekommt HSTS, Link-Vorschau und Font-Preload bleiben von den geheimen Seiten fern, alle Tests und die Szenen unter der CSP geprüft | erledigt | `f499f10` |
+
 ## Abweichungen vom Audit
 
 Diese Punkte sind erledigt, nur anders gelöst als im Audit vorgeschlagen.
