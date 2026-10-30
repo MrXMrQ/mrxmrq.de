@@ -22,7 +22,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/minecraft/` | `src/routes/minecraft/+page.svelte` | project list, grouped |
 | `/minecraft/[slug]/` | `src/routes/minecraft/[slug]/` | project overview |
 | `/minecraft/[slug]/spieler/` | `src/routes/minecraft/[slug]/spieler/` | player page (`?name=` / `?uuid=`) |
-| `/aio/` | `src/routes/aio/+page.svelte` | the secret universe for the cooler's LCD, without header and footer, linked from nowhere (`src/lib/aio/`, see [aio.md](aio.md)) |
+| `/aio1/`, `/aio2/`, `/aio3/` | `src/routes/aio1/` … `aio3/` | secret scenes for the cooler's LCD, without header and footer, linked from nowhere (`src/lib/aio/`, see [aio.md](aio.md)) |
 | `/impressum/`, `/datenschutz/` | `src/routes/impressum/`, `src/routes/datenschutz/` | legal pages (noindex) in `LegalText`; operator details from `app/.env` via `src/lib/legal.ts`, the build stops while one is missing |
 
 Shared layout: `src/routes/+layout.svelte` (header, footer, page transitions, scroll handling), `src/routes/Header.svelte` (navigation), `src/routes/layout.css` (design system).
