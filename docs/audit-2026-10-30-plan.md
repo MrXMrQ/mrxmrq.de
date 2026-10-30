@@ -125,7 +125,7 @@ Kein Befund aus dem Audit, sondern dein Wunsch während des Tests.
 
 | Thema | Umsetzung | Status | Commit |
 |---|---|---|---|
-| Sudoku-Auswahlseite und Start der Tagesrätsel | Sudoku beginnt mit der Wahl zwischen Tagesrätsel und freiem Spiel. Alle drei Tagesrätsel zeigen vor dem Start ein verpixeltes Abbild. Das echte Rätsel kommt weiter erst mit dem Start vom Server, sonst könnte man es vor dem Start der Uhr lösen | erledigt | `c9d97e3` |
+| Sudoku-Auswahlseite und Start der Tagesrätsel | Sudoku beginnt mit der Wahl zwischen Tagesrätsel und freiem Spiel. Sudoku und Logikrätsel zeigen vor dem Start ein verpixeltes Abbild, Wordle beginnt ohne Bild und Start-Button mit dem ersten Wort. Das echte Rätsel kommt weiter erst mit dem Start vom Server, sonst könnte man es vor dem Start der Uhr lösen | erledigt | `c9d97e3` |
 | Laufendes Sudoku nicht erneut aufdecken | Wer mit laufendem Tagesrätsel zurückkommt, landet direkt auf dem Brett. „← Zur Auswahl“ führt weiter zur Auswahl, damit freie Spiele erreichbar bleiben. Logikrätsel und Wordle setzen schon direkt fort | erledigt | `42c6094` |
 | Verpixeltes Bild nur vor dem Start | Nach dem Start kommt das Bild an diesem Tag nie wieder: Die Auswahl zeigt das echte Brett, auch nach dem Ende. Die Vorschau des freien Sudokus folgt jetzt dem Hell- und Dunkelmodus | erledigt | `d78eaf9` |
 

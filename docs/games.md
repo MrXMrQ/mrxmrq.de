@@ -22,7 +22,7 @@ The rule of the whole design: **the server is the referee.** The browser sends m
 
 English, NYT rules: five letters, six tries, green/yellow/grey. The word of the day is taken from `app/api/words/answers.txt` in a secret order (HMAC of the pepper), no word repeats before the list is used up. Guesses may be any word of `app/api/words/allowed.txt` or an answer: the server checks every guess (the browser has no word list), refuses anything else with 422 and doesn't count it as a try. So obscure but real words (ENABLE has e.g. *aalii*, *ouphe*) are accepted as guesses although they are never answers, as in the original.
 
-The clock of a Wordle run starts with the first letter, not with the start button (`POST /runs/{id}/begin`), and at the latest with the first guess, so a lost call costs nothing. Before the first guess nobody knows anything about the word, so waiting gives nothing away. A client that holds back `begin` saves at most the time to type the first word.
+A Wordle has no start button: the empty board is there to type on, and the first word starts the run and its clock in one request (`guess` on `/start`). Before that word nobody knows anything about the answer, so there is nothing to hide and nothing the time would measure. A refused word starts nothing and uses up no limit. A solution at the first try therefore takes no time at all.
 
 Word lists:
 
@@ -48,7 +48,7 @@ Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its le
 
 ### Start of the daily puzzles
 
-Before a daily puzzle is started, its page shows a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs. From the start on the picture is gone for that day: the choice of Sudoku shows the real board, also once it is finished.
+Before Sudoku and Zip are started, their pages show a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs. From the start on the picture is gone for that day: the choice of Sudoku shows the real board, also once it is finished.
 
 ### Zip
 
@@ -136,12 +136,11 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}` with today's date and, for the daily Sudoku, its level. It never contains the puzzle. Daily pages ask that first and show the start button (`StartGate.svelte`), so opening a page starts no clock |
+| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?`, `guess?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}` with today's date and, for the daily Sudoku, its level, for Wordle the empty board. It never contains the puzzle. Daily pages ask that first, so opening a page starts no clock: Sudoku and Zip show the start button (`StartGate.svelte`), Wordle starts with `guess`, its first word |
 | `GET /runs/{id}` | | the run |
 | `POST /runs/{id}/state` | `state` (Sudoku `entries` + `notes`, Zip `path`; at most 4 KB) | progress saved |
 | `POST /runs/{id}/give-up` | | not solved, solution shown (Sudoku, Zip, Wordle) |
-| `POST /runs/{id}/begin` | | Wordle: the first letter was typed, the clock starts. Repeating it changes nothing |
-| `POST /runs/{id}/guess` | `word` | Wordle; starts the clock too, if it isn't running yet |
+| `POST /runs/{id}/guess` | `word` | Wordle |
 | `POST /runs/{id}/check` | `entries` | Sudoku: `wrong` cells, counted as mistakes |
 | `POST /runs/{id}/solve` | `entries` | Sudoku: solved, or 422 (counted as an attempt) |
 | `POST /runs/{id}/path` | `path` | Zip: solved, or 422 with the reason |

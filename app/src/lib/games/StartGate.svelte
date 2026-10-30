@@ -13,14 +13,12 @@
 		day,
 		tone,
 		busy = false,
-		note,
 		onstart
 	}: {
 		kind: VeilKind;
 		day: string;
 		tone: string;
 		busy?: boolean;
-		note?: string;
 		onstart: () => void;
 	} = $props();
 
@@ -36,7 +34,7 @@
 	<div class="panel box flat">
 		<p class="big">{tr('Bereit?', 'Ready?')}</p>
 		<button class="btn" data-tone={tone} disabled={busy} onclick={onstart}>Start</button>
-		<p class="small">{note ?? tr('Die Zeit läuft erst, wenn du startest.', 'The clock only runs once you start.')}</p>
+		<p class="small">{tr('Die Zeit läuft erst, wenn du startest.', 'The clock only runs once you start.')}</p>
 	</div>
 </div>
 
@@ -48,10 +46,6 @@
 		width: min(calc(var(--side) * var(--ratio)), 100vw - 2 * var(--gutter));
 		max-width: 100%;
 		margin-inline: auto;
-	}
-
-	.gate.wordle {
-		--most: 410px;
 	}
 
 	.gate.zip {
@@ -91,18 +85,6 @@
 	/* blurred ink is never black */
 	.ink {
 		fill: color-mix(in srgb, var(--ink) 42%, var(--white));
-	}
-
-	.hit {
-		fill: var(--grass);
-	}
-
-	.near {
-		fill: var(--gold);
-	}
-
-	.miss {
-		fill: #3b3a48;
 	}
 
 	.trail {

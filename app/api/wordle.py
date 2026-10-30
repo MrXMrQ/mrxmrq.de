@@ -67,17 +67,22 @@ def feedback(guess: str, solution: str) -> str:
 
 
 def initial_state(data: dict) -> dict:
-    # idle: the clock waits for the first letter (games.begin); the first guess ends it in any case
-    return {"guesses": [], "marks": [], "idle": True}
+    return {"guesses": [], "marks": []}
 
 
-def play(state: dict, data: dict, word: str) -> tuple[dict, str | None]:
-    """Adds a guess; returns the new state and "won"/"lost" once the game is over."""
+def check(word: str) -> str:
+    """The word as it counts, or the reason it doesn't."""
     word = str(word).strip().lower()
     if not WORD.fullmatch(word):
         raise ApiError(400, "Das Wort braucht genau fünf Buchstaben (A–Z).", field="word")
     if word not in ALLOWED:
         raise ApiError(422, "Dieses Wort kennen wir nicht.", field="word")
+    return word
+
+
+def play(state: dict, data: dict, word: str) -> tuple[dict, str | None]:
+    """Adds a guess; returns the new state and "won"/"lost" once the game is over."""
+    word = check(word)
     if len(state["guesses"]) >= TRIES:
         raise ApiError(409, "Alle Versuche sind schon aufgebraucht.")
     mark = feedback(word, data["answer"])

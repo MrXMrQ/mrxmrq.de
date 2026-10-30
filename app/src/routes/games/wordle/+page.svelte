@@ -6,7 +6,6 @@
 	import { getGame } from '$lib/games';
 	import { fmtTime } from '$lib/games/format';
 	import GameShell from '$lib/games/GameShell.svelte';
-	import StartGate from '$lib/games/StartGate.svelte';
 	import Leaderboard from '$lib/games/Leaderboard.svelte';
 	import PlayerStats from '$lib/games/PlayerStats.svelte';
 	import ResultCard from '$lib/games/ResultCard.svelte';
@@ -31,8 +30,9 @@
 	// bumped when a game ends: leaderboards and statistics load again
 	let refresh = $state(0);
 
-	const puzzle = $derived(run.view?.puzzle);
-	const playing = $derived(run.view?.run.status === 'playing');
+	// before the first word there is no run yet, only the empty board: that word starts it and the clock
+	const puzzle = $derived(run.view?.puzzle ?? run.blank);
+	const playing = $derived(run.view ? run.view.run.status === 'playing' : run.waiting);
 	const states = $derived(puzzle ? letterStates(puzzle.guesses, puzzle.marks) : {});
 	const solved = $derived(run.view?.run.status === 'won');
 
@@ -69,7 +69,7 @@
 		if (!puzzle || !playing || run.busy) return;
 		if (typed.length < puzzle.length) return say(tr('Zu kurz: fünf Buchstaben.', 'Too short: five letters.'));
 		try {
-			const view = await run.act('guess', { word: typed });
+			const view = run.view ? await run.act('guess', { word: typed }) : await run.start({ guess: typed });
 			typed = '';
 			message = null;
 			if (view.run.status !== 'playing') refresh++;
@@ -88,7 +88,6 @@
 		if (/^[a-z]$/.test(key) && typed.length < puzzle.length) {
 			typed += key;
 			message = null;
-			run.begin();
 		}
 	}
 
@@ -158,8 +157,8 @@
 				</ul>
 				<p class="soft">
 					{tr(
-						'Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues. Die Zeit läuft ab deinem ersten Buchstaben.',
-						'The same word for everyone, a new one every day at midnight. The time runs from your first letter.'
+						'Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues. Die Zeit läuft ab deinem ersten Wort.',
+						'The same word for everyone, a new one every day at midnight. The time runs from your first word.'
 					)}
 					{#if account.ready && !account.user}
 						{tr('Als Gast zählt dein Ergebnis nur für die Gäste-Bestenliste.', 'As a guest your result only counts for the guest leaderboard.')}
@@ -175,21 +174,13 @@
 				<p>{loadError}</p>
 				<button class="btn small" onclick={() => load(() => run.peek())}>{tr('Nochmal', 'Try again')}</button>
 			</div>
-		{:else if run.waiting}
-			<StartGate
-				kind="wordle"
-				day={run.today}
-				tone={game.tone}
-				busy={run.busy}
-				note={tr('Die Zeit läuft erst ab deinem ersten Buchstaben.', 'The clock only runs from your first letter.')}
-				onstart={() => load(() => run.start())}
-			/>
 		{:else if !puzzle}
 			<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 		{:else}
 			<Grid tries={puzzle.tries} length={puzzle.length} guesses={puzzle.guesses} marks={puzzle.marks} {typed} {shake} />
 			<p class="message" role="status">
-				{#if run.offline}{tr('Keine Verbindung, es geht gleich weiter …', 'No connection, back in a moment …')}{:else}{message ?? ''}{/if}
+				{#if run.offline}{tr('Keine Verbindung, es geht gleich weiter …', 'No connection, back in a moment …')}{:else}{message ??
+					(run.view ? '' : tr('Die Zeit startet mit deinem ersten Wort.', 'The clock starts with your first word.'))}{/if}
 			</p>
 			<Keyboard {states} disabled={!playing || run.busy} onkey={press} />
 		{/if}

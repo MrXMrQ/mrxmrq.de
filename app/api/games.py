@@ -71,6 +71,8 @@ class Start(BaseModel):
     new: StrictBool = False
     # only look for the run already going: opening a page must not start the clock
     peek: StrictBool = False
+    # Wordle: the run starts with its first word, which counts right away
+    guess: str | None = Field(default=None, max_length=16)
 
 
 class Guess(BaseModel):
@@ -203,8 +205,7 @@ def present(run: sqlite3.Row, token: str | None = None, **extra) -> dict:
             "status": run["status"],
             "startedAt": run["started_ms"],
             "finishedAt": run["finished_ms"],
-            "elapsedMs": 0 if state.get("idle") else (run["finished_ms"] or now) - run["started_ms"],
-            "idle": bool(state.get("idle")),
+            "elapsedMs": (run["finished_ms"] or now) - run["started_ms"],
             "durationMs": run["duration_ms"],
             "score": run["score"],
             "attempts": run["attempts"],
@@ -285,8 +286,20 @@ def start(game_id: str, body: Start, request: Request):
         if body.difficulty not in sudoku.DIFFICULTIES:
             raise ApiError(400, "Unbekannte Schwierigkeit.")
         difficulty = body.difficulty
+    if body.guess is not None:
+        if game is not wordle:
+            raise ApiError(400, "Nur bei Wordle.")
+        wordle.check(body.guess)  # a refused word starts nothing and uses up no limit
     session = current_session(request)
     user_id = session["id"] if session else None
+
+    def going(run: sqlite3.Row) -> dict:
+        """The run that already exists; a first word from a second tab is its next word."""
+        if body.guess is not None and run["status"] == "playing":
+            with db.transaction():
+                run = _guess(run, body.guess)
+        return present(run)
+
     if game is snake and user_id is None:
         raise ApiError(401, "Ohne Konto zählt Snake nur in deinem Browser.")
 
@@ -295,7 +308,7 @@ def start(game_id: str, body: Start, request: Request):
     if user_id is not None:
         if body.mode == "daily":
             if run := gamedb.daily_run(user_id, key):
-                return present(run)
+                return going(run)
         elif body.mode == "free":
             if run := gamedb.open_run(user_id, game.ID, "free", difficulty):
                 if not body.new:
@@ -303,12 +316,14 @@ def start(game_id: str, body: Start, request: Request):
                 finish(run, "abandoned", json.loads(run["state"]))
     else:
         if run := _guest_resume(body.resume, game.ID, body.mode, key):
-            return present(run)
+            return going(run)
 
     if body.peek:
         peeked = {"run": None, "today": day, "nextAt": daily.start_ms(daily.shift(day, 1)), "serverNow": daily.now_ms()}
         if game is sudoku and body.mode == "daily":
             peeked["difficulty"] = sudoku.daily_level(day)
+        if game is wordle:  # nothing to hide before the first word: an empty board to type on
+            peeked["puzzle"] = wordle.view(wordle.initial_state({}), {}, False, day)
         return peeked
 
     ip = client_ip(request)
@@ -339,8 +354,10 @@ def start(game_id: str, body: Start, request: Request):
             None if user_id is not None else _guest_name(), daily.now_ms(), state,
         )
     except sqlite3.IntegrityError:  # the same account started the daily puzzle twice at once
-        run = gamedb.daily_run(user_id, key)
-        return present(run)
+        return going(gamedb.daily_run(user_id, key))
+    if body.guess is not None:
+        with db.transaction():
+            run = _guess(run, body.guess)
     return present(run, token=token if user_id is None else None)
 
 
@@ -380,24 +397,13 @@ def give_up(run_id: str, request: Request):
 # ---------- Wordle ----------
 
 
-def _start_clock(run: sqlite3.Row) -> sqlite3.Row:
-    """A Wordle run's clock starts with the first letter. Before the first guess nobody knows
-    anything about the word, so this waits for nothing the player could use."""
-    state = json.loads(run["state"])
-    if state.pop("idle", False):
-        gamedb.begin_clock(run["id"], daily.now_ms(), state)
-        return gamedb.run(run["id"])
-    return run
-
-
-@router.post("/runs/{run_id}/begin")
-def begin(run_id: str, request: Request):
-    """The first letter was typed. Repeating it changes nothing, and a lost call neither: the first
-    guess starts the clock as well."""
-    with db.transaction():
-        run = owned_run(request, run_id)
-        playing(run)
-        return present(_start_clock(run))
+def _guess(run: sqlite3.Row, word: str) -> sqlite3.Row:
+    state, outcome = wordle.play(json.loads(run["state"]), _puzzle_of(run), word)
+    attempts = len(state["guesses"])
+    if outcome:
+        return finish(run, outcome, state, attempts=attempts)
+    gamedb.save_state(run["id"], state, daily.now_ms(), attempts=attempts)
+    return gamedb.run(run["id"])
 
 
 @router.post("/runs/{run_id}/guess")
@@ -407,14 +413,7 @@ def guess(run_id: str, body: Guess, request: Request):
         if run["game"] != wordle.ID:
             raise ApiError(400, "Nur bei Wordle.")
         playing(run)
-        run = _start_clock(run)
-        state, outcome = wordle.play(json.loads(run["state"]), _puzzle_of(run), body.word)
-        attempts = len(state["guesses"])
-        if outcome:
-            run = finish(run, outcome, state, attempts=attempts)
-        else:
-            gamedb.save_state(run["id"], state, daily.now_ms(), attempts=attempts)
-            run = gamedb.run(run["id"])
+        run = _guess(run, body.word)
     return present(run)
 
 

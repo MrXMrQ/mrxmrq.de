@@ -4,7 +4,7 @@
  * it from the network and solve it before starting. No DOM here, so the node tests can check it.
  */
 
-export type VeilKind = 'sudoku' | 'wordle' | 'zip';
+export type VeilKind = 'sudoku' | 'zip';
 export type Veil = { width: number; height: number; layers: { tone: string; d: string }[] };
 
 type Pixels = (string | null)[][];
@@ -41,20 +41,6 @@ function sudoku(rand: () => number) {
 				if (digit && rand() < 0.3) return 'mid';
 				return rand() < 0.1 ? 'shade' : base;
 			});
-		}
-	}
-	return pixels;
-}
-
-/** Tiles of four pixels with a gap; the first rows look played. */
-function wordle(rand: () => number) {
-	const pixels = blank(24, 29);
-	const played = 2 + Math.floor(rand() * 2);
-	for (let row = 0; row < 6; row++) {
-		for (let col = 0; col < 5; col++) {
-			const color = rand();
-			const tone = row >= played ? 'paper' : color < 0.2 ? 'hit' : color < 0.42 ? 'near' : 'miss';
-			fill(pixels, col * 5, row * 5, 4, () => (rand() < 0.12 ? (tone === 'paper' ? 'shade' : 'mid') : tone));
 		}
 	}
 	return pixels;
@@ -107,6 +93,6 @@ function layers(pixels: Pixels) {
 /** The same picture all day, another one tomorrow. */
 export function veil(kind: VeilKind, day: string): Veil {
 	const rand = seeded(`${kind}:${day}`);
-	const pixels = kind === 'sudoku' ? sudoku(rand) : kind === 'wordle' ? wordle(rand) : zip(rand);
+	const pixels = kind === 'sudoku' ? sudoku(rand) : zip(rand);
 	return { width: pixels[0].length, height: pixels.length, layers: layers(pixels) };
 }

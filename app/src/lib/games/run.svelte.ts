@@ -43,6 +43,8 @@ export class GameRun<P> {
 	/** today, and the level of today's Sudoku, known before anything is started */
 	today = $state('');
 	level = $state<string | null>(null);
+	/** Wordle: the empty board to type on, before the first word starts the run */
+	blank = $state<P | null>(null);
 	/** no answer from the server right now; requests are being retried */
 	offline = $state(false);
 	busy = $state(false);
@@ -104,14 +106,15 @@ export class GameRun<P> {
 	}
 
 	/** Starts a run, or continues the one already going (same puzzle, same account or browser). */
-	async start(options: { new?: boolean } = {}) {
+	async start(options: { new?: boolean; guess?: string } = {}) {
 		const saved = readSaved()[this.slot];
 		const view = await this.call(() =>
 			api<RunView<P>>(`games/${this.game}/start`, {
 				mode: this.mode,
 				difficulty: this.difficulty,
 				new: !!options.new,
-				resume: saved ?? null
+				resume: saved ?? null,
+				guess: options.guess ?? null
 			})
 		);
 		if (view.run.token) writeSaved(this.slot, { id: view.run.id, token: view.run.token });
@@ -123,7 +126,7 @@ export class GameRun<P> {
 	async peek() {
 		const saved = readSaved()[this.slot];
 		const view = await this.call(() =>
-			api<RunView<P> | { run: null; today: string; difficulty?: string }>(`games/${this.game}/start`, {
+			api<RunView<P> | { run: null; today: string; difficulty?: string; puzzle?: P }>(`games/${this.game}/start`, {
 				mode: this.mode,
 				difficulty: this.difficulty,
 				resume: saved ?? null,
@@ -135,6 +138,7 @@ export class GameRun<P> {
 			this.waiting = true;
 			this.today = view.today;
 			this.level = view.difficulty ?? null;
+			this.blank = view.puzzle ?? null;
 			return null;
 		}
 		const found = view as RunView<P>;
@@ -158,19 +162,10 @@ export class GameRun<P> {
 		await api(`games/runs/${id}/state`, { state }, this.headers());
 	}
 
-	/** The first letter of a Wordle: the clock runs from here. A lost call costs nothing, the first guess starts it too. */
-	begin() {
-		const run = this.view?.run;
-		if (!run?.idle) return;
-		run.idle = false;
-		this.receivedAt = performance.now();
-		api(`games/runs/${run.id}/begin`, {}, this.headers()).catch(() => {});
-	}
-
 	/** Server time of the run in milliseconds, running on while it is being played. */
 	elapsed(now: number): number {
 		const run = this.view?.run;
-		if (!run || run.idle) return 0;
+		if (!run) return 0;
 		if (run.status !== 'playing') return run.durationMs ?? run.elapsedMs;
 		return run.elapsedMs + Math.max(0, now - this.receivedAt);
 	}
