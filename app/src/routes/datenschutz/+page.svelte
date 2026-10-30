@@ -90,7 +90,7 @@
 	<p>
 		Ein Konto gibt es ab 18 Jahren. Die Daten bleiben gespeichert, bis du das Konto löschst. Auf der
 		<a href="/account/">Kontoseite</a> kannst du es jederzeit sofort und vollständig löschen, samt allem, was dazugehört.
-		Sitzungen enden mit der Abmeldung oder 30 Tage nach der letzten Nutzung.
+		Sitzungen enden mit der Abmeldung oder 15 bis 30 Tage nach der letzten Nutzung.
 	</p>
 	<p>
 		Damit bei einem Defekt nichts verloren geht, sichern wir die Datenbank einmal täglich auf einer zweiten Festplatte

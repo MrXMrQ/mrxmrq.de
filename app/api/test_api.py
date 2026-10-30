@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import admin  # noqa: E402
 import db  # noqa: E402
+import games  # noqa: E402
 import main  # noqa: E402
 from limits import Limiter, sweep_all  # noqa: E402
 
@@ -208,6 +209,17 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/nope").status_code, 404)
         self.assertEqual(self.client.post("/api/login", json={"name": "x" * 500, "password": "y"}).status_code, 400)
         self.assertIsNone(self.client.get("/docs").json().get("openapi"))
+
+
+class SessionsTest(unittest.TestCase):
+    def test_expired_sessions_are_purged_by_housekeeping(self):
+        client = TestClient(main.app)
+        client.post("/api/register", json={"name": "Abgelaufen", "password": PASSWORD, "adult": True})
+        db._run("UPDATE sessions SET expires_at = '2020-01-01T00:00:00Z'")
+        games.housekeeping(force=True)
+        self.assertEqual(db._one("SELECT COUNT(*) FROM sessions")[0], 0)
+        for user in db.list_users():
+            db.delete_user(user["id"])
 
 
 class BackupTest(unittest.TestCase):

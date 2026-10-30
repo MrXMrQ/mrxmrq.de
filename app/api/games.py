@@ -151,12 +151,14 @@ _last_cleanup = 0.0
 
 
 def housekeeping(force: bool = False) -> None:
-    """At most once an hour: unfinished runs count as abandoned, old guest runs are deleted."""
+    """At most once an hour: expired sessions go, unfinished runs count as abandoned, old guest
+    runs are deleted."""
     global _last_cleanup
     if not force and time.monotonic() - _last_cleanup < 3600:
         return
     _last_cleanup = time.monotonic()
     now = daily.now_ms()
+    db.purge_sessions()
     gamedb.abandon_stale(daily.today(), now - ENDLESS_IDLE_MS, now - FREE_IDLE_MS)
     gamedb.purge_guests(now - boards.GUEST_DAYS * 24 * 3600_000)
 

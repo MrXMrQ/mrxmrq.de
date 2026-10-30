@@ -74,7 +74,6 @@ async def sweeper() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    db.purge_sessions()
     games.housekeeping(force=True)
     if os.environ.get("GAMES_PREPARE", "1") != "0":
         games.start_preparing()

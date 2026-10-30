@@ -287,7 +287,10 @@ class LinksApiTest(unittest.TestCase):
         self.create(owner, alias="meinlink")
         self.follow("meinlink", referer="https://news.example.com/artikel")
         linkroutes.clicks.flush()
+        TestClient(main.app).post("/api/links/report", json={"code": "meinlink"})
         data = owner.get("/api/export").json()["kurzlinks"]
+        self.assertEqual(data[0]["gemeldet"], 1)
+        self.assertIsNotNone(data[0]["zuletztGemeldetAm"])
         self.assertEqual(data[0]["code"], "meinlink")
         self.assertEqual(data[0]["aufrufe"], 1)
         self.assertEqual(data[0]["herkunft"], {"news.example.com": 1})
