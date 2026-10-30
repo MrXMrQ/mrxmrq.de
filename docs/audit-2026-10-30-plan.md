@@ -2,7 +2,7 @@
 
 Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist die einzige Liste mit Status. Beschreibung und Nachweis jedes Befunds stehen im Audit.
 
-**Fortschritt: 36 von 39 erledigt** · alles Offene steht gesammelt [ganz unten](#noch-offen) · Branch `site-audit`
+**Fortschritt: 38 von 39 erledigt, deployt am 2026-10-30** · alles Offene steht gesammelt [ganz unten](#noch-offen)
 
 **Status:** `offen`, `in Arbeit`, `erledigt`, `wartet auf dich`, `bewusst offen`. Die Spalte *Commit* füllt sich am Ende jedes Pakets.
 
@@ -95,6 +95,17 @@ Stand der Umsetzung des [Audits vom 2026-10-30](audit-2026-10-30.md). Dies ist d
 |---|---|---|---|---|
 | OPS-02 | `www.mrxmrq.de` existiert nicht: CNAME und Redirect-Regel eingerichtet, Pfad und Query bleiben erhalten, live geprüft | Niedrig | erledigt | – |
 
+## Deploy am 2026-10-30
+
+| Schritt | Zu Befund | Status |
+|---|---|---|
+| Merge nach `main` (`16c3581`), Build, Deploy | – | erledigt |
+| `LINKS_CREATORS` in `app/.env` gesetzt und im Container geprüft | SEC-03 | erledigt |
+| Erstes Backup angelegt, Restore-Test im Temp-Verzeichnis: alle 18 Tabellen zeilengleich mit dem Live-Stand | OPS-01 | erledigt |
+| Cron 03:30 eingerichtet und in Cron-Umgebung ausgeführt | OPS-01 | erledigt |
+| 7 `.bak`-Dateien im Volume gelöscht, nach geprüftem Backup | PRIV-04 | erledigt |
+| Live-Prüfung: Header, Kamera nach Klick, 404-Seite, 21 Seiten ohne CSP-Verstoß, Startseite, Sudoku-Auswahl, aio2 | – | erledigt |
+
 ## Abschlussprüfung
 
 | Schritt | Status |
@@ -144,37 +155,21 @@ Diese Punkte sind erledigt, nur anders gelöst als im Audit vorgeschlagen.
 
 ## Noch offen
 
-Alles, was noch nicht erledigt ist. Die Abschnitte stehen in der Reihenfolge, in der sie drankommen.
+Alles, was noch nicht erledigt ist.
 
 ### 1. Wartet auf dich
 
-| Aufgabe | Zu Befund | Status |
-|---|---|---|
-| Branch testen und freigeben: Danach beginnt der Deploy | Abschluss | wartet auf dich |
-| `git push` von `main` nach dem Merge (`site-audit` ist gepusht) | – | wartet auf dich |
+| Aufgabe | Status |
+|---|---|
+| `git push` von `main` | wartet auf dich |
 
-### 2. Deploy, nach deiner Freigabe
+### 2. Bewusst offen
 
-Diese Schritte erledige ich, in dieser Reihenfolge.
+| ID | Befund | Schwere | Status |
+|---|---|---|---|
+| FAIR-01 | Als Gast aufgeben, mit Konto sofort lösen | Niedrig | bewusst offen: Bei einer Runde, die sich kennt, lohnt der Aufwand nicht |
 
-| Schritt | Zu Befund | Status |
-|---|---|---|
-| Merge nach `main`, Build, Deploy | – | offen |
-| `LINKS_CREATORS` in `app/.env` setzen | SEC-03 | offen |
-| Erstes Backup anlegen und prüfen, Restore-Test im Temp-Verzeichnis | OPS-01 | offen |
-| Cron-Eintrag 03:30 anlegen | OPS-01 | offen |
-| `.bak`-Dateien im Volume auflisten und löschen | PRIV-04 | offen |
-| Live-Prüfung: Header, Kamera nach Klick, 404-Seite, CSP, Startseite | – | offen |
-
-### 3. Offene Befunde
-
-| ID | Befund | Schwere | Status | Commit |
-|---|---|---|---|---|
-| SEC-03 | Pixel-Link für jedes neue Konto offen | Mittel | Doku erledigt, `.env` beim Deploy | `ebe189a` |
-| PRIV-04 | Alte DB-Kopien im Volume | Mittel | Löschung beim Deploy, nach geprüftem Backup | |
-| FAIR-01 | Als Gast aufgeben, mit Konto sofort lösen | Niedrig | bewusst offen: Bei einer Runde, die sich kennt, lohnt der Aufwand nicht | |
-
-### 4. Von dir entschieden: bleibt so
+### 3. Von dir entschieden: bleibt so
 
 | Thema | Entscheidung |
 |---|---|
