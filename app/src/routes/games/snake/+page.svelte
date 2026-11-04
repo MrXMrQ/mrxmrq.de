@@ -328,6 +328,7 @@
 				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
 				<p class="soft">{tr('Bestwert je Spieler. Jede Runde spielt der Server aus deinen Eingaben nach.', 'Best score per player. The server replays every round from your inputs.')}</p>
 			</div>
+			<a class="btn small" href="/bestenliste/#snake">{tr('Alle Rekorde →', 'All records →')}</a>
 		</div>
 		<Leaderboard game="snake" tone={game.tone} {refresh} />
 	</div>

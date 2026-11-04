@@ -27,6 +27,11 @@ export function fmtDay(day: string, long = false): string {
 	return date.toLocaleDateString(locale(), long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/** "2026-11-02" → "02.11.26" ("02/11/26"), for lists over all days */
+export function fmtShortDay(day: string): string {
+	return new Date(`${day}T12:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+
 export function shiftDay(day: string, days: number): string {
 	const date = new Date(`${day}T12:00:00Z`);
 	date.setUTCDate(date.getUTCDate() + days);

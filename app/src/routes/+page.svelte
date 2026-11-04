@@ -63,7 +63,10 @@
 				<h2 id="today-h" class="h-band">{tr('Heute', 'Today')}</h2>
 				<p class="soft">{tr('Jeden Tag neu, für alle dieselben Rätsel.', 'New every day, the same puzzles for everyone.')}</p>
 			</div>
-			<a class="btn small" href="/games/">{tr('Alle Games →', 'All games →')}</a>
+			<span class="head-links">
+				<a class="btn small" href="/bestenliste/">{tr('Bestenliste →', 'Leaderboard →')}</a>
+				<a class="btn small" href="/games/">{tr('Alle Games →', 'All games →')}</a>
+			</span>
 		</div>
 		<div class="grid daily">
 			{#each DAILY as game, i (game.id)}
@@ -133,6 +136,12 @@
 </section>
 
 <style>
+	.head-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 10px;
+	}
+
 	.actions {
 		display: flex;
 		flex-wrap: wrap;

@@ -97,9 +97,9 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 |---|---|---|---|
 | Wordle | Am schnellsten | accounts | time, tries (solved today) |
 | Wordle | Wenigste Versuche | accounts | tries, time |
-| Wordle | Alle Ergebnisse | accounts | solved first, then not solved; tries, time |
 | Wordle | Gäste | guests | time, tries |
-| Sudoku | Tages-Sudoku | accounts | time, mistakes |
+| Sudoku | Am schnellsten | accounts | time, mistakes (today's puzzle) |
+| Sudoku | Ohne Hilfe | accounts | checks, mistakes, time |
 | Sudoku | Gäste | guests | time, mistakes |
 | Sudoku | Leicht, Mittel, Schwer, Experte | accounts | best time per player in free Sudokus, mistakes |
 | Zip | Am schnellsten | accounts | time, hints |
@@ -107,15 +107,27 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 | Zip | Gäste | guests | time, hints |
 | Snake | Highscore | accounts | best score per player, time |
 | Snake | Am längsten | accounts | longest round per player, score |
+| each daily game | Bestzeiten (Allzeit) | accounts | every player's fastest solved daily puzzle of all days, with its day (Sudoku: and its level) |
+| each daily game | Am häufigsten (Allzeit) | accounts | days solved (`streaks.total`), best streak |
 | each daily game | Serien | accounts | current streak, best streak |
 
 - Only validated runs count; times are server times (start to the move that solved it).
 - Ties: the board's own order, then whoever finished first, then the run id. A ranking never changes between two loads.
 - Daily boards are per day (`?day=`; guests at most 7 days back), so results of different days never mix.
+- Every daily game has two boards for today and two for all time (tab "Allzeit"). Its fastest all-time board (`<game>-alltime`) is the game's record on the [Bestenliste page](#bestenliste-page).
 - Accounts with "Mit meinem Namen auf Bestenlisten erscheinen" switched off are never shown (also not in the activity panel); their results still count for themselves.
 - The response holds the top 50 and the viewer's own row if it is further down (accounts by session, guests by their run id).
 
 **A new board**: add a `Board` to `BOARDS`. **A new metric**: add it to `COLUMNS` and, if needed, a column to `runs` (a new migration in `db.py`).
+
+## Bestenliste Page
+
+`/bestenliste/` (header tab "Bestenliste", `src/routes/bestenliste/+page.svelte`) gathers the all-time records, accounts only:
+
+- **Rekordhalter**: a tile per game in its tone with the record (first row of `wordle-alltime`, `sudoku-alltime`, `puzzles-alltime`, `snake-score`), who holds it, on which day, what else counts (tries, level, hints, length of the round), the runners-up 2 and 3 and, further down, the viewer's own place. A tile leads to the game's band.
+- **A band per game** with its "Allzeit" tab of the game page (`Leaderboard` with `only="Allzeit"`, no tab bar): fastest solve per player and most days solved, for Snake high score and longest round.
+
+A new game with records: add it to `RECORDS` in the page and give it an "Allzeit" group in `boards.BOARDS`.
 
 ## Wordle Live Activity
 

@@ -259,7 +259,9 @@
 		}
 	}
 
+	/* wider than the page content, so six tabs, logo and buttons keep to one row on laptops */
 	.bar {
+		--wrap: 1340px;
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -645,10 +647,10 @@
 		box-shadow: none;
 	}
 
-	/* Logo, five tabs and the buttons in one row need about 1200px: narrower, the account button
+	/* Logo, six tabs and the buttons in one row need about 1340px: narrower, the account button
 	   shows only its icon, then the tabs move closer, then they get their own row (submenus stay).
 	   The header's height for the layout is --header-h in layout.css. */
-	@media (max-width: 1110px) {
+	@media (max-width: 1250px) {
 		.tab-link {
 			padding-inline: 7px;
 		}
@@ -658,7 +660,7 @@
 		}
 	}
 
-	@media (max-width: 1080px) {
+	@media (max-width: 1225px) {
 		.actions {
 			order: 2;
 		}
@@ -671,7 +673,7 @@
 		}
 	}
 
-	@media (max-width: 1210px) {
+	@media (max-width: 1350px) {
 		.account {
 			padding: 0;
 		}

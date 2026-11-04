@@ -82,7 +82,7 @@ export interface SnakePuzzle {
 export interface BoardColumn {
 	key: string;
 	label: string;
-	kind: 'time' | 'count' | 'result' | 'days';
+	kind: 'time' | 'count' | 'days' | 'date' | 'level';
 }
 
 export interface BoardMeta {
