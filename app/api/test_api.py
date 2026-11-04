@@ -206,7 +206,14 @@ class AccountsTest(unittest.TestCase):
         data = export.json()
         self.assertEqual(data["konto"]["name"], "DunkleMelone")
         self.assertFalse(data["konto"]["aufBestenlisten"])
+        self.assertTrue(data["konto"]["sudokuReplaysAufnehmen"])
         self.assertNotIn("argon2", export.text)
+        # one setting at a time leaves the other as it is
+        user = self.client.post("/api/settings", json={"replays": False}).json()["user"]
+        self.assertEqual((user["leaderboards"], user["replays"]), (False, False))
+        user = self.client.post("/api/settings", json={"leaderboards": True}).json()["user"]
+        self.assertEqual((user["leaderboards"], user["replays"]), (True, False))
+        self.assertEqual(self.client.post("/api/settings", json={"replays": "nein"}).status_code, 400)
 
     def test_delete_account(self):
         self.register()

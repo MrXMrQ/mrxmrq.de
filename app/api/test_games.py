@@ -623,8 +623,10 @@ class GamesTest(unittest.TestCase):
         hidden, seen = self.user("Hidden", leaderboards=False), self.user("Seen")
         mine = self.finish_sudoku(hidden, mode="free", difficulty="easy")
         self.finish_sudoku(seen, mode="free", difficulty="hard")
-        # someone keeping off the boards is never listed, but sees their own replay
+        # someone keeping off the boards is never listed for others, but sees their own replay
         self.assertEqual([r["name"] for r in seen.get("/api/games/sudoku/replays", params={"mode": "free"}).json()["replays"]], ["Seen"])
+        own = hidden.get("/api/games/sudoku/replays", params={"mode": "free"}).json()["replays"]
+        self.assertEqual(sorted((r["name"], r["me"]) for r in own), [("Hidden", True), ("Seen", False)])
         self.assertEqual(seen.get(f"/api/games/sudoku/replays/{mine['id']}").status_code, 404)
         self.assertEqual(hidden.get(f"/api/games/sudoku/replays/{mine['id']}").status_code, 200)
         res = seen.get("/api/games/sudoku/replays", params={"mode": "free", "level": "easy"}).json()
@@ -633,6 +635,22 @@ class GamesTest(unittest.TestCase):
         # free replays are no spoiler: no lock, and they never touch the daily statistics
         self.assertIsNone(res["locked"])
         self.assertEqual(seen.get("/api/games/sudoku/stats").json()["daily"]["played"], 0)
+
+    def test_replays_can_be_switched_off(self):
+        a, b = self.user("Alpha"), self.user("Bravo")
+        kept = self.finish_sudoku(a, mode="free", difficulty="easy")
+        a.post("/api/settings", json={"replays": False})
+        # nothing new is kept, also if a log is sent anyway (an old tab)
+        later_run = self.finish_sudoku(a, mode="free", difficulty="medium")
+        self.assertNotIn("moves", json.loads(gamedb.run(later_run["id"])["state"]))
+        # the one kept before is hidden from others, not from its player
+        self.assertEqual(b.get("/api/games/sudoku/replays", params={"mode": "free"}).json()["replays"], [])
+        self.assertEqual(b.get(f"/api/games/sudoku/replays/{kept['id']}").status_code, 404)
+        self.assertEqual(a.get(f"/api/games/sudoku/replays/{kept['id']}").status_code, 200)
+        self.assertEqual([r["id"] for r in a.get("/api/games/sudoku/replays", params={"mode": "free"}).json()["replays"]], [kept["id"]])
+        # switched on again, it is back
+        a.post("/api/settings", json={"replays": True})
+        self.assertEqual([r["name"] for r in b.get("/api/games/sudoku/replays", params={"mode": "free"}).json()["replays"]], ["Alpha"])
 
     def test_guests_keep_no_replay(self):
         guest = TestClient(main.app)

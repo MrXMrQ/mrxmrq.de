@@ -43,7 +43,7 @@
 
 	let grid = $state<Grid>({ entries: '0'.repeat(81), notes: Array(81).fill(0) });
 	let history = new History();
-	// what the player does, for the replay (daily Sudokus of accounts only)
+	// what the player does, for the replay (accounts that record replays)
 	const log = new MoveLog();
 	// History is plain JS; this counter makes undo/redo buttons follow it
 	let steps = $state(0);
@@ -83,7 +83,8 @@
 		message = null;
 		confirmGiveUp = false;
 		if (selected === null) selected = next.puzzle.givens.indexOf('0');
-		if (next.run.status === 'playing' && next.run.mode === 'daily' && !next.run.guest) {
+		// every Sudoku of an account that records replays (daily and free)
+		if (next.run.status === 'playing' && !next.run.guest && account.user?.replays !== false) {
 			log.resume(next.run.id, next.puzzle.givens, grid, now());
 		} else {
 			log.done();

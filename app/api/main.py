@@ -191,14 +191,17 @@ class Confirmation(BaseModel):
 
 
 class Settings(BaseModel):
-    leaderboards: StrictBool
+    # each one only when it changes
+    leaderboards: StrictBool | None = None
+    replays: StrictBool | None = None
 
 
 # ---------- helpers ----------
 
 
 def public_user(user: sqlite3.Row) -> dict:
-    return {"name": user["name"], "createdAt": user["created_at"], "leaderboards": bool(user["leaderboards"])}
+    return {"name": user["name"], "createdAt": user["created_at"], "leaderboards": bool(user["leaderboards"]),
+            "replays": bool(user["replays"])}
 
 
 def check_name(name: str) -> None:
@@ -348,7 +351,10 @@ def recovery_code(body: Confirmation, request: Request):
 @app.post("/api/settings")
 def settings(body: Settings, request: Request):
     session = require_session(request)
-    db.set_leaderboards(session["id"], body.leaderboards)
+    if body.leaderboards is not None:
+        db.set_leaderboards(session["id"], body.leaderboards)
+    if body.replays is not None:
+        db.set_replays(session["id"], body.replays)
     return {"user": public_user(db.user_by_id(session["id"]))}
 
 
@@ -364,6 +370,7 @@ def export(request: Request):
             "erstelltAm": user["created_at"],
             "passwortGeaendertAm": user["password_changed_at"],
             "aufBestenlisten": bool(user["leaderboards"]),
+            "sudokuReplaysAufnehmen": bool(user["replays"]),
         },
         "sitzungen": [{"angemeldetAm": s["created_at"], "gueltigBis": s["expires_at"]} for s in db.user_sessions(user["id"])],
         "spiele": games.export(user["id"]),

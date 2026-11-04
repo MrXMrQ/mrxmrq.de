@@ -407,8 +407,8 @@ def give_up(run_id: str, request: Request, body: Moves | None = None):
 
 
 def _replay(run: sqlite3.Row, moves: str | None, solved: bool) -> dict:
-    """The replay a finished Sudoku keeps in its state (accounts only), or nothing."""
-    if run["user_id"] is None or not moves:
+    """The replay a finished Sudoku keeps in its state (accounts that record replays), or nothing."""
+    if run["user_id"] is None or not moves or not db.user_by_id(run["user_id"])["replays"]:
         return {}
     return sudoku.clean_moves(moves, _puzzle_of(run), daily.now_ms() - run["started_ms"], solved) or {}
 
@@ -554,7 +554,7 @@ def sudoku_replays(request: Request, mode: str = "daily", day: str | None = None
     if mode == "free":
         if level is not None and level not in sudoku.DIFFICULTIES:
             raise ApiError(400, "Diese Stufe gibt es nicht.")
-        rows = gamedb.sudoku_replays_free(level)
+        rows = gamedb.sudoku_replays_free(level, session["id"] if session else None)
         return {"mode": mode, "today": today, "locked": None, "replays": [_replay_row(r, session) for r in rows]}
     if mode != "daily":
         raise ApiError(400, "Unbekannter Modus.")
@@ -563,7 +563,7 @@ def sudoku_replays(request: Request, mode: str = "daily", day: str | None = None
         raise ApiError(400, "Ungültiger Tag.")
     if _replays_locked(day, session):
         return {"mode": mode, "day": day, "today": today, "locked": REPLAYS_LOCKED, "replays": []}
-    rows = gamedb.sudoku_replays_daily(sudoku.daily_key(day))
+    rows = gamedb.sudoku_replays_daily(sudoku.daily_key(day), session["id"] if session else None)
     return {"mode": mode, "day": day, "today": today, "locked": None, "replays": [_replay_row(r, session) for r in rows]}
 
 
@@ -583,7 +583,7 @@ def sudoku_replay(run_id: str, request: Request):
     session = current_session(request)
     mine = bool(owner and session and owner["id"] == session["id"])
     if (not run or run["game"] != sudoku.ID or run["status"] not in ("won", "lost") or "moves" not in state
-            or not owner or not (owner["leaderboards"] or mine)):
+            or not owner or not ((owner["leaderboards"] and owner["replays"]) or mine)):
         raise ApiError(404, "Dieses Replay gibt es nicht.")
     if run["mode"] == "daily" and _replays_locked(run["day"], session):
         raise ApiError(403, REPLAYS_LOCKED)

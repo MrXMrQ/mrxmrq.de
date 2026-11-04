@@ -301,6 +301,10 @@ MIGRATIONS = [
     );
     CREATE INDEX ships_players_user ON ships_players(user_id, game_id);
     """,
+    # Sudoku replays can be switched off per account (on by default, as before)
+    """
+    ALTER TABLE users ADD COLUMN replays INTEGER NOT NULL DEFAULT 1;
+    """,
 ]
 
 
@@ -416,6 +420,10 @@ def set_recovery(user_id: int, recovery_hash: str) -> None:
 
 def set_leaderboards(user_id: int, on: bool) -> None:
     _run("UPDATE users SET leaderboards = ? WHERE id = ?", 1 if on else 0, user_id)
+
+
+def set_replays(user_id: int, on: bool) -> None:
+    _run("UPDATE users SET replays = ? WHERE id = ?", 1 if on else 0, user_id)
 
 
 def rename_user(user_id: int, name: str) -> None:
