@@ -1,9 +1,15 @@
 <script lang="ts">
 	/** Small figure in a game's header: label and a value in the pixel font (timer, tries, streak). */
-	let { label, value, tone, live = false }: { label: string; value: string | number; tone?: string; live?: boolean } = $props();
+	let {
+		label,
+		value,
+		tone,
+		live = false,
+		class: extra = ''
+	}: { label: string; value: string | number; tone?: string; live?: boolean; class?: string } = $props();
 </script>
 
-<div class="stat" data-tone={tone}>
+<div class="stat {extra}" data-tone={tone}>
 	<span class="label">{label}</span>
 	<!-- the running timer is not announced every second -->
 	<span class="value num" aria-live={live ? 'polite' : undefined}>{value}</span>

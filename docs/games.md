@@ -58,7 +58,11 @@ A hint draws the next piece of the path (up to the next number, at most four cel
 
 ### Snake
 
-20 × 15 cells, one move per tick, 140 ms per move at the start and 4 ms less per apple (at least 60 ms). Apples are placed by a xorshift32 generator seeded per run. The engine exists twice with the same rules: `app/api/snake.py` and `app/src/lib/games/snake/engine.ts`. `app/api/fixtures/snake-vectors.json` holds recorded games that both test suites replay; **change both engines together** and regenerate the vectors.
+20 × 15 cells, one move per tick, 140 ms per move at the start and 4 ms less per apple (at least 60 ms). Apples are placed by a xorshift32 generator seeded per run.
+
+**Super apple:** three apples in quick succession (each at most 25 moves after the one before) bring a golden super apple on top of the normal one. It stays for 40 moves (it blinks during the last 10), is worth 5 points and makes the snake one cell longer, but not faster: the pace follows the normal apples. The next one needs a new combo of three, and there is never more than one. Everything counts in moves, not milliseconds, so the replay gets the same result. The header shows the combo (`0/3` … `Super!`; hidden speed figure on phones), the result card apples and super apples. The run's state keeps the number of super apples (`supers`).
+
+The engine exists twice with the same rules: `app/api/snake.py` and `app/src/lib/games/snake/engine.ts`. `app/api/fixtures/snake-vectors.json` holds games that both test suites replay; **change both engines together** and regenerate the vectors with `cd app/api && .venv/bin/python fixtures/make_snake_vectors.py` (hand-written games keep their inputs, bots play again: four go for super apples, one ignores them so one also runs out).
 
 The browser records the tick of every turn (`"<ticks since the last turn in base 36><u|d|l|r>"`, comma-separated). Guests play locally (best score in local storage), accounts start a server run and send the log at the end. nginx allows 64 KB for this one request (`/api/games/runs/<id>/end`), everything else under `/api/` stays at 8 KB.
 

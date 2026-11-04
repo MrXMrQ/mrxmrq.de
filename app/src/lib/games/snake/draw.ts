@@ -1,5 +1,8 @@
 import { HEIGHT, WIDTH, type Game } from './engine';
 
+/** moves before it disappears in which the super apple blinks */
+const SUPER_BLINK = 10;
+
 /** Paints the board in the site's pixel look; colours come from the page's CSS tokens (light and dark field). */
 export function draw(canvas: HTMLCanvasElement, game: Game | null) {
 	const ctx = canvas.getContext('2d');
@@ -32,6 +35,14 @@ export function draw(canvas: HTMLCanvasElement, game: Game | null) {
 	};
 
 	if (game.apple) block(game.apple[0], game.apple[1], color('--redstone', '#ff645a'));
+	// the super apple: gold with a sparkle; it blinks during its last moves
+	if (game.super && (game.superLeft > SUPER_BLINK || game.superLeft % 2 === 0)) {
+		const [sx, sy] = game.super;
+		block(sx, sy, color('--gold', '#ffd83f'));
+		const spark = Math.max(2, Math.round(cell / 5));
+		ctx.fillStyle = '#fffbe8';
+		ctx.fillRect(sx * cell + bevel * 2, sy * cell + bevel * 2, spark, spark);
+	}
 	game.snake.forEach(([x, y], i) => block(x, y, i === 0 ? color('--emerald', '#4fdf98') : color('--grass', '#67e45b')));
 
 	// eyes look where the snake goes

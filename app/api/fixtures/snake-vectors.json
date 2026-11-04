@@ -6,6 +6,8 @@
 		"ticks": 16,
 		"result": {
 			"score": 0,
+			"apples": 0,
+			"supers": 0,
 			"ticks": 16,
 			"durationMs": 2240,
 			"alive": false,
@@ -19,6 +21,8 @@
 		"ticks": 16,
 		"result": {
 			"score": 0,
+			"apples": 0,
+			"supers": 0,
 			"ticks": 16,
 			"durationMs": 2240,
 			"alive": false,
@@ -32,6 +36,8 @@
 		"ticks": 6,
 		"result": {
 			"score": 0,
+			"apples": 0,
+			"supers": 0,
 			"ticks": 6,
 			"durationMs": 840,
 			"alive": true,
@@ -45,6 +51,8 @@
 		"ticks": 40,
 		"result": {
 			"score": 0,
+			"apples": 0,
+			"supers": 0,
 			"ticks": 11,
 			"durationMs": 1540,
 			"alive": false,
@@ -54,25 +62,29 @@
 	{
 		"name": "bot 12345",
 		"seed": 12345,
-		"inputs": "0u,2r,1u,2r,2u,1r,2d,1r,5u,1r,2d,4l,2d,1r,1u,1l,2d,1l,1d,1l,1d,2r,1d,3r,1d,1r,1u,5l,1d,2l,6u,1r,1u,1l,1u,1r,1u,1r,2d,4l,2d,1l,1d,1l,3u,1r,1u,1r,1u,1r,3u,1r,1u,5l,1u,3r,1d,2r,1d,2l,1u,1l,1d,1l,3u,1l,3d,1l,1d,2l,1d,2l,1d,5r,3u,1r,5d,1r,4u,1l,1u,1r,1u,1l,1u,2r,1u,2l,1d,1l,1d,3l,2d,1l,2d,2l,3u,5l,2u,1r,1u,1r,3d,1r,1d,2l,2u,1r,1d",
+		"inputs": "0u,5r,cd,6l,5d,6r,3u,3l,8u,2r,8u,2l,4d,6l,6u,8l,3u,4r,9d,dl,au,1r,6d,1r,6u,1r,6u,5l,7d,1r,6d,1r,1u,1r,1u,5l,5d,1l,2u,5r",
 		"ticks": 190,
 		"result": {
-			"score": 14,
+			"score": 33,
+			"apples": 13,
+			"supers": 4,
 			"ticks": 190,
-			"durationMs": 21268,
-			"alive": false,
+			"durationMs": 21920,
+			"alive": true,
 			"full": false
 		}
 	},
 	{
 		"name": "bot 987654321",
 		"seed": 987654321,
-		"inputs": "1d,1r,1d,2r,1u,3r,2u,4l,1d,2l,2u,2l,1d,6r,2u,1r,2d,1r,1d,2r,1d,1r,6u,2r,1u,4r,1d,3l,1u,5l,1u,1r,1u,3l,2d,1l,1u,1l,9d,3l,1d,1l,4u,2r,1d,1r,1u,2l,3d,2r,1d,7r,2d,1r,4d,1r,1u,1r,4u,1r,4d,1l,2d,1r,1d,1l,1d,1l,1u,6r,1u,5l,3d,3l,1d,3l,1d,1l,3d,1l,1u,3r,2u,1r,bd,1l,1d,2l,1d,1l,3d,3r,1u,2r,1d,2r,1u,4l,2u,2l,6u,2l,4u,1l,2u,1l,1u,1r,2d,1r,3d,1r,1d,1r,1d,2r,9u,1l,1u,2l,1u,2l,1u,1l,1u,1r,3u,1l,4d,1l,8d,1l,2d,1l,2d,3r,6u,1r,3d,1r,7u,1l,6u,1l,6d,3r,1d,1r,3d,4r,4u,1r,1u,6r,1u,2l,1u,3l,1d,1l,1d,1l,1d,3l,1d,1l,2u,2r,2u,4r",
-		"ticks": 375,
+		"inputs": "0d,3r,2u,7r,3d,5l,4u,8r,dd,cl,1u,cl,ad,7l,6u,4r,dd,8r,2u,1l,1u,3l,1d,4l,9u,4r,9d,7l,1u,7r,1d,1r,1u,5l,dd,5r,fu,6l,fu,1r,9d,5r,5u,1r,1u,5l,4d,5l,2d,7l,3u,6r,2u,2r,2d,2r,2u,6l,2d,2r,1u,1r",
+		"ticks": 306,
 		"result": {
-			"score": 22,
-			"ticks": 375,
-			"durationMs": 36060,
+			"score": 43,
+			"apples": 18,
+			"supers": 5,
+			"ticks": 306,
+			"durationMs": 32228,
 			"alive": false,
 			"full": false
 		}
@@ -80,26 +92,45 @@
 	{
 		"name": "bot 4294967295",
 		"seed": 4294967295,
-		"inputs": "1u,1r,1u,1r,1u,3r,1u,1l,1u,1r,2d,1r,2d,2r,1d,1r,2d,3r,3d,5l,2u,1l,3u,6l,1u,3l,1u,2r,1d,1r,2u,1l,9d,2l,1d,1l,1d,4r,1d,2l,3d,2r,1u,1r,4d,1r,3d,1r,bu,1l,5d,1l,5u,1l,6u,1r,2u,1r,3u,1r,4d,1l,3d,1r,6u,3l,1u,3l,6d,1l,2u,1l,4d,5r,4u,2r,1d,2r,2d,1l,4d,1l,1u,1l,1u,1l,3d,1r,1d,1r,1u",
+		"inputs": "0u,5r,4u,2l,1d,cr,au,8l,1u,4l,cd,9l,4d,1r,4d,1r,ad,1r,5u,4l,4u,1l,1d,1l,1u,4l,bd,3r,8d,1r,2d,2l,2u,1l,5u,8r,1d,7r,2d,5r,1u,dr,7d,9l",
 		"ticks": 204,
 		"result": {
-			"score": 17,
+			"score": 40,
+			"apples": 15,
+			"supers": 5,
 			"ticks": 204,
-			"durationMs": 22712,
+			"durationMs": 21996,
+			"alive": true,
+			"full": false
+		}
+	},
+	{
+		"name": "bot 42 ignoring super apples",
+		"seed": 42,
+		"inputs": "0d,4r,au,al,ed,8r,jd,2l,3u,6l,4d,9l,2u,8r,5d,2l,bu,3r,fd,8l,6u,9l,5d,8r,1u,8l,5u,2l,1u,1r,4d,2l,1u,1l,1d",
+		"ticks": 200,
+		"result": {
+			"score": 21,
+			"apples": 16,
+			"supers": 1,
+			"ticks": 200,
+			"durationMs": 22932,
 			"alive": false,
 			"full": false
 		}
 	},
 	{
-		"name": "bot 42",
-		"seed": 42,
-		"inputs": "1d,1r,1d,1r,4d,1r,3d,1r,1u,2l,1u,6l,1u,2l,1u,1l,2d,1l,7d,1l,1u,1r,2d,1l,1u,1l,2d,4r,1d,2r,4d,1r,2d,1r,bd,1r,1u,2l,1d,3l,3u,2l,2u,1l,1u,3l,2d,9l,1u,3l,2d,1l,1u,1l,1u,2r,1u,2r,1u,1l,2u,1r,4d,1r,4u,1r,1d,1r,2d,2l,4u,1l,2d,1l,2u,3r,6u,1r,2d,1r,3d,1l,6u,1l,7d,1l,2u,1l,2d,1l,1d,1l,1u,2r,1u,1l,1u,1r,2d,2r,2d,4r,1d,2r,1d,2r,5d,1r,1u,1r,1u,1r,1u,1l,1u,3l,5u,4l,2d,6r,1d,2r,1d,1r,5u,3l,1u,1l,2u,1l,3u,1l,1u,1l,1u,1l,4u,1r,1u,3l,1d,2l,1d,7r",
-		"ticks": 300,
+		"name": "bot 2024",
+		"seed": 2024,
+		"inputs": "0u,6l,4d,6r,dd,7l,du,ar,8d,ar,3u,6r,6d,3l,8u,5r,2d,5r,4u,7l,2u,3l,7d,dr,bu,8l,3d,7l,eu,8r,8d,6l,7u,4r,2d,2r,eu,8l,9d,ar,au,6l,iu,2r,5d,1r,6d,6r,2u,6r,6d,5l,1u,3l,1d,3l,3u,4r,1d,3r,1u,4l,3d,5l,cu,6r,4d,5l,3u,4r,1d,3r,1u,3l",
+		"ticks": 420,
 		"result": {
-			"score": 16,
-			"ticks": 300,
-			"durationMs": 32576,
-			"alive": true,
+			"score": 53,
+			"apples": 23,
+			"supers": 6,
+			"ticks": 420,
+			"durationMs": 39328,
+			"alive": false,
 			"full": false
 		}
 	}

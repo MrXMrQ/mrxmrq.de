@@ -253,6 +253,61 @@ class SnakeTest(unittest.TestCase):
         with self.assertRaises(ApiError):
             snake.replay(7, "", 0, duration)
 
+    @staticmethod
+    def game() -> snake.Game:
+        """A snake in the top row, heading right."""
+        game = snake.Game(3)
+        game.snake = [(2, 0), (1, 0), (0, 0)]
+        game.body = set(game.snake)
+        return game
+
+    @staticmethod
+    def feed(game: snake.Game) -> None:
+        """Puts the apple right in front of the head and eats it."""
+        x, y = game.snake[0]
+        game.apple = (x + 1, y)
+        game.step()
+
+    def test_super_apple_after_a_quick_combo(self):
+        game = self.game()
+        self.feed(game)
+        game.apple_tick -= snake.COMBO_TICKS  # the next apple took one move too long
+        self.feed(game)
+        self.assertEqual(game.combo, 1)
+        self.feed(game)
+        self.assertIsNone(game.super)
+        self.feed(game)
+        self.assertIsNotNone(game.super)
+        self.assertEqual((game.combo, game.super_left), (0, snake.SUPER_TICKS))
+        self.assertNotIn(game.super, game.body)
+        self.assertNotEqual(game.super, game.apple)
+
+        # eaten: five points and one cell longer, but not faster
+        length, ms = len(game.snake), snake.tick_ms(game.apples)
+        x, y = game.snake[0]
+        game.apple, game.super = (0, 14), (x + 1, y)
+        self.assertTrue(game.step())
+        self.assertEqual((game.score, game.apples, game.supers), (4 + snake.SUPER_POINTS, 4, 1))
+        self.assertEqual(len(game.snake), length + 1)
+        self.assertEqual(snake.tick_ms(game.apples), ms)
+        self.assertIsNone(game.super)
+
+    def test_super_apple_runs_out(self):
+        game = self.game()
+        for _ in range(snake.COMBO_APPLES):
+            self.feed(game)
+        game.super, game.apple = (10, 7), (10, 8)
+        turns = {"r": "d", "d": "l", "l": "u", "u": "r"}
+        for i in range(snake.SUPER_TICKS):
+            self.assertIsNotNone(game.super, i)
+            # round and round along the walls
+            x, y = game.snake[0]
+            dx, dy = snake.DIRECTIONS[game.direction]
+            turn = turns[game.direction] if not (0 <= x + dx < snake.WIDTH and 0 <= y + dy < snake.HEIGHT) else None
+            self.assertTrue(game.step(turn))
+        self.assertIsNone(game.super)
+        self.assertEqual((game.supers, game.score), (0, 3))
+
     def test_speeds_up(self):
         self.assertEqual(snake.tick_ms(0), 140)
         self.assertEqual(snake.tick_ms(10), 100)

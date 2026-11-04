@@ -10,7 +10,7 @@
 	import ResultCard from '$lib/games/ResultCard.svelte';
 	import { GameRun } from '$lib/games/run.svelte';
 	import { draw } from '$lib/games/snake/draw';
-	import { encode, Game, OPPOSITE, tickMs, type Dir } from '$lib/games/snake/engine';
+	import { COMBO_APPLES, COMBO_TICKS, encode, Game, OPPOSITE, SUPER_POINTS, tickMs, type Dir } from '$lib/games/snake/engine';
 	import Stat from '$lib/games/Stat.svelte';
 	import type { GameStats, RunView, SnakePuzzle } from '$lib/games/types';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
@@ -25,6 +25,10 @@
 	type Phase = 'ready' | 'starting' | 'running' | 'paused' | 'over';
 	let phase = $state<Phase>('ready');
 	let score = $state(0);
+	let apples = $state(0);
+	let supers = $state(0);
+	/** apples of the running combo (0 once it is too late for the next one), or 'super' */
+	let combo = $state<number | 'super'>(0);
 	let duration = $state(0);
 	let best = $state<number | null>(null);
 	let message = $state<string | null>(null);
@@ -115,8 +119,7 @@
 		current = new Game(seed);
 		inputs = [];
 		queue = [];
-		score = 0;
-		duration = 0;
+		show(current);
 		resume();
 	}
 
@@ -133,23 +136,30 @@
 		if (!g || phase !== 'running') return;
 		lag = Math.min(lag + now - last, MAX_LAG);
 		last = now;
-		while (lag >= tickMs(g.score)) {
-			lag -= tickMs(g.score);
+		while (lag >= tickMs(g.apples)) {
+			lag -= tickMs(g.apples);
 			const turn = queue.shift();
 			const turns = turn && turn !== g.direction && turn !== OPPOSITE[g.direction];
 			if (turns) inputs.push([g.ticks, turn]);
 			if (!g.step(turns ? turn : null)) {
-				score = g.score;
-				duration = g.durationMs;
+				show(g);
 				if (canvas) draw(canvas, g);
 				finish(g);
 				return;
 			}
 		}
-		score = g.score;
-		duration = g.durationMs;
+		show(g);
 		if (canvas) draw(canvas, g);
 		frame = requestAnimationFrame(loop);
+	}
+
+	/** the figures of the header and the result */
+	function show(g: Game) {
+		score = g.score;
+		apples = g.apples;
+		supers = g.supers;
+		duration = g.durationMs;
+		combo = g.super ? 'super' : g.ticks - g.appleTick <= COMBO_TICKS ? g.combo : 0;
 	}
 
 	async function finish(g: Game) {
@@ -250,7 +260,8 @@
 	{#snippet status()}
 		<Stat label={tr('Punkte', 'Score')} value={score} />
 		<Stat label={tr('Zeit', 'Time')} value={fmtTime(duration, false)} />
-		<Stat label={tr('Tempo', 'Speed')} value="{tickMs(score)} ms" />
+		<Stat label={tr('Tempo', 'Speed')} value="{tickMs(apples)} ms" class="speed" />
+		<Stat label="Combo" value={combo === 'super' ? 'Super!' : `${combo}/${COMBO_APPLES}`} tone={combo === 'super' ? 'gold' : undefined} />
 		<Stat label={tr('Bestwert', 'Best')} value={best ?? '–'} tone="gold" />
 	{/snippet}
 
@@ -259,8 +270,10 @@
 			<ResultCard
 				solved={saved !== 'failed'}
 				label="Game over"
-				title={`${score} ${score === 1 ? tr('Apfel', 'apple') : tr('Äpfel', 'apples')}`}
+				title={`${score} ${score === 1 ? tr('Punkt', 'point') : tr('Punkte', 'points')}`}
 				figures={[
+					{ label: tr('Äpfel', 'Apples'), value: String(apples) },
+					{ label: tr('Superäpfel', 'Super apples'), value: String(supers) },
 					{ label: tr('Zeit', 'Time'), value: fmtTime(duration) },
 					{ label: tr('Bestwert', 'Best'), value: String(best ?? score) }
 				]}
@@ -277,6 +290,12 @@
 			<section class="rules" aria-labelledby="rules-h">
 				<h2 id="rules-h" class="eyebrow">{tr('So geht’s', 'How to play')}</h2>
 				<p>{tr('Friss die roten Äpfel. Mit jedem wirst du länger und schneller. Wand oder eigener Schwanz: vorbei.', 'Eat the red apples. Each one makes you longer and faster. A wall or your own tail: game over.')}</p>
+				<p>
+					{tr(
+						`${COMBO_APPLES} Äpfel kurz hintereinander bringen einen goldenen Superapfel. Er bleibt nur kurz, blinkt vor dem Verschwinden und zählt ${SUPER_POINTS} Punkte.`,
+						`${COMBO_APPLES} apples in quick succession bring a golden super apple. It stays only briefly, blinks before it disappears and counts ${SUPER_POINTS} points.`
+					)}
+				</p>
 				<ul>
 					<li><kbd>←↑↓→</kbd> {tr('oder', 'or')} <kbd>WASD</kbd> {tr('lenken, auf dem Handy wischen', 'steer, swipe on a phone')}</li>
 					<li><kbd>{tr('Leertaste', 'Space')}</kbd> {tr('oder', 'or')} <kbd>P</kbd> {tr('pausiert', 'pauses')}</li>
@@ -372,6 +391,13 @@
 </section>
 
 <style>
+	/* phones: four figures fit one row, the combo matters more while playing */
+	@media (max-width: 480px) {
+		:global(.stat.speed) {
+			display: none;
+		}
+	}
+
 	.play {
 		display: flex;
 		flex-direction: column;

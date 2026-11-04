@@ -568,7 +568,7 @@ def end_snake(run_id: str, body: SnakeEnd, request: Request):
             return present(run)  # sent twice: the first one counted
         state = json.loads(run["state"])
         result = snake.replay(state["seed"], body.inputs, body.ticks, daily.now_ms() - run["started_ms"])
-        state = {**state, "ticks": body.ticks}
+        state = {**state, "ticks": body.ticks, "supers": result["supers"]}
         run = finish(run, "done", state, score=result["score"], duration_ms=result["durationMs"])
     return present(run, result=result)
 
