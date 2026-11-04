@@ -43,7 +43,7 @@
 	// Stadt, Land, Fluss: the letter and three answers on their lines, the last one still open
 	const SHEET = [['Stadt', 'Bonn'], ['Land', 'Belgien'], ['Fluss', '']];
 
-	// Minesweeper: a corner of a field, an opening with its numbers, two flags; . covered, F flag
+	// Pixelsweeper: a corner of a field, an opening with its numbers, two flags; . covered, F flag
 	const FIELD = ['..F...', '.2211.', '.1001F', '11001.', '000011'];
 
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
@@ -104,7 +104,7 @@
 				<span class="wave {SEA[i] ?? ''}" class:alt={(i + Math.floor(i / SEA_SIZE)) % 2 === 1}></span>
 			{/each}
 		</div>
-	{:else if id === 'minesweeper'}
+	{:else if id === 'pixelsweeper'}
 		<div class="field-board">
 			{#each FIELD.join('') as value, i (i)}
 				<span class="mcell n{value}" class:covered={value === '.' || value === 'F'} class:alt={(i + Math.floor(i / 6)) % 2 === 1}>

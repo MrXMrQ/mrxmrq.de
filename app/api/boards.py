@@ -30,7 +30,7 @@ COLUMNS = {
     "best": {"label": "Beste", "kind": "days", "sql": "best"},
     "total": {"label": "Gelöst", "kind": "days", "sql": "total"},
     "longest": {"label": "Beste Serie", "kind": "days", "sql": "best"},
-    # Minesweeper: every click that changed the board, mines flagged right (kept in `score`), games won
+    # Pixelsweeper: every click that changed the board, mines flagged right (kept in `score`), games won
     "clicks": {"label": "Klicks", "kind": "count", "sql": "attempts"},
     "mines": {"label": "Minen", "kind": "count", "sql": "score"},
     "wins": {"label": "Siege", "kind": "count", "sql": "wins"},
@@ -56,7 +56,7 @@ class Board:
     audience: str = "accounts"  # accounts | guests
     # only the best run of every player (all-time boards)
     best_per_user: bool = False
-    kind: str = "runs"  # runs | streak | solved (daily puzzles solved over all days) | mines (Minesweeper's flags)
+    kind: str = "runs"  # runs | streak | solved (daily puzzles solved over all days) | mines (Pixelsweeper's flags)
     extra: dict = field(default_factory=dict)
 
     @property
@@ -113,23 +113,23 @@ BOARDS: list[Board] = [
     Board("puzzles-guests", "puzzles", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "hints"),
           order="duration_ms, hints", daily_key="puzzles:{day}", audience="guests"),
     _streak("puzzles"),
-    # ----- Minesweeper -----
-    Board("minesweeper-fastest", "minesweeper", "Am schnellsten", "Heute gelöst, nach Zeit", "Heute", ("time", "clicks"),
-          order="duration_ms, attempts", daily_key="minesweeper:{day}"),
+    # ----- Pixelsweeper -----
+    Board("pixelsweeper-fastest", "pixelsweeper", "Am schnellsten", "Heute gelöst, nach Zeit", "Heute", ("time", "clicks"),
+          order="duration_ms, attempts", daily_key="pixelsweeper:{day}"),
     # the board is the same for everyone, so its clicks compare: the fewest is the cleanest game
-    Board("minesweeper-clicks", "minesweeper", "Wenigste Klicks", "Heute gelöst, nach Klicks", "Heute", ("clicks", "time"),
-          order="attempts, duration_ms", daily_key="minesweeper:{day}"),
-    *_alltime("minesweeper", ("time", "level"), "duration_ms, attempts"),
-    Board("minesweeper-mines", "minesweeper", "Minenjäger", "Richtig markierte Minen je Spieler, alle Spiele", "Allzeit",
+    Board("pixelsweeper-clicks", "pixelsweeper", "Wenigste Klicks", "Heute gelöst, nach Klicks", "Heute", ("clicks", "time"),
+          order="attempts, duration_ms", daily_key="pixelsweeper:{day}"),
+    *_alltime("pixelsweeper", ("time", "level"), "duration_ms, attempts"),
+    Board("pixelsweeper-mines", "pixelsweeper", "Minenjäger", "Richtig markierte Minen je Spieler, alle Spiele", "Allzeit",
           ("mines", "wins"), kind="mines"),
-    Board("minesweeper-guests", "minesweeper", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "clicks"),
-          order="duration_ms, attempts", daily_key="minesweeper:{day}", audience="guests"),
+    Board("pixelsweeper-guests", "pixelsweeper", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "clicks"),
+          order="duration_ms, attempts", daily_key="pixelsweeper:{day}", audience="guests"),
     *[
-        Board(f"minesweeper-{level}", "minesweeper", name, "Bestzeit je Spieler, freie Spiele", "Freies Spiel", ("time", "clicks"),
+        Board(f"pixelsweeper-{level}", "pixelsweeper", name, "Bestzeit je Spieler, freie Spiele", "Freies Spiel", ("time", "clicks"),
               order="duration_ms, attempts", mode="free", difficulty=level, best_per_user=True)
         for level, name in (("easy", "Leicht"), ("medium", "Mittel"), ("hard", "Schwer"))
     ],
-    _streak("minesweeper"),
+    _streak("pixelsweeper"),
     # ----- Snake -----
     Board("snake-score", "snake", "Highscore", "Meiste Punkte je Spieler", "Allzeit", ("score", "time"),
           where="status = 'done'", order="score DESC, duration_ms", mode="endless", best_per_user=True),

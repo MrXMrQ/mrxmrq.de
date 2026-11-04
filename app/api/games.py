@@ -1,7 +1,7 @@
 """Routes of the browser games under /api/games/ (see docs/games.md).
 
 Every game played is a run with the server's start time. The browser sends moves (a guess,
-a grid, a path, Snake's steering, Minesweeper's clicks), the server checks them against the puzzle it keeps and ends
+a grid, a path, Snake's steering, Pixelsweeper's clicks), the server checks them against the puzzle it keeps and ends
 the run itself; scores, times and streaks are never taken from the browser.
 
 Accounts are recognised by their session; guests get a run token with their run (kept in the
@@ -38,7 +38,7 @@ log = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/api/games")
 
 GAMES = {g.ID: g for g in (wordle, sudoku, zipgame, minesweeper, snake)}
-DAILY_GAMES = ("wordle", "sudoku", "puzzles", "minesweeper")
+DAILY_GAMES = ("wordle", "sudoku", "puzzles", "pixelsweeper")
 TOKEN_HEADER = "x-run-token"
 
 MINUTE = 60
@@ -308,7 +308,7 @@ def start(game_id: str, body: Start, request: Request):
     sweeping = game is minesweeper and body.mode == "free"
     if body.reveal is not None:
         if not sweeping:
-            raise ApiError(400, "Nur beim ersten Klick von Minesweeper.")
+            raise ApiError(400, "Nur beim ersten Klick von Pixelsweeper.")
         minesweeper.check_cell(difficulty, body.reveal)
     elif sweeping and not body.peek:
         raise ApiError(400, "Der erste Klick startet das Spiel.")
@@ -661,7 +661,7 @@ def hint(run_id: str, body: Path, request: Request):
     return present(run, keep=keep, next=nxt)
 
 
-# ---------- Minesweeper ----------
+# ---------- Pixelsweeper (Minesweeper) ----------
 
 
 def _sweep(run: sqlite3.Row, moves: list[tuple[str, int]], clicked: int = 0) -> sqlite3.Row:
@@ -681,7 +681,7 @@ def sweep(run_id: str, body: Sweep, request: Request):
     with db.transaction():
         run = owned_run(request, run_id)
         if run["game"] != minesweeper.ID:
-            raise ApiError(400, "Nur bei Minesweeper.")
+            raise ApiError(400, "Nur bei Pixelsweeper.")
         playing(run)
         board = minesweeper.board_of(json.loads(run["state"]), _puzzle_of(run))
         run = _sweep(run, minesweeper.parse_moves(body.moves, board))
@@ -729,7 +729,7 @@ def _daily_stats(runs: list[sqlite3.Row]) -> dict:
 
 
 def _sweeper_stats(rows: list[sqlite3.Row]) -> dict:
-    """Minesweeper over all games, daily and free (both need no guess, so a level is a level)."""
+    """Pixelsweeper over all games, daily and free (both need no guess, so a level is a level)."""
     def total(column: str, statuses: tuple[str, ...], level: str | None = None) -> int:
         return sum(r[column] or 0 for r in rows if r["status"] in statuses and level in (None, r["difficulty"]))
 

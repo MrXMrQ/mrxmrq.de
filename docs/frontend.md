@@ -8,7 +8,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 |---|---|---|
 | `/` | `src/routes/+page.svelte` | Start page: today's puzzles, the running Minecraft server, tools (the portfolio itself comes later) |
 | `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`, with today's status for accounts) and downloads (coming) |
-| `/games/wordle/`, `/games/sudoku/`, `/games/minesweeper/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
+| `/games/wordle/`, `/games/sudoku/`, `/games/pixelsweeper/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
 | `/games/pixel-quiz/`, `host/`, `play/?lobby=…` | `src/routes/games/pixel-quiz/` | Pixel-Quiz: lobby list, hosting, the game (`src/lib/games/quiz/`, see [games.md](games.md#pixel-quiz)) |
 | `/games/chess/`, `play/?game=…`, `tournament/?t=…`, `player/?name=…` | `src/routes/games/chess/` | Schach: modes, ranking and own statistics; lobby and game; tournament; profile (`src/lib/games/chess/`, see [games.md](games.md#schach)) |
 | `/games/pixel-pasch/`, `play/?game=…`, `tournament/?t=…` | `src/routes/games/pixel-pasch/` | Pixel-Pasch: lobbies, tournaments, best games, own statistics; lobby and game; tournament (`src/lib/games/pasch/`, see [games.md](games.md#pixel-pasch)) |
@@ -16,7 +16,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 | `/games/stadt-land-fluss/`, `play/?game=…` | `src/routes/games/stadt-land-fluss/` | Stadt, Land, Fluss: lobbies, templates; lobby (categories, rules), rounds, voting, results and the end (`src/lib/games/slf/`, see [games.md](games.md#stadt-land-fluss)) |
 | `/games/[game]/` | `src/routes/games/[game]/` | "kommt bald" page of every planned game in `GAMES` (none right now; `handleUnseenRoutes` in `vite.config.ts` allows it to be empty) |
 | `/games/downloads/` | `src/routes/games/downloads/+page.svelte` | my own games to download (placeholder until the first one is finished) |
-| `/bestenliste/` | `src/routes/bestenliste/+page.svelte` | the all-time records of Wordle, Sudoku, Zip, Minesweeper and Snake: a tile per game, then each game's "Allzeit" boards (see [games.md](games.md#bestenliste-page)) |
+| `/bestenliste/` | `src/routes/bestenliste/+page.svelte` | the all-time records of Wordle, Sudoku, Zip, Pixelsweeper and Snake: a tile per game, then each game's "Allzeit" boards (see [games.md](games.md#bestenliste-page)) |
 | `/account/` | `src/routes/account/+page.svelte` | login, sign-up, recovery; logged in: settings, export, deletion (`src/lib/account/`, see [accounts.md](accounts.md)) |
 | `/pixel-kino/`, `room/?r=…` | `src/routes/pixel-kino/` | Pixel-Kino: open or join a room; the room with player, controls, people and chat (`src/lib/games/kino/`, see [kino.md](kino.md)) |
 | `/pixel-link/` | `src/routes/pixel-link/+page.svelte` | Pixel-Link: create short links, own links, "Link prüfen" (`src/lib/links/`, see [links.md](links.md)) |

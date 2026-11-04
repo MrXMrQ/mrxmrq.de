@@ -9,7 +9,7 @@
 	import type { VeilKind } from './veil';
 
 	/**
-	 * What opening a game with a daily puzzle and free games shows (Sudoku, Minesweeper): today's
+	 * What opening a game with a daily puzzle and free games shows (Sudoku, Pixelsweeper): today's
 	 * puzzle, pixelated until it is started and the real board from then on (`board`), and a free game
 	 * of a chosen level. Only `onplay` starts a clock; here the daily run is only looked at (peek).
 	 */
@@ -27,7 +27,7 @@
 	}: {
 		run: GameRun<P>;
 		kind: VeilKind;
-		/** the size of the daily board for the picture before the start (Minesweeper) */
+		/** the size of the daily board for the picture before the start (Pixelsweeper) */
 		shape?: { columns: number; rows: number };
 		tone: string;
 		freeTitle: string;

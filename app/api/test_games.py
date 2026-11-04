@@ -755,15 +755,15 @@ class GamesTest(unittest.TestCase):
 
     # ----- account -----
 
-    # ----- Minesweeper -----
+    # ----- Pixelsweeper (Minesweeper) -----
 
     def test_minesweeper_daily_is_shared_and_starts_open(self):
         a, b = self.user("Alpha"), self.user("Bravo")
-        peek = a.post("/api/games/minesweeper/start", json={"mode": "daily", "peek": True}).json()
+        peek = a.post("/api/games/pixelsweeper/start", json={"mode": "daily", "peek": True}).json()
         self.assertIsNone(peek["run"])
         self.assertEqual(peek["difficulty"], "easy")  # Monday
         self.assertNotIn("puzzle", peek)
-        ra, rb = self.start(a, "minesweeper"), self.start(b, "minesweeper")
+        ra, rb = self.start(a, "pixelsweeper"), self.start(b, "pixelsweeper")
         self.assertEqual(ra["puzzle"]["cells"], rb["puzzle"]["cells"])
         self.assertEqual(self.mines_of(ra), self.mines_of(rb))
         self.assertEqual(ra["run"]["difficulty"], "easy")
@@ -775,11 +775,11 @@ class GamesTest(unittest.TestCase):
         self.assertIsNone(ra["puzzle"]["bbbv"])
         self.assertEqual(cells[ra["puzzle"]["start"]], "0")
         # starting again continues the same run
-        self.assertEqual(self.start(a, "minesweeper")["run"]["id"], ra["run"]["id"])
+        self.assertEqual(self.start(a, "pixelsweeper")["run"]["id"], ra["run"]["id"])
 
     def test_minesweeper_daily_win(self):
         a = self.user("Alpha")
-        run = self.start(a, "minesweeper")
+        run = self.start(a, "pixelsweeper")
         board, mines = self.mines_of(run)
         later(42_000)
         safe_flag = next(i for i, c in enumerate(run["puzzle"]["cells"]) if c == "." and i not in mines)
@@ -803,15 +803,15 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(res["puzzle"]["cells"].count("*") + res["puzzle"]["cells"].count("F"), 10)
         # over is over
         self.assertEqual(self.sweep(a, run, ["r0"]).status_code, 409)
-        rows = self.board(a, "minesweeper-fastest")["rows"]
+        rows = self.board(a, "pixelsweeper-fastest")["rows"]
         self.assertEqual((rows[0]["name"], rows[0]["time"], rows[0]["clicks"]), ("Alpha", row["duration_ms"], row["attempts"]))
-        alltime = self.board(a, "minesweeper-alltime")["rows"][0]
+        alltime = self.board(a, "pixelsweeper-alltime")["rows"][0]
         self.assertEqual((alltime["level"], alltime["date"]), ("easy", "2026-11-02"))
-        self.assertEqual(a.get("/api/games/today").json()["games"]["minesweeper"]["status"], "won")
+        self.assertEqual(a.get("/api/games/today").json()["games"]["pixelsweeper"]["status"], "won")
 
     def test_minesweeper_mine_ends_the_game(self):
         a = self.user("Alpha")
-        run = self.start(a, "minesweeper")
+        run = self.start(a, "pixelsweeper")
         _board, mines = self.mines_of(run)
         mine, other = sorted(mines)[:2]
         res = self.sweep(a, run, [f"f{other}", f"r{mine}", f"r{other}"]).json()
@@ -822,20 +822,20 @@ class GamesTest(unittest.TestCase):
         self.assertEqual((res["puzzle"]["found"], res["puzzle"]["exploded"]), (1, 1))
         row = gamedb.run(run["run"]["id"])
         self.assertEqual((row["attempts"], row["score"], row["mistakes"]), (2, 1, 1))
-        self.assertEqual(a.get("/api/games/minesweeper/stats").json()["streak"]["current"], 0)
-        self.assertEqual(self.board(a, "minesweeper-fastest")["rows"], [])
-        self.assertEqual(self.board(a, "minesweeper-mines")["rows"][0]["mines"], 1)
+        self.assertEqual(a.get("/api/games/pixelsweeper/stats").json()["streak"]["current"], 0)
+        self.assertEqual(self.board(a, "pixelsweeper-fastest")["rows"], [])
+        self.assertEqual(self.board(a, "pixelsweeper-mines")["rows"][0]["mines"], 1)
 
     def test_minesweeper_daily_changes_at_midnight_in_berlin(self):
         a = self.user("Alpha")
-        monday = self.start(a, "minesweeper")
+        monday = self.start(a, "pixelsweeper")
         # 23:59:59 in Berlin is still Monday: same run
         at("2026-11-02T23:59:59+01:00")
         self.assertEqual(self.sweep(a, monday, ["f0"]).status_code, 200)
         # a second later it is Tuesday: Monday's board can't be played any more, a new one waits
         at("2026-11-03T00:00:01+01:00")
         self.assertEqual(self.sweep(a, monday, ["f0"]).status_code, 409)
-        tuesday = self.start(a, "minesweeper")
+        tuesday = self.start(a, "pixelsweeper")
         self.assertNotEqual(tuesday["run"]["id"], monday["run"]["id"])
         self.assertEqual((tuesday["run"]["day"], tuesday["run"]["difficulty"]), ("2026-11-03", "medium"))
         self.assertNotEqual(self.mines_of(tuesday)[1], self.mines_of(monday)[1])
@@ -844,19 +844,19 @@ class GamesTest(unittest.TestCase):
 
     def test_minesweeper_moves_are_checked(self):
         a, b = self.user("Alpha"), self.user("Bravo")
-        run = self.start(a, "minesweeper")
+        run = self.start(a, "pixelsweeper")
         for moves in (["r81"], ["z1"], ["r1"] * (minesweeper.MOVES_MAX + 1), [1]):
             self.assertIn(self.sweep(a, run, moves).status_code, (400, 422))
         # nobody plays someone else's run, and other games have no sweep
         self.assertEqual(self.sweep(b, run, ["r0"]).status_code, 404)
         self.assertEqual(self.sweep(a, self.start(a, "puzzles"), ["r0"]).status_code, 400)
         # the first click only exists in free games
-        res = a.post("/api/games/minesweeper/start", json={"mode": "daily", "reveal": 3})
+        res = a.post("/api/games/pixelsweeper/start", json={"mode": "daily", "reveal": 3})
         self.assertEqual(res.status_code, 400)
 
     def test_minesweeper_free_starts_with_the_first_click(self):
         a = self.user("Alpha")
-        url = "/api/games/minesweeper/start"
+        url = "/api/games/pixelsweeper/start"
         self.assertEqual(a.post(url, json={"mode": "free", "difficulty": "hard"}).status_code, 400)
         self.assertEqual(a.post(url, json={"mode": "free", "difficulty": "expert", "reveal": 0}).status_code, 400)
         self.assertEqual(a.post(url, json={"mode": "free", "difficulty": "easy", "reveal": 81}).status_code, 400)
@@ -873,14 +873,14 @@ class GamesTest(unittest.TestCase):
         # the open one continues, also from a peek; `new` leaves it behind
         again = a.post(url, json={"mode": "free", "difficulty": "hard", "peek": True}).json()
         self.assertEqual(again["run"]["id"], run["run"]["id"])
-        statuses = [r["status"] for r in _all("SELECT status FROM runs WHERE game = 'minesweeper' ORDER BY started_ms")]
+        statuses = [r["status"] for r in _all("SELECT status FROM runs WHERE game = 'pixelsweeper' ORDER BY started_ms")]
         self.assertEqual(statuses, ["abandoned", "abandoned", "abandoned", "playing"])
         # the daily is left alone
         self.assertIsNone(a.post(url, json={"mode": "daily", "peek": True}).json()["run"])
 
     def test_minesweeper_free_boards_and_stats(self):
         a, b = self.user("Alpha"), self.user("Bravo")
-        url = "/api/games/minesweeper/start"
+        url = "/api/games/pixelsweeper/start"
         for client, wait in ((a, 30_000), (a, 20_000), (b, 25_000)):
             run = client.post(url, json={"mode": "free", "difficulty": "easy", "reveal": 40, "new": True}).json()
             later(wait)
@@ -890,13 +890,13 @@ class GamesTest(unittest.TestCase):
         later(5_000)
         _board, mines = self.mines_of(lost)
         self.sweep(a, lost, [f"r{min(mines)}"])
-        rows = self.board(a, "minesweeper-easy")["rows"]
+        rows = self.board(a, "pixelsweeper-easy")["rows"]
         # the best time per player
         self.assertEqual([r["name"] for r in rows], ["Alpha", "Bravo"])
         for row, expected in zip(rows, (20_000, 25_000)):
             self.assertAlmostEqual(row["time"], expected, delta=1000)
-        self.assertEqual(self.board(a, "minesweeper-medium")["rows"], [])
-        stats = a.get("/api/games/minesweeper/stats").json()
+        self.assertEqual(self.board(a, "pixelsweeper-medium")["rows"], [])
+        stats = a.get("/api/games/pixelsweeper/stats").json()
         self.assertEqual(stats["streak"]["current"], 0)
         totals = stats["minesweeper"]
         self.assertEqual((totals["played"], totals["won"], totals["lost"], totals["winRate"]), (3, 2, 1, 67))
@@ -909,37 +909,37 @@ class GamesTest(unittest.TestCase):
         self.assertAlmostEqual(easy["averageMs"], 25_000, delta=1000)
         self.assertEqual(totals["levels"]["medium"]["won"], 0)
         # nobody else's games count: Bravo has his own
-        self.assertEqual(b.get("/api/games/minesweeper/stats").json()["minesweeper"]["played"], 1)
-        mines_board = self.board(a, "minesweeper-mines")["rows"]
+        self.assertEqual(b.get("/api/games/pixelsweeper/stats").json()["minesweeper"]["played"], 1)
+        mines_board = self.board(a, "pixelsweeper-mines")["rows"]
         self.assertEqual([(r["name"], r["mines"], r["wins"]) for r in mines_board], [("Alpha", 4, 2), ("Bravo", 2, 1)])
 
     def test_minesweeper_guests(self):
         guest = TestClient(main.app)
-        run = self.start(guest, "minesweeper")
+        run = self.start(guest, "pixelsweeper")
         token = run["run"]["token"]
         self.assertEqual(self.sweep(guest, run, ["f0"]).status_code, 404)  # no token, no move
         self.assertEqual(self.clear(guest, run, token=token)["run"]["status"], "won")
-        rows = self.board(guest, "minesweeper-guests")["rows"]
+        rows = self.board(guest, "pixelsweeper-guests")["rows"]
         self.assertTrue(rows[0]["guest"])
-        self.assertEqual(self.board(guest, "minesweeper-fastest")["rows"], [])
+        self.assertEqual(self.board(guest, "pixelsweeper-fastest")["rows"], [])
         # a free game works for guests too, with its token
-        free = guest.post("/api/games/minesweeper/start", json={"mode": "free", "difficulty": "easy", "reveal": 0}).json()
+        free = guest.post("/api/games/pixelsweeper/start", json={"mode": "free", "difficulty": "easy", "reveal": 0}).json()
         self.assertIn("token", free["run"])
         self.assertEqual(self.sweep(guest, free, ["f80"], token=free["run"]["token"]).status_code, 200)
 
     def test_minesweeper_clicks_board_and_export(self):
         a, b = self.user("Alpha"), self.user("Bravo")
         for client, flags, wait in ((a, 5, 10_000), (b, 0, 30_000)):
-            run = self.start(client, "minesweeper")
+            run = self.start(client, "pixelsweeper")
             later(wait)
             self.clear(client, run, flags=flags)
-        self.assertEqual([r["name"] for r in self.board(a, "minesweeper-fastest")["rows"]], ["Alpha", "Bravo"])
+        self.assertEqual([r["name"] for r in self.board(a, "pixelsweeper-fastest")["rows"]], ["Alpha", "Bravo"])
         # Bravo opened without flags: fewer clicks
-        self.assertEqual([r["name"] for r in self.board(a, "minesweeper-clicks")["rows"]], ["Bravo", "Alpha"])
+        self.assertEqual([r["name"] for r in self.board(a, "pixelsweeper-clicks")["rows"]], ["Bravo", "Alpha"])
         # a free game going keeps its mines out of the export, a finished one may show them
-        a.post("/api/games/minesweeper/start", json={"mode": "free", "difficulty": "easy", "reveal": 40})
+        a.post("/api/games/pixelsweeper/start", json={"mode": "free", "difficulty": "easy", "reveal": 40})
         games_export = a.get("/api/export").json()["spiele"]["partien"]
-        going = next(g for g in games_export if g["spiel"] == "minesweeper" and g["status"] == "playing")
+        going = next(g for g in games_export if g["spiel"] == "pixelsweeper" and g["status"] == "playing")
         self.assertNotIn("board", going["spielstand"])
 
     def test_export_and_delete(self):

@@ -11,7 +11,7 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	// the daily puzzles first: they are what changes here every day
-	const DAILY = ['wordle', 'sudoku', 'puzzles', 'minesweeper'].flatMap((id) => getGame(id) ?? []);
+	const DAILY = ['wordle', 'sudoku', 'puzzles', 'pixelsweeper'].flatMap((id) => getGame(id) ?? []);
 
 	let today = $state<Record<string, TodayGame> | null>(null);
 	$effect(() => {

@@ -20,7 +20,7 @@
 		day: string;
 		tone: string;
 		busy?: boolean;
-		/** columns and rows of the board behind it (Minesweeper's levels differ) */
+		/** columns and rows of the board behind it (Pixelsweeper's levels differ) */
 		shape?: { columns: number; rows: number };
 		onstart: () => void;
 	} = $props();

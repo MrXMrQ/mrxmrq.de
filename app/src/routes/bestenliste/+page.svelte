@@ -52,8 +52,8 @@
 			detail: (r) => (r.hints ? count(r.hints, ['1 Hinweis', '1 hint'], ['Hinweise', 'hints']) : tr('ohne Hinweis', 'no hints'))
 		},
 		{
-			game: game('minesweeper'),
-			board: 'minesweeper-alltime',
+			game: game('pixelsweeper'),
+			board: 'pixelsweeper-alltime',
 			value: (r) => fmtTime(r.time as number),
 			detail: (r) => DIFFICULTY_NAMES[String(r.level)] ?? ''
 		},
@@ -94,8 +94,8 @@
 	<meta
 		name="description"
 		content={tr(
-			'Die Allzeit-Rekorde von Wordle, Sudoku, Logikrätsel, Minesweeper und Snake: wer am schnellsten gelöst hat und wer am häufigsten.',
-			'The all-time records of Wordle, Sudoku, logic puzzles, Minesweeper and Snake: who solved fastest and who solved most often.'
+			'Die Allzeit-Rekorde von Wordle, Sudoku, Logikrätsel, Pixelsweeper und Snake: wer am schnellsten gelöst hat und wer am häufigsten.',
+			'The all-time records of Wordle, Sudoku, logic puzzles, Pixelsweeper and Snake: who solved fastest and who solved most often.'
 		)}
 	/>
 </svelte:head>

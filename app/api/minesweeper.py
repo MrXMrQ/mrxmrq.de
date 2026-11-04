@@ -1,4 +1,4 @@
-"""Minesweeper: open every cell without a mine; a number tells how many of the eight neighbours
+"""Pixelsweeper, the site's Minesweeper (own name, like Pixel-Pasch): open every cell without a mine; a number tells how many of the eight neighbours
 hide one. Flags mark suspected mines, a click on a number whose flags are complete opens the rest of
 its neighbours (chord).
 
@@ -23,14 +23,14 @@ import secrets
 import daily
 from errors import ApiError
 
-ID = "minesweeper"
+ID = "pixelsweeper"
 MODES = ("daily", "free")
 # (width, height, mines), the classic three
 LEVELS = {"easy": (9, 9, 10), "medium": (16, 16, 40), "hard": (30, 16, 99)}
 DIFFICULTIES = tuple(LEVELS)
 # Monday … Sunday: easy at the start of the week, hard towards its end
 DAILY_LEVELS = ("easy", "medium", "medium", "medium", "hard", "hard", "medium")
-# Minesweeper #1
+# Pixelsweeper #1
 FIRST_DAY = "2026-11-04"
 # boards drawn for a daily before giving up (a hard one needs a few dozen)
 DAILY_ATTEMPTS = 5000
@@ -220,7 +220,7 @@ def daily_board(level: str, rng: random.Random) -> dict:
                     best, start = region, i
         if start is not None and solvable(width, height, mines, start):
             return _board(level, mines, start)
-    raise RuntimeError(f"no daily Minesweeper board ({level})")
+    raise RuntimeError(f"no daily Pixelsweeper board ({level})")
 
 
 def free_board(level: str, first: int, rng: random.Random | None = None) -> dict:

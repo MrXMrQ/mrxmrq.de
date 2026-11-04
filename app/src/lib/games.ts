@@ -73,8 +73,8 @@ export const GAMES: Game[] = [
 		planned: false
 	},
 	{
-		id: 'minesweeper',
-		name: 'Minesweeper',
+		id: 'pixelsweeper',
+		name: 'Pixelsweeper',
 		get tagline() {
 			return tr('Minen finden, nicht drauftreten', 'Find the mines, don’t step on them');
 		},

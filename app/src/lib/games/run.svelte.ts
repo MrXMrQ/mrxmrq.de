@@ -107,7 +107,7 @@ export class GameRun<P> {
 
 	/**
 	 * Starts a run, or continues the one already going (same puzzle, same account or browser).
-	 * Wordle starts with its first word (`guess`), a free Minesweeper with its first click (`reveal`).
+	 * Wordle starts with its first word (`guess`), a free Pixelsweeper with its first click (`reveal`).
 	 */
 	async start(options: { new?: boolean; guess?: string; reveal?: number } = {}) {
 		const saved = readSaved()[this.slot];

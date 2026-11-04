@@ -22,7 +22,7 @@
 	import StatTile from '$lib/minecraft/StatTile.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 
-	const game = getGame('minesweeper')!;
+	const game = getGame('pixelsweeper')!;
 	const LEVEL_IDS = Object.keys(LEVELS);
 	const ticker = new Ticker();
 
@@ -34,7 +34,7 @@
 	// only a click starts the daily clock; a free game starts with its first click on the board
 	let clicked = false;
 
-	const initial = new GameRun<MinesweeperPuzzle>('minesweeper', 'daily');
+	const initial = new GameRun<MinesweeperPuzzle>('pixelsweeper', 'daily');
 	let run = $state(initial);
 	const continuing = $derived(!choice && wanted !== 'choice' && run.view?.run.status === 'playing');
 
@@ -96,8 +96,8 @@
 			const next: RunView<MinesweeperPuzzle> | null = start ? await current.start() : await current.peek();
 			if (current !== run) return;
 			// an address alone never starts the daily: without a run it leads to the choice
-			if (!next && choice === 'daily') goto('/games/minesweeper/', { replaceState: true });
-			if (continuing) goto('/games/minesweeper/?play=daily', { replaceState: true });
+			if (!next && choice === 'daily') goto('/games/pixelsweeper/', { replaceState: true });
+			if (continuing) goto('/games/pixelsweeper/?play=daily', { replaceState: true });
 		} catch (err) {
 			loadError = errorText(err);
 		}
@@ -105,7 +105,7 @@
 
 	function open(next: string | null) {
 		const free = !!next && next !== 'daily';
-		run = new GameRun<MinesweeperPuzzle>('minesweeper', free ? 'free' : 'daily', free ? next : null);
+		run = new GameRun<MinesweeperPuzzle>('pixelsweeper', free ? 'free' : 'daily', free ? next : null);
 		queue = makeQueue(run);
 		pending = [];
 		first = null;
@@ -118,7 +118,7 @@
 	function play(next: string) {
 		clicked = true;
 		if (next === choice) load();
-		else goto(`/games/minesweeper/?play=${next}`);
+		else goto(`/games/pixelsweeper/?play=${next}`);
 	}
 
 	// once it is known who is playing, and again after logging in or out
@@ -177,7 +177,7 @@
 </script>
 
 <svelte:head>
-	<title>Minesweeper · Games · mrxmrq</title>
+	<title>Pixelsweeper · Games · mrxmrq</title>
 	<meta name="description" content={tr(
 			'Jeden Tag ein Minenfeld für alle, lösbar ohne Raten, und freie Spiele von leicht bis schwer. Mit Serien, Bestenlisten und Statistik.',
 			'A minefield for everyone every day, solvable without guessing, and free games from easy to hard. With streaks, leaderboards and statistics.'
@@ -231,7 +231,7 @@
 	{/snippet}
 
 	{#snippet aside()}
-		<a class="back" href="/games/minesweeper/?play=choice">{tr('← Zur Auswahl', '← Back to the choice')}</a>
+		<a class="back" href="/games/pixelsweeper/?play=choice">{tr('← Zur Auswahl', '← Back to the choice')}</a>
 
 		{#if view && puzzle && !playing}
 			{@const won = view.run.status === 'won'}
@@ -329,9 +329,9 @@
 				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
 				<p class="soft">{tr('Das Tagesfeld nach Zeit und nach Klicks, freie Spiele je Stufe und wer die meisten Minen markiert hat.', 'The daily field by time and by clicks, free games per level and who has flagged the most mines.')}</p>
 			</div>
-			<a class="btn small" href="/bestenliste/#minesweeper">{tr('Alle Rekorde →', 'All records →')}</a>
+			<a class="btn small" href="/bestenliste/#pixelsweeper">{tr('Alle Rekorde →', 'All records →')}</a>
 		</div>
-		<Leaderboard game="minesweeper" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
+		<Leaderboard game="pixelsweeper" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
 	</div>
 </section>
 
@@ -344,7 +344,7 @@
 				<p class="soft">{tr('Tagesfeld-Serie, alle Spiele zusammen und deine Zeiten je Stufe', 'Daily streak, all games together and your times per level')}</p>
 			</div>
 		</div>
-		<PlayerStats game="minesweeper" tone={game.tone} {refresh}>
+		<PlayerStats game="pixelsweeper" tone={game.tone} {refresh}>
 			{#snippet extra(stats)}
 				{#if stats.minesweeper}
 					{@const all = stats.minesweeper}
