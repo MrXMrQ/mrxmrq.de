@@ -210,12 +210,11 @@
 </div>
 
 <style>
+	/* a board that can't shrink further (hard on phones) scrolls sideways inside, never the page */
 	.fit {
 		position: relative;
 		display: flex;
-		justify-content: center;
 		width: 100%;
-		/* a board that can't shrink further scrolls sideways inside, never the page */
 		overflow-x: auto;
 	}
 
@@ -268,6 +267,8 @@
 		display: grid;
 		flex: none;
 		width: fit-content;
+		/* centred while it fits; when it scrolls it starts at its left edge (centring would cut it off) */
+		margin-inline: auto;
 		padding: 4px;
 		background: var(--ink);
 		box-shadow: var(--drop);

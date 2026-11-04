@@ -25,8 +25,9 @@ from errors import ApiError
 
 ID = "pixelsweeper"
 MODES = ("daily", "free")
-# (width, height, mines), the classic three
-LEVELS = {"easy": (9, 9, 10), "medium": (16, 16, 40), "hard": (30, 16, 99)}
+# (width, height, mines): the classic easy and medium; hard is square like them, with the classic
+# 99 mines at the classic density (22 × 22 instead of 30 × 16)
+LEVELS = {"easy": (9, 9, 10), "medium": (16, 16, 40), "hard": (22, 22, 99)}
 DIFFICULTIES = tuple(LEVELS)
 # Monday … Sunday: easy at the start of the week, hard towards its end
 DAILY_LEVELS = ("easy", "medium", "medium", "medium", "hard", "hard", "medium")

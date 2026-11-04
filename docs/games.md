@@ -75,7 +75,7 @@ Minesweeper under its own name (like Pixel-Pasch, Pixel-Ships), route `/games/pi
 |---|---|---|
 | easy | 9 × 9 | 10 |
 | medium | 16 × 16 | 40 |
-| hard | 30 × 16 | 99 |
+| hard | 22 × 22 | 99 (the classic expert count and density, on a square board like the others) |
 
 - **No guessing**: every board, daily and free, is checked by a solver that reasons like a person (a number with all its mines found frees its other neighbours, one with as many hidden neighbours as missing mines makes them all mines, two overlapping numbers compare how many mines fit into their shared cells, at the end the count of mines left decides). Boards it can't finish are drawn again: a hard one takes a few to a few dozen tries, about 50 ms. If a free board isn't found within 300 tries a classic one is taken (never seen in tests). The solver checks every conclusion against the real mines and raises if one were wrong.
 - **Daily**: drawn with `daily.rng`, the level follows the weekday (Monday easy, Tuesday to Thursday and Sunday medium, Friday and Saturday hard). It starts with an opening already uncovered, the biggest empty region of the board, the same for everyone, and is started with the start gate like Sudoku (the clock runs from the start).
@@ -85,7 +85,7 @@ Minesweeper under its own name (like Pixel-Pasch, Pixel-Ships), route `/games/pi
 - **Figures of a run**: `attempts` = clicks, `score` = mines flagged right at the end (a flag on a safe cell never counts), `mistakes` = mines that went off (one, or several from a chord). Give up ends a daily as lost.
 - **Statistics** (`GET /pixelsweeper/stats`, `minesweeper`): games played (won, lost, abandoned), win rate, time played (finished games), average win, mines found and set off, and per level games, wins, best and average time over daily and free games; as for every daily game also the streak, daily best and average time and the last days. They come from one `GROUP BY` query (`gamedb.run_totals`), not from loading every run.
 
-Browser: `src/lib/games/minesweeper/` (`logic.ts` with `logic.test.ts`: what a click means, the overlay of moves on their way, the queue, turning the board; `Board.svelte`; `Flag.svelte`). Click opens, right click or a long press (350 ms) flags, a click on a number chords; "Flagge" swaps both for touch; keyboard: arrows, Enter or Space, F. Cells are whole pixels from 22 to 44 px; where the hard board doesn't fit across (phones) it is turned on its side, 16 wide and 30 tall, and the page scrolls.
+Browser: `src/lib/games/minesweeper/` (`logic.ts` with `logic.test.ts`: what a click means, the overlay of moves on their way, the queue, turning the board; `Board.svelte`; `Flag.svelte`). Click opens, right click or a long press (350 ms) flags, a click on a number chords; "Flagge" swaps both for touch; keyboard: arrows, Enter or Space, F. Cells are whole pixels from 22 to 44 px; a board that doesn't fit across at 22 px (hard on phones) scrolls sideways inside its frame, never the page. `layout` can turn a board that is wider than tall on its side; with three square levels that never happens now.
 
 ### Snake
 

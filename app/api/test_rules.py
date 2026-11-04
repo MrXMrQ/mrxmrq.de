@@ -382,7 +382,9 @@ class MinesweeperTest(unittest.TestCase):
             minesweeper.parse_moves(["r0"] * (minesweeper.MOVES_MAX + 1), board)
         with self.assertRaises(ApiError):
             minesweeper.check_cell("easy", 81)
-        self.assertEqual(minesweeper.check_cell("hard", 479), 479)
+        self.assertEqual(minesweeper.check_cell("hard", 483), 483)
+        with self.assertRaises(ApiError):
+            minesweeper.check_cell("hard", 484)
 
     def test_export_keeps_a_running_board_secret(self):
         state = minesweeper.free_state("easy", 40)

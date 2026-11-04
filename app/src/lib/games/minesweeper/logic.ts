@@ -11,7 +11,7 @@ import type { MinesweeperPuzzle } from '../types.ts';
 export const LEVELS: Record<string, { width: number; height: number; mines: number }> = {
 	easy: { width: 9, height: 9, mines: 10 },
 	medium: { width: 16, height: 16, mines: 40 },
-	hard: { width: 30, height: 16, mines: 99 }
+	hard: { width: 22, height: 22, mines: 99 }
 };
 
 /** A covered board of a level, before the first click draws its mines. */

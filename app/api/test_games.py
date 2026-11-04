@@ -862,8 +862,9 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(a.post(url, json={"mode": "free", "difficulty": "easy", "reveal": 81}).status_code, 400)
         peek = a.post(url, json={"mode": "free", "difficulty": "hard", "peek": True}).json()
         self.assertIsNone(peek["run"])
-        self.assertEqual((peek["puzzle"]["width"], peek["puzzle"]["height"], peek["puzzle"]["cells"]), (30, 16, "." * 480))
-        for first in (0, 29, 240, 479):
+        self.assertEqual((peek["puzzle"]["width"], peek["puzzle"]["height"], peek["puzzle"]["cells"]), (22, 22, "." * 484))
+        # the corners and the middle
+        for first in (0, 21, 242, 483):
             run = a.post(url, json={"mode": "free", "difficulty": "hard", "reveal": first, "new": True}).json()
             self.assertEqual(run["run"]["difficulty"], "hard")
             # never a mine, always an opening
