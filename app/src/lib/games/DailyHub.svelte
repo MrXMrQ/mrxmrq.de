@@ -87,7 +87,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
 		align-items: start;
-		gap: 24px 40px;
+		gap: 32px 72px;
 		width: 100%;
 	}
 
@@ -97,8 +97,10 @@
 		}
 	}
 
+	/* one column as wide as the tile: the start gate's max-width needs it, or it runs into the next tile */
 	.tile {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
 	}
 
