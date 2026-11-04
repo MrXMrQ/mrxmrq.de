@@ -114,27 +114,29 @@
 			{mode === 'daily' ? tr('Für diesen Tag gibt es noch kein Replay.', 'No replay for this day yet.') : tr('Noch keine Replays von freien Sudokus.', 'No replays of free Sudokus yet.')}
 		</p>
 	{:else}
-		<div class="cols" aria-hidden="true">
-			<span></span><span>{tr('Name', 'Name')}</span><span class="right level">{tr('Stufe', 'Level')}</span><span class="right">{tr('Zeit', 'Time')}</span><span class="right wide">{tr('Züge', 'Moves')}</span><span></span>
+		<div class="table">
+			<div class="cols" aria-hidden="true">
+				<span></span><span>{tr('Name', 'Name')}</span><span class="right level">{tr('Stufe', 'Level')}</span><span class="right">{tr('Zeit', 'Time')}</span><span class="right wide">{tr('Züge', 'Moves')}</span><span></span>
+			</div>
+			<ol>
+				{#each rows as row, i (row.id)}
+					<li class:me={row.me} class:failed={!row.solved}>
+						<span class="rank num">{row.solved && mode === 'daily' ? i + 1 : ''}</span>
+						<span class="who">
+							<span class="name">{st(row.name)}</span>
+							{#if row.me}<span class="tag you">{tr('Du', 'You')}</span>{/if}
+							<span class="sub">{mode === 'free' ? fmtShortDay(row.day) : ''}{#if !row.solved}{mode === 'free' ? ' · ' : ''}✗ {tr('aufgegeben', 'given up')}{/if}</span>
+						</span>
+						<span class="value label level">{DIFFICULTY_NAMES[row.difficulty] ?? row.difficulty}</span>
+						<span class="value num">{row.solved ? fmtTime(row.durationMs) : '–'}</span>
+						<span class="value num wide">{row.moves ?? '–'}</span>
+						<button class="btn small watch" data-tone="sky" disabled={opening === row.id} onclick={() => watch(row)} aria-label={tr(`Replay von ${row.name} ansehen`, `Watch ${row.name}’s replay`)}>
+							▶<span class="watch-text"> {tr('Ansehen', 'Watch')}</span>
+						</button>
+					</li>
+				{/each}
+			</ol>
 		</div>
-		<ol>
-			{#each rows as row, i (row.id)}
-				<li class:me={row.me} class:failed={!row.solved}>
-					<span class="rank num">{row.solved && mode === 'daily' ? i + 1 : ''}</span>
-					<span class="who">
-						<span class="name">{st(row.name)}</span>
-						{#if row.me}<span class="tag you">{tr('Du', 'You')}</span>{/if}
-						<span class="sub">{mode === 'free' ? fmtShortDay(row.day) : ''}{#if !row.solved}{mode === 'free' ? ' · ' : ''}✗ {tr('aufgegeben', 'given up')}{/if}</span>
-					</span>
-					<span class="value label level">{DIFFICULTY_NAMES[row.difficulty] ?? row.difficulty}</span>
-					<span class="value num">{row.solved ? fmtTime(row.durationMs) : '–'}</span>
-					<span class="value num wide">{row.moves ?? '–'}</span>
-					<button class="btn small watch" data-tone="sky" disabled={opening === row.id} onclick={() => watch(row)} aria-label={tr(`Replay von ${row.name} ansehen`, `Watch ${row.name}’s replay`)}>
-						▶<span class="watch-text"> {tr('Ansehen', 'Watch')}</span>
-					</button>
-				</li>
-			{/each}
-		</ol>
 	{/if}
 </section>
 
@@ -213,12 +215,21 @@
 		padding: 16px;
 	}
 
+	/* one grid for the header and every row (subgrid): each column is as wide as its widest cell,
+	   so labels and values line up whatever the button or a time needs */
+	.table {
+		display: grid;
+		grid-template-columns: 2rem minmax(0, 1fr) repeat(4, auto);
+		column-gap: 16px;
+	}
+
 	.cols,
+	ol,
 	li {
 		display: grid;
-		grid-template-columns: 2rem minmax(0, 1fr) 5rem 5.5rem 4rem auto;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 		align-items: center;
-		gap: 10px;
 	}
 
 	.cols {
@@ -234,6 +245,10 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	.watch {
+		justify-self: end;
 	}
 
 	li {
@@ -330,10 +345,9 @@
 
 	/* phones: the button keeps only its arrow, the moves go */
 	@media (max-width: 560px) {
-		.cols,
-		li {
-			grid-template-columns: 1.5rem minmax(0, 1fr) 4.5rem 4.5rem auto;
-			gap: 8px;
+		.table {
+			grid-template-columns: 1.5rem minmax(0, 1fr) repeat(3, auto);
+			column-gap: 10px;
 		}
 
 		.wide,
@@ -344,9 +358,8 @@
 
 	/* small phones: the name needs the room more than the level */
 	@media (max-width: 420px) {
-		.cols,
-		li {
-			grid-template-columns: 1.5rem minmax(0, 1fr) 4.5rem auto;
+		.table {
+			grid-template-columns: 1.5rem minmax(0, 1fr) repeat(2, auto);
 		}
 
 		.level {
