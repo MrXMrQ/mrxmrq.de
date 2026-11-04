@@ -78,7 +78,8 @@
 		<li>
 			deine Partien in den Browser-Games: Spiel, Tag, Ergebnis, Start- und Endzeit, Versuche, Fehler und Hinweise sowie
 			den Spielstand (bei Wordle die geratenen Wörter, bei Sudoku und Zip deine Eingaben, bei Snake deine
-			Lenkbewegungen),
+			Lenkbewegungen; bei beendeten Sudokus auch die Reihenfolge deiner Eingaben mit ihrem Zeitpunkt für das
+			Replay),
 		</li>
 		<li>daraus berechnet deine Serien (Streaks) und Bestwerte.</li>
 	</ul>
@@ -103,8 +104,11 @@
 	<p>
 		Auf Bestenlisten erscheinen dein Benutzername und deine Ergebnisse öffentlich. Beim Wordle zeigt „Spielen gerade“
 		außerdem, wer das Rätsel des Tages gerade spielt oder heute fertig ist: den Benutzernamen und nur die Farben der
-		Versuche, nie die Buchstaben. In den Kontoeinstellungen kannst du beides jederzeit abschalten; deine Ergebnisse
-		zählen dann weiter nur für dich. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+		Versuche, nie die Buchstaben. Beendete Sudokus erscheinen außerdem als Replay mit deinem Benutzernamen: Andere
+		können sich deine Eingaben und Notizen in ihrer Reihenfolge und mit ihren Zeiten ansehen (die Replays des
+		heutigen Tages-Sudokus erst, wenn sie es selbst beendet haben). In den Kontoeinstellungen kannst du all das
+		jederzeit abschalten; deine Ergebnisse zählen dann weiter nur für dich, deine Replays siehst nur du. Rechtsgrundlage
+		ist Art. 6 Abs. 1 lit. b DSGVO.
 	</p>
 
 	<h3>Spielen ohne Konto</h3>
