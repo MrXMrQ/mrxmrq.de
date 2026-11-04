@@ -1,7 +1,7 @@
 """Routes of the browser games under /api/games/ (see docs/games.md).
 
 Every game played is a run with the server's start time. The browser sends moves (a guess,
-a grid, a path, Snake's steering), the server checks them against the puzzle it keeps and ends
+a grid, a path, Snake's steering, Minesweeper's clicks), the server checks them against the puzzle it keeps and ends
 the run itself; scores, times and streaks are never taken from the browser.
 
 Accounts are recognised by their session; guests get a run token with their run (kept in the
@@ -22,6 +22,7 @@ import boards
 import daily
 import db
 import gamedb
+import minesweeper
 import security
 import snake
 import streaks
@@ -36,8 +37,8 @@ log = logging.getLogger("uvicorn.error")
 
 router = APIRouter(prefix="/api/games")
 
-GAMES = {g.ID: g for g in (wordle, sudoku, zipgame, snake)}
-DAILY_GAMES = ("wordle", "sudoku", "puzzles")
+GAMES = {g.ID: g for g in (wordle, sudoku, zipgame, minesweeper, snake)}
+DAILY_GAMES = ("wordle", "sudoku", "puzzles", "minesweeper")
 TOKEN_HEADER = "x-run-token"
 
 MINUTE = 60
@@ -46,6 +47,8 @@ limits = {
     # most an hour, as the Datenschutzerklärung says)
     "start_ip": Limiter(120, 60 * MINUTE),
     "guest_daily": Limiter(4, 60 * MINUTE),
+    # a free Minesweeper is over in seconds and every first click is a new run
+    "sweep_ip": Limiter(600, 60 * MINUTE),
 }
 
 ACTIVE_MS = 60_000  # someone counts as playing while seen this recently
@@ -73,6 +76,8 @@ class Start(BaseModel):
     peek: StrictBool = False
     # Wordle: the run starts with its first word, which counts right away
     guess: str | None = Field(default=None, max_length=16)
+    # free Minesweeper: the run starts with its first click, the board is drawn around it
+    reveal: int | None = None
 
 
 class Guess(BaseModel):
@@ -98,6 +103,11 @@ class Path(BaseModel):
 
 class State(BaseModel):
     state: dict
+
+
+class Sweep(BaseModel):
+    # Minesweeper: `r<cell>` open, `f<cell>` flag, `c<cell>` chord (minesweeper.parse_moves)
+    moves: list[str] = Field(max_length=minesweeper.MOVES_MAX)
 
 
 class SnakeEnd(BaseModel):
@@ -291,10 +301,17 @@ def start(game_id: str, body: Start, request: Request):
     if body.mode not in game.MODES:
         raise ApiError(400, "Diesen Modus gibt es hier nicht.")
     difficulty = None
-    if game is sudoku and body.mode == "free":
-        if body.difficulty not in sudoku.DIFFICULTIES:
+    if body.mode == "free":
+        if body.difficulty not in game.DIFFICULTIES:
             raise ApiError(400, "Unbekannte Schwierigkeit.")
         difficulty = body.difficulty
+    sweeping = game is minesweeper and body.mode == "free"
+    if body.reveal is not None:
+        if not sweeping:
+            raise ApiError(400, "Nur beim ersten Klick von Minesweeper.")
+        minesweeper.check_cell(difficulty, body.reveal)
+    elif sweeping and not body.peek:
+        raise ApiError(400, "Der erste Klick startet das Spiel.")
     if body.guess is not None:
         if game is not wordle:
             raise ApiError(400, "Nur bei Wordle.")
@@ -329,29 +346,33 @@ def start(game_id: str, body: Start, request: Request):
 
     if body.peek:
         peeked = {"run": None, "today": day, "nextAt": daily.start_ms(daily.shift(day, 1)), "serverNow": daily.now_ms()}
-        if game is sudoku and body.mode == "daily":
-            peeked["difficulty"] = sudoku.daily_level(day)
+        if body.mode == "daily" and hasattr(game, "daily_level"):
+            peeked["difficulty"] = game.daily_level(day)
         if game is wordle:  # nothing to hide before the first word: an empty board to type on
             peeked["puzzle"] = wordle.view(wordle.initial_state({}), {}, False, day)
+        if sweeping:  # nor before the first click, which draws the board
+            peeked["puzzle"] = minesweeper.blank(difficulty)
         return peeked
 
     ip = client_ip(request)
-    if wait := limits["start_ip"].blocked(ip):
+    limiter = limits["sweep_ip" if sweeping else "start_ip"]
+    if wait := limiter.blocked(ip):
         raise too_many(wait)
     if user_id is None and key:
         if wait := limits["guest_daily"].blocked(f"{ip}:{key}"):
             raise too_many(wait)
         limits["guest_daily"].hit(f"{ip}:{key}")
-    limits["start_ip"].hit(ip)
+    limiter.hit(ip)
 
     if body.mode == "daily":
         data = _make_daily(game.ID, day)
-        if game is sudoku:
-            difficulty = data["difficulty"]
+        difficulty = data.get("difficulty")
         state = game.initial_state(data)
     elif game is sudoku:
         key, data = _free_sudoku(difficulty)
         state = sudoku.initial_state(data)
+    elif sweeping:  # the board lives in the run, nobody else plays it
+        key, state = f"{minesweeper.ID}:free:{secrets.token_hex(8)}", minesweeper.free_state(difficulty, body.reveal)
     else:  # Snake: a fresh board for every round
         key, state = f"{snake.ID}:{secrets.token_hex(8)}", {"seed": secrets.randbits(32) or 1}
 
@@ -367,6 +388,9 @@ def start(game_id: str, body: Start, request: Request):
     if body.guess is not None:
         with db.transaction():
             run = _guess(run, body.guess)
+    if sweeping:  # the first click has opened its region: it counts, and it may even have won
+        with db.transaction():
+            run = _sweep(run, [], clicked=1)
     return present(run, token=token if user_id is None else None)
 
 
@@ -400,9 +424,12 @@ def give_up(run_id: str, request: Request, body: Moves | None = None):
             raise ApiError(400, "Snake endet von selbst.")
         playing(run)
         state = json.loads(run["state"])
+        metrics = {}
         if run["game"] == sudoku.ID and body:
             state.update(_replay(run, body.moves, solved=False))
-        run = finish(run, "lost", state)
+        if run["game"] == minesweeper.ID:
+            metrics["score"], metrics["mistakes"] = minesweeper.figures(state, _puzzle_of(run))
+        run = finish(run, "lost", state, **metrics)
     return present(run)
 
 
@@ -634,6 +661,33 @@ def hint(run_id: str, body: Path, request: Request):
     return present(run, keep=keep, next=nxt)
 
 
+# ---------- Minesweeper ----------
+
+
+def _sweep(run: sqlite3.Row, moves: list[tuple[str, int]], clicked: int = 0) -> sqlite3.Row:
+    """Plays moves on the run; the end counts the mines flagged right and those that went off."""
+    data = _puzzle_of(run)
+    state, clicks = minesweeper.play(json.loads(run["state"]), data, moves)
+    attempts = (run["attempts"] or 0) + clicked + clicks
+    if outcome := minesweeper.outcome(state, data):
+        found, exploded = minesweeper.figures(state, data)
+        return finish(run, outcome, state, attempts=attempts, score=found, mistakes=exploded)
+    gamedb.save_state(run["id"], state, daily.now_ms(), attempts=attempts)
+    return gamedb.run(run["id"])
+
+
+@router.post("/runs/{run_id}/sweep")
+def sweep(run_id: str, body: Sweep, request: Request):
+    with db.transaction():
+        run = owned_run(request, run_id)
+        if run["game"] != minesweeper.ID:
+            raise ApiError(400, "Nur bei Minesweeper.")
+        playing(run)
+        board = minesweeper.board_of(json.loads(run["state"]), _puzzle_of(run))
+        run = _sweep(run, minesweeper.parse_moves(body.moves, board))
+    return present(run)
+
+
 # ---------- Snake ----------
 
 
@@ -674,6 +728,40 @@ def _daily_stats(runs: list[sqlite3.Row]) -> dict:
     }
 
 
+def _sweeper_stats(rows: list[sqlite3.Row]) -> dict:
+    """Minesweeper over all games, daily and free (both need no guess, so a level is a level)."""
+    def total(column: str, statuses: tuple[str, ...], level: str | None = None) -> int:
+        return sum(r[column] or 0 for r in rows if r["status"] in statuses and level in (None, r["difficulty"]))
+
+    def average(level: str | None = None) -> int | None:
+        wins = total("games", ("won",), level)
+        return round(total("total_ms", ("won",), level) / wins) if wins else None
+
+    played = total("games", ("won", "lost", "abandoned"))
+    won = total("games", ("won",))
+    return {
+        "played": played,
+        "won": won,
+        "lost": total("games", ("lost",)),
+        "abandoned": total("games", ("abandoned",)),
+        "winRate": round(100 * won / played) if played else None,
+        # time spent in games that were played to their end
+        "totalMs": total("total_ms", ("won", "lost")),
+        "averageMs": average(),
+        "found": total("found", ("won", "lost")),
+        "exploded": total("exploded", ("won", "lost")),
+        "levels": {
+            level: {
+                "played": total("games", ("won", "lost", "abandoned"), level),
+                "won": total("games", ("won",), level),
+                "bestMs": min((r["best_ms"] for r in rows if r["status"] == "won" and r["difficulty"] == level), default=None),
+                "averageMs": average(level),
+            }
+            for level in minesweeper.DIFFICULTIES
+        },
+    }
+
+
 @router.get("/{game_id}/stats")
 def stats(game_id: str, request: Request):
     """The player's own numbers: streak, results over time and personal bests."""
@@ -699,6 +787,8 @@ def stats(game_id: str, request: Request):
             }
             for level in sudoku.DIFFICULTIES
         }
+    if game is minesweeper:
+        out["minesweeper"] = _sweeper_stats(gamedb.run_totals(session["id"], game.ID))
     if game is snake:
         done = [r for r in runs if r["status"] == "done"]
         out["snake"] = {
@@ -755,12 +845,18 @@ def board(board_id: str, request: Request, day: str | None = None, run: str | No
 # ---------- for the account export ----------
 
 
+def _exported_state(run: sqlite3.Row) -> dict:
+    state = json.loads(run["state"])
+    game = GAMES.get(run["game"])
+    return game.exported(state, run["status"] != "playing") if hasattr(game, "exported") else state
+
+
 def export(user_id: int) -> dict:
     return {
         "partien": [
             {"spiel": r["game"], "modus": r["mode"], "tag": r["day"], "schwierigkeit": r["difficulty"], "status": r["status"],
              "gestartetMs": r["started_ms"], "beendetMs": r["finished_ms"], "dauerMs": r["duration_ms"], "punkte": r["score"],
-             "versuche": r["attempts"], "fehler": r["mistakes"], "hinweise": r["hints"], "spielstand": json.loads(r["state"])}
+             "versuche": r["attempts"], "fehler": r["mistakes"], "hinweise": r["hints"], "spielstand": _exported_state(r)}
             for r in gamedb.user_runs(user_id, limit=100_000)
         ],
         "serien": [

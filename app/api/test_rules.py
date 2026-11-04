@@ -1,4 +1,4 @@
-"""Rules of the games without the web layer: days, streaks, Wordle, Sudoku, Zip and Snake.
+"""Rules of the games without the web layer: days, streaks, Wordle, Sudoku, Zip, Minesweeper and Snake.
 
     cd app/api && .venv/bin/python -m unittest -v test_rules
 """
@@ -15,6 +15,7 @@ os.environ.setdefault("ACCOUNTS_DB", os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ.setdefault("COOKIE_SECURE", "0")
 
 import daily  # noqa: E402
+import minesweeper  # noqa: E402
 import snake  # noqa: E402
 import streaks  # noqa: E402
 import sudoku  # noqa: E402
@@ -236,6 +237,157 @@ class SudokuReplayTest(unittest.TestCase):
         self.assertEqual(sudoku.play_moves(givens, moves)[1][0], 0)
         moves = sudoku.parse_moves(",".join(["1n001"] * 501 + ["1u"] * 502))
         self.assertEqual(sudoku.play_moves(givens, moves)[1][0], 1)
+
+
+class MinesweeperTest(unittest.TestCase):
+    # 3 × 2, a mine in the top left corner:   * 1 0
+    #                                          1 1 0
+    SMALL = (3, 2, {0})
+
+    def board(self, width: int, height: int, mines: set[int], start: int | None = None) -> dict:
+        return {"difficulty": "easy", "width": width, "height": height, "count": len(mines),
+                "mines": minesweeper.encode(mines), "start": start, "bbbv": minesweeper.bbbv(width, height, mines)}
+
+    def state(self, board: dict) -> dict:
+        return {"cells": minesweeper.HIDDEN * (board["width"] * board["height"])}
+
+    def test_numbers_and_neighbours(self):
+        width, height, mines = self.SMALL
+        self.assertEqual(minesweeper.numbers(width, height, mines), [0, 1, 0, 1, 1, 0])
+        self.assertEqual(sorted(minesweeper.neighbours(3, 3)[4]), [0, 1, 2, 3, 5, 6, 7, 8])
+        self.assertEqual(sorted(minesweeper.neighbours(3, 3)[0]), [1, 3, 4])
+        for cells in (set(), {0}, {5, 63, 479}):
+            self.assertEqual(minesweeper.decode(minesweeper.encode(cells)), cells)
+
+    def test_bbbv(self):
+        # one empty region opens 2, 5, 1, 4; the 1 at cell 3 needs a click of its own
+        self.assertEqual(minesweeper.bbbv(*self.SMALL), 2)
+        # no empty cell at all: every number is a click
+        self.assertEqual(minesweeper.bbbv(2, 1, {0}), 1)
+
+    def test_opening_spreads_through_empty_cells(self):
+        board = self.board(*self.SMALL)
+        state, clicks = minesweeper.play(self.state(board), board, [("r", 2)])
+        self.assertEqual(state["cells"], ".oo.oo")
+        self.assertEqual(clicks, 1)
+        # a number opens only itself
+        state, _ = minesweeper.play(state, board, [("r", 3)])
+        self.assertEqual(state["cells"], ".ooooo")
+        self.assertEqual(minesweeper.outcome(state, board), "won")
+
+    def test_flags_and_chords(self):
+        board = self.board(*self.SMALL)
+        state, clicks = minesweeper.play(self.state(board), board, [("r", 2), ("f", 3), ("f", 3), ("f", 0)])
+        self.assertEqual(state["cells"], "foo.oo")
+        self.assertEqual(clicks, 4)
+        # a flag can't be opened, an open cell can't be flagged: neither is a click
+        state, clicks = minesweeper.play(state, board, [("r", 0), ("f", 1), ("r", 1)])
+        self.assertEqual((state["cells"], clicks), ("foo.oo", 0))
+        # the 1 at cell 4 has its flag: the chord opens the rest
+        state, clicks = minesweeper.play(state, board, [("c", 4)])
+        self.assertEqual((state["cells"], clicks), ("fooooo", 1))
+        self.assertEqual(minesweeper.outcome(state, board), "won")
+        self.assertEqual(minesweeper.figures(state, board), (1, 0))
+
+    def test_a_chord_with_too_few_flags_does_nothing(self):
+        board = self.board(*self.SMALL)
+        state, _ = minesweeper.play(self.state(board), board, [("r", 2)])
+        self.assertEqual(minesweeper.play(state, board, [("c", 4), ("c", 2)]), (state, 0))
+
+    def test_a_wrong_flag_lets_a_chord_explode(self):
+        # 3 × 3, mines in both top corners: the top middle cell is a 2
+        board = self.board(3, 3, {0, 2})
+        # it is open, two wrong flags beside it make it look done: its chord opens both mines
+        state, clicks = minesweeper.play({"cells": ".o.ff...."}, board, [("c", 1)])
+        self.assertEqual((state["cells"], clicks), ("xoxffo...", 1))
+        self.assertEqual(minesweeper.outcome(state, board), "lost")
+        # both went off, neither flag sits on a mine
+        self.assertEqual(minesweeper.figures(state, board), (0, 2))
+
+    def test_the_game_ends_on_the_move_that_decides(self):
+        board = self.board(*self.SMALL)
+        state, clicks = minesweeper.play(self.state(board), board, [("r", 0), ("r", 2), ("f", 3)])
+        self.assertEqual((state["cells"], clicks), ("x.....", 1))
+        self.assertEqual(minesweeper.outcome(state, board), "lost")
+        self.assertEqual(minesweeper.figures(state, board), (0, 1))
+
+    def test_view_hides_the_mines_until_the_end(self):
+        board = self.board(*self.SMALL)
+        state, _ = minesweeper.play(self.state(board), board, [("r", 5), ("f", 3)])
+        self.assertEqual(minesweeper.view(state, board, False, "2026-11-04")["cells"], ".10F10")
+        shown = minesweeper.view(state, board, True, "2026-11-04")
+        self.assertEqual(shown["cells"], "*10W10")
+        self.assertEqual((shown["found"], shown["exploded"], shown["bbbv"]), (0, 0, 2))
+        self.assertIsNone(minesweeper.view(state, board, False, "2026-11-04")["bbbv"])
+
+    def test_solver(self):
+        # one number tells where the mine is
+        self.assertTrue(minesweeper.solvable(4, 1, {0}, 3))
+        # the small board seen from the right: the mine is at 0 or at 3, a coin toss
+        self.assertFalse(minesweeper.solvable(*self.SMALL, 2))
+        # the 1-2 pattern along a wall needs two numbers together:  1 2 1 on top of three hidden cells
+        self.assertTrue(minesweeper.solvable(3, 3, {6, 8}, 1))
+
+    def test_the_solver_never_concludes_wrong(self):
+        rng = random.Random(7)
+        solved = 0
+        for _ in range(300):
+            mines = set(rng.sample(range(81), 12))
+            nums = minesweeper.numbers(9, 9, mines)
+            empty = [i for i in range(81) if i not in mines and nums[i] == 0]
+            if empty:
+                solved += minesweeper.solvable(9, 9, mines, rng.choice(empty))  # raises if a step is wrong
+        self.assertGreater(solved, 100)
+
+    def test_daily_boards(self):
+        for level, (width, height, count) in minesweeper.LEVELS.items():
+            board = minesweeper.daily_board(level, daily.rng(f"test:{level}"))
+            mines = minesweeper.decode(board["mines"])
+            self.assertEqual((board["width"], board["height"], board["count"], len(mines)), (width, height, count, count))
+            # it starts on an empty cell, and from there no guess is needed
+            self.assertNotIn(board["start"], mines)
+            self.assertEqual(minesweeper.numbers(width, height, mines)[board["start"]], 0)
+            self.assertTrue(minesweeper.solvable(width, height, mines, board["start"]))
+            state = minesweeper.initial_state(board)
+            self.assertNotIn(minesweeper.BOOM, state["cells"])
+            self.assertGreater(state["cells"].count(minesweeper.OPEN), 1)
+
+    def test_daily_is_the_same_for_everyone(self):
+        self.assertEqual(minesweeper.new_puzzle("daily", "2026-11-06", None), minesweeper.new_puzzle("daily", "2026-11-06", None))
+        self.assertNotEqual(minesweeper.new_puzzle("daily", "2026-11-06", None)[2], minesweeper.new_puzzle("daily", "2026-11-13", None)[2])
+        # the level follows the weekday
+        self.assertEqual(minesweeper.daily_level("2026-11-02"), "easy")
+        self.assertEqual(minesweeper.daily_level("2026-11-06"), "hard")
+        self.assertEqual(minesweeper.new_puzzle("daily", "2026-11-06", None)[1], "hard")
+
+    def test_the_first_click_is_never_a_mine(self):
+        rng = random.Random(11)
+        for level, (width, height, _count) in minesweeper.LEVELS.items():
+            for first in (0, width - 1, width * height - 1, rng.randrange(width * height)):
+                board = minesweeper.free_board(level, first, rng)
+                mines = minesweeper.decode(board["mines"])
+                self.assertFalse({first, *minesweeper.neighbours(width, height)[first]} & mines)
+                self.assertTrue(minesweeper.solvable(width, height, mines, first))
+            state = minesweeper.free_state(level, 0)
+            self.assertNotEqual(minesweeper.outcome(state, None), "lost")
+            self.assertEqual(state["cells"][0], minesweeper.OPEN)
+
+    def test_moves_are_checked(self):
+        board = self.board(*self.SMALL)
+        self.assertEqual(minesweeper.parse_moves(["r0", "f5", "c4"], board), [("r", 0), ("f", 5), ("c", 4)])
+        for bad in (["r6"], ["x1"], ["r-1"], ["r"], [5], ["r1 "]):
+            with self.assertRaises(ApiError):
+                minesweeper.parse_moves(bad, board)
+        with self.assertRaises(ApiError):
+            minesweeper.parse_moves(["r0"] * (minesweeper.MOVES_MAX + 1), board)
+        with self.assertRaises(ApiError):
+            minesweeper.check_cell("easy", 81)
+        self.assertEqual(minesweeper.check_cell("hard", 479), 479)
+
+    def test_export_keeps_a_running_board_secret(self):
+        state = minesweeper.free_state("easy", 40)
+        self.assertNotIn("board", minesweeper.exported(state, False))
+        self.assertIn("board", minesweeper.exported(state, True))
 
 
 class SnakeTest(unittest.TestCase):
