@@ -18,7 +18,7 @@ browser ──▶ cloudflared ──▶ web (nginx) ──/api/──▶ api (Py
 
 | Table | Columns |
 |---|---|
-| `users` | `id` (internal number, so a rename never breaks results), `name` (unique, case-insensitive), `password_hash`, `recovery_hash`, `leaderboards`, `created_at`, `password_changed_at` |
+| `users` | `id` (internal number, so a rename never breaks results), `name` (unique, case-insensitive), `password_hash`, `recovery_hash`, `leaderboards`, `replays` (Sudoku replays recorded and shown, on by default), `created_at`, `password_changed_at` |
 | `sessions` | `token_hash`, `user_id`, `created_at`, `expires_at` |
 
 The games add `puzzles`, `runs` (one row per game played) and `streaks` ([games.md](games.md#data)), Pixel-Link adds `links`, `link_days` and `link_referrers` ([links.md](links.md#data)); runs, streaks and links reference `users(id)` with `ON DELETE CASCADE`, so deleting an account removes everything that belongs to it. Guest runs have no user and are deleted after 7 days. Schema changes are steps in `MIGRATIONS` in `db.py` (`PRAGMA user_version` counts the applied ones).
@@ -40,14 +40,14 @@ All JSON, all under `/api/`. Errors: `{ "error": "<German message>", "field"?: "
 | Method and path | Body | Result |
 |---|---|---|
 | `GET /api/health` | | `{ ok }` |
-| `GET /api/me` | | `{ user: { name, createdAt, leaderboards } \| null }` |
+| `GET /api/me` | | `{ user: { name, createdAt, leaderboards, replays } \| null }` |
 | `POST /api/register` | `name, password, adult` | `201 { user, recoveryCode }` + session |
 | `POST /api/login` | `name, password` | `{ user }` + session |
 | `POST /api/logout` | | session ended |
 | `POST /api/recover` | `name, code, password` | `{ user, recoveryCode }` (new code) + session |
 | `POST /api/password` | `current, password` | other sessions end |
 | `POST /api/recovery-code` | `password` | `{ recoveryCode }` |
-| `POST /api/settings` | `leaderboards` | `{ user }` |
+| `POST /api/settings` | `leaderboards?`, `replays?` (each only when it changes) | `{ user }` |
 | `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO), including all games played, streaks and short links with their statistics |
 | `POST /api/delete` | `password` | account and all its data deleted (Art. 17 DSGVO) |
 

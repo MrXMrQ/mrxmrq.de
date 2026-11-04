@@ -44,6 +44,14 @@
 		});
 	};
 
+	// ----- Sudoku replays -----
+	const replayTask = new Task();
+	const toggleReplays = (on: boolean) => {
+		replayTask.run(async () => {
+			account.user = (await api<{ user: User }>('settings', { replays: on })).user;
+		});
+	};
+
 	// ----- password -----
 	const pwTask = new Task();
 	let current = $state('');
@@ -136,6 +144,25 @@
 				)}
 			</p>
 			{@render status(boardTask)}
+		</section>
+
+		<section class="box card" aria-labelledby="replays-h">
+			<h2 id="replays-h" class="card-h"><span class="ico" data-tone="sky"><PixelIcon name="screen" size={16} /></span>Sudoku-Replays</h2>
+			<Switch
+				checked={user.replays}
+				label={tr('Meine Sudoku-Partien als Replay aufnehmen', 'Record my Sudoku games as replays')}
+				on={tr('An', 'On')}
+				off={tr('Aus', 'Off')}
+				disabled={replayTask.busy}
+				onchange={toggleReplays}
+			/>
+			<p class="muted small">
+				{tr(
+					'Aufgenommen werden deine Eingaben und Notizen mit Zeitpunkt, andere können die Partie dann Zug um Zug ansehen (nur wenn du auch auf Bestenlisten erscheinst). Ausgeschaltet wird nichts mehr aufgenommen und deine bisherigen Replays sieht nur noch du.',
+					'What gets recorded are your entries and notes with their timing; others can then watch the game move by move (only if you appear on leaderboards too). When off, nothing new is recorded and only you see your earlier replays.'
+				)}
+			</p>
+			{@render status(replayTask)}
 		</section>
 
 		<section class="box card" aria-labelledby="pw-h">

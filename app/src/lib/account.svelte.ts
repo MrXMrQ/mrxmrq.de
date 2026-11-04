@@ -7,6 +7,8 @@ export interface User {
 	name: string;
 	createdAt: string;
 	leaderboards: boolean;
+	/** Sudoku replays are recorded and shown (to others only with `leaderboards` too) */
+	replays: boolean;
 }
 
 /** `ready` turns true once the browser knows whether someone is logged in. */

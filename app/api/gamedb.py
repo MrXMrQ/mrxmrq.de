@@ -165,22 +165,25 @@ def purge_guests(before_ms: int) -> int:
 
 # ---------- Sudoku replays ----------
 
-# finished Sudokus with a replay, of accounts on the leaderboards; fastest solves first
+# finished Sudokus with a replay: of accounts on the leaderboards that share their replays, and
+# always the viewer's own
 _REPLAYS = """
     SELECT r.id, r.user_id, u.name, r.mode, r.day, r.difficulty, r.status, r.duration_ms, r.mistakes, r.hints,
            json_extract(r.state, '$.moveCount') AS move_count
     FROM runs r JOIN users u ON u.id = r.user_id
-    WHERE r.game = 'sudoku' AND r.status IN ('won', 'lost') AND u.leaderboards = 1
+    WHERE r.game = 'sudoku' AND r.status IN ('won', 'lost')
+      AND ((u.leaderboards = 1 AND u.replays = 1) OR r.user_id IS ?)
       AND json_extract(r.state, '$.moves') IS NOT NULL AND {where}
 """
 
 
-def sudoku_replays_daily(puzzle_key: str) -> list[sqlite3.Row]:
+def sudoku_replays_daily(puzzle_key: str, viewer: int | None) -> list[sqlite3.Row]:
+    """A day's daily Sudoku: solved ones fastest first, then the given-up ones."""
     return _all(_REPLAYS.format(where="r.puzzle_key = ? AND r.mode = 'daily'")
-                + " ORDER BY r.status = 'won' DESC, r.duration_ms, r.finished_ms, r.id LIMIT 100", puzzle_key)
+                + " ORDER BY r.status = 'won' DESC, r.duration_ms, r.finished_ms, r.id LIMIT 100", viewer, puzzle_key)
 
 
-def sudoku_replays_free(level: str | None, limit: int = 50) -> list[sqlite3.Row]:
+def sudoku_replays_free(level: str | None, viewer: int | None, limit: int = 50) -> list[sqlite3.Row]:
     """The latest replays of free Sudokus (newest first)."""
     where, args = ("r.mode = 'free' AND r.difficulty = ?", [level]) if level else ("r.mode = 'free'", [])
-    return _all(_REPLAYS.format(where=where) + " ORDER BY r.finished_ms DESC, r.id LIMIT ?", *args, limit)
+    return _all(_REPLAYS.format(where=where) + " ORDER BY r.finished_ms DESC, r.id LIMIT ?", viewer, *args, limit)

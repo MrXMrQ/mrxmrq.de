@@ -73,7 +73,7 @@
 		<li>dein Passwort ausschließlich als Hash (Argon2id, zusätzlich mit einem geheimen Schlüssel),</li>
 		<li>deinen Wiederherstellungscode ebenfalls nur als Hash,</li>
 		<li>wann das Konto angelegt und wann das Passwort zuletzt geändert wurde,</li>
-		<li>ob du auf Bestenlisten erscheinen möchtest,</li>
+		<li>ob du auf Bestenlisten erscheinen möchtest und ob deine Sudoku-Partien als Replay aufgenommen werden,</li>
 		<li>deine Anmeldungen (Sitzungen): einen Hash des Sitzungsschlüssels, Anmeldezeitpunkt und Ablaufdatum,</li>
 		<li>
 			deine Partien in den Browser-Games: Spiel, Tag, Ergebnis, Start- und Endzeit, Versuche, Fehler und Hinweise sowie
@@ -106,9 +106,10 @@
 		außerdem, wer das Rätsel des Tages gerade spielt oder heute fertig ist: den Benutzernamen und nur die Farben der
 		Versuche, nie die Buchstaben. Beendete Sudokus erscheinen außerdem als Replay mit deinem Benutzernamen: Andere
 		können sich deine Eingaben und Notizen in ihrer Reihenfolge und mit ihren Zeiten ansehen (die Replays des
-		heutigen Tages-Sudokus erst, wenn sie es selbst beendet haben). In den Kontoeinstellungen kannst du all das
-		jederzeit abschalten; deine Ergebnisse zählen dann weiter nur für dich, deine Replays siehst nur du. Rechtsgrundlage
-		ist Art. 6 Abs. 1 lit. b DSGVO.
+		heutigen Tages-Sudokus erst, wenn sie es selbst beendet haben). In den Kontoeinstellungen kannst du beides
+		jederzeit abschalten, die Bestenlisten und die Aufnahme von Replays; deine Ergebnisse zählen dann weiter nur für
+		dich, deine bisherigen Replays siehst nur du, und ohne Aufnahme speichern wir keine neuen. Rechtsgrundlage ist
+		Art. 6 Abs. 1 lit. b DSGVO.
 	</p>
 
 	<h3>Spielen ohne Konto</h3>
