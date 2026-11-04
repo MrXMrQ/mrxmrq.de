@@ -4,13 +4,14 @@
 	import { st } from '$lib/server-text';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
-	import { fmtDay, fmtTime, shiftDay } from './format';
+	import { DIFFICULTY_NAMES, fmtDay, fmtShortDay, fmtTime, shiftDay } from './format';
 	import type { BoardColumn, BoardData, BoardMeta, BoardRow } from './types';
 
 	/**
 	 * Every leaderboard of a game, grouped into tabs (from the API's board registry, so a new
 	 * board needs no change here). Daily tabs can go back day by day. `refresh` reloads, e.g.
-	 * after the player finished; `run` marks a guest's own entry.
+	 * after the player finished; `run` marks a guest's own entry. With `only` it shows that one tab
+	 * and no tab bar (the Bestenliste page shows each game's "Allzeit" tab this way).
 	 *
 	 * Tabs and boxes fade with the scroll like the rest of the site. A box shows the top 10
 	 * first; opened to its full length it stays still, so it does not fade while being read.
@@ -19,13 +20,16 @@
 		game,
 		tone,
 		refresh = 0,
-		run = null
+		run = null,
+		only
 	}: {
 		game: string;
 		/** accent of the tabs and icons: the game's tone */
 		tone?: string;
 		refresh?: number;
 		run?: string | null;
+		/** a board group (tab) to show alone */
+		only?: string;
 	} = $props();
 
 	let boards = $state<BoardMeta[]>([]);
@@ -56,7 +60,7 @@
 				boards = res.boards;
 				today = res.today;
 				day = res.today;
-				group = res.boards[0]?.group ?? null;
+				group = only ?? res.boards[0]?.group ?? null;
 			})
 			.catch((err) => (metaError = errorText(err)));
 	});
@@ -97,12 +101,13 @@
 	function cell(row: BoardRow, column: BoardColumn): string {
 		const value = row[column.key];
 		if (column.kind === 'time') return fmtTime(value as number);
-		if (column.kind === 'result') return value === 'won' ? tr('gelöst', 'solved') : tr('nicht gelöst', 'not solved');
+		if (column.kind === 'date') return value ? fmtShortDay(String(value)) : '–';
+		if (column.kind === 'level') return DIFFICULTY_NAMES[String(value)] ?? '–';
 		if (column.kind === 'days') return value === 1 ? tr('1 Tag', '1 day') : tr(`${value ?? 0} Tage`, `${value ?? 0} days`);
 		return value == null ? '–' : String(value);
 	}
 
-	/** Widths of the value columns: counts are short, times, days and results need more room. */
+	/** Widths of the value columns: counts are short, times, days and dates need more room. */
 	function widths(board: BoardMeta): string {
 		return board.columns.map((c) => (c.kind === 'count' ? 'var(--count)' : 'var(--wide)')).join(' ');
 	}
@@ -113,35 +118,37 @@
 {:else if !boards.length}
 	<div class="loading" aria-busy="true"><span class="skeleton"></span><span class="skeleton"></span></div>
 {:else}
-	<div class="bar" data-tone={tone} use:reveal>
-		<!-- svelte-ignore a11y_interactive_supports_focus -->
-		<div class="tabs" role="tablist" aria-label={tr('Bestenlisten', 'Leaderboards')} tabindex="-1" onkeydown={onTabKey}>
-			{#each groups as name, i (name)}
-				{@const selected = name === group}
-				<button
-					id="board-tab-{game}-{i}"
-					role="tab"
-					class="tab"
-					aria-selected={selected}
-					aria-controls="board-panel-{game}"
-					tabindex={selected ? 0 : -1}
-					onclick={() => (group = name)}
-				>
-					{st(name)}
-				</button>
-			{/each}
-		</div>
-
-		{#if daily && day && today}
-			<div class="days" aria-label={tr('Tag', 'Day')}>
-				<button class="btn small" onclick={() => (day = shiftDay(day!, -1))} aria-label={tr('Einen Tag zurück', 'One day back')}>←</button>
-				<span class="day mono">{day === today ? tr('Heute', 'Today') : fmtDay(day)}</span>
-				<button class="btn small" disabled={day >= today} onclick={() => (day = shiftDay(day!, 1))} aria-label={tr('Einen Tag vor', 'One day ahead')}>→</button>
+	{#if !only}
+		<div class="bar" data-tone={tone} use:reveal>
+			<!-- svelte-ignore a11y_interactive_supports_focus -->
+			<div class="tabs" role="tablist" aria-label={tr('Bestenlisten', 'Leaderboards')} tabindex="-1" onkeydown={onTabKey}>
+				{#each groups as name, i (name)}
+					{@const selected = name === group}
+					<button
+						id="board-tab-{game}-{i}"
+						role="tab"
+						class="tab"
+						aria-selected={selected}
+						aria-controls="board-panel-{game}"
+						tabindex={selected ? 0 : -1}
+						onclick={() => (group = name)}
+					>
+						{st(name)}
+					</button>
+				{/each}
 			</div>
-		{/if}
-	</div>
 
-	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role="tabpanel" aria-label={st(group) ?? ''}>
+			{#if daily && day && today}
+				<div class="days" aria-label={tr('Tag', 'Day')}>
+					<button class="btn small" onclick={() => (day = shiftDay(day!, -1))} aria-label={tr('Einen Tag zurück', 'One day back')}>←</button>
+					<span class="day mono">{day === today ? tr('Heute', 'Today') : fmtDay(day)}</span>
+					<button class="btn small" disabled={day >= today} onclick={() => (day = shiftDay(day!, 1))} aria-label={tr('Einen Tag vor', 'One day ahead')}>→</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
+
+	<div id="board-panel-{game}" class="grid boards" data-tone={tone} role={only ? undefined : 'tabpanel'} aria-label={st(group) ?? ''}>
 		{#if allEmpty}
 			<p class="box flat note">{#if !daily}{tr('Noch keine Einträge.', 'No entries yet.')}{:else if day === today}{tr('Heute hat noch niemand gelöst. Du kannst die Liste anführen.', 'Nobody has solved it yet today. You can lead the list.')}{:else}{tr('An diesem Tag hat niemand gelöst.', 'Nobody solved it on this day.')}{/if}</p>
 		{/if}
@@ -196,7 +203,7 @@
 {/if}
 
 {#snippet line(board: BoardMeta, row: BoardRow)}
-	<li class:me={row.me} class:failed={row.solved === false}>
+	<li class:me={row.me}>
 		<span class="rank num">{row.rank}</span>
 		<span class="who">
 			<span class="name">{st(row.name)}</span>
@@ -204,10 +211,7 @@
 			{#if row.guest && !board.guests}<span class="tag">{tr('Gast', 'Guest')}</span>{/if}
 		</span>
 		{#each board.columns as column (column.key)}
-			<span class="value" class:num={column.kind !== 'result'} class:result={column.kind === 'result'}>
-				{#if column.kind === 'result'}<span aria-hidden="true">{row[column.key] === 'won' ? '✓' : '✗'}</span>{/if}
-				{cell(row, column)}
-			</span>
+			<span class="value" class:num={column.kind !== 'level'} class:label={column.kind === 'level'}>{cell(row, column)}</span>
 		{/each}
 	</li>
 {/snippet}
@@ -359,10 +363,6 @@
 		background: color-mix(in srgb, var(--gold) 30%, transparent);
 	}
 
-	li.failed {
-		opacity: 0.7;
-	}
-
 	li.gap {
 		display: block;
 		min-height: 0;
@@ -432,7 +432,7 @@
 		white-space: nowrap;
 	}
 
-	.result {
+	.label {
 		font-size: 0.85rem;
 		font-weight: 800;
 	}
@@ -448,11 +448,6 @@
 		li {
 			grid-template-columns: 1.75rem minmax(0, 1fr) var(--values, var(--wide));
 			gap: 8px;
-		}
-
-		.result {
-			white-space: normal;
-			line-height: 1.2;
 		}
 	}
 
