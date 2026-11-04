@@ -13,16 +13,19 @@
 		day,
 		tone,
 		busy = false,
+		shape,
 		onstart
 	}: {
 		kind: VeilKind;
 		day: string;
 		tone: string;
 		busy?: boolean;
+		/** columns and rows of the board behind it (Minesweeper's levels differ) */
+		shape?: { columns: number; rows: number };
 		onstart: () => void;
 	} = $props();
 
-	const picture = $derived(veil(kind, day));
+	const picture = $derived(veil(kind, day, shape));
 </script>
 
 <div class="gate {kind}" data-tone={tone} style:--ratio={picture.width / picture.height}>
@@ -52,8 +55,14 @@
 		--most: 452px;
 	}
 
+	/* a wide minefield may take the width of the screen */
+	.gate.minesweeper {
+		--most: 640px;
+	}
+
 	.gate.sudoku,
-	.gate.zip {
+	.gate.zip,
+	.gate.minesweeper {
 		padding: 4px;
 		background: var(--ink);
 		box-shadow: var(--drop);

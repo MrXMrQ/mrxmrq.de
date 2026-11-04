@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Piece from '$lib/games/chess/Piece.svelte';
 	import Die from '$lib/games/pasch/Die.svelte';
+	import Flag from '$lib/games/minesweeper/Flag.svelte';
 
 	/**
 	 * Static pixel picture of a game for its card and its page (decoration, no game logic). A little
@@ -41,6 +42,9 @@
 
 	// Stadt, Land, Fluss: the letter and three answers on their lines, the last one still open
 	const SHEET = [['Stadt', 'Bonn'], ['Land', 'Belgien'], ['Fluss', '']];
+
+	// Minesweeper: a corner of a field, an opening with its numbers, two flags; . covered, F flag
+	const FIELD = ['..F...', '.2211.', '.1001F', '11001.', '000011'];
 
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
 	const REGIONS = 'aabbbaacbbdcccbddceedddee';
@@ -98,6 +102,14 @@
 		<div class="sea">
 			{#each { length: SEA_SIZE * SEA_SIZE }, i (i)}
 				<span class="wave {SEA[i] ?? ''}" class:alt={(i + Math.floor(i / SEA_SIZE)) % 2 === 1}></span>
+			{/each}
+		</div>
+	{:else if id === 'minesweeper'}
+		<div class="field-board">
+			{#each FIELD.join('') as value, i (i)}
+				<span class="mcell n{value}" class:covered={value === '.' || value === 'F'} class:alt={(i + Math.floor(i / 6)) % 2 === 1}>
+					{#if value === 'F'}<Flag size={large ? 24 : 16} />{:else if value !== '.' && value !== '0'}{value}{/if}
+				</span>
 			{/each}
 		</div>
 	{:else if id === 'stadt-land-fluss'}
@@ -304,6 +316,66 @@
 	.cp {
 		width: 100%;
 		height: 100%;
+	}
+
+	/* ----- minesweeper ----- */
+	.field-board {
+		display: grid;
+		grid-template-columns: repeat(6, calc(var(--cell) * 2.2));
+		grid-auto-rows: calc(var(--cell) * 2.2);
+		padding: 3px;
+		background: #16120f;
+	}
+
+	.mcell {
+		display: grid;
+		place-items: center;
+		background: color-mix(in srgb, var(--night-fg) 10%, var(--night));
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+	}
+
+	.large .mcell {
+		font-size: var(--pix-3);
+		line-height: 28px;
+	}
+
+	.mcell.covered {
+		background: var(--lava);
+		color: var(--redstone);
+		box-shadow: var(--bevel);
+	}
+
+	.mcell.covered.alt {
+		background: color-mix(in srgb, var(--lava) 85%, #000);
+	}
+
+	.mcell.n1 {
+		color: var(--sky);
+	}
+
+	.mcell.n2 {
+		color: var(--grass);
+	}
+
+	.themed .mcell.n1 {
+		color: var(--lapis);
+	}
+
+	.themed .mcell.n2 {
+		color: color-mix(in oklab, var(--grass) 45%, var(--ink));
+	}
+
+	/* the dark theme's cells are dark: the blue of the board there */
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .themed .mcell.n1 {
+			color: var(--sky);
+		}
+	}
+
+	:global(:root[data-theme='dark']) .themed .mcell.n1 {
+		color: var(--sky);
 	}
 
 	/* ----- pixel-ships ----- */
