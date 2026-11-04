@@ -174,8 +174,7 @@ class GamesTest(unittest.TestCase):
         self.solve_wordle(b, misses=1)
 
         self.assertEqual([r["name"] for r in self.board(a, "wordle-fastest")["rows"]], ["Bravo"])
-        rows = self.board(a, "wordle-today")["rows"]
-        self.assertEqual([(r["name"], r["solved"], r["result"]) for r in rows], [("Bravo", True, "won"), ("Alpha", False, "lost")])
+        self.assertEqual([r["name"] for r in self.board(a, "wordle-alltime")["rows"]], ["Bravo"])
         stats = a.get("/api/games/wordle/stats").json()
         self.assertEqual((stats["daily"]["played"], stats["daily"]["won"], stats["daily"]["winRate"]), (1, 0, 0))
 
@@ -372,11 +371,12 @@ class GamesTest(unittest.TestCase):
 
     # ----- leaderboards -----
 
-    def fake_run(self, name: str, duration: int, finished: int, attempts: int = 3, status: str = "won") -> None:
+    def fake_run(self, name: str, duration: int, finished: int, attempts: int = 3, status: str = "won", day: str | None = None) -> None:
         user = db.user_by_name(name) or db.user_by_id(db.create_user(name, "x", "x"))
         run_id = secrets.token_hex(6)
         start = daily.now_ms()
-        gamedb.create_run(run_id, "x", "wordle", "daily", wordle.daily_key(daily.today()), None, daily.today(),
+        day = day or daily.today()
+        gamedb.create_run(run_id, "x", "wordle", "daily", wordle.daily_key(day), None, day,
                           user["id"], None, start, {"guesses": [], "marks": []})
         _run("UPDATE runs SET status = ?, duration_ms = ?, finished_ms = ?, attempts = ? WHERE id = ?",
              status, duration, finished, attempts, run_id)
@@ -390,13 +390,35 @@ class GamesTest(unittest.TestCase):
         self.fake_run("Lost", 10_000, 100, attempts=6, status="lost")
         fastest = [r["name"] for r in self.board(a, "wordle-fastest")["rows"]]
         self.assertEqual(fastest, ["Fast", "Early", "Late", "Slow"])
-        fewest = [r["name"] for r in self.board(a, "wordle-fewest")["rows"]]
-        self.assertEqual(fewest, ["Slow", "Early", "Late", "Fast"])
-        today = self.board(a, "wordle-today")
-        self.assertEqual([r["name"] for r in today["rows"]], ["Slow", "Early", "Late", "Fast", "Lost"])
-        self.assertEqual([r["rank"] for r in today["rows"]], [1, 2, 3, 4, 5])
+        fewest = self.board(a, "wordle-fewest")["rows"]
+        self.assertEqual([r["name"] for r in fewest], ["Slow", "Early", "Late", "Fast"])
+        self.assertEqual([r["rank"] for r in fewest], [1, 2, 3, 4])
         # another day's board is empty: days never mix
         self.assertEqual(self.board(a, "wordle-fastest", day="2026-11-01")["rows"], [])
+
+    def test_all_time_boards(self):
+        a = self.user("Alpha")
+        self.fake_run("Fast", 20_000, 1000, day="2026-10-30")
+        self.fake_run("Fast", 30_000, 2000)
+        self.fake_run("Fast", 5_000, 3000, status="lost", day="2026-10-29")
+        self.fake_run("Even", 25_000, 900, day="2026-10-31")
+        # every player once, with their fastest solve and its day; failed games never count
+        rows = self.board(a, "wordle-alltime")["rows"]
+        self.assertEqual([(r["name"], r["time"], r["date"]) for r in rows], [("Fast", 20_000, "2026-10-30"), ("Even", 25_000, "2026-10-31")])
+        self.assertIsNone(self.board(a, "wordle-alltime", day="2026-10-01")["day"])  # not a daily board
+
+        # most days solved: from the streaks, which only real solves change
+        self.solve_wordle(a)
+        at("2026-11-03T08:00:00+01:00")
+        self.solve_wordle(a)
+        b = self.user("Bravo")
+        self.solve_wordle(b)
+        rows = self.board(a, "wordle-solved")["rows"]
+        self.assertEqual([(r["name"], r["total"], r["best"], r["me"]) for r in rows], [("Alpha", 2, 2, True), ("Bravo", 1, 1, False)])
+        # it never expires: a broken streak keeps its days
+        at("2026-11-20T08:00:00+01:00")
+        self.assertEqual([r["name"] for r in self.board(b, "wordle-solved")["rows"]], ["Alpha", "Bravo"])
+        self.assertEqual(self.board(b, "wordle-streak")["rows"], [])
 
     def test_own_row_below_the_top(self):
         a = self.user("Alpha")
@@ -416,7 +438,13 @@ class GamesTest(unittest.TestCase):
         ids = [b["id"] for b in res["boards"]]
         for level in ("easy", "medium", "hard", "expert"):
             self.assertIn(f"sudoku-{level}", ids)
-        self.assertIn("sudoku-daily", ids)
+        for board in ("sudoku-daily", "sudoku-clean", "sudoku-alltime", "sudoku-solved"):
+            self.assertIn(board, ids)
+        # every daily game: two boards for today and two for all time
+        for game in ("wordle", "sudoku", "puzzles"):
+            metas = TestClient(main.app).get(f"/api/games/{game}/boards").json()["boards"]
+            self.assertEqual(sum(b["group"] == "Heute" for b in metas), 2, game)
+            self.assertEqual([b["id"] for b in metas if b["group"] == "Allzeit"], [f"{game}-alltime", f"{game}-solved"])
         self.assertEqual(TestClient(main.app).get("/api/games/boards/nope").status_code, 404)
 
     # ----- Sudoku -----
@@ -464,6 +492,24 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(a.post(f"{url}/solve", json={"entries": data["solution"]}).status_code, 409)
         row = self.board(a, "sudoku-daily")["rows"][0]
         self.assertEqual((row["mistakes"], row["checks"]), (1, 1))
+        row = self.board(a, "sudoku-clean")["rows"][0]
+        self.assertEqual((row["checks"], row["mistakes"]), (1, 1))
+        row = self.board(a, "sudoku-alltime")["rows"][0]
+        self.assertEqual((row["level"], row["date"]), ("easy", "2026-11-02"))
+
+    def test_sudoku_clean_board(self):
+        a, b = self.user("Alpha"), self.user("Bravo")
+        for client, checks in ((a, 2), (b, 0)):
+            run = self.start(client, "sudoku")
+            data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+            url = f"/api/games/runs/{run['run']['id']}"
+            for _ in range(checks):
+                client.post(f"{url}/check", json={"entries": data["givens"]})
+            later(10_000 if client is a else 60_000)
+            client.post(f"{url}/solve", json={"entries": data["solution"]})
+        # Alpha was faster, Bravo needed no check
+        self.assertEqual([r["name"] for r in self.board(a, "sudoku-daily")["rows"]], ["Alpha", "Bravo"])
+        self.assertEqual([r["name"] for r in self.board(a, "sudoku-clean")["rows"]], ["Bravo", "Alpha"])
 
     def test_sudoku_free_games(self):
         a = self.user("Alpha")
