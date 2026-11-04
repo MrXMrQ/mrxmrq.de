@@ -28,7 +28,7 @@
 
 <svelte:head>
 	<title>Games · mrxmrq</title>
-	<meta name="description" content={tr('Wordle, Sudoku, Logikrätsel und Snake im Browser, dazu meine Spiele zum Download', 'Wordle, Sudoku, logic puzzles and Snake in the browser, plus my own games to download')} />
+	<meta name="description" content={tr('Wordle, Sudoku, Logikrätsel, Minesweeper und Snake im Browser, dazu meine Spiele zum Download', 'Wordle, Sudoku, logic puzzles, Minesweeper and Snake in the browser, plus my own games to download')} />
 </svelte:head>
 
 <McHero

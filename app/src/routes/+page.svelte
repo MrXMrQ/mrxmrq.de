@@ -11,7 +11,7 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	// the daily puzzles first: they are what changes here every day
-	const DAILY = ['wordle', 'sudoku', 'puzzles'].flatMap((id) => getGame(id) ?? []);
+	const DAILY = ['wordle', 'sudoku', 'puzzles', 'minesweeper'].flatMap((id) => getGame(id) ?? []);
 
 	let today = $state<Record<string, TodayGame> | null>(null);
 	$effect(() => {
@@ -149,10 +149,22 @@
 		margin-top: 22px;
 	}
 
-	/* three cards fill the row */
+	/* four cards: one row on wide screens, two by two below, one under the other on phones */
 	.daily {
-		--min: 300px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 24px 20px;
+	}
+
+	@media (min-width: 1180px) {
+		.daily {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 640px) {
+		.daily {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	.server {

@@ -255,7 +255,7 @@ def new_puzzle(mode: str, day: str, difficulty: str | None) -> tuple[str, str | 
 def check_cell(level: str, cell) -> int:
     width, height, _count = LEVELS[level]
     if not isinstance(cell, int) or isinstance(cell, bool) or not 0 <= cell < width * height:
-        raise ApiError(400, "Dieses Feld gibt es nicht.")
+        raise ApiError(400, "Dieses Feld gibt es auf dem Minenfeld nicht.")
     return cell
 
 

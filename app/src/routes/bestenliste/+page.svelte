@@ -52,6 +52,12 @@
 			detail: (r) => (r.hints ? count(r.hints, ['1 Hinweis', '1 hint'], ['Hinweise', 'hints']) : tr('ohne Hinweis', 'no hints'))
 		},
 		{
+			game: game('minesweeper'),
+			board: 'minesweeper-alltime',
+			value: (r) => fmtTime(r.time as number),
+			detail: (r) => DIFFICULTY_NAMES[String(r.level)] ?? ''
+		},
+		{
 			game: game('snake'),
 			board: 'snake-score',
 			value: (r) => String(r.score ?? 0),
@@ -88,8 +94,8 @@
 	<meta
 		name="description"
 		content={tr(
-			'Die Allzeit-Rekorde von Wordle, Sudoku, Logikrätsel und Snake: wer am schnellsten gelöst hat und wer am häufigsten.',
-			'The all-time records of Wordle, Sudoku, logic puzzles and Snake: who solved fastest and who solved most often.'
+			'Die Allzeit-Rekorde von Wordle, Sudoku, Logikrätsel, Minesweeper und Snake: wer am schnellsten gelöst hat und wer am häufigsten.',
+			'The all-time records of Wordle, Sudoku, logic puzzles, Minesweeper and Snake: who solved fastest and who solved most often.'
 		)}
 	/>
 </svelte:head>
@@ -222,6 +228,11 @@
 	.records {
 		--min: 420px;
 		gap: 24px 20px;
+	}
+
+	/* an odd one out at the end takes the whole row */
+	.record:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
 	}
 
 	.record {
