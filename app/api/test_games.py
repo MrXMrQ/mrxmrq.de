@@ -414,7 +414,7 @@ class GamesTest(unittest.TestCase):
         b = self.user("Bravo")
         self.solve_wordle(b)
         rows = self.board(a, "wordle-solved")["rows"]
-        self.assertEqual([(r["name"], r["total"], r["best"], r["me"]) for r in rows], [("Alpha", 2, 2, True), ("Bravo", 1, 1, False)])
+        self.assertEqual([(r["name"], r["total"], r["longest"], r["me"]) for r in rows], [("Alpha", 2, 2, True), ("Bravo", 1, 1, False)])
         # it never expires: a broken streak keeps its days
         at("2026-11-20T08:00:00+01:00")
         self.assertEqual([r["name"] for r in self.board(b, "wordle-solved")["rows"]], ["Alpha", "Bravo"])

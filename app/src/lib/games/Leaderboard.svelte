@@ -107,9 +107,9 @@
 		return value == null ? '–' : String(value);
 	}
 
-	/** Widths of the value columns: counts are short, times, days and dates need more room. */
+	/** Widths of the value columns: counts and levels are short, times, days and dates need more room. */
 	function widths(board: BoardMeta): string {
-		return board.columns.map((c) => (c.kind === 'count' ? 'var(--count)' : 'var(--wide)')).join(' ');
+		return board.columns.map((c) => (c.kind === 'count' || c.kind === 'level' ? 'var(--count)' : 'var(--wide)')).join(' ');
 	}
 </script>
 

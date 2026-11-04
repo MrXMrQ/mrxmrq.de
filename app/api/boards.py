@@ -29,6 +29,7 @@ COLUMNS = {
     "current": {"label": "Serie", "kind": "days", "sql": "current"},
     "best": {"label": "Beste", "kind": "days", "sql": "best"},
     "total": {"label": "Gelöst", "kind": "days", "sql": "total"},
+    "longest": {"label": "Beste Serie", "kind": "days", "sql": "best"},
 }
 
 
@@ -69,7 +70,7 @@ def _alltime(game: str, columns: tuple[str, ...], order: str) -> list[Board]:
     return [
         Board(f"{game}-alltime", game, "Bestzeiten", "Schnellste Lösung je Spieler, alle Tage", "Allzeit", (*columns, "date"),
               order=order, mode="daily", best_per_user=True),
-        Board(f"{game}-solved", game, "Am häufigsten", "Gelöste Tage je Spieler", "Allzeit", ("total", "best"), kind="solved"),
+        Board(f"{game}-solved", game, "Am häufigsten", "Gelöste Tage je Spieler", "Allzeit", ("total", "longest"), kind="solved"),
     ]
 
 

@@ -119,6 +119,7 @@ export const SERVER_EN: Record<string, string> = {
 	Stufe: 'Level',
 	Tag: 'Day',
 	Gelöst: 'Solved',
+	'Beste Serie': 'Best streak',
 	Serie: 'Streak',
 	Beste: 'Best',
 
