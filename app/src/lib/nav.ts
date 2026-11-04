@@ -86,6 +86,19 @@ export const SECTIONS: NavSection[] = [
 		}
 	},
 	{
+		id: 'leaderboard',
+		href: '/bestenliste/',
+		get label() {
+			return tr('Bestenliste', 'Leaderboard');
+		},
+		get description() {
+			return tr('Die Rekorde aller Tage', 'The records of all days');
+		},
+		tone: 'emerald',
+		icon: 'trophy',
+		banded: true
+	},
+	{
 		id: 'minecraft',
 		href: '/minecraft/',
 		label: 'Minecraft',

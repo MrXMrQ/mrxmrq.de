@@ -140,7 +140,7 @@
 }
 
 /* the header wraps into two rows on tablets and phones (Header.svelte); phones: it isn't sticky */
-@media (max-width: 1080px) {
+@media (max-width: 1225px) {
 	:root {
 		--header-h: 112px;
 	}
