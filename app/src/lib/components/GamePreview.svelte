@@ -108,7 +108,7 @@
 		<div class="field-board">
 			{#each FIELD.join('') as value, i (i)}
 				<span class="mcell n{value}" class:covered={value === '.' || value === 'F'} class:alt={(i + Math.floor(i / 6)) % 2 === 1}>
-					{#if value === 'F'}<Flag size={large ? 24 : 16} />{:else if value !== '.' && value !== '0'}{value}{/if}
+					{#if value === 'F'}<Flag size={large ? 24 : 12} />{:else if value !== '.' && value !== '0'}{value}{/if}
 				</span>
 			{/each}
 		</div>

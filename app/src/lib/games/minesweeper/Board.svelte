@@ -47,6 +47,8 @@
 		return Math.max(SMALLEST, Math.min(BIGGEST, across, down));
 	});
 	const icon = $derived(cell >= 34 ? 24 : 16);
+	// the flag is drawn on 12 pixels: whole screen pixels at 12 and 24
+	const flag = $derived(cell >= 32 ? 24 : 12);
 
 	let focus = $state(0);
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -192,7 +194,7 @@
 							aria-label={label(i)}
 						>
 							{#if value === 'F' || value === 'W'}
-								<span class="flag"><Flag size={icon} /></span>
+								<span class="flag"><Flag size={flag} /></span>
 								{#if value === 'W'}<span class="wrong" aria-hidden="true"><PixelIcon name="cross" size={icon} /></span>{/if}
 							{:else if value === '*' || value === 'X'}
 								<span class="mine"><PixelIcon name="mine" size={icon} /></span>
