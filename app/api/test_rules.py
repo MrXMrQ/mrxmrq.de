@@ -217,6 +217,27 @@ class ZipTest(unittest.TestCase):
         self.assertEqual(a[2]["size"], 6)  # Monday
 
 
+class SudokuReplayTest(unittest.TestCase):
+    def test_same_board_as_the_browser(self):
+        """fixtures/sudoku-replay.json: notes, a digit clearing them in its peers, undo, redo and a
+        reload; src/lib/games/sudoku/replay.test.ts plays the same log."""
+        with open(os.path.join(os.path.dirname(VECTORS), "sudoku-replay.json")) as f:
+            case = json.load(f)
+        self.assertEqual(sudoku.play_moves(case["givens"], sudoku.parse_moves(case["moves"])), (case["entries"], case["notes"]))
+
+    def test_a_time_that_looks_like_a_move(self):
+        self.assertEqual(sudoku.parse_moves("1p0u3"), [(1, "p", 30, 3)])
+        self.assertEqual(sudoku.parse_moves("pn0a1,1u"), [(25, "n", 10, 1), (26, "u", -1, 0)])
+
+    def test_undo_keeps_500_steps(self):
+        givens = "0" * 81
+        moves = sudoku.parse_moves(",".join(["1n001"] * 502 + ["1u"] * 502))
+        # the first two toggles fell out of the history: undo stops after 500 of them
+        self.assertEqual(sudoku.play_moves(givens, moves)[1][0], 0)
+        moves = sudoku.parse_moves(",".join(["1n001"] * 501 + ["1u"] * 502))
+        self.assertEqual(sudoku.play_moves(givens, moves)[1][0], 1)
+
+
 class SnakeTest(unittest.TestCase):
     def test_vectors(self):
         """The same games as the browser engine (src/lib/games/snake/engine.test.ts)."""

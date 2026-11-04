@@ -83,6 +83,15 @@ class Entries(BaseModel):
     entries: str = Field(max_length=81)
 
 
+class Moves(BaseModel):
+    # Sudoku: the player's actions for the replay (sudoku.parse_moves), kept for accounts only
+    moves: str | None = Field(default=None, max_length=60_000)
+
+
+class Solve(Entries, Moves):
+    pass
+
+
 class Path(BaseModel):
     path: list[int] = Field(max_length=100)
 
@@ -383,15 +392,25 @@ def save_state(run_id: str, body: State, request: Request):
 
 
 @router.post("/runs/{run_id}/give-up")
-def give_up(run_id: str, request: Request):
+def give_up(run_id: str, request: Request, body: Moves | None = None):
     """Ends a puzzle without solving it; the solution is shown, it counts as not solved."""
     with db.transaction():
         run = owned_run(request, run_id)
         if run["game"] == snake.ID:
             raise ApiError(400, "Snake endet von selbst.")
         playing(run)
-        run = finish(run, "lost", json.loads(run["state"]))
+        state = json.loads(run["state"])
+        if run["game"] == sudoku.ID and body:
+            state.update(_replay(run, body.moves, solved=False))
+        run = finish(run, "lost", state)
     return present(run)
+
+
+def _replay(run: sqlite3.Row, moves: str | None, solved: bool) -> dict:
+    """The replay a finished Sudoku keeps in its state (accounts only), or nothing."""
+    if run["user_id"] is None or not moves:
+        return {}
+    return sudoku.clean_moves(moves, _puzzle_of(run), daily.now_ms() - run["started_ms"], solved) or {}
 
 
 # ---------- Wordle ----------
@@ -493,7 +512,7 @@ def check(run_id: str, body: Entries, request: Request):
 
 
 @router.post("/runs/{run_id}/solve")
-def solve_sudoku(run_id: str, body: Entries, request: Request):
+def solve_sudoku(run_id: str, body: Solve, request: Request):
     with db.transaction():
         run = owned_run(request, run_id)
         if run["game"] != sudoku.ID:
@@ -509,10 +528,71 @@ def solve_sudoku(run_id: str, body: Entries, request: Request):
         if wrong:  # counted, so the error is raised after the transaction
             gamedb.save_state(run["id"], state, daily.now_ms(), attempts=attempts)
         else:
+            state.update(_replay(run, body.moves, solved=True))
             run = finish(run, "won", state, attempts=attempts)
     if wrong:
         raise ApiError(422, "Noch nicht ganz richtig.")
     return present(run)
+
+
+REPLAYS_LOCKED = "Die Replays von heute siehst du, sobald du das Tages-Sudoku selbst beendet hast."
+
+
+def _replays_locked(day: str, session: sqlite3.Row | None) -> bool:
+    """Today's replays show the solution: only for those who finished today's Sudoku themselves."""
+    if day < daily.today():
+        return False
+    run = gamedb.daily_run(session["id"], sudoku.daily_key(day)) if session else None
+    return not run or run["status"] not in ("won", "lost")
+
+
+@router.get("/sudoku/replays")
+def sudoku_replays(request: Request, mode: str = "daily", day: str | None = None, level: str | None = None):
+    """Replays of a day's daily Sudoku, or the latest of free Sudokus (all levels or one)."""
+    today = daily.today()
+    session = current_session(request)
+    if mode == "free":
+        if level is not None and level not in sudoku.DIFFICULTIES:
+            raise ApiError(400, "Diese Stufe gibt es nicht.")
+        rows = gamedb.sudoku_replays_free(level)
+        return {"mode": mode, "today": today, "locked": None, "replays": [_replay_row(r, session) for r in rows]}
+    if mode != "daily":
+        raise ApiError(400, "Unbekannter Modus.")
+    day = day or today
+    if len(day) != 10 or not (day[:4] + day[5:7] + day[8:]).isdigit() or day > today:
+        raise ApiError(400, "Ungültiger Tag.")
+    if _replays_locked(day, session):
+        return {"mode": mode, "day": day, "today": today, "locked": REPLAYS_LOCKED, "replays": []}
+    rows = gamedb.sudoku_replays_daily(sudoku.daily_key(day))
+    return {"mode": mode, "day": day, "today": today, "locked": None, "replays": [_replay_row(r, session) for r in rows]}
+
+
+def _replay_row(r: sqlite3.Row, session: sqlite3.Row | None) -> dict:
+    return {
+        "id": r["id"], "name": r["name"], "mode": r["mode"], "day": r["day"], "difficulty": r["difficulty"],
+        "solved": r["status"] == "won", "durationMs": r["duration_ms"], "moves": r["move_count"],
+        "mistakes": r["mistakes"], "checks": r["hints"], "me": bool(session and r["user_id"] == session["id"]),
+    }
+
+
+@router.get("/sudoku/replays/{run_id}")
+def sudoku_replay(run_id: str, request: Request):
+    run = gamedb.run(run_id)
+    state = json.loads(run["state"]) if run else {}
+    owner = db.user_by_id(run["user_id"]) if run and run["user_id"] is not None else None
+    session = current_session(request)
+    mine = bool(owner and session and owner["id"] == session["id"])
+    if (not run or run["game"] != sudoku.ID or run["status"] not in ("won", "lost") or "moves" not in state
+            or not owner or not (owner["leaderboards"] or mine)):
+        raise ApiError(404, "Dieses Replay gibt es nicht.")
+    if run["mode"] == "daily" and _replays_locked(run["day"], session):
+        raise ApiError(403, REPLAYS_LOCKED)
+    data = _puzzle_of(run)
+    return {
+        "id": run["id"], "name": owner["name"], "mode": run["mode"], "day": run["day"], "difficulty": data["difficulty"],
+        "solved": run["status"] == "won", "givens": data["givens"], "solution": data["solution"], "moves": state["moves"],
+        "moveCount": state.get("moveCount"), "durationMs": run["duration_ms"], "mistakes": run["mistakes"], "checks": run["hints"],
+    }
 
 
 # ---------- Zip ----------

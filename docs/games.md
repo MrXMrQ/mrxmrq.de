@@ -46,6 +46,15 @@ The daily Sudoku's difficulty follows the weekday: Monday easy, Tuesday/Wednesda
 
 Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock. Today's puzzle, once started, opens directly when someone comes back; the way back from a board (`?play=choice`) still shows the choice, so a free game stays within reach.
 
+### Sudoku replays
+
+A finished Sudoku of an account (daily or free, solved or given up) keeps how it was played, and the band "Replays" on the Sudoku page plays it back on the game's own board (`sudoku/Replays.svelte`, `ReplayPlayer.svelte`): play/pause, restart, one move back or ahead, 0.5× to 4×, a timeline to jump, and "Lange Pausen kürzen" (at most 5 s between two moves, on by default; the timeline keeps the real time).
+
+- **Recording** (`sudoku/replay.ts`, `MoveLog`): every action as `<tenths of a second since the last one in base 36><op>`, comma-separated: `p<cell><digit>` a digit (0 clears), `n<cell><digit>` a note, `u`/`r` undo/redo, `c` the check button, `s` a reload (the undo history starts again). Cells are two base-36 characters, so an action is 2–6 characters. The log lives in local storage while the game is going (a reload continues it; logs untouched for 7 days are removed) and goes to the server once, with `solve` or `give-up` (nginx allows 64 KB for those two). No request per move.
+- **A log has to add up**: on a reload the board the server saved must come out of the log; if the save is a little behind (a reload right after a move), the log is cut back to it. Another device or an older save: that run gets no replay. Recording never stops the game.
+- **The server checks** (`sudoku.clean_moves`): well-formed, at most 6000 actions, no given touched, not longer than the run; a solved run's log must end on the solution, played with the same rules as the browser (a digit takes itself out of the notes of its peers, undo keeps 500 steps; `fixtures/sudoku-replay.json` is played by both test suites). A log that fails is left out, the result counts all the same. It is stored in the run's `state` (`moves`, `moveCount`: entries, notes, undo and redo), so no new table; guests keep none.
+- **Who sees what** (`GET /api/games/sudoku/replays?mode=daily&day=…` or `?mode=free&level=…`, `GET /api/games/sudoku/replays/<run>`): accounts with "Mit meinem Namen auf Bestenlisten erscheinen" only (one's own replay is always there for oneself). Today's daily replays show the solution, so they open only for someone who finished today's puzzle; older days are open to everyone. Free Sudokus are never handed out twice, so their replays are open; the list shows the latest 50. Abandoned games have no replay (their log never leaves the browser).
+
 ### Start of the daily puzzles
 
 Before Sudoku and Zip are started, their pages show a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs. From the start on the picture is gone for that day: the choice of Sudoku shows the real board, also once it is finished.
@@ -155,10 +164,12 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 | `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?`, `guess?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}` with today's date and, for the daily Sudoku, its level, for Wordle the empty board. It never contains the puzzle. Daily pages ask that first, so opening a page starts no clock: Sudoku and Zip show the start button (`StartGate.svelte`), Wordle starts with `guess`, its first word |
 | `GET /runs/{id}` | | the run |
 | `POST /runs/{id}/state` | `state` (Sudoku `entries` + `notes`, Zip `path`; at most 4 KB) | progress saved |
-| `POST /runs/{id}/give-up` | | not solved, solution shown (Sudoku, Zip, Wordle) |
+| `POST /runs/{id}/give-up` | `moves?` (Sudoku) | not solved, solution shown (Sudoku, Zip, Wordle) |
+| `GET /sudoku/replays` | `?mode=daily&day=` or `?mode=free&level=` | finished Sudokus with a replay (see [Sudoku replays](#sudoku-replays)) |
+| `GET /sudoku/replays/{run}` | | one replay: puzzle, solution, log |
 | `POST /runs/{id}/guess` | `word` | Wordle |
 | `POST /runs/{id}/check` | `entries` | Sudoku: `wrong` cells, counted as mistakes |
-| `POST /runs/{id}/solve` | `entries` | Sudoku: solved, or 422 (counted as an attempt) |
+| `POST /runs/{id}/solve` | `entries`, `moves?` | Sudoku: solved, or 422 (counted as an attempt); `moves` is the replay log |
 | `POST /runs/{id}/path` | `path` | Zip: solved, or 422 with the reason |
 | `POST /runs/{id}/hint` | `path` | Zip: `keep` (correct part) and `next` cells |
 | `POST /runs/{id}/end` | `inputs`, `ticks` | Snake: replayed `result` |

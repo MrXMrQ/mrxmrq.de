@@ -161,3 +161,26 @@ def abandon_stale(today: str, endless_before_ms: int, free_before_ms: int) -> in
 def purge_guests(before_ms: int) -> int:
     """Guest runs are kept only for a few days (they exist for the daily guest boards)."""
     return _run("DELETE FROM runs WHERE user_id IS NULL AND started_ms < ?", before_ms).rowcount
+
+
+# ---------- Sudoku replays ----------
+
+# finished Sudokus with a replay, of accounts on the leaderboards; fastest solves first
+_REPLAYS = """
+    SELECT r.id, r.user_id, u.name, r.mode, r.day, r.difficulty, r.status, r.duration_ms, r.mistakes, r.hints,
+           json_extract(r.state, '$.moveCount') AS move_count
+    FROM runs r JOIN users u ON u.id = r.user_id
+    WHERE r.game = 'sudoku' AND r.status IN ('won', 'lost') AND u.leaderboards = 1
+      AND json_extract(r.state, '$.moves') IS NOT NULL AND {where}
+"""
+
+
+def sudoku_replays_daily(puzzle_key: str) -> list[sqlite3.Row]:
+    return _all(_REPLAYS.format(where="r.puzzle_key = ? AND r.mode = 'daily'")
+                + " ORDER BY r.status = 'won' DESC, r.duration_ms, r.finished_ms, r.id LIMIT 100", puzzle_key)
+
+
+def sudoku_replays_free(level: str | None, limit: int = 50) -> list[sqlite3.Row]:
+    """The latest replays of free Sudokus (newest first)."""
+    where, args = ("r.mode = 'free' AND r.difficulty = ?", [level]) if level else ("r.mode = 'free'", [])
+    return _all(_REPLAYS.format(where=where) + " ORDER BY r.finished_ms DESC, r.id LIMIT ?", *args, limit)

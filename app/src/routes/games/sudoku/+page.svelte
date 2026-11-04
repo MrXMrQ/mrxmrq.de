@@ -18,6 +18,8 @@
 	import Hub from '$lib/games/sudoku/Hub.svelte';
 	import { conflicts, countOf, History, isFull, move, place, toggleNote, type Grid } from '$lib/games/sudoku/logic';
 	import Pad from '$lib/games/sudoku/Pad.svelte';
+	import { MoveLog, type Op } from '$lib/games/sudoku/replay';
+	import Replays from '$lib/games/sudoku/Replays.svelte';
 	import type { RunView, SudokuPuzzle } from '$lib/games/types';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
@@ -41,6 +43,8 @@
 
 	let grid = $state<Grid>({ entries: '0'.repeat(81), notes: Array(81).fill(0) });
 	let history = new History();
+	// what the player does, for the replay (daily Sudokus of accounts only)
+	const log = new MoveLog();
 	// History is plain JS; this counter makes undo/redo buttons follow it
 	let steps = $state(0);
 	let selected = $state<number | null>(null);
@@ -63,6 +67,7 @@
 		links: [
 			{ href: '#game-title', label: tr('Spiel', 'Game') },
 			{ href: '#bestenlisten', label: tr('Bestenlisten', 'Leaderboards') },
+			{ href: '#replays', label: 'Replays' },
 			{ href: '#statistik', label: tr('Statistik', 'Statistics') }
 		]
 	}));
@@ -78,6 +83,18 @@
 		message = null;
 		confirmGiveUp = false;
 		if (selected === null) selected = next.puzzle.givens.indexOf('0');
+		if (next.run.status === 'playing' && next.run.mode === 'daily' && !next.run.guest) {
+			log.resume(next.run.id, next.puzzle.givens, grid, now());
+		} else {
+			log.done();
+		}
+	}
+
+	/** tenths of a second since the start of the run, on the server's clock */
+	const now = () => Math.floor(run.elapsed(performance.now()) / 100);
+
+	function record(op: Op, cell = -1, digit = 0) {
+		log.add({ t: now(), op, cell, digit });
 	}
 
 	async function load(options: { new?: boolean } = {}) {
@@ -118,7 +135,8 @@
 		untrack(() => open(next));
 	});
 
-	function change(next: Grid) {
+	function change(next: Grid, op: 'p' | 'n', cell: number, digit: number) {
+		record(op, cell, digit);
 		history.push(grid);
 		steps++;
 		grid = next;
@@ -132,27 +150,35 @@
 		message = null;
 		if (wrong.has(i)) wrong = new Set([...wrong].filter((w) => w !== i));
 		if (notesMode && digit) {
-			if (grid.entries[i] === '0') change(toggleNote(grid, i, digit));
+			if (grid.entries[i] === '0') change(toggleNote(grid, i, digit), 'n', i, digit);
 			return;
 		}
 		// the same digit again clears the cell
-		change(place(grid, i, grid.entries[i] === String(digit) ? 0 : digit));
+		const value = grid.entries[i] === String(digit) ? 0 : digit;
+		change(place(grid, i, value), 'p', i, value);
+	}
+
+	/** Clears the selected cell; the pad's button also clears the notes of an empty one. */
+	function erase(filledOnly = false) {
+		if (selected === null || puzzle?.givens[selected] !== '0' || (filledOnly && grid.entries[selected] === '0')) return;
+		change(place(grid, selected, 0), 'p', selected, 0);
 	}
 
 	function undo() {
 		const before = history.undo(grid);
-		if (before) ((grid = before), steps++, saver.queue(before));
+		if (before) (record('u'), (grid = before), steps++, saver.queue(before));
 	}
 
 	function redo() {
 		const after = history.redo(grid);
-		if (after) ((grid = after), steps++, saver.queue(after));
+		if (after) (record('r'), (grid = after), steps++, saver.queue(after));
 	}
 
 	async function check() {
 		if (!playing) return;
 		try {
 			const res = await run.act<RunView<SudokuPuzzle> & { wrong: number[] }>('check', { entries: grid.entries });
+			record('c');
 			wrong = new Set(res.wrong);
 			message = res.wrong.length
 				? res.wrong.length === 1
@@ -167,8 +193,12 @@
 	async function submit() {
 		try {
 			await saver.flush();
-			const res = await run.act('solve', { entries: grid.entries });
-			if (res.run.status !== 'playing') refresh++;
+			const moves = log.text();
+			const res = await run.act('solve', { entries: grid.entries, ...(moves ? { moves } : {}) });
+			if (res.run.status !== 'playing') {
+				log.done();
+				refresh++;
+			}
 		} catch (err) {
 			message = err instanceof ApiError && err.status === 422 ? tr('Noch nicht ganz richtig.', 'Not quite right yet.') : errorText(err);
 		}
@@ -180,7 +210,9 @@
 			return;
 		}
 		try {
-			await run.act('give-up');
+			const moves = log.text();
+			await run.act('give-up', moves ? { moves } : {});
+			log.done();
 			refresh++;
 		} catch (err) {
 			message = errorText(err);
@@ -211,7 +243,7 @@
 			enter(Number(event.key));
 		} else if (event.key === 'Backspace' || event.key === 'Delete' || event.key === '0') {
 			event.preventDefault();
-			if (selected !== null && puzzle.givens[selected] === '0' && grid.entries[selected] !== '0') change(place(grid, selected, 0));
+			erase(true);
 		} else if (event.key.toLowerCase() === 'n') {
 			notesMode = !notesMode;
 		}
@@ -281,7 +313,7 @@
 				{canRedo}
 				disabled={!playing || run.busy}
 				ondigit={enter}
-				onerase={() => selected !== null && puzzle.givens[selected] === '0' && change(place(grid, selected, 0))}
+				onerase={() => erase()}
 				onnotes={() => (notesMode = !notesMode)}
 				onundo={undo}
 				onredo={redo}
@@ -340,6 +372,24 @@
 			<a class="btn small" href="/bestenliste/#sudoku">{tr('Alle Rekorde →', 'All records →')}</a>
 		</div>
 		<Leaderboard game="sudoku" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
+	</div>
+</section>
+
+<section id="replays" class="band teeth" data-band="night" aria-labelledby="replays-h">
+	<BandDeco stars seed={44} count={4} />
+	<div class="wrap">
+		<div class="band-head" use:reveal>
+			<div>
+				<h2 id="replays-h" class="h-band">Replays</h2>
+				<p class="soft">
+					{tr(
+						'Fertige Sudokus Zug um Zug nachschauen, Tages-Sudokus je Tag, freie nach Stufe. Die von heute siehst du, sobald du selbst fertig bist.',
+						'Watch finished Sudokus move by move, daily ones by day, free ones by level. Today’s show up once you’re done yourself.'
+					)}
+				</p>
+			</div>
+		</div>
+		<Replays {refresh} />
 	</div>
 </section>
 
