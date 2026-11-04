@@ -120,6 +120,15 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 
 **A new board**: add a `Board` to `BOARDS`. **A new metric**: add it to `COLUMNS` and, if needed, a column to `runs` (a new migration in `db.py`).
 
+## Bestenliste Page
+
+`/bestenliste/` (header tab "Bestenliste", `src/routes/bestenliste/+page.svelte`) gathers the all-time records, accounts only:
+
+- **Rekordhalter**: a tile per game in its tone with the record (first row of `wordle-alltime`, `sudoku-alltime`, `puzzles-alltime`, `snake-score`), who holds it, on which day, what else counts (tries, level, hints, length of the round), the runners-up 2 and 3 and, further down, the viewer's own place. A tile leads to the game's band.
+- **A band per game** with its "Allzeit" tab of the game page (`Leaderboard` with `only="Allzeit"`, no tab bar): fastest solve per player and most days solved, for Snake high score and longest round.
+
+A new game with records: add it to `RECORDS` in the page and give it an "Allzeit" group in `boards.BOARDS`.
+
 ## Wordle Live Activity
 
 "Spielen gerade" next to the Wordle board, like Discord's activity:

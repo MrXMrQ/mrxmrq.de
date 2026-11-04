@@ -201,6 +201,7 @@
 				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
 				<p class="soft">{tr('Nur vom Server geprüfte Lösungen. Gleichstand: weniger Hinweise, dann wer zuerst fertig war.', 'Only solutions checked by the server. Tie: fewer hints, then whoever finished first.')}</p>
 			</div>
+			<a class="btn small" href="/bestenliste/#puzzles">{tr('Alle Rekorde →', 'All records →')}</a>
 		</div>
 		<Leaderboard game="puzzles" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
 	</div>

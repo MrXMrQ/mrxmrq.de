@@ -194,6 +194,7 @@
 				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
 				<p class="soft">{tr('Nur gelöste Rätsel zählen für die Zeit. Gleichstand: wer zuerst fertig war.', 'Only solved puzzles count for the time. Tie: whoever finished first.')}</p>
 			</div>
+			<a class="btn small" href="/bestenliste/#wordle">{tr('Alle Rekorde →', 'All records →')}</a>
 		</div>
 		<Leaderboard game="wordle" tone={game.tone} {refresh} run={run.view?.run.guest ? run.view.run.id : null} />
 	</div>

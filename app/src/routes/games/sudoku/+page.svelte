@@ -337,6 +337,7 @@
 				<h2 id="boards-h" class="h-band">{tr('Bestenlisten', 'Leaderboards')}</h2>
 				<p class="soft">{tr('Tagesrätsel und freie Sudokus getrennt, jede Stufe für sich. Nur gelöste zählen.', 'Daily puzzles and free Sudokus apart, each level on its own. Only solved ones count.')}</p>
 			</div>
+			<a class="btn small" href="/bestenliste/#sudoku">{tr('Alle Rekorde →', 'All records →')}</a>
 		</div>
 		<Leaderboard game="sudoku" tone={game.tone} {refresh} run={view?.run.guest ? view.run.id : null} />
 	</div>

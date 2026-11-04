@@ -12,6 +12,7 @@ export function GET() {
 		'/',
 		'/games/',
 		...GAMES.filter((game) => !game.planned).map((game) => gameHref(game.id)),
+		'/bestenliste/',
 		'/minecraft/',
 		...registry.map((project) => `/minecraft/${project.slug}/`),
 		'/pixel-link/',
