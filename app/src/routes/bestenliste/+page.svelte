@@ -133,38 +133,52 @@
 						<span class="skeleton big"></span>
 						<span class="skeleton line"></span>
 					{:else if !top.length}
-						<strong class="value num">–</strong>
-						<span class="holder">{data ? tr('Noch frei. Hol ihn dir!', 'Still open. Go and take it!') : tr('Gerade nicht erreichbar.', 'Not available right now.')}</span>
+						<span class="top">
+							<span class="kicker">{tr('Rekord', 'Record')}</span>
+							<strong class="value num">–</strong>
+							<span class="holder">{data ? tr('Noch frei. Hol ihn dir!', 'Still open. Go and take it!') : tr('Gerade nicht erreichbar.', 'Not available right now.')}</span>
+						</span>
 					{:else}
-						<strong class="value num" class:long={record.value(top[0]).length > 7}>
-							<span>{record.value(top[0])}</span>
-							{#if record.unit}<small>{record.unit()}</small>{/if}
-						</strong>
-						<span class="holder">
-							<PixelIcon name="trophy" size={16} />
-							<span class="name">{st(top[0].name)}</span>
-							{#if top[0].me}<span class="tag">{tr('Du', 'You')}</span>{/if}
+						{@const own = mine(data!)}
+						<span class="top">
+							<span class="kicker">{tr('Rekord', 'Record')}</span>
+							<strong class="value num" class:long={record.value(top[0]).length > 7}>
+								<span>{record.value(top[0])}</span>
+								{#if record.unit}<small>{record.unit()}</small>{/if}
+							</strong>
+							<span class="holder">
+								<span class="rank num">1</span>
+								<span class="name">{st(top[0].name)}</span>
+								{#if top[0].me}<span class="tag">{tr('Du', 'You')}</span>{/if}
+							</span>
+							<span class="detail">
+								{[record.detail(top[0]), top[0].day ? fmtShortDay(top[0].day) : ''].filter(Boolean).join(' · ')}
+							</span>
 						</span>
-						<span class="detail">
-							{[record.detail(top[0]), top[0].day ? fmtShortDay(top[0].day) : ''].filter(Boolean).join(' · ')}
-						</span>
-						<ol class="runners" start="2">
-							{#each top.slice(1) as row (row.rank)}
-								<li class:me={row.me}>
-									<span class="rank num">{row.rank}</span>
-									<span class="name">{st(row.name)}</span>
-									<span class="num">{record.value(row)}</span>
-								</li>
-							{/each}
-							{#if data && mine(data)}
-								{@const row = mine(data)!}
-								<li class="me">
-									<span class="rank num">{row.rank}</span>
-									<span class="name">{tr('Du', 'You')}</span>
-									<span class="num">{record.value(row)}</span>
-								</li>
-							{/if}
-						</ol>
+						{#if top.length > 1 || own}
+							<span class="panel">
+								{#if top.length > 1}
+									<ol class="runners" start="2">
+										{#each top.slice(1) as row (row.rank)}
+											<li>
+												<span class="rank num">{row.rank}</span>
+												<span class="who">
+													<span class="name">{st(row.name)}</span>
+													{#if row.me}<span class="tag">{tr('Du', 'You')}</span>{/if}
+												</span>
+												<span class="num">{record.value(row)}</span>
+											</li>
+										{/each}
+									</ol>
+								{/if}
+								{#if own}
+									<span class="own">
+										<span>{tr(`Dein Platz: ${own.rank}`, `Your place: ${own.rank}`)}</span>
+										<span class="num">{record.value(own)}</span>
+									</span>
+								{/if}
+							</span>
+						{/if}
 					{/if}
 				</a>
 			{/each}
@@ -204,13 +218,27 @@
 		text-underline-offset: 3px;
 	}
 
+	/* two tiles a row on desktop: the record left, places 2 and 3 and the own place right */
 	.records {
-		--min: 240px;
+		--min: 420px;
 		gap: 24px 20px;
 	}
 
 	.record {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px 24px;
+		min-width: 0;
+	}
+
+	.record > .label {
+		flex-basis: 100%;
+	}
+
+	.top {
+		display: flex;
+		flex: 1 1 200px;
 		flex-direction: column;
 		gap: 8px;
 		min-width: 0;
@@ -263,17 +291,23 @@
 		}
 	}
 
+	/* small label above the record, so the split "record / runners-up" is clear at once */
+	.kicker {
+		margin-top: 4px;
+		font-size: 0.75rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		opacity: 0.8;
+	}
+
 	.holder {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 8px;
 		min-width: 0;
 		font-size: 1.05rem;
 		font-weight: 800;
-	}
-
-	.holder :global(svg) {
-		flex: none;
 	}
 
 	.name {
@@ -289,47 +323,82 @@
 		opacity: 0.85;
 	}
 
+	/* on the tone, which stays bright in both themes: fixed light colours, not --white */
 	.tag {
 		flex: none;
 		padding: 1px 6px;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
+		background: var(--night);
+		color: #fff6e0;
 		font-size: 0.7rem;
 		font-weight: 800;
 		text-transform: uppercase;
 	}
 
-	.runners {
-		margin: auto 0 0;
-		padding: 8px 0 0;
-		list-style: none;
-		border-top: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+	/* the runners-up and the own place on a light panel inside the tile */
+	.panel {
+		display: flex;
+		flex: 1 1 220px;
+		flex-direction: column;
+		min-width: 0;
+		padding: 6px 10px;
+		background: rgb(255 255 255 / 0.55);
+		box-shadow: 0 0 0 2px rgb(0 0 0 / 0.12);
+		margin-inline: 2px;
+		margin-bottom: 2px;
 	}
 
-	.runners:empty {
-		display: none;
+	.runners {
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 
 	.runners li {
 		display: grid;
-		/* the own place can have three digits */
-		grid-template-columns: minmax(1.75rem, auto) minmax(0, 1fr) auto;
+		grid-template-columns: 1.75rem minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 8px;
-		min-height: 32px;
+		min-height: 34px;
 		font-weight: 700;
 	}
 
-	.runners li.me {
-		background: color-mix(in srgb, var(--white) 40%, transparent);
+	.runners li + li {
+		border-top: 2px solid rgb(0 0 0 / 0.1);
 	}
 
-	/* silver and bronze, as on the boards */
+	.who {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.own {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		padding-top: 6px;
+		margin-top: 2px;
+		border-top: 2px dashed rgb(0 0 0 / 0.25);
+		font-size: 0.9rem;
+		font-weight: 800;
+	}
+
+	.runners:has(+ .own) {
+		padding-bottom: 2px;
+	}
+
+	.panel > .own:first-child {
+		padding-top: 0;
+		margin-top: 0;
+		border-top: 0;
+	}
+
+	/* medals as on the boards: gold, silver, bronze with a Minecraft bevel */
 	.rank {
-		--medal: #e4e8ef;
-		padding-inline: 2px;
+		--medal: #ffd83f;
+		flex: none;
+		min-width: 1.75rem;
 		text-align: center;
 		line-height: 24px;
 		background: var(--medal);
@@ -341,12 +410,12 @@
 		margin-inline: 2px;
 	}
 
-	.runners li:nth-child(2) .rank {
-		--medal: #e8a064;
+	.runners li:nth-child(1) .rank {
+		--medal: #e4e8ef;
 	}
 
-	.runners li.me .rank {
-		--medal: var(--white);
+	.runners li:nth-child(2) .rank {
+		--medal: #e8a064;
 	}
 
 	.skeleton.big {

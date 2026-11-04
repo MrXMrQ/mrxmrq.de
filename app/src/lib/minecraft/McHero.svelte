@@ -28,7 +28,8 @@
 	<div class="wrap inner">
 		<div class="text">
 			{#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
-			<h1 class="h-hero">{title}</h1>
+			<!-- Monocraft draws a comma at the left of a full cell: pulled in, so ", " reads like one space -->
+			<h1 class="h-hero">{#each title.split(', ') as part, i (i)}{#if i}<span class="comma">,</span>{' '}{/if}{part}{/each}</h1>
 			{#if lead}<p class="lead">{lead}</p>{/if}
 			{@render children?.()}
 		</div>
@@ -37,6 +38,11 @@
 </section>
 
 <style>
+	/* 4 of the 9 font pixels, so the letters stay on whole pixels */
+	.comma {
+		margin-right: calc(-4em / 9);
+	}
+
 	.hero {
 		overflow: hidden;
 		padding-block: clamp(40px, 7vw, 88px) clamp(48px, 7vw, 88px);
