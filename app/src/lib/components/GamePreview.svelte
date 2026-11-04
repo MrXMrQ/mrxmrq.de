@@ -14,7 +14,7 @@
 
 	// Wordle: one guess with its colours, then the solution
 	const GUESSES = [
-		{ word: 'BLOCK', marks: ['absent', 'present', 'absent', 'absent', 'present'] },
+		{ word: 'PLANE', marks: ['correct', 'present', 'absent', 'absent', 'present'] },
 		{ word: 'PIXEL', marks: ['correct', 'correct', 'correct', 'correct', 'correct'] }
 	];
 
