@@ -7,6 +7,7 @@
 	import { account, ApiError, errorText } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import { getGame } from '$lib/games';
+	import DailyHub from '$lib/games/DailyHub.svelte';
 	import { DIFFICULTY_NAMES, fmtTime } from '$lib/games/format';
 	import GameShell from '$lib/games/GameShell.svelte';
 	import Leaderboard from '$lib/games/Leaderboard.svelte';
@@ -15,7 +16,6 @@
 	import { GameRun, Saver, Ticker } from '$lib/games/run.svelte';
 	import Stat from '$lib/games/Stat.svelte';
 	import Board from '$lib/games/sudoku/Board.svelte';
-	import Hub from '$lib/games/sudoku/Hub.svelte';
 	import { conflicts, countOf, History, isFull, move, place, toggleNote, type Grid } from '$lib/games/sudoku/logic';
 	import Pad from '$lib/games/sudoku/Pad.svelte';
 	import { MoveLog, type Op } from '$lib/games/sudoku/replay';
@@ -26,6 +26,7 @@
 
 	const game = getGame('sudoku')!;
 	const LEVELS = ['easy', 'medium', 'hard', 'expert'];
+	const NOTHING = new Set<number>();
 	const ticker = new Ticker();
 
 	// the address says what is on the board (`?play=daily` or a level), so a reload stays there and
@@ -271,7 +272,30 @@
 	{:else if continuing || (!run.view && !run.waiting)}
 		<div class="loading" aria-busy="true" aria-label={tr('Wird geladen', 'Loading')}><span class="skeleton"></span></div>
 	{:else}
-		<Hub {run} levels={LEVELS} tone={game.tone} onplay={play} />
+		<DailyHub
+			{run}
+			kind="sudoku"
+			tone={game.tone}
+			freeTitle={tr('Freies Sudoku', 'Free Sudoku')}
+			freeText={tr('Jederzeit, so oft du willst. Zählt nicht fürs Tagesrätsel und hat eigene Bestenlisten.', 'Any time, as often as you like. Doesn’t count for the daily puzzle and has leaderboards of its own.')}
+			lostText={tr('Aufgegeben. Morgen gibt es ein neues.', 'Given up. There’s a new one tomorrow.')}
+			levels={LEVELS.map((id) => ({ id }))}
+			onplay={play}
+		>
+			{#snippet board(daily)}
+				<Board
+					givens={daily.puzzle.givens}
+					entries={daily.puzzle.entries}
+					notes={daily.puzzle.notes}
+					selected={null}
+					conflicts={NOTHING}
+					wrong={NOTHING}
+					solution={daily.run.status === 'playing' ? null : daily.puzzle.solution}
+					disabled
+					onselect={() => {}}
+				/>
+			{/snippet}
+		</DailyHub>
 	{/if}
 </GameShell>
 {:else}

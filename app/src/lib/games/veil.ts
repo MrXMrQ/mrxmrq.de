@@ -4,7 +4,7 @@
  * it from the network and solve it before starting. No DOM here, so the node tests can check it.
  */
 
-export type VeilKind = 'sudoku' | 'zip';
+export type VeilKind = 'sudoku' | 'zip' | 'minesweeper';
 export type Veil = { width: number; height: number; layers: { tone: string; d: string }[] };
 
 type Pixels = (string | null)[][];
@@ -72,6 +72,30 @@ function zip(rand: () => number) {
 	return pixels;
 }
 
+/**
+ * Covered blocks of three pixels with a bevel, and an uncovered patch in the middle with a few dark
+ * numbers: any minefield of that size, never the day's (`columns` × `rows` of its level).
+ */
+function minesweeper(rand: () => number, columns: number, rows: number) {
+	const pixels = blank(columns * 3, rows * 3);
+	// the patch: a rough blob around the middle
+	const cx = (columns - 1) / 2 + (rand() - 0.5) * columns * 0.3;
+	const cy = (rows - 1) / 2 + (rand() - 0.5) * rows * 0.3;
+	const radius = Math.min(columns, rows) * (0.22 + rand() * 0.1);
+	for (let row = 0; row < rows; row++) {
+		for (let col = 0; col < columns; col++) {
+			const open = Math.hypot((col - cx) * 0.8, row - cy) < radius + (rand() - 0.5) * 1.6;
+			const number = open && rand() < 0.3;
+			fill(pixels, col * 3, row * 3, 3, (px, py) => {
+				if (open) return number && px === 1 && py === 1 ? 'ink' : rand() < 0.08 ? 'shade' : 'paper';
+				// a covered block: the tone, with a darker seam to the next one
+				return px === 2 || py === 2 ? 'mid' : 'trail';
+			});
+		}
+	}
+	return pixels;
+}
+
 /** Pixels of one color as one path, runs of a row as one rectangle: far fewer elements than pixels. */
 function layers(pixels: Pixels) {
 	const paths = new Map<string, string[]>();
@@ -90,9 +114,9 @@ function layers(pixels: Pixels) {
 	return [...paths].map(([tone, parts]) => ({ tone, d: parts.join('') }));
 }
 
-/** The same picture all day, another one tomorrow. */
-export function veil(kind: VeilKind, day: string): Veil {
+/** The same picture all day, another one tomorrow; `shape` is the size of a Minesweeper board. */
+export function veil(kind: VeilKind, day: string, shape = { columns: 9, rows: 9 }): Veil {
 	const rand = seeded(`${kind}:${day}`);
-	const pixels = kind === 'sudoku' ? sudoku(rand) : zip(rand);
+	const pixels = kind === 'sudoku' ? sudoku(rand) : kind === 'zip' ? zip(rand) : minesweeper(rand, shape.columns, shape.rows);
 	return { width: pixels[0].length, height: pixels.length, layers: layers(pixels) };
 }

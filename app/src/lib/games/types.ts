@@ -73,6 +73,23 @@ export interface ZipPuzzle {
 	solution: number[] | null;
 }
 
+export interface MinesweeperPuzzle {
+	difficulty: string;
+	width: number;
+	height: number;
+	mines: number;
+	/** running number of the daily board, null for a free one */
+	number: number | null;
+	/** the daily's opening, uncovered from the start */
+	start: number | null;
+	/** one character per cell, see minesweeper/logic.ts */
+	cells: string;
+	/** once it is over: the fewest clicks that open the board, mines flagged right, mines that went off */
+	bbbv: number | null;
+	found: number | null;
+	exploded: number | null;
+}
+
 export interface SnakePuzzle {
 	width: number;
 	height: number;
@@ -137,6 +154,19 @@ export interface GameStats {
 	};
 	distribution?: number[];
 	free?: Record<string, { played: number; won: number; bestMs: number | null }>;
+	minesweeper?: {
+		played: number;
+		won: number;
+		lost: number;
+		abandoned: number;
+		winRate: number | null;
+		totalMs: number;
+		averageMs: number | null;
+		/** mines flagged right, in games played to their end */
+		found: number;
+		exploded: number;
+		levels: Record<string, { played: number; won: number; bestMs: number | null; averageMs: number | null }>;
+	};
 	snake?: {
 		games: number;
 		bestScore: number | null;

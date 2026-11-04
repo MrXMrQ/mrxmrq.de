@@ -73,6 +73,22 @@ export const GAMES: Game[] = [
 		planned: false
 	},
 	{
+		id: 'pixelsweeper',
+		name: 'Pixelsweeper',
+		get tagline() {
+			return tr('Minen finden, nicht drauftreten', 'Find the mines, don’t step on them');
+		},
+		get description() {
+			return tr('Felder aufdecken, Minen markieren: Jede Zahl sagt, wie viele Minen daneben liegen. Jeden Tag ein Feld für alle, lösbar ohne Raten.', 'Open cells, flag mines: every number tells how many mines lie next to it. A field for everyone every day, solvable without guessing.');
+		},
+		get plans() {
+			return [tr('Leicht, Mittel und Schwer', 'easy, medium and hard'), tr('jeden Tag dasselbe Feld für alle', 'the same field for everyone each day'), tr('der erste Klick ist nie eine Mine', 'the first click is never a mine')];
+		},
+		tone: 'lava',
+		icon: 'mine',
+		planned: false
+	},
+	{
 		id: 'snake',
 		name: 'Snake',
 		get tagline() {

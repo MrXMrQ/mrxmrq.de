@@ -30,6 +30,10 @@ COLUMNS = {
     "best": {"label": "Beste", "kind": "days", "sql": "best"},
     "total": {"label": "Gelöst", "kind": "days", "sql": "total"},
     "longest": {"label": "Beste Serie", "kind": "days", "sql": "best"},
+    # Pixelsweeper: every click that changed the board, mines flagged right (kept in `score`), games won
+    "clicks": {"label": "Klicks", "kind": "count", "sql": "attempts"},
+    "mines": {"label": "Minen", "kind": "count", "sql": "score"},
+    "wins": {"label": "Siege", "kind": "count", "sql": "wins"},
 }
 
 
@@ -52,7 +56,7 @@ class Board:
     audience: str = "accounts"  # accounts | guests
     # only the best run of every player (all-time boards)
     best_per_user: bool = False
-    kind: str = "runs"  # runs | streak | solved (daily puzzles solved over all days)
+    kind: str = "runs"  # runs | streak | solved (daily puzzles solved over all days) | mines (Pixelsweeper's flags)
     extra: dict = field(default_factory=dict)
 
     @property
@@ -109,6 +113,23 @@ BOARDS: list[Board] = [
     Board("puzzles-guests", "puzzles", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "hints"),
           order="duration_ms, hints", daily_key="puzzles:{day}", audience="guests"),
     _streak("puzzles"),
+    # ----- Pixelsweeper -----
+    Board("pixelsweeper-fastest", "pixelsweeper", "Am schnellsten", "Heute gelöst, nach Zeit", "Heute", ("time", "clicks"),
+          order="duration_ms, attempts", daily_key="pixelsweeper:{day}"),
+    # the board is the same for everyone, so its clicks compare: the fewest is the cleanest game
+    Board("pixelsweeper-clicks", "pixelsweeper", "Wenigste Klicks", "Heute gelöst, nach Klicks", "Heute", ("clicks", "time"),
+          order="attempts, duration_ms", daily_key="pixelsweeper:{day}"),
+    *_alltime("pixelsweeper", ("time", "level"), "duration_ms, attempts"),
+    Board("pixelsweeper-mines", "pixelsweeper", "Minenjäger", "Richtig markierte Minen je Spieler, alle Spiele", "Allzeit",
+          ("mines", "wins"), kind="mines"),
+    Board("pixelsweeper-guests", "pixelsweeper", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "clicks"),
+          order="duration_ms, attempts", daily_key="pixelsweeper:{day}", audience="guests"),
+    *[
+        Board(f"pixelsweeper-{level}", "pixelsweeper", name, "Bestzeit je Spieler, freie Spiele", "Freies Spiel", ("time", "clicks"),
+              order="duration_ms, attempts", mode="free", difficulty=level, best_per_user=True)
+        for level, name in (("easy", "Leicht"), ("medium", "Mittel"), ("hard", "Schwer"))
+    ],
+    _streak("pixelsweeper"),
     # ----- Snake -----
     Board("snake-score", "snake", "Highscore", "Meiste Punkte je Spieler", "Allzeit", ("score", "time"),
           where="status = 'done'", order="score DESC, duration_ms", mode="endless", best_per_user=True),
@@ -210,6 +231,18 @@ _SOLVED_SQL = """
 """
 
 
+# a flag only counts on a mine (minesweeper.figures), in games played to their end
+_MINES_SQL = """
+    WITH ranked AS (
+        SELECT NULL AS id, r.user_id, u.name, SUM(r.score) AS score, SUM(r.status = 'won') AS wins,
+               ROW_NUMBER() OVER (ORDER BY SUM(r.score) DESC, SUM(r.status = 'won') DESC, r.user_id) AS rank
+        FROM runs r JOIN users u ON u.id = r.user_id
+        WHERE r.game = ? AND r.status IN ('won', 'lost') AND u.leaderboards = 1
+        GROUP BY r.user_id HAVING SUM(r.score) > 0
+    )
+"""
+
+
 def ranking(board: Board, day: str, me_user: int | None = None, me_run: str | None = None, limit: int = TOP) -> dict:
     """Top `limit` rows of a board for `day`, and the viewer's own row if it is further down."""
     if board.kind == "streak":
@@ -217,6 +250,8 @@ def ranking(board: Board, day: str, me_user: int | None = None, me_run: str | No
         sql, args = _STREAK_SQL, [board.game, daily.shift(day, -1)]
     elif board.kind == "solved":
         sql, args = _SOLVED_SQL, [board.game]
+    elif board.kind == "mines":
+        sql, args = _MINES_SQL, [board.game]
     else:
         sql, args = _runs_sql(board)[0], _runs_args(board, day)
     rows = _all(f"{sql} SELECT * FROM ranked ORDER BY rank LIMIT ?", *args, limit)

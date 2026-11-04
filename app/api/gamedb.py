@@ -105,6 +105,17 @@ def user_runs(user_id: int, game: str | None = None, limit: int = 1000) -> list[
     return _all("SELECT * FROM runs WHERE user_id = ? ORDER BY started_ms DESC LIMIT ?", user_id, limit)
 
 
+def run_totals(user_id: int, game: str) -> list[sqlite3.Row]:
+    """Finished runs of a user summed up per mode, level and result (for statistics over all games,
+    without loading every run)."""
+    return _all(
+        """SELECT mode, difficulty, status, COUNT(*) AS games, SUM(duration_ms) AS total_ms, MIN(duration_ms) AS best_ms,
+                  SUM(score) AS found, SUM(mistakes) AS exploded
+           FROM runs WHERE user_id = ? AND game = ? AND status != 'playing' GROUP BY mode, difficulty, status""",
+        user_id, game,
+    )
+
+
 def won_days(user_id: int, game: str) -> list[str]:
     """Days on which the user solved the daily puzzle of a game, oldest first."""
     rows = _all(

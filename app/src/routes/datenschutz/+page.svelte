@@ -78,8 +78,9 @@
 		<li>
 			deine Partien in den Browser-Games: Spiel, Tag, Ergebnis, Start- und Endzeit, Versuche, Fehler und Hinweise sowie
 			den Spielstand (bei Wordle die geratenen Wörter, bei Sudoku und Zip deine Eingaben, bei Snake deine
-			Lenkbewegungen; bei beendeten Sudokus auch die Reihenfolge deiner Eingaben mit ihrem Zeitpunkt für das
-			Replay),
+			Lenkbewegungen, bei Pixelsweeper die aufgedeckten Felder und deine Flaggen, die Zahl deiner Klicks und der
+			richtig markierten und ausgelösten Minen; bei beendeten Sudokus auch die Reihenfolge deiner Eingaben mit ihrem
+			Zeitpunkt für das Replay),
 		</li>
 		<li>daraus berechnet deine Serien (Streaks) und Bestwerte.</li>
 	</ul>
@@ -114,7 +115,7 @@
 
 	<h3>Spielen ohne Konto</h3>
 	<p>
-		Die Tagesrätsel und Sudoku kannst du auch ohne Konto spielen. Dann speichern wir die Partie ohne jeden Bezug zu
+		Die Tagesrätsel, Sudoku und Pixelsweeper kannst du auch ohne Konto spielen. Dann speichern wir die Partie ohne jeden Bezug zu
 		deiner Person: Spiel, Tag, Ergebnis, Zeiten, Spielstand und einen zufälligen Gastnamen wie „Gast · 7QK2“, mit dem
 		gelöste Tagesrätsel auf der Gäste-Bestenliste erscheinen. Damit die Partie nach dem Neuladen weitergeht, liegt ein
 		zufälliger Schlüssel dazu im lokalen Speicher deines Browsers. Gast-Partien löschen wir nach 7 Tagen. Snake ohne

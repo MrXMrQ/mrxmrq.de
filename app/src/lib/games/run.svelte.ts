@@ -105,8 +105,11 @@ export class GameRun<P> {
 		}
 	}
 
-	/** Starts a run, or continues the one already going (same puzzle, same account or browser). */
-	async start(options: { new?: boolean; guess?: string } = {}) {
+	/**
+	 * Starts a run, or continues the one already going (same puzzle, same account or browser).
+	 * Wordle starts with its first word (`guess`), a free Pixelsweeper with its first click (`reveal`).
+	 */
+	async start(options: { new?: boolean; guess?: string; reveal?: number } = {}) {
 		const saved = readSaved()[this.slot];
 		const view = await this.call(() =>
 			api<RunView<P>>(`games/${this.game}/start`, {
@@ -114,7 +117,8 @@ export class GameRun<P> {
 				difficulty: this.difficulty,
 				new: !!options.new,
 				resume: saved ?? null,
-				guess: options.guess ?? null
+				guess: options.guess ?? null,
+				reveal: options.reveal ?? null
 			})
 		);
 		if (view.run.token) writeSaved(this.slot, { id: view.run.id, token: view.run.token });

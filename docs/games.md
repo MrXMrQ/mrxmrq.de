@@ -1,6 +1,6 @@
 # Browser Games
 
-Four games under `/games/`: **Wordle**, **Sudoku**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) **Pixel-Pasch** (dice with friends), **Pixel-Ships** (naval battle for two) and **Stadt, Land, Fluss** (words with friends) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Pixel-Pasch](#pixel-pasch), [Pixel-Ships](#pixel-ships), [Stadt, Land, Fluss](#stadt-land-fluss)). Three of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
+Five games under `/games/`: **Wordle**, **Sudoku**, **Pixelsweeper**, **Snake** and the logic puzzle **Zip** (route `/games/puzzles/`, game id `puzzles`). The **Pixel-Quiz** (a quiz show with lobbies), **Schach** (online chess) **Pixel-Pasch** (dice with friends), **Pixel-Ships** (naval battle for two) and **Stadt, Land, Fluss** (words with friends) work differently and have their own sections ([Pixel-Quiz](#pixel-quiz), [Schach](#schach), [Pixel-Pasch](#pixel-pasch), [Pixel-Ships](#pixel-ships), [Stadt, Land, Fluss](#stadt-land-fluss)). Four of them have a daily puzzle that is the same for everyone; all of them have leaderboards. Guests can play without an account; accounts get streaks, statistics and the account leaderboards.
 
 ```
 browser (static page) ──/api/games/…──▶ api (games.py) ──▶ SQLite: puzzles, runs, streaks
@@ -16,6 +16,7 @@ The rule of the whole design: **the server is the referee.** The browser sends m
 | Wordle | daily | one guess at a time | word in the list, feedback (also for repeated letters), at most six tries; the answer is sent only after the game |
 | Sudoku | daily, free (easy, medium, hard, expert) | the grid on "check" and at the end; entries and notes as progress | givens unchanged, the full grid equals the solution; "check" returns wrong cells and counts them as mistakes |
 | Zip | daily | the path (progress, hint, end) | every cell once, neighbours only, no wall crossed, numbers in order, ends on the highest |
+| Pixelsweeper | daily, free (easy, medium, hard) | clicks in small batches: open, flag, chord | the server keeps the mines, opens the cells and ends the run on the mine or the last safe cell; the mines leave it only after the end |
 | Snake | endless | the steering log and the number of moves | replays the round with the run's seed: score and survival time come from the replay; a round may not be faster than the server's clock allows |
 
 ### Wordle
@@ -44,7 +45,7 @@ No external API is used: the NYT's daily word is not an official API, its terms 
 
 The daily Sudoku's difficulty follows the weekday: Monday easy, Tuesday/Wednesday/Sunday medium, Thursday/Friday hard, Saturday expert. Free Sudokus are taken from a pool of five ready puzzles per difficulty.
 
-Opening Sudoku shows a choice (`sudoku/Hub.svelte`): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock. Today's puzzle, once started, opens directly when someone comes back; the way back from a board (`?play=choice`) still shows the choice, so a free game stays within reach.
+Opening Sudoku shows a choice (`DailyHub.svelte`, shared with Pixelsweeper): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock. Today's puzzle, once started, opens directly when someone comes back; the way back from a board (`?play=choice`) still shows the choice, so a free game stays within reach.
 
 ### Sudoku replays
 
@@ -58,13 +59,33 @@ A finished Sudoku of an account (daily or free, solved or given up) keeps how it
 
 ### Start of the daily puzzles
 
-Before Sudoku and Zip are started, their pages show a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs. From the start on the picture is gone for that day: the choice of Sudoku shows the real board, also once it is finished.
+Before Sudoku, Zip and the daily Pixelsweeper are started, their pages show a pixelated picture of a board behind the start button (`StartGate.svelte`, `veil.ts`; Pixelsweeper's in the size of the day's level). The picture is **not** the puzzle: it is drawn in the browser from the date and looks like the game. The puzzle only leaves the server with the start, so nobody can read it from the network and solve it before the clock runs. From the start on the picture is gone for that day: the choice of Sudoku shows the real board, also once it is finished.
 
 ### Zip
 
 `app/api/zipgame.py`: a random path through all cells (a serpentine shuffled with backbite moves) and numbers on some of its cells. A solver counts the paths that fit (it stops at two); while there is another one, a wall goes on one of its edges that the intended path does not use (up to a budget), then a number in the middle of where it leaves the intended path. Every puzzle therefore has exactly one solution. Size, numbers and walls change with the weekday (6 × 6 to 8 × 8). The puzzle data has a `format` field, so other daily puzzle types can be added later.
 
 A hint draws the next piece of the path (up to the next number, at most four cells) and is counted. Since the rules can be checked completely in the browser, there are no failed attempts: the path is sent when it is complete.
+
+### Pixelsweeper
+
+Minesweeper under its own name (like Pixel-Pasch, Pixel-Ships), route `/games/pixelsweeper/`, game id `pixelsweeper`; the code keeps the genre's name (`app/api/minesweeper.py`, `src/lib/games/minesweeper/`). Open every cell without a mine; a number tells how many of its eight neighbours hide one. The three classic levels:
+
+| Level | Board | Mines |
+|---|---|---|
+| easy | 9 × 9 | 10 |
+| medium | 16 × 16 | 40 |
+| hard | 22 × 22 | 99 (the classic expert count and density, on a square board like the others) |
+
+- **No guessing**: every board, daily and free, is checked by a solver that reasons like a person (a number with all its mines found frees its other neighbours, one with as many hidden neighbours as missing mines makes them all mines, two overlapping numbers compare how many mines fit into their shared cells, at the end the count of mines left decides). Boards it can't finish are drawn again: a hard one takes a few to a few dozen tries, about 50 ms. If a free board isn't found within 300 tries a classic one is taken (never seen in tests). The solver checks every conclusion against the real mines and raises if one were wrong.
+- **Daily**: drawn with `daily.rng`, the level follows the weekday (Monday easy, Tuesday to Thursday and Sunday medium, Friday and Saturday hard). It starts with an opening already uncovered, the biggest empty region of the board, the same for everyone, and is started with the start gate like Sudoku (the clock runs from the start).
+- **Free**: the board is drawn on the first click with that cell and its eight neighbours free of mines, so the first click always opens a region; the run and its clock start with that click (`reveal` on `/start`, like Wordle's first word). Before it the page shows the covered board of the level. The board lives in the run's state (`board`), not in `puzzles`: nobody else plays it, and it goes with the run. Opening another game abandons the open one (`new`).
+- **Moves**: `r<cell>` opens a covered cell (an empty one spreads to its neighbours), `f<cell>` puts a flag on or takes it off, `c<cell>` on a number whose flags are complete opens its other neighbours (a wrong flag makes it open a mine, and every mine it opens goes off). The browser sends what piled up while the last request was on its way (at most 300 moves), shows flags and pressed cells at once and replaces them with the server's answer. A move that changes nothing (a click on an open cell, a chord with too few flags) is no click.
+- **What the browser sees**: one character per cell, `.` covered, `F` flag, `0`–`8` open; after the end also `*` a mine, `X` one that went off, `W` a flag on a safe cell, plus the 3BV (fewest clicks without flags), the mines flagged right and those that went off. The data export leaves the board out of a game still going.
+- **Figures of a run**: `attempts` = clicks, `score` = mines flagged right at the end (a flag on a safe cell never counts), `mistakes` = mines that went off (one, or several from a chord). Give up ends a daily as lost.
+- **Statistics** (`GET /pixelsweeper/stats`, `minesweeper`): games played (won, lost, abandoned), win rate, time played (finished games), average win, mines found and set off, and per level games, wins, best and average time over daily and free games; as for every daily game also the streak, daily best and average time and the last days. They come from one `GROUP BY` query (`gamedb.run_totals`), not from loading every run.
+
+Browser: `src/lib/games/minesweeper/` (`logic.ts` with `logic.test.ts`: what a click means, the overlay of moves on their way, the queue, turning the board; `Board.svelte`; `Flag.svelte`). Click opens, right click or a long press (350 ms) flags, a click on a number chords; "Flagge" swaps both for touch; keyboard: arrows, Enter or Space, F. Cells are whole pixels from 22 to 44 px; a board that doesn't fit across at 22 px (hard on phones) scrolls sideways inside its frame, never the page. `layout` can turn a board that is wider than tall on its side; with three square levels that never happens now.
 
 ### Snake
 
@@ -79,7 +100,7 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 ## Daily Puzzles
 
 - **The day** runs from midnight to midnight in Europe/Berlin (`app/api/daily.py`, `GAMES_TIMEZONE`). Everything daily uses this one boundary: puzzles, leaderboards, streaks.
-- **Keys**: `wordle:2026-11-02`, `sudoku:daily:2026-11-02`, `puzzles:2026-11-02`. The server derives them; the browser never sends a day.
+- **Keys**: `wordle:2026-11-02`, `sudoku:daily:2026-11-02`, `puzzles:2026-11-02`, `pixelsweeper:2026-11-02`. The server derives them; the browser never sends a day.
 - **Same for everyone**: the daily puzzle is generated with `random.Random(HMAC(pepper, key))`, so nobody can compute tomorrow's, and stored in the `puzzles` table the first time it is needed. After that it is read from the database; later code changes never change a day that has already started.
 - **Prepared in advance**: a background thread of the api generates today's and tomorrow's puzzles and refills the Sudoku pool every 10 minutes (`GAMES_PREPARE=0` switches it off, e.g. for tests).
 - **One run per account and day**: a unique index on `(user_id, puzzle_key)`. Starting again (refresh, another device) returns the same run with its progress.
@@ -119,6 +140,11 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 | Zip | Am schnellsten | accounts | time, hints |
 | Zip | Ohne Hilfe | accounts | hints, time |
 | Zip | Gäste | guests | time, hints |
+| Pixelsweeper | Am schnellsten | accounts | time, clicks (today's board) |
+| Pixelsweeper | Wenigste Klicks | accounts | clicks, time (the board is the same for everyone, so clicks compare) |
+| Pixelsweeper | Gäste | guests | time, clicks |
+| Pixelsweeper | Leicht, Mittel, Schwer | accounts | best time per player in free games, clicks |
+| Pixelsweeper | Minenjäger (Allzeit) | accounts | mines flagged right over all finished games, wins (`kind="mines"`) |
 | Snake | Highscore | accounts | best score per player, time |
 | Snake | Am längsten | accounts | longest round per player, score |
 | each daily game | Bestzeiten (Allzeit) | accounts | every player's fastest solved daily puzzle of all days, with its day (Sudoku: and its level) |
@@ -138,7 +164,7 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 
 `/bestenliste/` (header tab "Bestenliste", `src/routes/bestenliste/+page.svelte`) gathers the all-time records, accounts only:
 
-- **Rekordhalter**: a tile per game in its tone with the record (first row of `wordle-alltime`, `sudoku-alltime`, `puzzles-alltime`, `snake-score`), who holds it, on which day, what else counts (tries, level, hints, length of the round), the runners-up 2 and 3 and, further down, the viewer's own place. A tile leads to the game's band.
+- **Rekordhalter**: a tile per game in its tone with the record (first row of `wordle-alltime`, `sudoku-alltime`, `puzzles-alltime`, `pixelsweeper-alltime`, `snake-score`; a last tile on its own takes the whole row), who holds it, on which day, what else counts (tries, level, hints, length of the round), the runners-up 2 and 3 and, further down, the viewer's own place. A tile leads to the game's band.
 - **A band per game** with its "Allzeit" tab of the game page (`Leaderboard` with `only="Allzeit"`, no tab bar): fastest solve per player and most days solved, for Snake high score and longest round.
 
 A new game with records: add it to `RECORDS` in the page and give it an "Allzeit" group in `boards.BOARDS`.
@@ -162,7 +188,7 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?`, `guess?` | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}` with today's date and, for the daily Sudoku, its level, for Wordle the empty board. It never contains the puzzle. Daily pages ask that first, so opening a page starts no clock: Sudoku and Zip show the start button (`StartGate.svelte`), Wordle starts with `guess`, its first word |
+| `POST /{game}/start` | `mode`, `difficulty?`, `resume?: {id, token}`, `new?`, `peek?`, `guess?`, `reveal?` (a free Pixelsweeper's first click) | the run (new or the one going) with the puzzle, without the solution; a guest's new run includes its `token`. With `peek` nothing is created: the run going, or `{"run": null, …}` with today's date and, for the daily Sudoku, its level, for Wordle the empty board. It never contains the puzzle. Daily pages ask that first, so opening a page starts no clock: Sudoku and Zip show the start button (`StartGate.svelte`), Wordle starts with `guess`, its first word |
 | `GET /runs/{id}` | | the run |
 | `POST /runs/{id}/state` | `state` (Sudoku `entries` + `notes`, Zip `path`; at most 4 KB) | progress saved |
 | `POST /runs/{id}/give-up` | `moves?` (Sudoku) | not solved, solution shown (Sudoku, Zip, Wordle) |
@@ -173,6 +199,7 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 | `POST /runs/{id}/solve` | `entries`, `moves?` | Sudoku: solved, or 422 (counted as an attempt); `moves` is the replay log |
 | `POST /runs/{id}/path` | `path` | Zip: solved, or 422 with the reason |
 | `POST /runs/{id}/hint` | `path` | Zip: `keep` (correct part) and `next` cells |
+| `POST /runs/{id}/sweep` | `moves` (`["r12", "f40", "c33"]`, at most 300) | Pixelsweeper: the board after them, the end on a mine or the last safe cell |
 | `POST /runs/{id}/end` | `inputs`, `ticks` | Snake: replayed `result` |
 | `GET /wordle/activity` | `?run=` | see above |
 | `GET /{game}/stats` | | own statistics (accounts only) |
@@ -187,7 +214,7 @@ Tables in the accounts database (migration 2 in `app/api/db.py`, queries in `app
 | Table | Content |
 |---|---|
 | `puzzles` | `key`, `game`, `difficulty`, `data` (JSON with the solution), `taken` (0 = free Sudoku still in the pool) |
-| `runs` | one row per game played: `game`, `mode`, `puzzle_key`, `day`, `user_id` or `guest_name`, `token_hash`, `status` (`playing`, `won`, `lost`, `abandoned`, `done`), start/end/last-seen times in ms, `state` (JSON), `score`, `duration_ms`, `attempts`, `mistakes`, `hints` |
+| `runs` | one row per game played: `game`, `mode`, `puzzle_key`, `day`, `user_id` or `guest_name`, `token_hash`, `status` (`playing`, `won`, `lost`, `abandoned`, `done`), start/end/last-seen times in ms, `state` (JSON), `score`, `duration_ms`, `attempts`, `mistakes`, `hints` (Pixelsweeper: clicks in `attempts`, mines flagged right in `score`, mines that went off in `mistakes`; a free board in `state`) |
 | `streaks` | per account and game: `current`, `best`, `total`, `last_day` |
 
 Runs and streaks belong to the account (`ON DELETE CASCADE`), are part of the data export (`/api/export`, `spiele`) and are deleted with it. The Datenschutzerklärung describes them.
@@ -201,10 +228,11 @@ Runs and streaks belong to the account (`ON DELETE CASCADE`), are part of the da
 | `src/lib/games/run.svelte.ts` | `GameRun` (start/continue, moves, retries while offline, guest tokens), `Saver` (progress), `Ticker` (timer) |
 | `src/lib/games/GameNav.svelte` | the row of games (order of `GAMES`), right below the site header; scrolls sideways with faded edges where the games don't fit; not sticky, keeps its place between games (`view-transition-name: game-nav`) |
 | `src/lib/games/GameShell.svelte` | one-screen playing area below `GameNav`: compact header with figures, `side` and `aside` panels (below the game under 1100px); sets `--room`, the height left for the board. Behind it the day/night `Sky` of the page headers (sun and moon centred above the game), so the games follow the theme; the game parts use the theme colours (`--ink`, `--white`, `--paper`); the Snake field is light paper by day and the night screen in the dark theme (`--snake-field`, redrawn when the theme changes) |
+| `src/lib/games/DailyHub.svelte` | the choice of Sudoku and Pixelsweeper: today's puzzle behind the start gate (the started board as a snippet) and free games per level |
 | `src/lib/games/Leaderboard.svelte` | every board of a game from the API, tabs, day navigation |
 | `src/lib/games/PlayerStats.svelte` | streak tiles, history of the last days, `extra` snippet per game |
 | `src/lib/games/ResultCard.svelte`, `Stat.svelte`, `format.ts`, `types.ts` | end of a game, header figures, times and days, API types |
-| `src/lib/games/{wordle,sudoku,zip,snake}/` | board components and the game's browser logic (`logic.ts` / `engine.ts` with `*.test.ts`) |
+| `src/lib/games/{wordle,sudoku,zip,minesweeper,snake}/` | board components and the game's browser logic (`logic.ts` / `engine.ts` with `*.test.ts`) |
 
 Leaderboards and statistics fade with the scroll like the rest of the site, without staggering, so the boxes of one row move together. A board shows the top 10 first; opened to all rows it stays still (`use:reveal={open}`), so a long list never fades while it is being read. Boards size themselves to the screen: on desktop the game fits one screen without scrolling (checked at 1440 × 900 and 1280 × 720), on phones the side panels move below the game. Marks never rely on colour alone (Wordle corner marks and labels, underlined Sudoku conflicts, ✓/✗ in lists), everything is playable with the keyboard, and `prefers-reduced-motion` switches animations off.
 
@@ -215,7 +243,7 @@ Leaderboards and statistics fade with the scroll like the rest of the site, with
 ```bash
 cd app
 npm run api:test     # Python: rules (test_rules.py), whole API (test_games.py), accounts (test_api.py)
-npm run test:games   # browser logic with node --test: Wordle, Sudoku, Zip, Snake engine (same vectors as Python)
+npm run test:games   # browser logic with node --test: Wordle, Sudoku, Zip, Pixelsweeper, Snake engine (same vectors as Python)
 npm run check        # types
 ```
 

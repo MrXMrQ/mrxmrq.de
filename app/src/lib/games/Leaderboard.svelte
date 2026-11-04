@@ -156,7 +156,7 @@
 			{@const result = data[board.id]}
 			<section class="box board" class:many={board.columns.length > 2} aria-label={st(board.title)} use:reveal={!open[board.id]}>
 				<header>
-					<span class="icon"><PixelIcon name={board.guests ? 'user' : board.columns[0]?.kind === 'days' ? 'star' : 'clock'} size={24} /></span>
+					<span class="icon"><PixelIcon name={board.guests ? 'user' : board.columns[0]?.key === 'mines' ? 'mine' : board.columns[0]?.kind === 'days' ? 'star' : 'clock'} size={24} /></span>
 					<div>
 						<h3>{st(board.title)}</h3>
 						<p>{st(board.subtitle)}</p>
