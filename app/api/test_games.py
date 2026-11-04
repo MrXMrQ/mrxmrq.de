@@ -43,6 +43,12 @@ def later(ms: int) -> None:
     daily.offset_ms += ms
 
 
+def _b36(cell: int) -> str:
+    """A Sudoku cell as the replay log writes it: two base-36 digits."""
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    return digits[cell // 36] + digits[cell % 36]
+
+
 def wrong_words(answer: str, n: int) -> list[str]:
     return [w for w in sorted(wordle.ALLOWED) if w != answer][:n]
 
@@ -532,6 +538,111 @@ class GamesTest(unittest.TestCase):
         stats = a.get("/api/games/sudoku/stats").json()
         self.assertEqual(stats["free"]["easy"]["won"], 1)
         self.assertEqual(stats["daily"]["played"], 0)
+
+    # ----- Sudoku replays -----
+
+    @staticmethod
+    def moves_for(data: dict, wrong_first: bool = True, upto: int | None = None) -> str:
+        """A log that solves the puzzle: a note, a wrong digit, undone and redone and corrected, then
+        every free cell (or the first `upto`); one action per second."""
+        free = [i for i, c in enumerate(data["givens"]) if c == "0"]
+        first, other = free[0], int(data["solution"][free[0]]) % 9 + 1
+        items = [("n", first, other)]
+        if wrong_first:
+            items += [("p", first, other), ("u",), ("r",), ("p", first, 0)]
+        items += [("p", i, int(data["solution"][i])) for i in free[:upto]]
+        # "a": ten tenths of a second after the action before
+        return ",".join("a" + item[0] + (f"{_b36(item[1])}{item[2]}" if len(item) > 1 else "") for item in items)
+
+    def finish_sudoku(self, client: TestClient, solve: bool = True, moves: str | None = None, **start) -> dict:
+        run = self.start(client, "sudoku", **start)
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        moves = self.moves_for(data) if moves is None else moves
+        later(len(moves.split(",")) * 1000 + 1000)
+        url = f"/api/games/runs/{run['run']['id']}"
+        if solve:
+            res = client.post(f"{url}/solve", json={"entries": data["solution"], "moves": moves})
+        else:
+            res = client.post(f"{url}/give-up", json={"moves": moves})
+        self.assertEqual(res.status_code, 200, res.text)
+        return {"id": run["run"]["id"], "data": data, "moves": moves}
+
+    def test_replay_is_kept_and_rebuilt(self):
+        a = self.user("Alpha")
+        done = self.finish_sudoku(a)
+        state = json.loads(gamedb.run(done["id"])["state"])
+        self.assertEqual(state["moves"], done["moves"])
+        free = done["data"]["givens"].count("0")
+        self.assertEqual(state["moveCount"], free + 5)  # every free cell, the note, the wrong digit, undo, redo, clearing it
+        replay = a.get(f"/api/games/sudoku/replays/{done['id']}").json()
+        self.assertEqual((replay["name"], replay["solved"], replay["mode"]), ("Alpha", True, "daily"))
+        # the log played again ends on the solution, the undo and redo included
+        grid = sudoku.play_moves(replay["givens"], sudoku.parse_moves(replay["moves"]))
+        self.assertEqual(grid[0], replay["solution"])
+        rows = a.get("/api/games/sudoku/replays").json()["replays"]
+        self.assertEqual([(r["name"], r["moves"], r["solved"], r["me"]) for r in rows], [("Alpha", free + 5, True, True)])
+
+    def test_manipulated_logs_are_left_out(self):
+        a, b, c = self.user("Alpha"), self.user("Bravo"), self.user("Charlie")
+        # stops before the end, so it doesn't solve: the solve counts, the replay is dropped
+        run = self.start(a, "sudoku")
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        self.finish_sudoku(a, moves=self.moves_for(data, upto=3))
+        # changes a given
+        given = next(i for i, ch in enumerate(data["givens"]) if ch != "0")
+        self.finish_sudoku(b, moves=self.moves_for(data) + f",1p{_b36(given)}5")
+        # claims more time than the run took
+        self.finish_sudoku(c, moves="zzzz" + self.moves_for(data)[1:])
+        for name in ("Alpha", "Bravo", "Charlie"):
+            run_id = gamedb.daily_run(db.user_by_name(name)["id"], sudoku.daily_key(daily.today()))["id"]
+            self.assertNotIn("moves", json.loads(gamedb.run(run_id)["state"]), name)
+            self.assertEqual(gamedb.run(run_id)["status"], "won")
+        self.assertEqual(a.get("/api/games/sudoku/replays").json()["replays"], [])
+        for bad in ("", "1q005", "1p9z5", "1n000", ",".join(["1c"] * (sudoku.MAX_MOVES + 1))):
+            self.assertIsNone(sudoku.parse_moves(bad), bad)
+
+    def test_todays_replays_wait_for_your_own_game(self):
+        a, b = self.user("Alpha"), self.user("Bravo")
+        done = self.finish_sudoku(a)
+        guest = TestClient(main.app)
+        for client in (b, guest):
+            res = client.get("/api/games/sudoku/replays").json()
+            self.assertEqual((res["replays"], bool(res["locked"])), ([], True))
+            self.assertEqual(client.get(f"/api/games/sudoku/replays/{done['id']}").status_code, 403)
+        # given up counts as finished, and a given-up game keeps its replay as not solved
+        self.finish_sudoku(b, solve=False, moves=None)
+        rows = b.get("/api/games/sudoku/replays").json()["replays"]
+        self.assertEqual([(r["name"], r["solved"]) for r in rows], [("Alpha", True), ("Bravo", False)])
+        # the next day everyone may watch
+        at("2026-11-03T08:00:00+01:00")
+        res = guest.get("/api/games/sudoku/replays", params={"day": "2026-11-02"}).json()
+        self.assertEqual(len(res["replays"]), 2)
+        self.assertEqual(guest.get(f"/api/games/sudoku/replays/{done['id']}").status_code, 200)
+
+    def test_hidden_accounts_and_free_replays(self):
+        hidden, seen = self.user("Hidden", leaderboards=False), self.user("Seen")
+        mine = self.finish_sudoku(hidden, mode="free", difficulty="easy")
+        self.finish_sudoku(seen, mode="free", difficulty="hard")
+        # someone keeping off the boards is never listed, but sees their own replay
+        self.assertEqual([r["name"] for r in seen.get("/api/games/sudoku/replays", params={"mode": "free"}).json()["replays"]], ["Seen"])
+        self.assertEqual(seen.get(f"/api/games/sudoku/replays/{mine['id']}").status_code, 404)
+        self.assertEqual(hidden.get(f"/api/games/sudoku/replays/{mine['id']}").status_code, 200)
+        res = seen.get("/api/games/sudoku/replays", params={"mode": "free", "level": "easy"}).json()
+        self.assertEqual(res["replays"], [])
+        self.assertEqual(seen.get("/api/games/sudoku/replays", params={"mode": "free", "level": "nope"}).status_code, 400)
+        # free replays are no spoiler: no lock, and they never touch the daily statistics
+        self.assertIsNone(res["locked"])
+        self.assertEqual(seen.get("/api/games/sudoku/stats").json()["daily"]["played"], 0)
+
+    def test_guests_keep_no_replay(self):
+        guest = TestClient(main.app)
+        run = self.start(guest, "sudoku")
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        later(60_000)
+        res = guest.post(f"/api/games/runs/{run['run']['id']}/solve", json={"entries": data["solution"], "moves": self.moves_for(data)},
+                         headers={"x-run-token": run["run"]["token"]})
+        self.assertEqual(res.status_code, 200)
+        self.assertNotIn("moves", json.loads(gamedb.run(run["run"]["id"])["state"]))
 
     def test_give_up_shows_the_solution(self):
         a = self.user("Alpha")

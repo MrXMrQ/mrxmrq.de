@@ -12,6 +12,7 @@ only uses human techniques:
 """
 
 import random
+import re
 import secrets
 
 import daily
@@ -421,3 +422,92 @@ def view(state: dict, data: dict, finished: bool, day: str) -> dict:
         "notes": state["notes"],
         "solution": data["solution"] if finished else None,
     }
+
+
+# ---------- replays ----------
+#
+# The browser logs what the player does, one item per action: "<tenths of a second since the last
+# action in base 36><op>…", comma-separated. Ops: p<cell><digit> places a digit (0 clears),
+# n<cell><digit> toggles a note, u / r undo / redo, c the check button, s a reload (the browser's
+# undo history starts again). Cells are two base-36 characters. The rules are the browser's
+# (src/lib/games/sudoku/logic.ts and replay.ts): placing a digit takes it out of the notes of every
+# cell that sees it, undo keeps at most 500 steps. A solved run's log must end on the solution.
+
+MAX_MOVES = 6000
+# the browser's clock may run a little ahead of the server's end of the run
+MOVES_SLACK_TENTHS = 100
+_MOVE = re.compile(r"([0-9a-z]{1,5})(?:([pn])([0-9a-z]{2})([0-9])|([urcs]))")
+_PEERS = [
+    sorted({j for j in range(81) if j != i and (j // 9 == i // 9 or j % 9 == i % 9 or (j // 27 == i // 27 and j % 9 // 3 == i % 9 // 3))})
+    for i in range(81)
+]
+HISTORY = 500
+
+
+def parse_moves(text: str) -> list[tuple[int, str, int, int]] | None:
+    """(tenths since the start, op, cell, digit) per action, or None if the log is malformed."""
+    if not isinstance(text, str) or not text:
+        return None
+    parts = text.split(",")
+    if len(parts) > MAX_MOVES:
+        return None
+    moves, t = [], 0
+    for part in parts:
+        m = _MOVE.fullmatch(part)
+        if not m:
+            return None
+        t += int(m.group(1), 36)
+        if m.group(2):
+            cell = int(m.group(3), 36)
+            if cell > 80 or (m.group(2) == "n" and m.group(4) == "0"):
+                return None
+            moves.append((t, m.group(2), cell, int(m.group(4))))
+        else:
+            moves.append((t, m.group(5), -1, 0))
+    return moves
+
+
+def play_moves(givens: str, moves: list[tuple[int, str, int, int]]) -> tuple[str, list[int]] | None:
+    """The grid (entries, notes) after the moves, or None if one touches a given."""
+    entries, notes = list(givens), [0] * 81
+    past: list[tuple[list[str], list[int]]] = []
+    future: list[tuple[list[str], list[int]]] = []
+    for _, op, cell, digit in moves:
+        if op in "pn":
+            if givens[cell] != "0":
+                return None
+            past.append((entries[:], notes[:]))
+            if len(past) > HISTORY:
+                past.pop(0)
+            future = []
+            if op == "p":
+                entries[cell] = str(digit)
+                notes[cell] = 0
+                if digit:
+                    for peer in _PEERS[cell]:
+                        notes[peer] &= ~(1 << (digit - 1))
+            else:
+                notes[cell] ^= 1 << (digit - 1)
+        elif op == "u" and past:
+            future.append((entries, notes))
+            entries, notes = past.pop()
+        elif op == "r" and future:
+            past.append((entries, notes))
+            entries, notes = future.pop()
+        elif op == "s":
+            past, future = [], []
+    return "".join(entries), notes
+
+
+def clean_moves(text, data: dict, duration_ms: int, solved: bool) -> dict | None:
+    """What a finished run keeps for its replay: the log and its number of moves (entries, notes, undo
+    and redo),
+    if it is well-formed, fits the run's time, never touches a given and, for a solved run, ends on
+    the solution. Otherwise nothing: the result counts all the same."""
+    moves = parse_moves(text)
+    if not moves or moves[-1][0] > duration_ms // 100 + MOVES_SLACK_TENTHS:
+        return None
+    grid = play_moves(data["givens"], moves)
+    if not grid or (solved and grid[0] != data["solution"]):
+        return None
+    return {"moves": text, "moveCount": sum(1 for m in moves if m[1] in "pnur")}
