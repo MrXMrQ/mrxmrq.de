@@ -826,6 +826,22 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(self.board(a, "minesweeper-fastest")["rows"], [])
         self.assertEqual(self.board(a, "minesweeper-mines")["rows"][0]["mines"], 1)
 
+    def test_minesweeper_daily_changes_at_midnight_in_berlin(self):
+        a = self.user("Alpha")
+        monday = self.start(a, "minesweeper")
+        # 23:59:59 in Berlin is still Monday: same run
+        at("2026-11-02T23:59:59+01:00")
+        self.assertEqual(self.sweep(a, monday, ["f0"]).status_code, 200)
+        # a second later it is Tuesday: Monday's board can't be played any more, a new one waits
+        at("2026-11-03T00:00:01+01:00")
+        self.assertEqual(self.sweep(a, monday, ["f0"]).status_code, 409)
+        tuesday = self.start(a, "minesweeper")
+        self.assertNotEqual(tuesday["run"]["id"], monday["run"]["id"])
+        self.assertEqual((tuesday["run"]["day"], tuesday["run"]["difficulty"]), ("2026-11-03", "medium"))
+        self.assertNotEqual(self.mines_of(tuesday)[1], self.mines_of(monday)[1])
+        games.housekeeping(force=True)
+        self.assertEqual(gamedb.run(monday["run"]["id"])["status"], "abandoned")
+
     def test_minesweeper_moves_are_checked(self):
         a, b = self.user("Alpha"), self.user("Bravo")
         run = self.start(a, "minesweeper")
