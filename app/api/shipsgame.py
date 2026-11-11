@@ -102,6 +102,8 @@ class Game:
     log: list[dict] = field(default_factory=list)
     stored: bool = False
     rematch: str | None = None
+    # coins every seat put in at the start (gamify.take_stakes); the winner takes the pot
+    stake: int = 0
 
     def __post_init__(self):
         if len(self.players) != 2:
@@ -298,6 +300,7 @@ class Game:
         return {
             "id": self.id,
             "mode": self.mode,
+            "stake": self.stake,
             "status": self.status,
             "reason": self.reason,
             "you": seat,

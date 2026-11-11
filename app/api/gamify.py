@@ -22,6 +22,7 @@ import quests
 import rewards
 import wallet
 from db import _all, _one, _run
+from errors import ApiError
 from quests import Quest
 
 log = logging.getLogger("uvicorn.error")
@@ -426,6 +427,63 @@ def _reward_tournament(game: str, tid: str, places: list[tuple[int | None, int]]
 
 def tournament_finished(game: str, tid: str, places: list[tuple[int | None, int]], now: int) -> None:
     _guarded("tournament", _reward_tournament, game, tid, places, now)
+
+
+# ---------- stakes of multiplayer lobbies ----------
+
+# coins every seat puts in at the start (0: none); the winner takes the pot
+STAKES = (0, 10, 25, 50, 100, 250, 500)
+
+
+def check_stake(stake) -> int:
+    if type(stake) is not int or stake not in STAKES:
+        raise ApiError(400, "Diesen Einsatz gibt es nicht.")
+    return stake
+
+
+def take_stakes(game: str, game_id: str, user_ids: list[int | None], stake: int, now: int) -> None:
+    """Every seat pays its stake, in the transaction that stores the new game (all or nobody).
+    ApiError 409 if a guest sits there or someone has too few coins (named)."""
+    if not stake:
+        return
+    if any(u is None for u in user_ids):
+        raise ApiError(409, "Um Coins spielen nur Konten.")
+    with db.transaction():
+        short = [db.user_by_id(u)["name"] for u in user_ids if wallet.balance(u) < stake]
+        if short:
+            raise ApiError(409, f"Für den Einsatz fehlen Coins: {', '.join(short)}.")
+        for u in user_ids:
+            wallet.book(u, -stake, "stake", f"{game}:{game_id}", {"game": game, "stake": stake}, now)
+
+
+def staked(game: str, game_id: str) -> int:
+    """The stake per seat of a game, as it was booked (0: none)."""
+    return _one("SELECT COALESCE(MAX(-amount), 0) FROM coin_tx WHERE kind = 'stake' AND ref = ?", f"{game}:{game_id}")[0]
+
+
+def _settle(game: str, game_id: str, winners: list[int | None], now: int) -> None:
+    ref = f"{game}:{game_id}"
+    paid = _all("SELECT user_id, -amount AS amount FROM coin_tx WHERE kind = 'stake' AND ref = ? ORDER BY id", ref)
+    if not paid:
+        return
+    pot = sum(r["amount"] for r in paid)
+    alive = [w for w in dict.fromkeys(winners) if w is not None and db.user_by_id(w)]
+    if alive:  # the pot to the winner, shared on a tie (the first ones get the odd coins)
+        share, odd = divmod(pot, len(alive))
+        for i, user_id in enumerate(alive):
+            coins = share + (1 if i < odd else 0)
+            if wallet.book(user_id, coins, "pot", ref, {"game": game, "pot": pot, "winners": len(alive)}, now):
+                _notify(user_id, "reward", {"game": game, "pot": True, "coins": coins}, now)
+        return
+    for r in paid:  # a draw or no result: everyone gets their stake back
+        if db.user_by_id(r["user_id"]):
+            wallet.book(r["user_id"], r["amount"], "stake-back", ref, {"game": game}, now)
+
+
+def settle_stakes(game: str, game_id: str, winners: list[int | None], now: int) -> None:
+    """The end of a game with stakes (finished or aborted, once): the pot to the winners, or the
+    stakes back without one. Works from the bookings, so a restart in between changes nothing."""
+    _guarded("stakes", _settle, game, game_id, winners, now)
 
 
 # ---------- notifications ----------

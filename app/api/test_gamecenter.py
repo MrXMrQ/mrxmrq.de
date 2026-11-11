@@ -380,6 +380,84 @@ class GamecenterTest(unittest.TestCase):
         self.assertEqual(wallet.balance(a), self.tx_sum(a))
         self.assertIn("mp-first", {r[0] for r in _all("SELECT badge FROM badges WHERE user_id = ?", b)})
 
+    def test_stakes_of_matches(self):
+        """Every seat pays at the start (all or nothing), the winner takes the pot, a draw or an
+        abort gives everything back, and nothing is paid twice."""
+        import chessdb
+        import paschdb
+        import shipsdb
+        from chessgame import Match, Side
+        from errors import ApiError
+        from paschgame import Game as PaschGame
+        from paschgame import Player as PaschPlayer
+        from shipsgame import Game as ShipsGame
+        from shipsgame import Player as ShipsPlayer
+
+        self.user("Alpha"), self.user("Bravo"), self.user("Charlie")
+        a, b, c = self.uid("Alpha"), self.uid("Bravo"), self.uid("Charlie")
+        now = daily.now_ms()
+        for u in (a, b):
+            wallet.book(u, 100, "quest", "gift", {}, now)
+
+        # too few coins: nothing is taken, nothing stored
+        poor = Match("x1", "casual", False, Side(a, "Alpha"), Side(c, "Charlie"), None, 0, now, stake=50)
+        with self.assertRaises(ApiError) as err:
+            chessdb.insert_game(poor)
+        self.assertIn("Charlie", err.exception.message if hasattr(err.exception, "message") else str(err.exception.args))
+        self.assertIsNone(chessdb.game("x1"))
+        self.assertEqual(wallet.balance(a), 100)
+        with self.assertRaises(ApiError):  # guests never play for coins
+            chessdb.insert_game(Match("x2", "casual", False, Side(a, "Alpha"), Side(None, "Gast"), None, 0, now, stake=10))
+
+        # a win: the pot to the winner, once
+        win = Match("x3", "casual", False, Side(a, "Alpha"), Side(b, "Bravo"), None, 0, now, stake=50)
+        chessdb.insert_game(win)
+        self.assertEqual((wallet.balance(a), wallet.balance(b)), (50, 50))
+        self.assertEqual(gamify.staked("chess", "x3"), 50)
+        win.finish("0-1", "resign", now)
+        chessdb.finish(win)
+        chessdb.finish(win)
+        gamify.settle_stakes("chess", "x3", [b], now)  # settled again: nothing more
+        self.assertEqual((wallet.balance(a) - self.rewards_of(a), wallet.balance(b) - self.rewards_of(b)), (50, 150))
+
+        # a draw: both get their stake back
+        draw = Match("x4", "casual", False, Side(a, "Alpha"), Side(b, "Bravo"), None, 0, now, stake=25)
+        chessdb.insert_game(draw)
+        draw.finish("1/2-1/2", "agreement", now)
+        chessdb.finish(draw)
+        self.assertEqual(wallet.balance(a) - self.rewards_of(a), 50)
+
+        # Pixel-Ships aborted (both gone): stakes back; the game survives a restart with its stake
+        ships = ShipsGame("x5", "classic", [ShipsPlayer(a, "Alpha"), ShipsPlayer(b, "Bravo")], now, stake=10)
+        shipsdb.insert_game(ships)
+        self.assertEqual(shipsdb.load(shipsdb.game("x5"), now).stake, 10)
+        ships.finish(None, None, now)
+        shipsdb.finish(ships)
+        self.assertEqual(wallet.balance(a) - self.rewards_of(a), 50)
+
+        # Pixel-Pasch: a shared first place shares the pot
+        wallet.book(c, 30, "quest", "gift", {}, now)
+        pasch = PaschGame("x6", "casual", [PaschPlayer(a, "Alpha"), PaschPlayer(b, "Bravo"), PaschPlayer(c, "Charlie")], now, stake=25)
+        paschdb.insert_game(pasch)
+        for p, total in zip(pasch.players, (5, 5, 1)):
+            p.sheet = {"ones": total}
+        pasch.finish("done", now)
+        paschdb.finish(pasch)
+        pots = {r["user_id"]: r["amount"] for r in _all("SELECT user_id, amount FROM coin_tx WHERE kind = 'pot' AND ref = 'pixel-pasch:x6'")}
+        self.assertEqual(sorted(pots.values()), [37, 38])
+        self.assertEqual(sum(pots.values()), 75)
+        for u in (a, b, c):
+            self.assertEqual(wallet.balance(u), self.tx_sum(u))
+        # stakes and pots never count as earned
+        self.assertEqual(wallet.get(c)["earned"], 30 + self.rewards_of(c))
+
+    def rewards_of(self, user_id: int) -> int:
+        """Coins from rewards and quests (not stakes), to compare balances around them."""
+        return _one(
+            "SELECT COALESCE(SUM(amount), 0) FROM coin_tx WHERE user_id = ? AND (kind LIKE 'play:%' OR (kind = 'quest' AND ref != 'gift'))",
+            user_id,
+        )[0]
+
     def test_a_failing_hook_never_spoils_the_game(self):
         a = self.user("Alpha")
         with mock.patch.object(gamify, "evaluate", side_effect=RuntimeError("boom")), self.assertLogs("uvicorn.error", "ERROR"):

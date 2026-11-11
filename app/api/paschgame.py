@@ -112,6 +112,8 @@ class Game:
     stored: bool = False
     # the lobby of the next round that the host opened after the end (casual)
     rematch: str | None = None
+    # coins every seat put in at the start (gamify.take_stakes); the winner takes the pot
+    stake: int = 0
     rng: random.Random = field(default_factory=random.SystemRandom, repr=False)
 
     def __post_init__(self):
@@ -356,6 +358,7 @@ class Game:
         return {
             "id": self.id,
             "mode": self.mode,
+            "stake": self.stake,
             "status": self.status,
             "phase": self.phase,
             "reason": self.reason,

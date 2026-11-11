@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, StrictBool
 import chessdb
 import chesstournament as cup
 import db
+import gamify
 import rooms
 import security
 from chessgame import Match, Side
@@ -89,6 +90,8 @@ class Lobby:
     last_ms: int
     guest: Side | None = None
     ready: bool = False
+    # coins each side puts in (gamify.STAKES); then guests can't take part
+    stake: int = 0
 
 
 lobbies: dict[str, Lobby] = {}
@@ -175,6 +178,8 @@ def _lobby_view(lobby: Lobby, side: Side) -> dict:
         "time": lobby.time,
         "color": lobby.color,
         "ready": lobby.ready,
+        "stake": lobby.stake,
+        "stakes": list(gamify.STAKES),
     }
 
 
@@ -198,10 +203,13 @@ async def _lobby_message(lobby: Lobby, side: Side, msg: dict) -> None:
     lobby.last_ms = now_ms()
     if kind == "settings" and host:
         time, color = msg.get("time", lobby.time), msg.get("color", lobby.color)
+        stake = gamify.check_stake(msg.get("stake", lobby.stake))
         if time not in TIME_CONTROLS or color not in ("random", *COLORS):
             raise ApiError(400, "Diese Einstellung gibt es nicht.")
-        if (time, color) != (lobby.time, lobby.color):
-            lobby.time, lobby.color, lobby.ready = time, color, False  # the guest confirms again
+        if stake and lobby.guest is not None and lobby.guest.guest:
+            raise ApiError(409, "Um Coins spielen nur Konten. Dein Gegner ist ein Gast.")
+        if (time, color, stake) != (lobby.time, lobby.color, lobby.stake):
+            lobby.time, lobby.color, lobby.stake, lobby.ready = time, color, stake, False  # the guest confirms again
     elif kind == "ready" and not host:
         lobby.ready = bool(msg.get("ready"))
     elif kind == "leave" and not host:
@@ -251,8 +259,8 @@ async def _start_lobby(lobby: Lobby) -> None:
     base, inc = _clock(lobby.time)
     for side in (white, black):
         side.rating = _rating(side.user_id)
-    match = Match(lobby.id, "casual", False, white, black, base, inc, now)
-    chessdb.insert_game(match)
+    match = Match(lobby.id, "casual", False, white, black, base, inc, now, stake=lobby.stake)
+    chessdb.insert_game(match)  # with a stake: ApiError if someone has too few coins, nothing started
     lobbies.pop(lobby.id, None)
     matches[match.id] = match
     await broadcast(match)
@@ -331,7 +339,7 @@ async def _rematch(match: Match, side: Side) -> None:
         # colours swapped, same time control, same seats (their tokens stay valid)
         now = now_ms()
         white, black = (Side(s.user_id, s.name, s.token_hash, _rating(s.user_id), gone_ms=now) for s in (match.black, match.white))
-        new = Match(_new_id(), "casual", False, white, black, dict(match.base_ms) if match.base_ms else None, match.inc_ms, now)
+        new = Match(_new_id(), "casual", False, white, black, dict(match.base_ms) if match.base_ms else None, match.inc_ms, now, stake=match.stake)
         chessdb.insert_game(new)
         matches[new.id] = new
         match.rematch_id = new.id
@@ -350,7 +358,7 @@ def _match_from_row(row, now: int) -> Match:
     match = Match(
         row["id"], row["mode"], bool(row["rated"]), *sides, base, row["inc_ms"], row["created_ms"],
         position=Position(row["moves"].split()), turn_ms=now, tournament=row["tournament_id"], slot=row["slot"],
-        armageddon=bool(row["armageddon"]),
+        armageddon=bool(row["armageddon"]), stake=gamify.staked("chess", row["id"]),
     )
     if base:
         match.clock = {"white": row["white_ms"], "black": row["black_ms"]}
@@ -446,6 +454,7 @@ async def get_game(gid: str, request: Request):
 class LobbyBody(BaseModel):
     time: str = Field(max_length=8)
     color: str = Field(default="random", max_length=8)
+    stake: int = 0
 
 
 class JoinBody(BaseModel):
@@ -460,6 +469,7 @@ async def create_lobby(body: LobbyBody, request: Request):
         raise too_many(wait)
     if body.time not in TIME_CONTROLS or body.color not in ("random", *COLORS):
         raise ApiError(400, "Diese Einstellung gibt es nicht.")
+    gamify.check_stake(body.stake)
     # one open lobby per account: a new one replaces the old
     for old in [l for l in lobbies.values() if l.host.user_id == session["id"]]:
         await _close_lobby(old, "Der Host hat eine neue Lobby eröffnet.")
@@ -468,7 +478,7 @@ async def create_lobby(body: LobbyBody, request: Request):
     limits["create_ip"].hit(ip)
     token, now = security.new_token(), now_ms()
     host = Side(session["id"], session["name"], security.hash_secret(token), _rating(session["id"]), gone_ms=now)
-    lobby = Lobby(_new_id(), host, body.time, body.color, now)
+    lobby = Lobby(_new_id(), host, body.time, body.color, now, stake=body.stake)
     lobbies[lobby.id] = lobby
     return {"id": lobby.id, "token": token}
 
@@ -478,7 +488,8 @@ async def get_lobby(gid: str):
     """What an invitation link shows before joining."""
     lobby = lobbies.get(gid)
     if lobby:
-        return {"id": gid, "status": "full" if lobby.guest else "open", "host": lobby.host.name, "time": lobby.time, "color": lobby.color}
+        return {"id": gid, "status": "full" if lobby.guest else "open", "host": lobby.host.name, "time": lobby.time, "color": lobby.color,
+                "stake": lobby.stake}
     if gid in matches or chessdb.game(gid):
         return {"id": gid, "status": "started"}
     raise ApiError(404, "Diese Lobby gibt es nicht (mehr).")
@@ -500,6 +511,8 @@ async def join_lobby(gid: str, body: JoinBody, request: Request):
         raise ApiError(409, "Das ist deine eigene Lobby.")
     if lobby.guest is not None and not (session and lobby.guest.user_id == session["id"]):
         raise ApiError(409, "Die Lobby ist schon voll.")
+    if lobby.stake and not session:
+        raise ApiError(401, "In dieser Lobby wird um Coins gespielt: dafür brauchst du ein Konto.")
     if session:
         user_id, name = session["id"], session["name"]
     else:

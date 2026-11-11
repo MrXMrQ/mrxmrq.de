@@ -65,6 +65,13 @@ def leaderboard(limit: int = 50) -> list[sqlite3.Row]:
 
 
 def insert_game(match: Match) -> None:
+    """Stores a new game; with a stake every side pays it in the same transaction (or nothing is stored)."""
+    with db.transaction():
+        _insert(match)
+        gamify.take_stakes("chess", match.id, [match.white.user_id, match.black.user_id], match.stake, match.created_ms)
+
+
+def _insert(match: Match) -> None:
     w, b = match.white, match.black
     base = match.base_ms or {}
     _run(
@@ -129,6 +136,8 @@ def finish(match: Match) -> bool:
             match.black.rating, match.black.delta = rb["rating"], dbl
         if match.status == "finished":
             gamify.match_finished("chess", match.id, match.mode, _reward_seats(match), match.finished_ms)
+        winner = None if match.status != "finished" or match.result == "1/2-1/2" else match.white if match.result == "1-0" else match.black
+        gamify.settle_stakes("chess", match.id, [winner.user_id] if winner else [], match.finished_ms or 0)
     match.stored = True
     return True
 

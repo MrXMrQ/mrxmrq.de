@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, StrictBool
 
+import gamify
 import rooms
 import security
 import shipsdb
@@ -70,6 +71,8 @@ class Lobby:
     public: bool
     last_ms: int
     guest: Player | None = None
+    # coins each seat puts in (gamify.STAKES); then guests can't take part
+    stake: int = 0
 
     @property
     def seats(self) -> list[Player]:
@@ -140,6 +143,8 @@ def _lobby_view(lobby: Lobby, seat: Player) -> dict:
         # the own fleet and commander as last sent (after a reload)
         "setup": {"fleet": fleet_layout(seat.fleet), "character": seat.character} if seat.fleet else None,
         "startable": lobby.startable,
+        "stake": lobby.stake,
+        "stakes": list(gamify.STAKES),
     }
 
 
@@ -177,6 +182,13 @@ async def _lobby_message(lobby: Lobby, seat: Player, msg: dict) -> None:
         lobby.mode = mode
     elif kind == "public" and host:
         lobby.public = bool(msg.get("public"))
+    elif kind == "stake" and host:
+        stake = gamify.check_stake(msg.get("stake"))
+        if stake and lobby.guest is not None and lobby.guest.guest:
+            raise ApiError(409, "Um Coins spielen nur Konten. Dein Gegner ist ein Gast.")
+        if stake != lobby.stake and lobby.guest is not None:
+            lobby.guest.ready = False  # the guest agreed to the other stake
+        lobby.stake = stake
     elif kind == "kick" and host:
         if lobby.guest is None:
             raise ApiError(404, "Diesen Spieler gibt es nicht.")
@@ -220,8 +232,8 @@ async def _start_lobby(lobby: Lobby) -> None:
     random.SystemRandom().shuffle(order)  # who begins, by lot
     for p in order:
         p.ready = False
-    game = Game(lobby.id, lobby.mode, order, now, host=order.index(lobby.host))
-    shipsdb.insert_game(game)
+    game = Game(lobby.id, lobby.mode, order, now, host=order.index(lobby.host), stake=lobby.stake)
+    shipsdb.insert_game(game)  # with a stake: ApiError if someone has too few coins, nothing started
     lobbies.pop(lobby.id, None)
     games[game.id] = game
     await broadcast(game)
@@ -281,7 +293,7 @@ async def _rematch(game: Game, seat: int) -> None:
         host, other = game.players[game.host], game.players[1 - game.host]
         for old in [l for l in lobbies.values() if l.host.user_id == host.user_id]:
             await _close_lobby(old, "Der Host hat eine neue Lobby eröffnet.")
-        lobby = Lobby(_new_id(), Player(host.user_id, host.name, host.token_hash, gone_ms=now), game.mode, False, now)
+        lobby = Lobby(_new_id(), Player(host.user_id, host.name, host.token_hash, gone_ms=now), game.mode, False, now, stake=game.stake)
         if other.out != "left":
             lobby.guest = Player(other.user_id, other.name, other.token_hash, gone_ms=now)
         lobbies[lobby.id] = lobby
@@ -364,6 +376,7 @@ async def get_game(gid: str, request: Request):
 class LobbyBody(BaseModel):
     mode: str = Field(default="tactics", max_length=16)
     public: StrictBool = False
+    stake: int = 0
 
 
 class JoinBody(BaseModel):
@@ -377,6 +390,7 @@ async def create_lobby(body: LobbyBody, request: Request):
         raise ApiError(401, "Zum Erstellen brauchst du ein Konto. Mitspielen geht auch als Gast.")
     if body.mode not in MODES:
         raise ApiError(400, "Diesen Modus gibt es nicht.")
+    gamify.check_stake(body.stake)
     _hit(request, "create_ip")
     # one open lobby per account: a new one replaces the old
     for old in [l for l in lobbies.values() if l.host.user_id == session["id"]]:
@@ -385,7 +399,7 @@ async def create_lobby(body: LobbyBody, request: Request):
         raise ApiError(503, "Gerade sind zu viele Lobbys offen. Bitte versuch es später nochmal.")
     token, now = security.new_token(), now_ms()
     host = Player(session["id"], session["name"], security.hash_secret(token), gone_ms=now)
-    lobby = Lobby(_new_id(), host, body.mode, body.public, now)
+    lobby = Lobby(_new_id(), host, body.mode, body.public, now, stake=body.stake)
     lobbies[lobby.id] = lobby
     return {"id": lobby.id, "token": token}
 
@@ -394,7 +408,7 @@ async def create_lobby(body: LobbyBody, request: Request):
 async def list_lobbies():
     """Public lobbies that wait for an opponent: the host and the mode (no other names)."""
     open_ = [
-        {"id": l.id, "status": "full" if l.full else "open", "host": l.host.name, "mode": l.mode}
+        {"id": l.id, "status": "full" if l.full else "open", "host": l.host.name, "mode": l.mode, "stake": l.stake}
         for l in lobbies.values() if l.public
     ]
     return {"lobbies": sorted(open_, key=lambda l: (l["status"] == "full", l["host"].lower()))}
@@ -405,7 +419,8 @@ async def get_lobby(gid: str):
     """What an invitation link shows before joining."""
     lobby = lobbies.get(gid)
     if lobby:
-        return {"id": lobby.id, "status": "full" if lobby.full else "open", "host": lobby.host.name, "mode": lobby.mode}
+        return {"id": lobby.id, "status": "full" if lobby.full else "open", "host": lobby.host.name, "mode": lobby.mode,
+                "stake": lobby.stake}
     if gid in games or shipsdb.game(gid):
         return {"id": gid, "status": "started"}
     raise ApiError(404, "Diese Lobby gibt es nicht (mehr).")
@@ -425,6 +440,8 @@ async def join_lobby(gid: str, body: JoinBody, request: Request):
     again = lobby.guest is not None and session is not None and lobby.guest.user_id == session["id"]
     if lobby.full and not again:
         raise ApiError(409, "Die Lobby ist schon voll.")
+    if lobby.stake and not session:
+        raise ApiError(401, "In dieser Lobby wird um Coins gespielt: dafür brauchst du ein Konto.")
     if session:
         user_id, name = session["id"], session["name"]
     else:
