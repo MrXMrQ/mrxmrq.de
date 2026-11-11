@@ -48,7 +48,7 @@ All JSON, all under `/api/`. Errors: `{ "error": "<German message>", "field"?: "
 | `POST /api/password` | `current, password` | other sessions end |
 | `POST /api/recovery-code` | `password` | `{ recoveryCode }` |
 | `POST /api/settings` | `leaderboards?`, `replays?` (each only when it changes) | `{ user }` |
-| `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO), including all games played, streaks and short links with their statistics |
+| `GET /api/export` | | JSON file with everything stored (Art. 15/20 DSGVO), including all games played, streaks, short links with their statistics and the Gamecenter (coins with every booking, quests, badges, days played, slot spins, notifications) |
 | `POST /api/delete` | `password` | account and all its data deleted (Art. 17 DSGVO) |
 
 ## Moderation
