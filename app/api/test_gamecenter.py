@@ -330,6 +330,56 @@ class GamecenterTest(unittest.TestCase):
         self.assertEqual(wallet.booking(b, "tournament", "pasch:t1")["amount"], rewards.TOURNAMENT[2])
         self.assertEqual(_one("SELECT COUNT(*) FROM coin_tx WHERE kind = 'tournament'")[0], 2)
 
+    def test_matches_pay_through_the_stores(self):
+        """The real ends: chessdb, paschdb and shipsdb.finish call the hook in their transaction."""
+        import chessdb
+        import paschdb
+        import shipsdb
+        from chessgame import Match, Side
+        from chessrules import Position
+        from paschgame import Game as PaschGame
+        from paschgame import Player as PaschPlayer
+        from shipsgame import Game as ShipsGame
+        from shipsgame import Player as ShipsPlayer
+
+        self.user("Alpha"), self.user("Bravo")
+        a, b = self.uid("Alpha"), self.uid("Bravo")
+        now = daily.now_ms()
+
+        moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5", "c2c3", "d7d6"]
+        match = Match("c1", "casual", False, Side(a, "Alpha"), Side(b, "Bravo"), None, 0, now, position=Position(moves))
+        chessdb.insert_game(match)
+        match.finish("1-0", "resign", now)
+        self.assertTrue(chessdb.finish(match))
+        self.assertFalse(chessdb.finish(match))  # stored once
+        self.assertEqual(wallet.booking(a, "play:chess", "c1")["amount"], rewards.total(rewards.for_match("chess", "casual", "win")))
+        self.assertIsNotNone(wallet.booking(b, "play:chess", "c1"))
+        short = Match("c2", "casual", False, Side(a, "Alpha"), Side(b, "Bravo"), None, 0, now, position=Position(moves[:4]))
+        chessdb.insert_game(short)
+        short.finish("1-0", "resign", now)
+        chessdb.finish(short)
+        self.assertIsNone(wallet.booking(a, "play:chess", "c2"))  # resigned after two moves: no coins
+
+        pasch = PaschGame("p1", "casual", [PaschPlayer(a, "Alpha"), PaschPlayer(b, "Bravo")], now)
+        paschdb.insert_game(pasch)
+        for p, total in zip(pasch.players, (6, 1)):
+            p.sheet = {box: total for box in ("ones", "twos", "threes", "fours", "fives", "sixes")}
+        pasch.finish("done", now)
+        self.assertTrue(paschdb.finish(pasch))
+        self.assertEqual(wallet.booking(a, "play:pixel-pasch", "p1")["detail"], json.dumps(
+            {"game": "pixel-pasch", "mode": "casual", "outcome": "win", "lines": rewards.for_match("pixel-pasch", "casual", "win")},
+            separators=(",", ":")))
+
+        ships = ShipsGame("s1", "classic", [ShipsPlayer(a, "Alpha"), ShipsPlayer(b, "Bravo")], now)
+        shipsdb.insert_game(ships)
+        ships.turns = 30
+        ships.forfeit(1, "left", now)
+        self.assertTrue(shipsdb.finish(ships))
+        self.assertIsNotNone(wallet.booking(a, "play:pixel-ships", "s1"))
+        self.assertIsNone(wallet.booking(b, "play:pixel-ships", "s1"))  # left: nothing
+        self.assertEqual(wallet.balance(a), self.tx_sum(a))
+        self.assertIn("mp-first", {r[0] for r in _all("SELECT badge FROM badges WHERE user_id = ?", b)})
+
     def test_a_failing_hook_never_spoils_the_game(self):
         a = self.user("Alpha")
         with mock.patch.object(gamify, "evaluate", side_effect=RuntimeError("boom")), self.assertLogs("uvicorn.error", "ERROR"):
