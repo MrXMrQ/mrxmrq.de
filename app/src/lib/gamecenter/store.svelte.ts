@@ -7,6 +7,7 @@
  * (Toasts.svelte); the notification center in the header lists the history.
  */
 
+import { untrack } from 'svelte';
 import { api } from '$lib/account.svelte';
 import type { Catalog, Level, Note } from './types';
 
@@ -134,8 +135,15 @@ export function refreshGamecenter() {
 	}, 250);
 }
 
-/** Starts the state for a logged-in account; the returned function stops it. */
+/**
+ * Starts the state for a logged-in account; the returned function stops it. Untracked: called
+ * in an effect, it must not depend on the state it changes itself.
+ */
 export function watchGamecenter(): () => void {
+	return untrack(start);
+}
+
+function start(): () => void {
 	running = true;
 	lastId = 0;
 	gc.ready = false;

@@ -142,16 +142,19 @@
 		height: 40px;
 		padding: 0 10px 0 6px;
 		border: 0;
-		background: var(--white);
+		background: var(--paper-2);
 		color: var(--ink);
 		box-shadow: var(--outline-thin);
 		margin: 2px;
 		cursor: pointer;
-		transition: transform var(--fast) var(--ease);
+		transition:
+			background var(--fast) var(--ease),
+			transform var(--fast) var(--ease);
 	}
 
 	@media (hover: hover) {
 		.pill:hover {
+			background: var(--white);
 			transform: translateY(-2px);
 		}
 	}
@@ -344,6 +347,17 @@
 	.empty {
 		margin: 0;
 		color: var(--ink-soft);
+	}
+
+	/* where the header gets tight (Header.svelte), the coin alone; the number is in the panel */
+	@media (max-width: 1350px) and (min-width: 761px) {
+		.pill {
+			padding-right: 6px;
+		}
+
+		.pill .num {
+			display: none;
+		}
 	}
 
 	@media (max-width: 760px) {

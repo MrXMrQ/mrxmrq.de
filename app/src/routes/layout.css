@@ -146,6 +146,13 @@
 	}
 }
 
+/* signed in, the coins in the header need room: two rows a little earlier */
+@media (max-width: 1295px) and (min-width: 761px) {
+	:root:has(header .pill) {
+		--header-h: 112px;
+	}
+}
+
 @media (max-width: 760px) {
 	:root {
 		--header-h: 0px;
