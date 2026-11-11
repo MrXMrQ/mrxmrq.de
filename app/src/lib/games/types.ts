@@ -1,5 +1,7 @@
 /** What the games API (/api/games/, app/api/games.py) sends back. */
 
+import type { RunReward } from '$lib/gamecenter/types';
+
 export type RunStatus = 'playing' | 'won' | 'lost' | 'abandoned' | 'done';
 
 export interface Run {
@@ -40,6 +42,8 @@ export interface RunView<P> {
 	nextAt: number;
 	serverNow: number;
 	streak?: Streak;
+	/** an account's finished run: the coins it brought (gamify.run_reward) */
+	reward?: RunReward | null;
 }
 
 export interface WordlePuzzle {

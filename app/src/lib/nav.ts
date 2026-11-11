@@ -65,6 +65,17 @@ export const SECTIONS: NavSection[] = [
 				tone: g.tone,
 				planned: g.planned
 			})),
+			// coins, quests, badges and the players (the coins in the header lead there too)
+			{
+				href: '/gamecenter/',
+				label: 'Gamecenter',
+				get description() {
+					return tr('Coins, Quests und Abzeichen', 'Coins, quests and badges');
+				},
+				icon: 'coin',
+				tone: 'gold',
+				separate: true
+			},
 			// own games to download, below the browser games
 			{
 				href: '/games/downloads/',
@@ -163,6 +174,19 @@ export const ACCOUNT: NavSection = {
 	banded: true
 };
 
+/** The Gamecenter: no tab of its own; reached from the coins in the header, the Games menu and the footer. */
+export const GAMECENTER: NavSection = {
+	id: 'gamecenter',
+	href: '/gamecenter/',
+	label: 'Gamecenter',
+	get description() {
+		return tr('Coins, Quests, Abzeichen und Spieler', 'Coins, quests, badges and players');
+	},
+	tone: 'gold',
+	icon: 'coin',
+	banded: true
+};
+
 export const LEGAL: NavLink[] = [
 	{
 		href: '/impressum/',
@@ -180,7 +204,7 @@ export const LEGAL: NavLink[] = [
 
 /** The section a path belongs to (for highlighting and the page layout). */
 export function sectionOf(pathname: string): NavSection | undefined {
-	return [...SECTIONS, ACCOUNT].find((s) =>
+	return [...SECTIONS, GAMECENTER, ACCOUNT].find((s) =>
 		s.href === '/' ? pathname === '/' : [s.href, ...(s.also ?? [])].some((p) => pathname.startsWith(p))
 	);
 }
@@ -209,6 +233,6 @@ export const FOOTER_GROUPS: FooterGroup[] = [
 		get label() {
 			return tr('Mehr', 'More');
 		},
-		items: [...SECTIONS.filter((s) => !s.items), ACCOUNT, ...LEGAL]
+		items: [...SECTIONS.filter((s) => !s.items), GAMECENTER, ACCOUNT, ...LEGAL]
 	}
 ];

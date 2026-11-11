@@ -8,6 +8,7 @@
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { ACCOUNT, SECTIONS, sectionOf } from '$lib/nav';
 	import ScrollArrows from '$lib/components/ScrollArrows.svelte';
+	import CoinPill from '$lib/gamecenter/CoinPill.svelte';
 
 	const current = $derived(sectionOf(page.url.pathname));
 	const isCurrent = (href: string) => page.url.pathname === href;
@@ -203,6 +204,8 @@
 			>
 				<span aria-hidden="true">{i18n.lang === 'en' ? 'EN' : 'DE'}</span>
 			</button>
+
+			<CoinPill />
 
 			<a
 				class="account"
