@@ -139,8 +139,8 @@
 			/>
 			<p class="muted small">
 				{tr(
-					'Gilt auch für „Spielen gerade“ bei Wordle. Ausgeschaltet zählen deine Ergebnisse und Serien weiter für dich, aber niemand sonst sieht sie.',
-					'Also applies to “Playing now” in Wordle. When off, your results and streaks still count for you, but nobody else sees them.'
+					'Gilt auch für „Spielen gerade“ bei Wordle und für dein Profil in der Spielerliste des Gamecenters. Ausgeschaltet zählen deine Ergebnisse, Serien und Coins weiter für dich, aber niemand sonst sieht sie.',
+					'Also applies to “Playing now” in Wordle and to your profile in the Gamecenter’s player list. When off, your results, streaks and coins still count for you, but nobody else sees them.'
 				)}
 			</p>
 			{@render status(boardTask)}

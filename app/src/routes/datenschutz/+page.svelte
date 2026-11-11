@@ -113,6 +113,23 @@
 		Art. 6 Abs. 1 lit. b DSGVO.
 	</p>
 
+	<h3 id="gamecenter">Gamecenter: Coins, Quests und Abzeichen</h3>
+	<p>
+		Mit Konto bringen deine Spiele Coins, Quests und Abzeichen. Dafür speichern wir zu deinem Konto: dein Coin-Guthaben
+		und wie viele Coins du insgesamt verdient hast, jede Buchung (Betrag, Stand danach, wofür, Zeitpunkt), welche Quests
+		du wann abgeschlossen und welche Abzeichen du wann bekommen hast, an welchen Tagen du ein Spiel beendet hast (für
+		„Tage in Folge“), deine Drehungen am Spielautomaten (Einsatz, Symbole, Gewinn, Zeitpunkt) und deine
+		Benachrichtigungen (die neuesten 200). Den Fortschritt der Quests berechnet der Server aus deinen gespeicherten
+		Partien und Spielen. Coins sind reines Spielgeld: Man kann sie weder kaufen noch verkaufen noch auszahlen.
+	</p>
+	<p>
+		Bei Konten, die auf Bestenlisten erscheinen, sind öffentlich: die Spielerliste und dein Profil mit Benutzername, Datum
+		der Anmeldung, Level, verdienten Coins, Abzeichen mit Datum, abgeschlossenen Quests und Zahlen je Spiel (zum Beispiel
+		gelöste Rätsel, Siege, Bestwerte). Dein Guthaben, deine Buchungen, Drehungen und Benachrichtigungen siehst nur du.
+		Schaltest du „Mit meinem Namen auf Bestenlisten erscheinen“ aus, verschwinden Profil und Eintrag in der Spielerliste.
+		Alles wird mit dem Konto gelöscht und ist Teil des Datenexports. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+	</p>
+
 	<h3>Spielen ohne Konto</h3>
 	<p>
 		Die Tagesrätsel, Sudoku und Pixelsweeper kannst du auch ohne Konto spielen. Dann speichern wir die Partie ohne jeden Bezug zu
@@ -408,6 +425,12 @@
 					<td>lokaler Speicher</td>
 					<td>nur wenn du es wählst: dass du dem Laden von YouTube-Videos zugestimmt hast</td>
 					<td>bis du „YouTube ausschalten“ wählst oder ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>gc:toasted</code></td>
+					<td>Sitzungsspeicher</td>
+					<td>nur mit Konto: welche Benachrichtigungen schon eingeblendet wurden, damit sie nach dem Neuladen nicht noch einmal erscheinen</td>
+					<td>bis du den Tab schließt</td>
 				</tr>
 				<tr>
 					<td><code>__cf_bm</code></td>

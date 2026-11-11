@@ -118,7 +118,7 @@
 		<p class="soft note">
 			{tr(
 				'Hier steht, wer in den Einstellungen „Mit meinem Namen auf Bestenlisten erscheinen“ eingeschaltet hat.',
-				'Listed are those who switched on “Show my name on leaderboards” in their settings.'
+				'Listed are those who switched on “Appear on leaderboards with my name” in their settings.'
 			)}
 		</p>
 	</div>
