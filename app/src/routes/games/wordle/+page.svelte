@@ -133,6 +133,7 @@
 	{#snippet aside()}
 		{#if run.view && puzzle && !playing}
 			<ResultCard
+				reward={run.view.reward}
 				{solved}
 				title={solved ? tr(`In ${puzzle.guesses.length} von ${puzzle.tries}`, `In ${puzzle.guesses.length} of ${puzzle.tries}`) : (puzzle.answer ?? '').toUpperCase()}
 				figures={[

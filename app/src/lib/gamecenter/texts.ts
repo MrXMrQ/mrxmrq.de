@@ -1,0 +1,86 @@
+/** Texts of the Gamecenter that several parts share, in both languages. */
+
+import { GAMES } from '$lib/games';
+import { i18n, locale, tr } from '$lib/i18n';
+import type { Quest, Rarity } from './types';
+
+/** A quest's own text ([German, English] from the API) in the current language. */
+export const pick = (pair: [string, string] | string[]) => (i18n.lang === 'en' ? pair[1] : pair[0]);
+
+export const coins = (n: number) => n.toLocaleString(locale());
+
+/** "12 Coins", "1 Coin" */
+export const coinsLabel = (n: number) => `${coins(n)} ${Math.abs(n) === 1 ? 'Coin' : 'Coins'}`;
+
+export const RARITY_TONE: Record<Rarity, string> = {
+	common: 'grass',
+	rare: 'diamond',
+	epic: 'amethyst',
+	legendary: 'gold'
+};
+
+export function rarityName(rarity: Rarity): string {
+	return {
+		common: tr('Gewöhnlich', 'Common'),
+		rare: tr('Selten', 'Rare'),
+		epic: tr('Episch', 'Epic'),
+		legendary: tr('Legendär', 'Legendary')
+	}[rarity];
+}
+
+/** What a line of a reward is for. */
+export function lineName(id: string): string {
+	const names: Record<string, [string, string]> = {
+		base: ['Gelöst', 'Solved'],
+		played: ['Bis zum Ende gespielt', 'Played to the end'],
+		speed: ['Tempo-Bonus', 'Speed bonus'],
+		clean: ['Ohne Fehler und Hilfe', 'No mistakes, no help'],
+		tries: ['Wenige Versuche', 'Few guesses'],
+		score: ['Punkte', 'Points'],
+		best: ['Neuer persönlicher Rekord', 'New personal best'],
+		match: ['Match gespielt', 'Match played'],
+		win: ['Sieg', 'Win'],
+		draw: ['Remis', 'Draw'],
+		limit: ['Tageslimit erreicht', 'Daily limit reached'],
+		place1: ['Turniersieg', 'Tournament win'],
+		place2: ['Turnier: Platz 2', 'Tournament: 2nd place']
+	};
+	const pair = names[id];
+	return pair ? tr(pair[0], pair[1]) : id;
+}
+
+/** Name, tone and icon of a quest group (a game, multiplayer, general). */
+export function groupInfo(group: string): { name: string; tone: string; icon: string } {
+	const game = GAMES.find((g) => g.id === group);
+	if (game) return { name: game.name, tone: game.tone, icon: game.icon };
+	if (group === 'multiplayer') return { name: tr('Mehrspieler', 'Multiplayer'), tone: 'emerald', icon: 'controller' };
+	return { name: tr('Allgemein', 'General'), tone: 'gold', icon: 'star' };
+}
+
+export const GROUP_ORDER = ['general', 'wordle', 'sudoku', 'puzzles', 'pixelsweeper', 'snake', 'multiplayer', 'chess', 'pixel-pasch', 'pixel-ships'];
+
+/** What a booking was for, in one line. */
+export function bookingName(kind: string, detail: Record<string, any>, quest?: Quest): string {
+	if (kind.startsWith('play:')) {
+		const game = GAMES.find((g) => g.id === kind.slice(5));
+		return game ? game.name : kind.slice(5);
+	}
+	if (kind === 'quest') return quest ? pick(quest.name) : tr('Quest', 'Quest');
+	if (kind === 'tournament') return tr(`Turnier: Platz ${detail.place}`, `Tournament: place ${detail.place}`);
+	if (kind === 'slot-bet') return tr('Spielautomat: Einsatz', 'Slot machine: bet');
+	if (kind === 'slot-win') return tr('Spielautomat: Gewinn', 'Slot machine: win');
+	return kind;
+}
+
+/** "vor 3 Min." / "3 min ago", then the date */
+export function ago(ms: number, now = Date.now()): string {
+	const s = Math.max(0, Math.round((now - ms) / 1000));
+	if (s < 60) return tr('gerade eben', 'just now');
+	const m = Math.round(s / 60);
+	if (m < 60) return tr(`vor ${m} Min.`, `${m} min ago`);
+	const h = Math.round(m / 60);
+	if (h < 24) return tr(`vor ${h} Std.`, `${h} h ago`);
+	return new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+}
+
+export const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });

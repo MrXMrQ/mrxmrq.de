@@ -19,7 +19,8 @@ COPY api/main.py api/web.py api/errors.py api/db.py api/gamedb.py api/security.p
      api/slfrules.py api/slfgame.py api/slfroutes.py \
      api/linkrules.py api/linkdb.py api/linkroutes.py \
      api/kino.py api/kinoroutes.py \
-     api/aioroutes.py ./
+     api/aioroutes.py \
+     api/rewards.py api/wallet.py api/quests.py api/gamify.py api/slots.py api/gcroutes.py ./
 COPY api/words ./words
 COPY api/quiz-presets ./quiz-presets
 

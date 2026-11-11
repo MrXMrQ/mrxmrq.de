@@ -305,6 +305,73 @@ MIGRATIONS = [
     """
     ALTER TABLE users ADD COLUMN replays INTEGER NOT NULL DEFAULT 1;
     """,
+    # Gamecenter (docs/gamecenter.md): coins with every booking, quests, badges, the days someone
+    # played, notifications and the slot machine's spins. Everything goes with the account.
+    # A booking with a `ref` exists once per account and kind (the unique index), so a reward can
+    # never be paid twice, whoever asks how often.
+    """
+    CREATE TABLE wallets (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+        earned INTEGER NOT NULL DEFAULT 0,
+        -- 0 until the first evaluation has caught up on the games played before (gamify.evaluate)
+        ready INTEGER NOT NULL DEFAULT 0,
+        created_ms INTEGER NOT NULL,
+        updated_ms INTEGER NOT NULL
+    );
+    CREATE INDEX wallets_earned ON wallets(earned);
+    CREATE TABLE coin_tx (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        amount INTEGER NOT NULL,
+        balance INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        ref TEXT,
+        detail TEXT NOT NULL DEFAULT '{}',
+        at_ms INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX coin_tx_once ON coin_tx(user_id, kind, ref) WHERE ref IS NOT NULL;
+    CREATE INDEX coin_tx_user ON coin_tx(user_id, id);
+    CREATE INDEX coin_tx_day ON coin_tx(user_id, kind, at_ms);
+    CREATE TABLE quests_done (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        quest TEXT NOT NULL,
+        period TEXT NOT NULL,
+        reward INTEGER NOT NULL,
+        at_ms INTEGER NOT NULL,
+        PRIMARY KEY (user_id, quest, period)
+    ) WITHOUT ROWID;
+    CREATE TABLE badges (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        badge TEXT NOT NULL,
+        at_ms INTEGER NOT NULL,
+        PRIMARY KEY (user_id, badge)
+    ) WITHOUT ROWID;
+    CREATE TABLE active_days (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        PRIMARY KEY (user_id, day)
+    ) WITHOUT ROWID;
+    CREATE TABLE notifications (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        data TEXT NOT NULL,
+        at_ms INTEGER NOT NULL,
+        seen INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX notifications_user ON notifications(user_id, id);
+    CREATE TABLE slot_spins (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        bet INTEGER NOT NULL,
+        payout INTEGER NOT NULL,
+        reels TEXT NOT NULL,
+        line TEXT,
+        at_ms INTEGER NOT NULL
+    );
+    CREATE INDEX slot_spins_user ON slot_spins(user_id, id);
+    """,
 ]
 
 
@@ -353,6 +420,23 @@ def transaction():
             raise
         _depth = 0
         _conn.execute("COMMIT")
+
+
+@contextmanager
+def savepoint(name: str):
+    """Part of the open transaction that may fail on its own: an error rolls back only this part
+    and is raised again (the caller decides whether the rest goes on)."""
+    with _lock:
+        if not _depth:
+            raise RuntimeError("savepoint() needs an open transaction()")
+        _conn.execute(f"SAVEPOINT {name}")
+        try:
+            yield
+        except BaseException:
+            _conn.execute(f"ROLLBACK TO {name}")
+            _conn.execute(f"RELEASE {name}")
+            raise
+        _conn.execute(f"RELEASE {name}")
 
 
 def _run(sql: str, *args):

@@ -8,6 +8,7 @@
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { ACCOUNT, SECTIONS, sectionOf } from '$lib/nav';
 	import ScrollArrows from '$lib/components/ScrollArrows.svelte';
+	import CoinPill from '$lib/gamecenter/CoinPill.svelte';
 
 	const current = $derived(sectionOf(page.url.pathname));
 	const isCurrent = (href: string) => page.url.pathname === href;
@@ -204,6 +205,8 @@
 				<span aria-hidden="true">{i18n.lang === 'en' ? 'EN' : 'DE'}</span>
 			</button>
 
+			<CoinPill />
+
 			<a
 				class="account"
 				href={ACCOUNT.href}
@@ -215,7 +218,8 @@
 				title={account.user ? tr(`Angemeldet als ${account.user.name}`, `Signed in as ${account.user.name}`) : tr('Anmelden', 'Sign in')}
 			>
 				<span class="avatar"><PixelIcon name={ACCOUNT.icon ?? 'user'} size={16} /></span>
-				<span class="account-label">{account.user?.name ?? ACCOUNT.label}</span>
+				<!-- signed in, the coins next to it take the room of the name (it is in the title) -->
+				{#if !account.user}<span class="account-label">{ACCOUNT.label}</span>{/if}
 				{#if account.user}<span class="online" aria-hidden="true"></span>{/if}
 			</a>
 		</div>
@@ -601,6 +605,11 @@
 		padding-right: 10px;
 	}
 
+	/* signed in: only the avatar (the coins beside it are as wide as the name was) */
+	.account:not(:has(.account-label)) {
+		padding: 0;
+	}
+
 	/* logged in: a small green pixel on the avatar */
 	.online {
 		position: absolute;
@@ -623,9 +632,9 @@
 	}
 
 	.account-label {
-		/* always 7 characters wide (Monocraft is monospaced): "Konto", "Account" and a name take the
-		   same room, so switching the language never moves the tabs; long names (up to 16) end in "…",
-		   the full name is in the title */
+		/* always 7 characters wide (Monocraft is monospaced): "Konto" and "Account" take the same
+		   room, so switching the language never moves the tabs; signed in, the coins stand here
+		   instead and the name is in the title */
 		width: 7ch;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -666,6 +675,21 @@
 		}
 
 		nav {
+			order: 3;
+			display: flex;
+			justify-content: center;
+			flex-basis: 100%;
+		}
+	}
+
+	/* signed in, the coins (CoinPill) take the name's room, only the coin below 1350px: the row
+	   is full about 60px earlier, so the tabs get their own row from 1295px */
+	@media (max-width: 1295px) and (min-width: 761px) {
+		.bar:has(:global(.pill)) .actions {
+			order: 2;
+		}
+
+		.bar:has(:global(.pill)) nav {
 			order: 3;
 			display: flex;
 			justify-content: center;

@@ -1,0 +1,119 @@
+# Gamecenter: Coins, Quests, Badges, Slot Machine, Players
+
+Accounts earn **coins** for every game, complete **daily quests** and permanent **quests with badges**, spend coins at the **slot machine** and show their progress on a public **profile**. Notifications arrive as toasts in the corner, like Steam's achievements, and are kept in the notification center (the coins in the header).
+
+```
+game ends ──▶ games.finish() / chessdb, paschdb, shipsdb.finish() / finish_tournament()
+                   │  same transaction, in a savepoint (never spoils the result)
+                   ▼
+              gamify.py ── rewards.py (how many coins)
+                   │      ── wallet.py  (balance + one booking per change)
+                   │      ── quests.py  (definitions) + metrics() from the stored results
+                   ▼
+   wallets, coin_tx, quests_done, badges, active_days, notifications, slot_spins
+                   ▲
+browser ──/api/gc/…── gcroutes.py (catalog, quests, me, history, slots, players)
+```
+
+**The server decides everything.** The browser never sends coins, a score or progress: rewards are computed from runs and matches the game servers already validated, quest progress is counted from the stored results, and the slot machine draws its symbols with `SystemRandom` on the server.
+
+## Coins (`rewards.py`, `wallet.py`)
+
+Every change of a balance is a row in `coin_tx` (amount, balance after it, kind, ref, detail, time) written in the same transaction as the balance. A booking with a `ref` exists once per account and kind (unique index `coin_tx_once`), so a run, match or quest can never pay twice, whatever is sent how often. `balance` has `CHECK (balance >= 0)`; taking more raises 409 and changes nothing.
+
+Kinds: `play:<game>` (a run or match, ref = its id), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id). `earned` sums what games, quests and tournaments brought (not slot wins); it gives the **level**: level L at 25 × (L − 1)² coins earned.
+
+### Rewards per game
+
+One table, `RUNS` / `MATCHES` in `rewards.py`; the catalog the pages show (`GET /api/gc/catalog`) is computed from it, so the chip in every game always tells the truth.
+
+| Game | Mode | Base | Extras | Range |
+|---|---|---|---|---|
+| Wordle | daily | 12 | +3 per guess left | 12–27 |
+| Sudoku | daily | 15 × level (1 / 1.5 / 2.2 / 3) | speed up to +50 %, clean (no mistake, no check) +25 % | 15–79 |
+| Sudoku | free | 8 × level | same | 8–42 |
+| Zip | daily | 12 | speed up to +50 %, no hint +25 % | 12–21 |
+| Pixelsweeper | daily | 12 × level (1 / 1.5 / 2.5) | speed up to +50 % | 12–45 |
+| Pixelsweeper | free | 5 × level | speed up to +50 % | 5–20 |
+| Snake | round | 1 per 2 points, at most 40 | new personal best +10 (from 10 points) | 0–50 |
+| Schach, Pixel-Pasch, Pixel-Ships | match | 6 for playing | win +12 (chess draw +6), ranked or tournament × 1.5 | 6–27 |
+| Tournament (chess, Pixel-Pasch) | | 1st 60, 2nd 25 | | |
+
+- **Speed**: linear between a fast and a slow time per level (`pace`), e.g. Sudoku medium 5 to 25 minutes, Pixelsweeper hard 7 to 30 minutes. Wordle has none (the first word starts the clock).
+- **Lost daily puzzles** played to the end (at least a minute, Wordle always) give 3; free losses and abandoned games give nothing.
+- **Daily limit**: free play, Snake and matches pay in full for 10 rewarded games per game and day, then a fifth (`FULL_PER_DAY`, `LATE_RATE`). A daily puzzle is once a day anyway.
+- **Matches count only when played**: chess from 10 half-moves, Pixel-Pasch from 6 filled boxes of that seat, Pixel-Ships from 10 actions; a side that left (abandoned, no-show, left, removed, timeout) gets nothing. Guests get nothing; their seats don't matter.
+
+The values were set from the real data (2026-11-11: Snake best 58, average 19; Sudoku easy best 1 min, typical 6; Pixelsweeper medium best 98 s). Change them in `rewards.py` only.
+
+## Quests and badges (`quests.py`, `gamify.py`)
+
+- **Daily quests**: three a day, one from each of three groups (daily puzzle; practice; harder), drawn with the day's secret seed (`daily.rng("quests:<day>")`): the same for everyone, unknown before midnight (Europe/Berlin). 25–50 coins each, more than the game itself brings. All three: the **daily bonus** (50).
+- **Permanent quests**: 45, each with a badge in one of four rarities: common 50, rare 150, epic 400, legendary 1000 coins. `after` chains them (Sudoku 10 after the first Sudoku); a quest whose predecessor is open is shown locked, its progress still counts.
+- **Progress is never counted along.** `gamify.metrics(user, day)` reads it from `runs`, `streaks`, `chess_games`, `pasch_players`, `ships_players`, the tournament entrants, `quests_done`, `badges`, `wallets` and `slot_spins`, for all time and for the day. `evaluate()` completes what is reached (pays, gives the badge, notifies) and runs again while completions unlock more (badges, coins, daily count). It runs after every game end and on `GET /api/gc/me` and `/quests`.
+- **Catch-up**: the first evaluation of an account (`wallets.ready = 0`) completes everything played before silently and leaves one "welcome" notification with the sum; `housekeeping()` does it hourly for every account not seen yet, so the player list shows everyone's badges after the deploy.
+- **Days in a row**: `active_days` gets the day of every finished run or match (and the old ones at catch-up).
+
+**A new quest**: add it to `PERMANENT` (or a `DAILY_GROUPS` list) with a metric; if the metric is new, count it in `metrics()`. Ids must stay stable (they are refs of bookings and badges).
+
+**A new game**: add its rule to `RUNS` (solo, ended through `games.finish`) or `MATCHES` plus a `match_finished` call in its store's `finish()`, and its group/icon to the quests if it gets some.
+
+## Slot machine (`slots.py`)
+
+Three reels with the same weighted strip (skull 5, heart 8, bell 6, star 4, emerald 3, diamond 2), one line. Three of a kind: diamond 150× (the jackpot, 1 in 2744), emerald 40×, star 20×, bell 12×, heart 8×, three skulls nothing ("Du bist gestorben"). A pair on the first two reels: 8/5/3/2/2×; a diamond on the first reel alone 2×. Bets 5, 10, 25, 50, 100.
+
+`rtp()` computes the exact expected payout over all 216 combinations: **93 %** of the bet, 23 % of spins win something; the tests keep it between 85 and 97 %. A spin is one transaction: balance check, draw, `slot_spins` row, `slot-bet` and `slot-win` bookings; at most one spin per 900 ms per account (checked against the last spin in the database). The jackpot completes the legendary quest "Jackpot!". The browser animates the reels only after the answer and stops them on the drawn symbols.
+
+Coins are play money: they can't be bought, sold or paid out, so the slot machine is no gambling in the legal sense (no stake of money value). Keep it that way.
+
+## Notifications
+
+`notifications` rows: `quest` (a completed quest, with its texts), `reward` (coins for a match or tournament: the solo games show them on their result card instead) and `welcome` (the catch-up). The newest 200 per account are kept.
+
+The browser (`src/lib/gamecenter/store.svelte.ts`) asks `GET /api/gc/me?after=<last id>` every 30 s while the tab is visible (2 min when hidden) and at once on the window event `gc:refresh`, which `GameRun` sends when a run of an account ends and `GameSocket` when a message says a match is finished. New notifications become toasts (`Toasts.svelte`): bottom right, on phones at the top, 6.5 s (paused under the pointer), never focused, so they take no keys or clicks from the game. Their ids go into `sessionStorage` (`gc:toasted`) so a reload doesn't show them twice; at page load only unseen ones younger than 3 minutes are shown. Opening the notification center marks everything seen.
+
+## Players and profiles
+
+`GET /api/gc/players?q=` lists accounts with "Mit meinem Namen auf Bestenlisten erscheinen" on, by coins earned, with level, badges, quests and their three rarest badges. `GET /api/gc/players/<name>` is the profile: level, coins earned, badges with dates, every permanent quest with progress, matches, days in a row, figures per game. Accounts with leaderboards off have no public profile (404), only their own. The balance is only in one's own profile. Avatars are drawn in the browser from the name (`Avatar.svelte`, a mirrored 5 × 5 pattern), nothing is uploaded.
+
+## API
+
+All under `/api/gc/`, JSON, errors as in [accounts.md](accounts.md#endpoints).
+
+| Method and path | Who | Result |
+|---|---|---|
+| `GET /catalog` | everyone | rewards per game and mode, permanent and daily quests, rarities, the slot table |
+| `GET /quests` | everyone (progress with an account) | today's three quests, the bonus, every permanent quest, `nextAt` |
+| `GET /me?after=` | account | balance, earned, level, unseen count, notifications |
+| `POST /notifications/seen` | account | `{upTo}`: marks them seen |
+| `GET /history?before=` | account | own bookings, 30 at a time |
+| `GET /slots` | everyone (spins with an account) | table, balance, the last 12 spins |
+| `POST /slots/spin` | account | `{bet}`: the spin, `times`, new balance, quests completed |
+| `GET /players?q=` | everyone | the player list |
+| `GET /players/{name}` | everyone | a profile |
+
+Finished runs of accounts carry `reward` (`{coins, lines, balance}`) in `/api/games/…`; `lines` are ids (`base`, `speed`, `clean`, `tries`, `score`, `best`, `played`, `limit`, `match`, `win`, `draw`) the browser names.
+
+## Data
+
+Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_days`, `notifications`, `slot_spins`, all `ON DELETE CASCADE` with the account and part of the data export (`gamecenter`). The Datenschutzerklärung describes them (section "Gamecenter").
+
+## Frontend
+
+| File | Content |
+|---|---|
+| `src/lib/gamecenter/store.svelte.ts` | `gc` state (balance, level, notifications, toasts), polling, `loadCatalog()` |
+| `CoinPill.svelte` | the coins in the header and the notification center; signed in it takes the room of the account name, below 1350px only the coin, and the tabs get their own row from 1295px (`.bar:has(.pill)` in Header.svelte, `--header-h` in layout.css) |
+| `Toasts.svelte` | the toasts, mounted in `+layout.svelte` |
+| `RewardHint.svelte` | the coin chip beside every game's title (GameShell) with the rules |
+| `CoinReward.svelte` | coins on the result card (ResultCard's `reward`) |
+| `Badge.svelte`, `Avatar.svelte`, `QuestCard.svelte`, `SlotMachine.svelte` | the parts of the pages |
+| `routes/gamecenter/` | `/gamecenter/` (balance, slot machine, today, rewards, bookings), `quests/`, `spieler/`, `profil/?name=` |
+
+The Gamecenter has no tab (the header is full); it is reached from the coins in the header, the Games menu and the footer ("Mehr").
+
+## Tests
+
+`app/api/test_gamecenter.py`: reward rules, levels, slot odds and payout, the whole way of a solved Wordle (reward, no double pay, quests, notifications), daily quests and bonus, the daily limit, the silent catch-up, matches through the real stores, a failing hook, the slot machine (balance, gap, jackpot), privacy of profiles, export and deletion.
+
+Limits of this first version: the Pixel-Quiz and Stadt, Land, Fluss keep nothing on the server, so they bring no coins or quests; "every game" means the eight with stored results.

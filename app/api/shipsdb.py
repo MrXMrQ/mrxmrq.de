@@ -11,6 +11,8 @@ import json
 import sqlite3
 
 import db
+import gamify
+import rewards
 from db import _all, _one, _run
 from shipsgame import Game, Player
 from shipsrules import CHARACTERS, FLEET, MODES
@@ -64,6 +66,11 @@ def finish(game: Game) -> bool:
                    WHERE game_id = ? AND seat = ?""",
                 p.place, p.out, len(p.shots), p.hits, sunk, p.abilities, game.id, seat,
             )
+        if game.status == "finished":
+            enough = game.turns >= rewards.MATCHES["pixel-ships"]["min_turns"]
+            seats = [{"user_id": p.user_id, "outcome": "win" if p.place == 1 else "loss", "eligible": enough and p.out is None}
+                     for p in game.players]
+            gamify.match_finished("pixel-ships", game.id, game.mode, seats, game.finished_ms)
     game.stored = True
     return True
 

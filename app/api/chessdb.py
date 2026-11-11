@@ -10,6 +10,8 @@ import sqlite3
 
 import db
 import elo
+import gamify
+import rewards
 from chessgame import Match
 from chessrules import score
 from db import _all, _one, _run
@@ -84,6 +86,21 @@ def save_moves(match: Match) -> None:
     )
 
 
+def _reward_seats(match: Match) -> list[dict]:
+    """Who gets coins: both sides of a game with enough moves; a side that left gets none."""
+    plies = len(match.position.uci)
+    seats = []
+    for color in ("white", "black"):
+        points = score(match.result, color)
+        outcome = "win" if points == 1 else "draw" if points == 0.5 else "loss"
+        left = outcome == "loss" and match.reason in ("abandoned", "noshow")
+        seats.append({
+            "user_id": match.side(color).user_id, "outcome": outcome,
+            "eligible": plies >= rewards.MATCHES["chess"]["min_plies"] and not left,
+        })
+    return seats
+
+
 def finish(match: Match) -> bool:
     """Stores the end of the game and, for rated games, both rating changes (also written to the
     match's sides). False if the game had already been finished: then nothing changes."""
@@ -110,6 +127,8 @@ def finish(match: Match) -> bool:
             )
             match.white.rating, match.white.delta = rw["rating"], dw
             match.black.rating, match.black.delta = rb["rating"], dbl
+        if match.status == "finished":
+            gamify.match_finished("chess", match.id, match.mode, _reward_seats(match), match.finished_ms)
     match.stored = True
     return True
 
@@ -221,6 +240,8 @@ def finish_tournament(tid: str, bracket: dict, places: dict[int, int], at_ms: in
         )
         for entrant, place in places.items():
             _run("UPDATE chess_entrants SET place = ? WHERE id = ?", place, entrant)
+        users = {r["id"]: r["user_id"] for r in _all("SELECT id, user_id FROM chess_entrants WHERE tournament_id = ?", tid)}
+        gamify.tournament_finished("chess", tid, [(users.get(e), p) for e, p in places.items()], at_ms)
 
 
 def delete_tournament(tid: str) -> None:

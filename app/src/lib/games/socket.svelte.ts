@@ -22,6 +22,8 @@ export class GameSocket {
 	private stopped = false;
 	private ping: ReturnType<typeof setInterval> | undefined;
 	private errorTimer: ReturnType<typeof setTimeout> | undefined;
+	/** the game's end was seen: the Gamecenter has been told once (coins, quests) */
+	private ended = false;
 
 	constructor(
 		private readonly path: string,
@@ -47,6 +49,11 @@ export class GameSocket {
 				return;
 			}
 			if (msg.type === 'pong') return;
+			// a finished match pays coins and may complete quests: the Gamecenter looks (store.svelte.ts)
+			if (!this.ended && /"status":\s*"finished"/.test(message.data)) {
+				this.ended = true;
+				dispatchEvent(new CustomEvent('gc:refresh'));
+			}
 			if (msg.type === 'error') this.showError(st(String(msg.error)));
 			else if (msg.type === 'closed') this.end(st(String(msg.reason)));
 			this.onMessage(msg);

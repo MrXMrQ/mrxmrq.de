@@ -77,6 +77,10 @@ export class GameRun<P> {
 	}
 
 	private set(view: RunView<P>) {
+		// a run of an account just ended: coins and quests may have come with it (gamecenter/store.svelte.ts)
+		if (view.run.status !== 'playing' && this.view?.run.status !== view.run.status && !view.run.guest) {
+			dispatchEvent(new CustomEvent('gc:refresh'));
+		}
 		this.view = view;
 		this.waiting = false;
 		this.receivedAt = performance.now();

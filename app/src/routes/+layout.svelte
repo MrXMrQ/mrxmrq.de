@@ -2,7 +2,9 @@
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
-	import { loadAccount } from '$lib/account.svelte';
+	import { account, loadAccount } from '$lib/account.svelte';
+	import { watchGamecenter } from '$lib/gamecenter/store.svelte';
+	import Toasts from '$lib/gamecenter/Toasts.svelte';
 	import { preferredLang, setLang } from '$lib/i18n';
 	// imported (not in static/) so it is bundled with the build and never served stale from a cache
 	import monocraft from '$lib/assets/Monocraft.woff2?url';
@@ -18,6 +20,11 @@
 
 	// who is logged in (the pages are static, so this is only known in the browser)
 	onMount(loadAccount);
+
+	// coins, notifications and toasts of the Gamecenter while someone is logged in
+	$effect(() => {
+		if (account.user?.name) return watchGamecenter();
+	});
 
 	// the language: pages are prerendered in German, English switches after hydration (no
 	// mismatch); app.html hid the page meanwhile for English visitors
@@ -103,6 +110,7 @@
 
 		<SiteFooter />
 	</div>
+	<Toasts />
 {/if}
 
 <style>

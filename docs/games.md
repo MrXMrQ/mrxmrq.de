@@ -7,6 +7,8 @@ browser (static page) ──/api/games/…──▶ api (games.py) ──▶ SQL
   moves only                              checks moves, keeps solutions, ends runs, ranks
 ```
 
+Every game played to its end by an account brings coins and counts for quests and badges: see [gamecenter.md](gamecenter.md).
+
 The rule of the whole design: **the server is the referee.** The browser sends moves (a guess, a grid, a path, Snake's steering), never a score, a time or a streak. Every game played is a *run* with the server's start and end time.
 
 ## Games

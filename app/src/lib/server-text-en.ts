@@ -140,6 +140,11 @@ export const SERVER_EN: Record<string, string> = {
 	Serie: 'Streak',
 	Beste: 'Best',
 
+	// ----- Gamecenter -----
+	'Dafür reichen deine Coins nicht.': 'You don’t have enough coins for that.',
+	'Diesen Einsatz gibt es nicht.': 'There is no such bet.',
+	'Die Walzen drehen sich noch.': 'The reels are still spinning.',
+	'Dieses Profil gibt es nicht.': 'This profile doesn’t exist.',
 	// ----- lobbies of every multiplayer game -----
 	'Du hast die Lobby verlassen.': 'You left the lobby.',
 	'Du hast die Lobby geschlossen.': 'You closed the lobby.',

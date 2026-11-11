@@ -61,6 +61,7 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 | [docs/architecture.md](docs/architecture.md) | containers, data flow, exporter run cycle, data format, security |
 | [docs/accounts.md](docs/accounts.md) | accounts: data, security, API endpoints, moderation, legal notes |
 | [docs/games.md](docs/games.md) | browser games: rules, daily puzzles, server checks, streaks, guests, leaderboards, live activity, API, tests |
+| [docs/gamecenter.md](docs/gamecenter.md) | Gamecenter: coins per game, quests and badges, slot machine, notifications, player profiles |
 | [docs/kino.md](docs/kino.md) | Pixel-Kino (Watch Together): provider and consent, sync model, rooms and host, chat, protocol, limits |
 | [docs/links.md](docs/links.md) | Pixel-Link (URL shortener): redirect, data, statistics, security, limits, moderation, configuration, deployment |
 | [docs/aio.md](docs/aio.md) | the secret scenes for the cooler's LCD: three worlds, shared state, iframe |

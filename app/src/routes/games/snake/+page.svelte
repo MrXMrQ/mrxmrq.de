@@ -268,6 +268,7 @@
 	{#snippet aside()}
 		{#if phase === 'over'}
 			<ResultCard
+				reward={saved === 'counted' ? run.view?.reward : undefined}
 				solved={saved !== 'failed'}
 				label="Game over"
 				title={`${score} ${score === 1 ? tr('Punkt', 'point') : tr('Punkte', 'points')}`}

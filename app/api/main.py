@@ -32,7 +32,9 @@ import aioroutes
 import chessdb
 import chessroutes
 import db
+import gamify
 import games
+import gcroutes
 import kinoroutes
 import linkdb
 import linkroutes
@@ -129,6 +131,7 @@ app.include_router(slfroutes.router)
 app.include_router(linkroutes.router)
 app.include_router(kinoroutes.router)
 app.include_router(aioroutes.router)
+app.include_router(gcroutes.router)
 
 
 # ---------- errors ----------
@@ -378,6 +381,7 @@ def export(request: Request):
         "pixelPasch": paschdb.export(user["id"]),
         "pixelShips": shipsdb.export(user["id"]),
         "kurzlinks": linkdb.export(user["id"]),
+        "gamecenter": gamify.export(user["id"]),
         "hinweis": "Passwort und Wiederherstellungscode sind nur als nicht umkehrbarer Hash gespeichert.",
     }
     headers = {"Content-Disposition": f'attachment; filename="mrxmrq-konto-{user["name"]}.json"'}
