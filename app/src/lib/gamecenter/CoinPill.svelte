@@ -360,11 +360,17 @@
 		}
 	}
 
+	/* phones: the header (not sticky there) holds the panel across its whole width */
 	@media (max-width: 760px) {
+		.center {
+			position: static;
+		}
+
 		.panel {
-			position: fixed;
-			top: 64px;
+			top: calc(100% + 6px);
 			right: 12px;
+			left: 12px;
+			width: auto;
 		}
 	}
 </style>

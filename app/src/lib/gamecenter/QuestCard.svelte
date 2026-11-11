@@ -34,10 +34,16 @@
 	{/if}
 
 	<div class="body">
-		<p class="meta">
-			{#if quest.rarity}<span class="rarity">{rarityName(quest.rarity)}</span>{/if}
-			<span>{info.name}</span>
-		</p>
+		<div class="top">
+			<p class="meta">
+				{#if quest.rarity}<span class="rarity">{rarityName(quest.rarity)}</span>{/if}
+				<span>{info.name}</span>
+			</p>
+			<p class="reward" title={tr('Belohnung', 'Reward')}>
+				<PixelIcon name="coin" size={16} />
+				<span class="num">{done ? '' : '+'}{coins(quest.coins)}</span>
+			</p>
+		</div>
 		<h3 class="name">{pick(quest.name)}</h3>
 		<p class="desc">{pick(quest.desc)}</p>
 
@@ -53,18 +59,13 @@
 			</div>
 		{/if}
 	</div>
-
-	<p class="reward" title={tr('Belohnung', 'Reward')}>
-		<PixelIcon name="coin" size={16} />
-		<span class="num">{done ? '' : '+'}{coins(quest.coins)}</span>
-	</p>
 </article>
 
 <style>
 	.quest {
 		position: relative;
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-columns: auto minmax(0, 1fr);
 		align-items: start;
 		gap: 12px 14px;
 		padding: 14px 16px;
@@ -114,6 +115,13 @@
 		min-width: 0;
 	}
 
+	.top {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
@@ -132,6 +140,7 @@
 
 	.name {
 		margin: 0;
+		overflow-wrap: anywhere;
 		font-size: var(--pix-2);
 		line-height: 20px;
 		text-transform: uppercase;
@@ -188,6 +197,7 @@
 		box-shadow: var(--outline-thin);
 		font-weight: 800;
 		white-space: nowrap;
+		flex: none;
 	}
 
 	.done .reward {
@@ -195,14 +205,4 @@
 		color: var(--ink-soft);
 	}
 
-	@media (max-width: 520px) {
-		.quest {
-			grid-template-columns: auto minmax(0, 1fr);
-		}
-
-		.reward {
-			grid-column: 2;
-			justify-self: start;
-		}
-	}
 </style>

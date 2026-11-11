@@ -78,7 +78,7 @@ def table() -> dict:
     return {
         "bets": list(BETS),
         "symbols": list(SYMBOLS),
-        "three": [{"symbol": s, "pays": PAYS_3[s], "chance": round(odds()[(s, s, s)], 6)} for s in PAYS_3],
+        "three": [{"symbol": s, "pays": PAYS_3[s], "chance": odds()[(s, s, s)]} for s in PAYS_3],
         "pair": [{"symbol": s, "pays": PAYS_2[s]} for s in PAYS_2],
         "diamondFirst": DIAMOND_FIRST,
         "rtp": round(rtp(), 4),

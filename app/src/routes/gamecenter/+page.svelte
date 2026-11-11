@@ -320,7 +320,7 @@
 	}
 
 	.today {
-		--min: 260px;
+		--min: 300px;
 		gap: 12px 16px;
 	}
 

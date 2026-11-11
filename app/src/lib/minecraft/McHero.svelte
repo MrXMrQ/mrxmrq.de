@@ -19,6 +19,9 @@
 		children?: Snippet;
 		aside?: Snippet;
 	} = $props();
+
+	// on phones a word of 10 Monocraft characters doesn't fit at the hero size: one step smaller
+	const longWord = $derived(Math.max(...title.split(/[\s,-]+/).map((w) => w.length)) > 9);
 </script>
 
 <section class="band hero" data-tone={tone}>
@@ -29,7 +32,7 @@
 		<div class="text">
 			{#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
 			<!-- Monocraft draws a comma at the left of a full cell: pulled in, so ", " reads like one space -->
-			<h1 class="h-hero">{#each title.split(', ') as part, i (i)}{#if i}<span class="comma">,</span>{' '}{/if}{part}{/each}</h1>
+			<h1 class="h-hero" class:long-word={longWord}>{#each title.split(', ') as part, i (i)}{#if i}<span class="comma">,</span>{' '}{/if}{part}{/each}</h1>
 			{#if lead}<p class="lead">{lead}</p>{/if}
 			{@render children?.()}
 		</div>
@@ -41,6 +44,13 @@
 	/* 4 of the 9 font pixels, so the letters stay on whole pixels */
 	.comma {
 		margin-right: calc(-4em / 9);
+	}
+
+	@media (max-width: 559px) {
+		.long-word {
+			font-size: var(--pix-5);
+			line-height: 46px;
+		}
 	}
 
 	.hero {
