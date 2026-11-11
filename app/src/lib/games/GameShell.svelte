@@ -4,6 +4,7 @@
 	import type { Game } from '$lib/games';
 	import Sky from '$lib/components/Sky.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+	import RewardHint from '$lib/gamecenter/RewardHint.svelte';
 	import GameNav from './GameNav.svelte';
 
 	/**
@@ -58,7 +59,10 @@
 						<ul class="jumps">
 							<li><a href="#bestenlisten">{tr('Bestenlisten ↓', 'Leaderboards ↓')}</a></li>
 							<li><a href="#statistik">{tr('Statistik ↓', 'Statistics ↓')}</a></li>
+							<li><RewardHint game={game.id} /></li>
 						</ul>
+					{:else if start}
+						<p class="jumps"><RewardHint game={game.id} /></p>
 					{/if}
 				</div>
 			</div>
@@ -143,6 +147,11 @@
 		list-style: none;
 		font-weight: 700;
 		white-space: nowrap;
+	}
+
+	/* games without coins leave the line out */
+	.jumps:empty {
+		display: none;
 	}
 
 	.jumps a {

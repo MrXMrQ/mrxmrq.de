@@ -1,15 +1,18 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
+	import CoinReward from '$lib/gamecenter/CoinReward.svelte';
+	import type { RunReward } from '$lib/gamecenter/types';
 	import { fmtCountdown } from './format';
 
-	/** The end of a game: solved or not, the figures, and when the next puzzle comes. */
+	/** The end of a game: solved or not, the figures, the coins, and when the next puzzle comes. */
 	let {
 		solved,
 		label,
 		title,
 		figures,
 		untilNext,
+		reward,
 		children
 	}: {
 		solved: boolean;
@@ -19,6 +22,8 @@
 		figures: { label: string; value: string }[];
 		/** milliseconds until the next daily puzzle */
 		untilNext?: number;
+		/** the coins the game brought (an account's run), see gamecenter/CoinReward */
+		reward?: RunReward | null;
 		children?: Snippet;
 	} = $props();
 
@@ -37,6 +42,7 @@
 			{/each}
 		</dl>
 	{/if}
+	<CoinReward {reward} />
 	{@render children?.()}
 	{#if untilNext !== undefined}
 		<p class="next">{tr('Neues Rätsel in', 'New puzzle in')} <span class="num">{fmtCountdown(untilNext)}</span></p>

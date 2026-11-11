@@ -135,6 +135,7 @@
 	{#snippet aside()}
 		{#if view && puzzle && !playing}
 			<ResultCard
+				reward={view.reward}
 				solved={view.run.status === 'won'}
 				title={view.run.status === 'won' ? tr('Pfad gefunden', 'Path found') : tr('Aufgegeben', 'Given up')}
 				figures={[

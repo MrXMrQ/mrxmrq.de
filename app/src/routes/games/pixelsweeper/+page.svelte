@@ -236,6 +236,7 @@
 		{#if view && puzzle && !playing}
 			{@const won = view.run.status === 'won'}
 			<ResultCard
+				reward={view.reward}
 				solved={won}
 				title={won
 					? tr(`${DIFFICULTY_NAMES[puzzle.difficulty]} geschafft`, `${DIFFICULTY_NAMES[puzzle.difficulty]} cleared`)
