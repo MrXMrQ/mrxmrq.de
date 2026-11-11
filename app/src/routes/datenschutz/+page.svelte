@@ -427,6 +427,12 @@
 					<td>bis du „YouTube ausschalten“ wählst oder ihn im Browser löschst</td>
 				</tr>
 				<tr>
+					<td><code>slots:muted</code></td>
+					<td>lokaler Speicher</td>
+					<td>ob die Töne des Spielautomaten aus sind</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
 					<td><code>gc:toasted</code></td>
 					<td>Sitzungsspeicher</td>
 					<td>nur mit Konto: welche Benachrichtigungen schon eingeblendet wurden, damit sie nach dem Neuladen nicht noch einmal erscheinen</td>

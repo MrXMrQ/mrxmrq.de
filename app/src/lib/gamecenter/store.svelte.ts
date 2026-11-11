@@ -16,6 +16,8 @@ const TOAST_MS = 6500;
 /** notifications this old at page load are history, not news */
 const FRESH_MS = 3 * 60_000;
 const TOASTED = 'gc:toasted';
+/** at most this many toasts at once; the others wait for a free place (they never pile over a game) */
+const VISIBLE = 2;
 
 export interface Toast {
 	key: number;
@@ -66,8 +68,16 @@ function show(notes: Note[]) {
 	const seen = toasted();
 	const fresh = notes.filter((n) => !seen.has(n.id));
 	remember(fresh.map((n) => n.id));
-	for (const note of fresh) {
-		gc.toasts = [...gc.toasts, { key: note.id, note }].slice(-4);
+	waiting.push(...fresh);
+	fill();
+}
+
+const waiting: Note[] = [];
+
+function fill() {
+	while (gc.toasts.length < VISIBLE && waiting.length) {
+		const note = waiting.shift()!;
+		gc.toasts = [...gc.toasts, { key: note.id, note }];
 		schedule(note.id);
 	}
 }
@@ -81,6 +91,8 @@ export function dismiss(key: number) {
 	clearTimeout(dismissTimers.get(key));
 	dismissTimers.delete(key);
 	gc.toasts = gc.toasts.filter((t) => t.key !== key);
+	// the next one after the leaving one has slid out
+	setTimeout(fill, 300);
 }
 
 /** A toast stays while the pointer rests on it. */
@@ -156,6 +168,7 @@ function start(): () => void {
 		running = false;
 		clearTimeout(timer);
 		clearTimeout(soon);
+		waiting.length = 0;
 		removeEventListener('gc:refresh', onRefresh);
 		document.removeEventListener('visibilitychange', onVisible);
 		Object.assign(gc, { ready: false, balance: 0, earned: 0, level: null, unseen: 0, notes: [], toasts: [] });

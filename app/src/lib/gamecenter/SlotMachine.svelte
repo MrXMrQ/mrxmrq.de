@@ -3,6 +3,8 @@
 	import { account, api, errorText } from '$lib/account.svelte';
 	import { locale, tr } from '$lib/i18n';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+	import { Beeper, unlockAudio } from '$lib/games/beep';
+	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import { gc, setBalance } from './store.svelte';
 	import { ago, coins, coinsLabel } from './texts';
 	import type { Spin, SlotTable } from './types';
@@ -16,6 +18,7 @@
 	const CELL = 72; // px per symbol on a reel
 	const SPIN_MS = [900, 1250, 1600]; // when each reel stops
 	const FILL = 14; // symbols that pass before the result
+	const HISTORY = 8; // spins in the list, which keeps this height from the start
 
 	const TONES: Record<string, string> = {
 		diamond: 'diamond',
@@ -48,13 +51,57 @@
 	let result = $state<{ spin: Spin; times: number } | null>(null);
 	let problem = $state<string | null>(null);
 
+	// pixel sounds from Web Audio (games/beep.ts); muting is remembered (slots:muted)
+	const beeper = new Beeper('slots:muted');
+	let soundOn = $state(!beeper.muted);
+	function toggleSound() {
+		beeper.setMuted(soundOn);
+		soundOn = !beeper.muted;
+		if (soundOn) {
+			unlockAudio();
+			beeper.tone(880, 0.08);
+		}
+	}
+
+	/** lever and coin, then a tick for every symbol passing, a thud as each reel stops */
+	function spinSounds() {
+		beeper.tone(220, 0.06, 0, 'square', 0.05);
+		beeper.tone(1320, 0.05, 0.05, 'square', 0.04);
+		beeper.tone(1760, 0.08, 0.1, 'square', 0.04);
+		const end = SPIN_MS[2] / 1000;
+		for (let t = 0.12, gap = 0.05; t < end - 0.05; t += gap, gap *= 1.035) {
+			const left = SPIN_MS.filter((ms) => ms / 1000 > t).length;
+			if (left) beeper.tone(300 + left * 90, 0.02, t, 'square', 0.025);
+		}
+		SPIN_MS.forEach((ms, i) => beeper.tone(140 - i * 15, 0.12, ms / 1000, 'square', 0.07));
+	}
+
+	/** what the line paid: a short arpeggio, a fanfare, the jackpot, or a fall for three skulls */
+	function resultSounds(line: string | null, times: number) {
+		const notes = (list: number[], step: number, len = 0.12, type: OscillatorType = 'square') =>
+			list.forEach((f, i) => beeper.tone(f, len, i * step, type, 0.05));
+		if (line === 'jackpot') {
+			notes([523, 659, 784, 1047, 784, 1047, 1319, 1568], 0.11, 0.14);
+			notes([1047, 1319, 1568, 2093], 0.09, 0.3, 'triangle');
+		} else if (line === 'died') {
+			notes([392, 330, 262, 196, 131], 0.16, 0.22, 'sawtooth');
+		} else if (line === 'three') {
+			notes([523, 659, 784, 1047, 1319], 0.08, 0.14);
+		} else if (times > 0) {
+			notes(times > 1 ? [659, 784, 1047] : [659, 880], 0.08);
+		} else {
+			beeper.tone(196, 0.1, 0, 'triangle', 0.04);
+		}
+	}
+
 	const balance = $derived(gc.balance);
 	const tooPoor = $derived(gc.ready && balance < bet);
 
 	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 	async function spin() {
-		if (spinning || !account.user) return;
+		if (spinning || !account.user || tooPoor) return;
+		unlockAudio();
 		problem = null;
 		result = null;
 		spinning = true;
@@ -78,6 +125,7 @@
 			strips = strips.map((strip, i) => [strip[0], strip[1], strip[2], ...Array.from({ length: FILL + i * 4 }, randomSymbol), randomSymbol(), final[i], randomSymbol()]);
 			offsets = [0, 0, 0];
 			await sleep(20);
+			spinSounds();
 			moving = [true, true, true];
 			offsets = strips.map((strip) => (strip.length - 3) * CELL);
 			await sleep(SPIN_MS[2] + 80);
@@ -87,8 +135,9 @@
 			offsets = [0, 0, 0];
 		}
 		result = { spin: res.spin, times: res.times };
+		resultSounds(res.spin.line, res.times);
 		setBalance(res.balance);
-		spins = [res.spin, ...spins].slice(0, 12);
+		spins = [res.spin, ...spins].slice(0, HISTORY);
 		spinning = false;
 		if (res.spin.line === 'jackpot' || res.times > 0) dispatchEvent(new CustomEvent('gc:refresh'));
 	}
@@ -107,8 +156,11 @@
 
 <div class="machine">
 	<div class="cabinet box" data-tone="pink" class:jackpot={result?.spin.line === 'jackpot'}>
-		<p class="marquee"><PixelIcon name="diamond" size={16} /> Pixel-Slots <PixelIcon name="diamond" size={16} /></p>
-		<div class="window" style:--cell="{CELL}px" aria-live="polite" aria-label={tr('Walzen', 'Reels')}>
+		<div class="top">
+			<p class="marquee"><PixelIcon name="diamond" size={16} /> Pixel-Slots <PixelIcon name="diamond" size={16} /></p>
+			<span class="sound"><MediaToggle kind="sound" on={soundOn} onclick={toggleSound} /></span>
+		</div>
+		<div class="window" style:--cell="{CELL}px" role="group" aria-label={tr('Walzen', 'Reels')}>
 			{#each strips as strip, i (i)}
 				<div class="reel">
 					<div
@@ -147,15 +199,16 @@
 						class="bet"
 						role="radio"
 						aria-checked={bet === b}
-						disabled={spinning}
-						onclick={() => (bet = b)}
+						aria-disabled={spinning}
+						onclick={() => !spinning && (bet = b)}
 					>
 						{b}
 					</button>
 				{/each}
 			</div>
 			{#if account.user}
-				<button class="btn spin" data-tone="gold" disabled={spinning || tooPoor} onclick={spin}>
+				<!-- aria-disabled, not disabled: the button keeps the focus, so Space spins again instead of scrolling the page -->
+				<button class="btn spin" data-tone="gold" aria-disabled={spinning || tooPoor} onclick={spin}>
 					{spinning ? tr('Dreht …', 'Spinning …') : tr(`Drehen · ${bet}`, `Spin · ${bet}`)}
 				</button>
 			{:else}
@@ -213,21 +266,19 @@
 		{#if account.user}
 			<section class="box flat history" aria-labelledby="hist-h">
 				<h3 id="hist-h" class="eyebrow">{tr('Letzte Drehungen', 'Recent spins')}</h3>
-				{#if spins.length}
-					<ol>
-						{#each spins as s (s.id)}
-							<li class:won={s.payout > 0}>
-								<span class="combo">
-									{#each s.reels as symbol, k (k)}<span class="mini" data-tone={TONES[symbol]}><PixelIcon name={symbol} size={16} /></span>{/each}
-								</span>
-								<span class="num delta">{s.payout ? `+${coins(s.payout - s.bet)}` : `−${coins(s.bet)}`}</span>
-								<span class="when">{ago(s.at)}</span>
-							</li>
-						{/each}
-					</ol>
-				{:else}
-					<p class="fine">{tr('Noch keine Drehung.', 'No spins yet.')}</p>
-				{/if}
+				<ol>
+					{#each spins.slice(0, HISTORY) as s (s.id)}
+						<li class:won={s.payout > 0}>
+							<span class="combo">
+								{#each s.reels as symbol, k (k)}<span class="mini" data-tone={TONES[symbol]}><PixelIcon name={symbol} size={16} /></span>{/each}
+							</span>
+							<span class="num delta">{s.payout ? `+${coins(s.payout - s.bet)}` : `−${coins(s.bet)}`}</span>
+							<span class="when">{ago(s.at)}</span>
+						</li>
+					{:else}
+						<li class="fine">{tr('Noch keine Drehung.', 'No spins yet.')}</li>
+					{/each}
+				</ol>
 			</section>
 		{/if}
 	</div>
@@ -296,6 +347,10 @@
 		display: grid;
 		transition-property: transform;
 		transition-timing-function: cubic-bezier(0.2, 0.6, 0.25, 1.04);
+	}
+
+	/* a layer of its own only while it moves: at rest the pixel icons stay sharp */
+	.strip.moving {
 		will-change: transform;
 	}
 
@@ -312,10 +367,6 @@
 		filter: none;
 	}
 
-	.moving .sym {
-		filter: blur(1px);
-	}
-
 	/* the winning line across the middle row */
 	.line {
 		position: absolute;
@@ -327,8 +378,12 @@
 		pointer-events: none;
 	}
 
+	/* always the same height, so nothing below moves when a result appears */
 	.result {
-		min-height: 56px;
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		height: 84px;
 	}
 
 	.big {
@@ -388,14 +443,38 @@
 		box-shadow: var(--bevel);
 	}
 
-	.bet:disabled {
-		cursor: default;
-	}
-
-	.spin:disabled {
+	.spin[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 		transform: none;
+	}
+
+	.bet[aria-disabled='true'] {
+		cursor: default;
+	}
+
+	.top {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+	}
+
+	.sound {
+		position: absolute;
+		right: 0;
+	}
+
+	@media (max-width: 480px) {
+		.top {
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.sound {
+			position: static;
+		}
 	}
 
 	.wallet {
@@ -471,6 +550,13 @@
 		margin: 8px 0 0;
 		color: var(--ink-soft);
 		font-size: 0.82rem;
+	}
+
+	/* room for every row from the first spin on: the page below never moves */
+	.history ol {
+		align-content: start;
+		height: calc(8 * 34px);
+		overflow: hidden;
 	}
 
 	.history li {

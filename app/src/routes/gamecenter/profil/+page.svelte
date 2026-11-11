@@ -22,6 +22,8 @@
 	 */
 	let profile = $state<Profile | null>(null);
 	let problem = $state<string | null>(null);
+	/** the badge grid: the unlocked ones first, all 45 on request */
+	let allBadges = $state(false);
 
 	$effect(() => {
 		void gc.bump; // one's own profile follows new coins and badges
@@ -180,9 +182,16 @@
 			</div>
 			<div class="grid tiles">
 				<StatTile label={tr('Coins verdient', 'Coins earned')} value={profile.earned} format={(v) => coins(Math.round(v))} icon="coin" tone="gold" i={0} />
-				<StatTile label={tr('Abzeichen', 'Badges')} text="{profile.badges} / {profile.permanent.length}" icon="shield" tone="amethyst" i={1} />
 				<StatTile
-					label={tr('Quests geschafft', 'Quests done')}
+					label={tr('Abzeichen', 'Badges')}
+					value={profile.badges}
+					hint={tr(`von ${profile.permanent.length}`, `of ${profile.permanent.length}`)}
+					icon="shield"
+					tone="amethyst"
+					i={1}
+				/>
+				<StatTile
+					label="Quests"
 					value={profile.questsDone}
 					hint={tr(`davon ${profile.dailyDone} Tages-Quests`, `${profile.dailyDone} of them daily quests`)}
 					icon="check"
@@ -190,9 +199,12 @@
 					i={2}
 				/>
 				<StatTile
-					label={tr('Matches gewonnen', 'Matches won')}
-					text="{profile.matches.won} / {profile.matches.played}"
-					hint={tr(`gegen ${profile.matches.rivals} Konten`, `against ${profile.matches.rivals} accounts`)}
+					label={tr('Siege', 'Wins')}
+					value={profile.matches.won}
+					hint={tr(
+						`in ${profile.matches.played} Matches gegen ${profile.matches.rivals} Konten`,
+						`in ${profile.matches.played} matches against ${profile.matches.rivals} accounts`
+					)}
 					icon="sword"
 					tone="emerald"
 					i={3}
@@ -206,9 +218,9 @@
 					i={0}
 				/>
 				<StatTile
-					label={tr('Spiele gespielt', 'Games played')}
-					text="{profile.gamesPlayed} / 8"
-					hint={tr(`Beste Rätselserie ${profile.streakBest}`, `Best puzzle streak ${profile.streakBest}`)}
+					label={tr('Spiele', 'Games')}
+					value={profile.gamesPlayed}
+					hint={tr(`von 8 · beste Rätselserie ${profile.streakBest}`, `of 8 · best puzzle streak ${profile.streakBest}`)}
 					icon="controller"
 					tone="pink"
 					i={1}
@@ -227,8 +239,14 @@
 					</p>
 				</div>
 			</div>
+			{#if earned.length}
+				<div class="badge-tabs" role="tablist" aria-label={tr('Abzeichen zeigen', 'Show badges')}>
+					<button role="tab" aria-selected={!allBadges} onclick={() => (allBadges = false)}>{tr(`Freigeschaltet · ${earned.length}`, `Unlocked · ${earned.length}`)}</button>
+					<button role="tab" aria-selected={allBadges} onclick={() => (allBadges = true)}>{tr(`Alle · ${earned.length + missing.length}`, `All · ${earned.length + missing.length}`)}</button>
+				</div>
+			{/if}
 			<ul class="badges">
-				{#each [...earned, ...missing] as q, i (q.id)}
+				{#each allBadges || !earned.length ? [...earned, ...missing] : earned as q, i (q.id)}
 					<li class:off={!q.doneAt} data-tone={RARITY_TONE[q.rarity!]} style:--i={i % 6} use:reveal={false}>
 						<Badge icon={q.icon} rarity={q.rarity} size={56} earned={!!q.doneAt} />
 						<span class="bname">{pick(q.name)}</span>
@@ -370,6 +388,34 @@
 	.tiles {
 		--min: 220px;
 		gap: 20px;
+	}
+
+	.badge-tabs {
+		display: inline-flex;
+		gap: 2px;
+		margin: 2px 2px 16px;
+		padding: 4px;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+	}
+
+	.badge-tabs button {
+		min-height: 40px;
+		padding: 6px 12px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.badge-tabs button[aria-selected='true'] {
+		background: var(--gold);
+		color: var(--on-tone);
+		box-shadow: var(--bevel);
 	}
 
 	.badges {

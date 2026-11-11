@@ -226,7 +226,7 @@
 								<th>{tr('Wann', 'When')}</th>
 								<th>{tr('Wofür', 'What for')}</th>
 								<th class="r">Coins</th>
-								<th class="r">{tr('Stand', 'Balance')}</th>
+								<th class="r bal">{tr('Stand', 'Balance')}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -235,7 +235,7 @@
 									<td class="when">{fmtDate(t.at)}</td>
 									<td>{bookingName(t.kind, t.detail, questById.get(t.detail.quest))}</td>
 									<td class="r num" class:plus={t.amount > 0} class:minus={t.amount < 0}>{t.amount > 0 ? '+' : ''}{coins(t.amount)}</td>
-									<td class="r num">{coins(t.balance)}</td>
+									<td class="r num bal">{coins(t.balance)}</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -414,6 +414,22 @@
 	.minus {
 		color: color-mix(in srgb, var(--redstone) 70%, var(--ink));
 		font-weight: 800;
+	}
+
+	/* phones: no sideways scrolling; the balance after each booking is the column to spare */
+	@media (max-width: 560px) {
+		.tx .bal {
+			display: none;
+		}
+
+		.tx th,
+		.tx td {
+			padding: 8px 6px;
+		}
+
+		.tx .when {
+			font-size: 0.8rem;
+		}
 	}
 
 	.tx-box .btn {

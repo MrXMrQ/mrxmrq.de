@@ -147,9 +147,15 @@
 		min-width: 0;
 	}
 
+	/* smaller than the pixel font allows: the body font, like every small label */
 	.eyebrow {
 		margin: 0;
 		color: var(--gold);
+		font-family: var(--font-body);
+		font-size: 0.72rem;
+		font-weight: 800;
+		line-height: 1.2;
+		letter-spacing: 0.08em;
 	}
 
 	.title {
