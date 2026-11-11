@@ -21,7 +21,7 @@ browser ──/api/gc/…── gcroutes.py (catalog, quests, me, history, slots
 
 Every change of a balance is a row in `coin_tx` (amount, balance after it, kind, ref, detail, time) written in the same transaction as the balance. A booking with a `ref` exists once per account and kind (unique index `coin_tx_once`), so a run, match or quest can never pay twice, whatever is sent how often. `balance` has `CHECK (balance >= 0)`; taking more raises 409 and changes nothing.
 
-Kinds: `play:<game>` (a run or match, ref = its id), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id). `earned` sums what games, quests and tournaments brought (not slot wins); it gives the **level**: level L at 25 × (L − 1)² coins earned.
+Kinds: `play:<game>` (a run or match, ref = its id), `stake`, `pot`, `stake-back` (ref = `<game>:<id>`), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id). `earned` sums what games, quests and tournaments brought (not slot wins); it gives the **level**: level L at 25 × (L − 1)² coins earned.
 
 ### Rewards per game
 
@@ -66,11 +66,22 @@ Three reels with the same weighted strip (skull 5, heart 8, bell 6, star 4, emer
 
 Coins are play money: they can't be bought, sold or paid out, so the slot machine is no gambling in the legal sense (no stake of money value). Keep it that way.
 
+The machine plays pixel sounds made with Web Audio (`games/beep.ts`, no files): lever and coin, a tick for each passing symbol, a thud per reel, a jingle per win, a fanfare for the jackpot and a falling tone for three skulls; the switch beside the title mutes them (`slots:muted` in local storage). Space spins while the machine is on screen (not when a field, link or another button has the focus); the spin button stays focusable while the reels turn (`aria-disabled`), so Space never scrolls the page. The result line and the list of the last 8 spins keep their height, so nothing below moves.
+
+## Stakes in multiplayer lobbies
+
+The host of a chess, Pixel-Pasch or Pixel-Ships lobby picks a stake per seat (`gamify.STAKES`: none, 10, 25, 50, 100, 250, 500; `StakePicker.svelte`). With a stake only accounts can join (the join refuses guests, the host can't pick one while a guest sits there); changing it makes the others confirm again.
+
+- **Start**: `insert_game()` of the game's store calls `gamify.take_stakes()` in its transaction: every seat pays (`stake` booking, ref `<game>:<id>`) or nobody does and the game isn't stored; the message names who has too few coins. Pixel-Pasch needs two players for a stake.
+- **End**: `finish()` calls `gamify.settle_stakes()` for finished and aborted games: the pot (the sum of the stakes really booked) goes to the winner (`pot`), a shared first place shares it (odd coins to the first), a draw or an aborted game gives every stake back (`stake-back`). A seat that left has lost: the other one wins the pot.
+- **Restarts**: the stake of a running game is read back from its bookings (`gamify.staked`); settling works from the bookings too, so it pays once whatever happens in between. Rematches keep the stake.
+- Stakes and pots are transfers between players: they never count as earned (no levels from them). The usual coins for playing a match come on top.
+
 ## Notifications
 
 `notifications` rows: `quest` (a completed quest, with its texts), `reward` (coins for a match or tournament: the solo games show them on their result card instead) and `welcome` (the catch-up). The newest 200 per account are kept.
 
-The browser (`src/lib/gamecenter/store.svelte.ts`) asks `GET /api/gc/me?after=<last id>` every 30 s while the tab is visible (2 min when hidden) and at once on the window event `gc:refresh`, which `GameRun` sends when a run of an account ends and `GameSocket` when a message says a match is finished. New notifications become toasts (`Toasts.svelte`): bottom right, on phones at the top, 6.5 s (paused under the pointer), never focused, so they take no keys or clicks from the game. Their ids go into `sessionStorage` (`gc:toasted`) so a reload doesn't show them twice; at page load only unseen ones younger than 3 minutes are shown. Opening the notification center marks everything seen.
+The browser (`src/lib/gamecenter/store.svelte.ts`) asks `GET /api/gc/me?after=<last id>` every 30 s while the tab is visible (2 min when hidden) and at once on the window event `gc:refresh`, which `GameRun` sends when a run of an account ends and `GameSocket` when a message says a match is finished. New notifications become toasts (`Toasts.svelte`): bottom right, on phones at the top, at most two at once (the others wait), 6.5 s each (paused under the pointer), never focused, so they take no keys or clicks from the game. Their ids go into `sessionStorage` (`gc:toasted`) so a reload doesn't show them twice; at page load only unseen ones younger than 3 minutes are shown. Opening the notification center marks everything seen.
 
 ## Players and profiles
 
@@ -92,6 +103,8 @@ All under `/api/gc/`, JSON, errors as in [accounts.md](accounts.md#endpoints).
 | `GET /players?q=` | everyone | the player list |
 | `GET /players/{name}` | everyone | a profile |
 
+Stakes have no routes of their own: the lobbies take `stake` (create body, the host's `stake` message in Pixel-Pasch and Pixel-Ships, `settings` in chess), and lobby and game views carry it.
+
 Finished runs of accounts carry `reward` (`{coins, lines, balance}`) in `/api/games/…`; `lines` are ids (`base`, `speed`, `clean`, `tries`, `score`, `best`, `played`, `limit`, `match`, `win`, `draw`) the browser names.
 
 ## Data
@@ -103,7 +116,7 @@ Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_d
 | File | Content |
 |---|---|
 | `src/lib/gamecenter/store.svelte.ts` | `gc` state (balance, level, notifications, toasts), polling, `loadCatalog()` |
-| `CoinPill.svelte` | the coins in the header and the notification center; signed in it takes the room of the account name, below 1350px only the coin, and the tabs get their own row from 1295px (`.bar:has(.pill)` in Header.svelte, `--header-h` in layout.css) |
+| `CoinPill.svelte` | the coins in the header and the notification center; the number is always five characters wide at most (`coinsShort`: 9.999, 16,1k, 125k, 1,2M; the full one in the title), so a growing balance never moves the tabs; signed in it takes the room of the account name, below 1350px only the coin, and the tabs get their own row from 1295px (`.bar:has(.pill)` in Header.svelte, `--header-h` in layout.css) |
 | `Toasts.svelte` | the toasts, mounted in `+layout.svelte` |
 | `RewardHint.svelte` | the coin chip beside every game's title (GameShell) with the rules |
 | `CoinReward.svelte` | coins on the result card (ResultCard's `reward`) |

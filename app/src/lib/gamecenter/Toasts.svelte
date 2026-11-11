@@ -37,6 +37,7 @@
 				href: '/gamecenter/quests/'
 			};
 		}
+		if (d.pot) return { eyebrow: tr('Pot gewonnen!', 'Pot won!'), title: gameName(d.game), sub: '', href: '/gamecenter/#buchungen' };
 		const outcome = d.tournament
 			? tr(`Turnier, Platz ${d.place}`, `Tournament, place ${d.place}`)
 			: d.outcome === 'win'

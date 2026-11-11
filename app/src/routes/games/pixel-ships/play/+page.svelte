@@ -21,6 +21,8 @@
 	import type { GameView, LobbyInfo, LobbyView, PlayerView } from '$lib/games/ships/types';
 	import Stat from '$lib/games/Stat.svelte';
 	import Switch from '$lib/games/Switch.svelte';
+	import StakePicker from '$lib/gamecenter/StakePicker.svelte';
+	import { coins } from '$lib/gamecenter/texts';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	const game = getGame('pixel-ships')!;
@@ -470,6 +472,7 @@
 	{#snippet status()}
 		{#if view && active}
 			<Stat label={tr('Zug', 'Turn')} value={view.turns + 1} />
+			{#if view.stake}<Stat label="Pot" value={coins(view.stake * 2)} tone="gold" />{/if}
 			{#if turnLeft !== null && turnLeft <= 60_000}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 			{#if them}<Stat label={tr('Gegner schwimmt', 'Enemy afloat')} value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
 		{/if}
@@ -507,6 +510,12 @@
 			<p class="soft">
 				{invite.mode ? MODES[invite.mode].short : ''}. {tr('Du stellst deine Flotte gleich in der Lobby auf.', 'You place your fleet in the lobby next.')}
 			</p>
+			{#if invite.stake}
+				<p class="stake-note">
+					{tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This game is played for ${coins(invite.stake)} coins per player.`)}
+					{#if !account.user}<a href="/account/">{tr('Dafür brauchst du ein Konto →', 'You need an account for that →')}</a>{/if}
+				</p>
+			{/if}
 			<form class="join" onsubmit={join}>
 				{#if account.user}
 					<p class="soft small">{tr('Du spielst als', 'You play as')} <strong>{account.user.name}</strong>.</p>
@@ -596,7 +605,18 @@
 						off={tr('Privat', 'Private')}
 						onchange={(on) => send('public', { public: on })}
 					/>
-				{:else}
+				{/if}
+				{#if host || l.stake}
+					<StakePicker
+						stake={l.stake}
+						stakes={l.stakes}
+						seats={2}
+						{host}
+						hasGuest={l.players.some((p) => p.guest)}
+						onchange={(stake) => send('stake', { stake })}
+					/>
+				{/if}
+				{#if !host}
 					<p class="soft small">
 						{tr(
 							`Den Modus wählt ${l.players[0].name}. Ändert er sich, bestätigst du neu.`,
@@ -1021,6 +1041,11 @@
 
 	.note p {
 		margin: 0 0 8px;
+	}
+
+	.stake-note {
+		margin: 0 0 12px;
+		font-weight: 800;
 	}
 
 	.join {

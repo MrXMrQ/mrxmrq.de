@@ -5,7 +5,7 @@
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import Badge from './Badge.svelte';
 	import { gc, markSeen } from './store.svelte';
-	import { ago, coins, coinsLabel, pick, rarityName } from './texts';
+	import { ago, coins, coinsLabel, coinsShort, pick, rarityName } from './texts';
 	import type { Note } from './types';
 
 	/**
@@ -51,6 +51,7 @@
 			return { title: tr('Willkommen im Gamecenter', 'Welcome to the Gamecenter'), sub: tr(`${d.quests} Quests nachgeholt`, `${d.quests} quests caught up`) };
 		}
 		const game = GAMES.find((g) => g.id === d.game)?.name ?? d.game;
+		if (d.pot) return { title: tr(`${game}: Pot gewonnen`, `${game}: pot won`), sub: tr('Der Einsatz aller', 'Everyone’s stake') };
 		const what = d.tournament ? tr(`Turnier, Platz ${d.place}`, `tournament, place ${d.place}`) : d.outcome === 'win' ? tr('Sieg', 'win') : d.outcome === 'draw' ? tr('Remis', 'draw') : tr('gespielt', 'played');
 		return { title: `${game}: ${what}`, sub: tr('Coins für ein Match', 'Coins for a match') };
 	}
@@ -69,11 +70,11 @@
 			aria-expanded={open}
 			aria-controls="gc-center"
 			aria-label={tr(`${coinsLabel(gc.balance)}, Benachrichtigungen`, `${coinsLabel(gc.balance)}, notifications`) + (gc.unseen ? tr(` (${gc.unseen} neu)`, ` (${gc.unseen} new)`) : '')}
-			title={tr('Coins und Benachrichtigungen', 'Coins and notifications')}
+			title={tr(`${coinsLabel(gc.balance)} · Benachrichtigungen`, `${coinsLabel(gc.balance)} · notifications`)}
 			onclick={toggle}
 		>
 			<span class="coin"><PixelIcon name="coin" size={16} /></span>
-			<span class="num">{gc.ready ? coins(gc.balance) : '…'}</span>
+			<span class="num">{gc.ready ? coinsShort(gc.balance) : '…'}</span>
 			{#if gc.unseen}<span class="dot" aria-hidden="true"></span>{/if}
 		</button>
 
@@ -179,10 +180,15 @@
 		box-shadow: var(--bevel);
 	}
 
+	/* always as wide as five characters (coinsShort never gives more), so a growing balance
+	   never moves the header's tabs (Header.svelte measures with this width) */
 	.pill .num {
-		min-width: 2ch;
+		width: 5.2ch;
 		font-size: 0.95rem;
 		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		text-align: left;
+		white-space: nowrap;
 	}
 
 	.dot {

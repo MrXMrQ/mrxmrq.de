@@ -54,6 +54,8 @@ export interface LastEvent {
 export interface GameView {
 	id: string;
 	mode: 'casual' | 'tournament';
+	/** coins each seat put in; the winner takes the pot (0: none) */
+	stake: number;
 	status: 'active' | 'finished' | 'aborted';
 	phase: 'play' | 'tiebreak';
 	/** how it ended: complete, forfeit (one was left), aborted */
@@ -106,6 +108,9 @@ export interface LobbyView {
 	max: number;
 	players: LobbySeat[];
 	startable: boolean;
+	/** coins per seat (0: none) and the choices of the host */
+	stake: number;
+	stakes: number[];
 }
 
 export interface LobbyInfo {
@@ -114,6 +119,7 @@ export interface LobbyInfo {
 	host?: string;
 	players?: string[];
 	max?: number;
+	stake?: number;
 }
 
 export interface PublicLobby {
@@ -122,6 +128,7 @@ export interface PublicLobby {
 	host: string;
 	count: number;
 	max: number;
+	stake: number;
 }
 
 export interface MatchGame {

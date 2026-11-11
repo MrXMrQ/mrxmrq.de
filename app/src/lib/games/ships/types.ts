@@ -79,6 +79,8 @@ export interface TargetSea {
 export interface GameView {
 	id: string;
 	mode: Mode;
+	/** coins each seat put in; the winner takes the pot (0: none) */
+	stake: number;
 	status: 'active' | 'finished' | 'aborted';
 	/** how it ended: complete, forfeit, aborted */
 	reason: string | null;
@@ -123,6 +125,9 @@ export interface LobbyView {
 	/** the own fleet and commander as last sent */
 	setup: { fleet: Placed[]; character: CharacterId | null } | null;
 	startable: boolean;
+	/** coins per seat (0: none) and the choices of the host */
+	stake: number;
+	stakes: number[];
 }
 
 export interface LobbyInfo {
@@ -130,6 +135,7 @@ export interface LobbyInfo {
 	status: 'open' | 'full' | 'started';
 	host?: string;
 	mode?: Mode;
+	stake?: number;
 }
 
 export interface PublicLobby {
@@ -137,6 +143,7 @@ export interface PublicLobby {
 	status: 'open' | 'full';
 	host: string;
 	mode: Mode;
+	stake: number;
 }
 
 export interface RecentGame {

@@ -145,6 +145,11 @@ export const SERVER_EN: Record<string, string> = {
 	'Diesen Einsatz gibt es nicht.': 'There is no such bet.',
 	'Die Walzen drehen sich noch.': 'The reels are still spinning.',
 	'Dieses Profil gibt es nicht.': 'This profile doesn’t exist.',
+	'Um Coins spielen nur Konten.': 'Only accounts play for coins.',
+	'Um Coins spielen nur Konten. Dein Gegner ist ein Gast.': 'Only accounts play for coins. Your opponent is a guest.',
+	'Um Coins spielen nur Konten. In der Lobby sitzt ein Gast.': 'Only accounts play for coins. There is a guest in the lobby.',
+	'In dieser Lobby wird um Coins gespielt: dafür brauchst du ein Konto.': 'This lobby plays for coins: you need an account for that.',
+	'Um Coins geht es erst zu zweit.': 'Playing for coins takes at least two.',
 	// ----- lobbies of every multiplayer game -----
 	'Du hast die Lobby verlassen.': 'You left the lobby.',
 	'Du hast die Lobby geschlossen.': 'You closed the lobby.',
@@ -445,6 +450,7 @@ export const SERVER_EN: Record<string, string> = {
 /** [German pattern, English replacement ($1 …) or a function of the captured values] */
 export const SERVER_PATTERNS: [RegExp, string | ((...values: string[]) => string)][] = [
 	[/^Gast · (.+)$/, 'Guest · $1'],
+	[/^Für den Einsatz fehlen Coins: (.+)\.$/, 'Not enough coins for the stake: $1.'],
 	[/^(.+) spielt gerade noch eine Partie\.$/, '$1 is still playing a game.'],
 	[/^(.+) spielt gerade noch ein Spiel\.$/, '$1 is still playing a game.'],
 	[/^(.+) ist am Zug\.$/, 'It’s $1’s turn.'],

@@ -94,6 +94,27 @@
 		}
 	}
 
+	// Space spins while the machine is on screen (and nothing else that takes Space has the focus)
+	let cabinet = $state<HTMLElement>();
+	let inView = $state(false);
+	$effect(() => {
+		if (!cabinet) return;
+		const observer = new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.4 });
+		observer.observe(cabinet);
+		return () => observer.disconnect();
+	});
+
+	function onKeydown(event: KeyboardEvent) {
+		if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey || !inView || !account.user) return;
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input, textarea, select, [contenteditable], a')) return;
+		// a focused button handles Space itself; the spin button must not spin twice
+		if (target?.closest('button') && !target.closest('.spin')) return;
+		event.preventDefault(); // no scrolling, also while the reels turn
+		if (event.repeat || target?.closest('.spin')) return;
+		spin();
+	}
+
 	const balance = $derived(gc.balance);
 	const tooPoor = $derived(gc.ready && balance < bet);
 
@@ -154,8 +175,10 @@
 	const pct = (x: number) => `${(x * 100).toLocaleString(locale(), { maximumFractionDigits: 1 })} %`;
 </script>
 
+<svelte:window onkeydown={onKeydown} />
+
 <div class="machine">
-	<div class="cabinet box" data-tone="pink" class:jackpot={result?.spin.line === 'jackpot'}>
+	<div class="cabinet box" data-tone="pink" class:jackpot={result?.spin.line === 'jackpot'} bind:this={cabinet}>
 		<div class="top">
 			<p class="marquee"><PixelIcon name="diamond" size={16} /> Pixel-Slots <PixelIcon name="diamond" size={16} /></p>
 			<span class="sound"><MediaToggle kind="sound" on={soundOn} onclick={toggleSound} /></span>
@@ -189,6 +212,7 @@
 				<p class="big">…</p>
 			{:else}
 				<p class="small">{tr('Drei gleiche auf der Linie gewinnen.', 'Three of a kind on the line win.')}</p>
+				{#if account.user}<p class="key">{tr('Leertaste: drehen', 'Space: spin')}</p>{/if}
 			{/if}
 		</div>
 
@@ -406,6 +430,20 @@
 	.small {
 		margin: 6px 0 0;
 		font-weight: 700;
+	}
+
+	.key {
+		margin: 6px 0 0;
+		font-size: 0.8rem;
+		font-weight: 700;
+		opacity: 0.75;
+	}
+
+	/* touch screens have no Space */
+	@media (hover: none) {
+		.key {
+			display: none;
+		}
 	}
 
 	.controls {

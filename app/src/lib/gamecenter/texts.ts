@@ -9,6 +9,19 @@ export const pick = (pair: [string, string] | string[]) => (i18n.lang === 'en' ?
 
 export const coins = (n: number) => n.toLocaleString(locale());
 
+/**
+ * At most five characters, for places with a fixed width (the header): 9.999, then 16,1k, 125k,
+ * 1,2M. The full number goes in the title.
+ */
+export function coinsShort(n: number): string {
+	const one = (x: number) => x.toLocaleString(locale(), { maximumFractionDigits: 1 });
+	if (n < 10_000) return coins(n);
+	if (n < 100_000) return `${one(Math.floor(n / 100) / 10)}k`;
+	if (n < 1_000_000) return `${Math.floor(n / 1000)}k`;
+	if (n < 10_000_000) return `${one(Math.floor(n / 100_000) / 10)}M`;
+	return `${Math.floor(n / 1_000_000)}M`;
+}
+
 /** "12 Coins", "1 Coin" */
 export const coinsLabel = (n: number) => `${coins(n)} ${Math.abs(n) === 1 ? 'Coin' : 'Coins'}`;
 
@@ -67,6 +80,10 @@ export function bookingName(kind: string, detail: Record<string, any>, quest?: Q
 	}
 	if (kind === 'quest') return quest ? pick(quest.name) : tr('Quest', 'Quest');
 	if (kind === 'tournament') return tr(`Turnier: Platz ${detail.place}`, `Tournament: place ${detail.place}`);
+	const game = GAMES.find((g) => g.id === detail.game)?.name ?? detail.game;
+	if (kind === 'stake') return tr(`${game}: Einsatz`, `${game}: stake`);
+	if (kind === 'pot') return tr(`${game}: Pot gewonnen`, `${game}: pot won`);
+	if (kind === 'stake-back') return tr(`${game}: Einsatz zurück`, `${game}: stake back`);
 	if (kind === 'slot-bet') return tr('Spielautomat: Einsatz', 'Slot machine: bet');
 	if (kind === 'slot-win') return tr('Spielautomat: Gewinn', 'Slot machine: win');
 	return kind;

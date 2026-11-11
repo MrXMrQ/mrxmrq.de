@@ -28,6 +28,8 @@
 	import GameShell from '$lib/games/GameShell.svelte';
 	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import Stat from '$lib/games/Stat.svelte';
+	import StakePicker from '$lib/gamecenter/StakePicker.svelte';
+	import { coins } from '$lib/gamecenter/texts';
 
 	const game = getGame('chess')!;
 	const NAME_KEY = 'chess:name';
@@ -264,6 +266,7 @@
 			<Stat label={tr('Bedenkzeit', 'Time control')} value={`${view.timeControl.base.white / 60000}+${view.timeControl.inc / 1000}`} />
 		{/if}
 		{#if view}<Stat label={tr('Zug', 'Move')} value={Math.floor(view.position.ply / 2) + 1} />{/if}
+		{#if view?.stake}<Stat label="Pot" value={coins(view.stake * 2)} tone="gold" />{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
 
@@ -301,6 +304,12 @@
 					`${invite.host} plays ${COLOR_TEXT[invite.color ?? 'random']} · private, unrated`
 				)}
 			</p>
+			{#if invite.stake}
+				<p class="stake-note">
+					{tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This game is played for ${coins(invite.stake)} coins per player.`)}
+					{#if !account.user}<a href="/account/">{tr('Dafür brauchst du ein Konto →', 'You need an account for that →')}</a>{/if}
+				</p>
+			{/if}
 			<form class="join" onsubmit={join}>
 				{#if account.user}
 					<p class="soft small">{tr('Du spielst als', 'You play as')} <strong>{account.user.name}</strong>.</p>
@@ -375,6 +384,16 @@
 				</div>
 			</fieldset>
 		</div>
+		{#if host || l.stake}
+			<StakePicker
+				stake={l.stake}
+				stakes={l.stakes}
+				seats={2}
+				{host}
+				hasGuest={!!l.guest?.guest}
+				onchange={(stake) => send('settings', { stake })}
+			/>
+		{/if}
 
 		<ul class="seats">
 			<li>
@@ -599,6 +618,11 @@
 
 	.note p {
 		margin: 0 0 8px;
+	}
+
+	.stake-note {
+		margin: 0 0 12px;
+		font-weight: 800;
 	}
 
 	.join {

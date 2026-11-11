@@ -5,7 +5,7 @@ import type { GameView } from './types.ts';
 
 function view(patch: Partial<GameView> = {}): GameView {
 	return {
-		id: 'G1', mode: 'casual', status: 'active', phase: 'play', reason: null, you: 0, host: 0, turn: 0, version: 0,
+		id: 'G1', mode: 'casual', stake: 0, status: 'active', phase: 'play', reason: null, you: 0, host: 0, turn: 0, version: 0,
 		round: 1, dice: [0, 0, 0, 0, 0], held: [false, false, false, false, false], rolls: 0, rollsLeft: 3, options: null,
 		players: [], turnLeft: null, grace: null, tiebreak: null, last: null, tournament: null, slot: null, rematch: null,
 		...patch

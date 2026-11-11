@@ -225,7 +225,7 @@
 				<ul class="lobbies">
 					{#each lobbies as l (l.id)}
 						<li>
-							<span class="lhost"><strong>{l.host}</strong> <span class="soft">{tr('lädt ein', 'invites')}</span></span>
+							<span class="lhost"><strong>{l.host}</strong> <span class="soft">{tr('lädt ein', 'invites')}</span>{#if l.stake}<span class="soft"> · {tr(`um ${l.stake} Coins`, `for ${l.stake} coins`)}</span>{/if}</span>
 							<span class="num count" title={tr('Spieler', 'Players')}>{l.count}/{l.max}</span>
 							{#if paschSeats.get(l.id)}
 								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>{tr('Zurück', 'Back')}</a>

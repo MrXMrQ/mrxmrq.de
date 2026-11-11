@@ -30,6 +30,8 @@ export interface PositionView {
 export interface GameView {
 	id: string;
 	mode: Mode;
+	/** coins each seat put in; the winner takes the pot (0: none) */
+	stake: number;
 	rated: boolean;
 	status: 'active' | 'finished' | 'aborted';
 	result: '1-0' | '0-1' | '1/2-1/2' | null;
@@ -71,6 +73,9 @@ export interface LobbyView {
 	/** the host's colour */
 	color: 'random' | Color;
 	ready: boolean;
+	/** coins per side (0: none) and the choices of the host */
+	stake: number;
+	stakes: number[];
 }
 
 export interface LobbyInfo {
@@ -79,6 +84,7 @@ export interface LobbyInfo {
 	host?: string;
 	time?: string;
 	color?: 'random' | Color;
+	stake?: number;
 }
 
 export interface BracketGame {

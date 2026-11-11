@@ -17,6 +17,8 @@
 	import type { Box, GameView, LobbyInfo, PlayerView } from '$lib/games/pasch/types';
 	import Stat from '$lib/games/Stat.svelte';
 	import Switch from '$lib/games/Switch.svelte';
+	import StakePicker from '$lib/gamecenter/StakePicker.svelte';
+	import { coins } from '$lib/gamecenter/texts';
 
 	const game = getGame('pixel-pasch')!;
 	const NAME_KEY = 'pasch:name';
@@ -366,6 +368,7 @@
 	{#snippet status()}
 		{#if view && active}
 			<Stat label={tr('Runde', 'Round')} value="{view.round}/{BOX_COUNT}" />
+			{#if view.stake}<Stat label="Pot" value={coins(view.stake * view.players.length)} tone="gold" />{/if}
 			{#if turnLeft !== null && (view?.mode === 'tournament' || turnLeft <= 60_000)}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 		{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
@@ -405,6 +408,12 @@
 				{tr('von', 'of')}
 				{invite.max}
 			</p>
+			{#if invite.stake}
+				<p class="stake-note">
+					{tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This table plays for ${coins(invite.stake)} coins per player.`)}
+					{#if !account.user}<a href="/account/">{tr('Dafür brauchst du ein Konto →', 'You need an account for that →')}</a>{/if}
+				</p>
+			{/if}
 			<form class="join" onsubmit={join}>
 				{#if account.user}
 					<p class="soft small">{tr('Du spielst als', 'You play as')} <strong>{account.user.name}</strong>.</p>
@@ -458,6 +467,16 @@
 				on={tr('Sichtbar', 'Visible')}
 				off={tr('Privat', 'Private')}
 				onchange={(on) => send('public', { public: on })}
+			/>
+		{/if}
+		{#if host || l.stake}
+			<StakePicker
+				stake={l.stake}
+				stakes={l.stakes}
+				seats={l.players.length}
+				{host}
+				hasGuest={l.players.some((p) => p.guest)}
+				onchange={(stake) => send('stake', { stake })}
 			/>
 		{/if}
 
@@ -755,6 +774,11 @@
 
 	.note p {
 		margin: 0 0 8px;
+	}
+
+	.stake-note {
+		margin: 0 0 12px;
+		font-weight: 800;
 	}
 
 	.join {

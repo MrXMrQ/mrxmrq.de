@@ -105,7 +105,7 @@ test('three commanders, each with a light, mid and ultimate ability for 2, 4 and
 
 function view(patch: Partial<GameView> = {}): GameView {
 	return {
-		id: 'G1', mode: 'tactics', status: 'active', reason: null, you: 0, host: 0, turn: 0, version: 0, turns: 0,
+		id: 'G1', mode: 'tactics', stake: 0, status: 'active', reason: null, you: 0, host: 0, turn: 0, version: 0, turns: 0,
 		players: [
 			{ seat: 0, name: 'Anna', guest: false, connected: true, out: null, place: null, character: 'scout', energy: 0, shots: 0, hits: 0, abilities: 0, fleet: [] },
 			{ seat: 1, name: 'Ben', guest: true, connected: true, out: null, place: null, character: 'gunner', energy: 0, shots: 0, hits: 0, abilities: 0, fleet: [] }
