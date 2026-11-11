@@ -22,6 +22,7 @@ import boards
 import daily
 import db
 import gamedb
+import gamify
 import minesweeper
 import security
 import snake
@@ -184,6 +185,7 @@ def housekeeping(force: bool = False) -> None:
     db.purge_sessions()
     gamedb.abandon_stale(daily.today(), now - ENDLESS_IDLE_MS, now - FREE_IDLE_MS)
     gamedb.purge_guests(now - boards.GUEST_DAYS * 24 * 3600_000)
+    gamify.catch_up()
 
 
 # ---------- runs ----------
@@ -243,6 +245,8 @@ def present(run: sqlite3.Row, token: str | None = None, **extra) -> dict:
         out["run"]["token"] = token
     if run["user_id"] is not None and run["mode"] == "daily":
         out["streak"] = streaks.public(streaks.load(run["user_id"], run["game"]), today)
+    if finished and run["user_id"] is not None:
+        out["reward"] = gamify.run_reward(run)
     return out
 
 
@@ -274,9 +278,11 @@ def finish(run: sqlite3.Row, status: str, state: dict, **metrics) -> sqlite3.Row
     now = daily.now_ms()
     metrics.setdefault("duration_ms", now - run["started_ms"])
     with db.transaction():
-        if gamedb.finish(run["id"], status, now, state, **metrics) and status == "won":
-            if run["mode"] == "daily" and run["user_id"] is not None:
+        if gamedb.finish(run["id"], status, now, state, **metrics):
+            if status == "won" and run["mode"] == "daily" and run["user_id"] is not None:
                 streaks.record(run["user_id"], run["game"], run["day"])
+            # coins, quests and badges (gamify.py); never spoils the result itself
+            gamify.run_finished(gamedb.run(run["id"]))
     return gamedb.run(run["id"])
 
 

@@ -10,6 +10,8 @@ import json
 import sqlite3
 
 import db
+import gamify
+import rewards
 from db import _all, _one, _run
 from paschgame import Game, Player
 from paschrules import BOXES
@@ -46,6 +48,19 @@ def save(game: Game) -> None:
     )
 
 
+def _reward_seats(game: Game) -> list[dict]:
+    """Who gets coins: seats that stayed to the end and filled enough boxes; the winner is the
+    one first place of a game with others."""
+    seats = []
+    for p in game.players:
+        won = p.place == 1 and len(game.players) > 1 and game.winner() is not None
+        seats.append({
+            "user_id": p.user_id, "outcome": "win" if won else "loss",
+            "eligible": p.out is None and len(p.sheet) >= rewards.MATCHES["pixel-pasch"]["min_filled"],
+        })
+    return seats
+
+
 def finish(game: Game) -> bool:
     """Stores the end of the game with every seat's total and place. False if it had already
     been stored: then nothing changes."""
@@ -62,6 +77,8 @@ def finish(game: Game) -> bool:
                 "UPDATE pasch_players SET total = ?, place = ?, out = ?, filled = ?, five_kinds = ? WHERE game_id = ? AND seat = ?",
                 p.total, p.place, p.out, len(p.sheet), p.five_kinds, game.id, seat,
             )
+        if game.status == "finished":
+            gamify.match_finished("pixel-pasch", game.id, game.mode, _reward_seats(game), game.finished_ms)
     game.stored = True
     return True
 
@@ -168,6 +185,8 @@ def finish_tournament(tid: str, bracket: dict, places: dict[int, int], at_ms: in
             return
         for entrant, place in places.items():
             _run("UPDATE pasch_entrants SET place = ? WHERE id = ?", place, entrant)
+        users = {r["id"]: r["user_id"] for r in _all("SELECT id, user_id FROM pasch_entrants WHERE tournament_id = ?", tid)}
+        gamify.tournament_finished("pasch", tid, [(users.get(e), p) for e, p in places.items()], at_ms)
 
 
 def delete_tournament(tid: str) -> None:
