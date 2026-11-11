@@ -25,8 +25,8 @@ from web import current_session, require_session, too_many
 router = APIRouter(prefix="/api/gc")
 
 limits = {
-    # far more than anyone spins by hand (one spin per GAP_MS at most anyway)
-    "spin": Limiter(1200, 3600),
+    # an hour of autospin stays below it (a spin takes about 2 s on screen; GAP_MS is the hard floor)
+    "spin": Limiter(3000, 3600),
 }
 
 

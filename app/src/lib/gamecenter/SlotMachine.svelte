@@ -111,7 +111,9 @@
 		// a focused button handles Space itself; the spin button must not spin twice
 		if (target?.closest('button') && !target.closest('.spin')) return;
 		event.preventDefault(); // no scrolling, also while the reels turn
-		if (event.repeat || target?.closest('.spin')) return;
+		if (event.repeat) return;
+		if (autoLeft) return stopAuto(tr('Angehalten.', 'Stopped.'));
+		if (target?.closest('.spin')) return;
 		spin();
 	}
 
@@ -120,14 +122,17 @@
 
 	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-	async function spin() {
-		if (spinning || !account.user || tooPoor) return;
+	type SpinAnswer = { spin: Spin; times: number; balance: number };
+
+	/** One spin; its answer, or null if it didn't happen (busy, too poor, an error). */
+	async function spin(): Promise<SpinAnswer | null> {
+		if (spinning || !account.user || tooPoor) return null;
 		unlockAudio();
 		problem = null;
 		result = null;
 		spinning = true;
 		// the answer decides where the reels stop; they start with it
-		const request = api<{ spin: Spin; times: number; balance: number }>('gc/slots/spin', { bet });
+		const request = api<SpinAnswer>('gc/slots/spin', { bet });
 		// the bet leaves the balance right away, like a real coin slot
 		setBalance(Math.max(0, gc.balance - bet));
 		let res: Awaited<typeof request>;
@@ -137,7 +142,7 @@
 			problem = errorText(err);
 			spinning = false;
 			setBalance(gc.balance + bet);
-			return;
+			return null;
 		}
 		const final = res.spin.reels;
 		if (reduced) {
@@ -161,7 +166,49 @@
 		spins = [res.spin, ...spins].slice(0, HISTORY);
 		spinning = false;
 		if (res.spin.line === 'jackpot' || res.times > 0) dispatchEvent(new CustomEvent('gc:refresh'));
+		return res;
 	}
+
+	// ----- autospin: spin after spin until the count runs out, a stop, or a reason to stop -----
+	const AUTO_COUNTS = [10, 25, 50, 100];
+	const BIG = 20; // "stop on a big win": from this many times the bet (and the jackpot)
+	let autoCount = $state(25);
+	let autoLeft = $state(0); // > 0 while it runs
+	let stopOnBig = $state(true);
+	let autoNote = $state<string | null>(null);
+
+	function stopAuto(note: string | null = null) {
+		autoLeft = 0;
+		autoNote = note;
+	}
+
+	async function autoSpin() {
+		if (autoLeft || spinning || !account.user) return;
+		if (tooPoor) return stopAuto(tr('Zu wenig Coins für diesen Einsatz.', 'Not enough coins for this bet.'));
+		unlockAudio();
+		autoNote = null;
+		autoLeft = autoCount;
+		while (autoLeft > 0) {
+			if (document.hidden) return stopAuto(tr('Angehalten: der Tab war im Hintergrund.', 'Stopped: the tab went to the background.'));
+			if (tooPoor) return stopAuto(tr('Angehalten: zu wenig Coins für den Einsatz.', 'Stopped: not enough coins for the bet.'));
+			const started = performance.now();
+			const res = await spin();
+			if (!autoLeft) return; // stopped while the reels turned
+			if (!res) return stopAuto(tr('Angehalten.', 'Stopped.'));
+			autoLeft--;
+			if (stopOnBig && (res.spin.line === 'jackpot' || res.times >= BIG)) {
+				return stopAuto(tr('Angehalten: großer Gewinn!', 'Stopped: big win!'));
+			}
+			if (!autoLeft) return stopAuto(tr(`${autoCount} Drehungen fertig.`, `${autoCount} spins done.`));
+			// a moment to see the result (longer after a win); never faster than the server allows
+			await sleep(Math.max(res.times > 0 ? 900 : 350, table.gapMs - (performance.now() - started)));
+		}
+	}
+
+	// leaving the page ends it
+	$effect(() => () => {
+		autoLeft = 0;
+	});
 
 	const message = $derived.by(() => {
 		if (!result) return null;
@@ -223,8 +270,8 @@
 						class="bet"
 						role="radio"
 						aria-checked={bet === b}
-						aria-disabled={spinning}
-						onclick={() => !spinning && (bet = b)}
+						aria-disabled={spinning || autoLeft > 0}
+						onclick={() => !spinning && !autoLeft && (bet = b)}
 					>
 						{b}
 					</button>
@@ -232,7 +279,7 @@
 			</div>
 			{#if account.user}
 				<!-- aria-disabled, not disabled: the button keeps the focus, so Space spins again instead of scrolling the page -->
-				<button class="btn spin" data-tone="gold" aria-disabled={spinning || tooPoor} onclick={spin}>
+				<button class="btn spin" data-tone="gold" aria-disabled={spinning || tooPoor || autoLeft > 0} onclick={() => !autoLeft && spin()}>
 					{spinning ? tr('Dreht …', 'Spinning …') : tr(`Drehen · ${bet}`, `Spin · ${bet}`)}
 				</button>
 			{:else}
@@ -240,6 +287,25 @@
 			{/if}
 		</div>
 		{#if account.user}
+			<div class="auto">
+				{#if autoLeft}
+					<button class="btn small stop" data-tone="redstone" onclick={() => stopAuto(tr('Angehalten.', 'Stopped.'))}>
+						{tr(`Stopp · noch ${autoLeft}`, `Stop · ${autoLeft} left`)}
+					</button>
+				{:else}
+					<div class="counts" role="radiogroup" aria-label={tr('Autospin: Anzahl', 'Autospin: count')}>
+						{#each AUTO_COUNTS as n (n)}
+							<button class="count" role="radio" aria-checked={autoCount === n} onclick={() => (autoCount = n)}>{n}×</button>
+						{/each}
+					</div>
+					<button class="btn small" data-tone="lava" aria-disabled={spinning || tooPoor} onclick={autoSpin}>Auto</button>
+				{/if}
+				<label class="check">
+					<input type="checkbox" bind:checked={stopOnBig} />
+					<span>{tr(`Bei großem Gewinn stoppen (ab ${BIG}×)`, `Stop on a big win (${BIG}× or more)`)}</span>
+				</label>
+				{#if autoNote}<p class="auto-note" role="status">{autoNote}</p>{/if}
+			</div>
 			<p class="wallet">
 				<PixelIcon name="coin" size={16} />
 				{tr('Guthaben', 'Balance')}: <strong class="num">{coins(balance)}</strong>
@@ -513,6 +579,59 @@
 		.sound {
 			position: static;
 		}
+	}
+
+	.auto {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 8px 12px;
+		font-size: 0.88rem;
+		font-weight: 700;
+	}
+
+	.counts {
+		display: flex;
+		gap: 2px;
+		padding: 3px;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+	}
+
+	.count {
+		min-width: 40px;
+		min-height: 32px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.count[aria-checked='true'] {
+		background: var(--lava);
+		color: var(--on-tone);
+		box-shadow: var(--bevel);
+	}
+
+	.auto .btn {
+		margin-block: 0;
+	}
+
+	.auto .btn[aria-disabled='true'] {
+		opacity: 0.6;
+		cursor: default;
+		transform: none;
+	}
+
+	.auto-note {
+		flex-basis: 100%;
+		margin: 0;
+		text-align: center;
 	}
 
 	.wallet {

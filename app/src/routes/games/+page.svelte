@@ -2,6 +2,7 @@
 	import { tr } from '$lib/i18n';
 	import { account, api } from '$lib/account.svelte';
 	import GameCard, { type TodayGame } from '$lib/components/GameCard.svelte';
+	import GamecenterCards from '$lib/gamecenter/GamecenterCards.svelte';
 	import { GAMES } from '$lib/games';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
@@ -55,6 +56,25 @@
 				<GameCard {game} day={today?.games[game.id]} index={i} />
 			{/each}
 		</div>
+	</div>
+</section>
+
+<section class="band teeth" data-tone="gold" aria-labelledby="gamecenter-h">
+	<BandDeco seed={23} count={5} />
+	<div class="wrap">
+		<div class="band-head" use:reveal>
+			<div>
+				<h2 id="gamecenter-h" class="h-band">Gamecenter</h2>
+				<p class="soft">
+					{tr(
+						'Jedes Spiel bringt Coins. Dazu Quests, Abzeichen, Spieler-Profile und ein Spielautomat.',
+						'Every game brings coins. Plus quests, badges, player profiles and a slot machine.'
+					)}
+				</p>
+			</div>
+			<a class="btn small" href="/gamecenter/">{tr('Zum Gamecenter →', 'To the Gamecenter →')}</a>
+		</div>
+		<GamecenterCards />
 	</div>
 </section>
 

@@ -66,7 +66,7 @@ Three reels with the same weighted strip (skull 5, heart 8, bell 6, star 4, emer
 
 Coins are play money: they can't be bought, sold or paid out, so the slot machine is no gambling in the legal sense (no stake of money value). Keep it that way.
 
-The machine plays pixel sounds made with Web Audio (`games/beep.ts`, no files): lever and coin, a tick for each passing symbol, a thud per reel, a jingle per win, a fanfare for the jackpot and a falling tone for three skulls; the switch beside the title mutes them (`slots:muted` in local storage). Space spins while the machine is on screen (not when a field, link or another button has the focus); the spin button stays focusable while the reels turn (`aria-disabled`), so Space never scrolls the page. The result line and the list of the last 8 spins keep their height, so nothing below moves.
+The machine plays pixel sounds made with Web Audio (`games/beep.ts`, no files): lever and coin, a tick for each passing symbol, a thud per reel, a jingle per win, a fanfare for the jackpot and a falling tone for three skulls; the switch beside the title mutes them (`slots:muted` in local storage). **Autospin**: 10, 25, 50 or 100 spins in a row with the chosen bet, each one an ordinary request (the server doesn't know the difference). It stops when the count is done, on the stop button or Space, when the bet is more than the balance, on any error, when the tab goes to the background, when the page is left, and (switchable, on by default) on a win of 20× or more or the jackpot. Between spins it waits 350 ms (900 ms after a win) and never less than the server's gap; an hour of autospin stays below the per-account limit (3000 spins an hour). Space spins while the machine is on screen (not when a field, link or another button has the focus); the spin button stays focusable while the reels turn (`aria-disabled`), so Space never scrolls the page. The result line and the list of the last 8 spins keep their height, so nothing below moves.
 
 ## Stakes in multiplayer lobbies
 
@@ -123,7 +123,7 @@ Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_d
 | `Badge.svelte`, `Avatar.svelte`, `QuestCard.svelte`, `SlotMachine.svelte` | the parts of the pages |
 | `routes/gamecenter/` | `/gamecenter/` (balance, slot machine, today, rewards, bookings), `quests/`, `spieler/`, `profil/?name=` |
 
-The Gamecenter has no tab (the header is full); it is reached from the coins in the header, the Games menu and the footer ("Mehr").
+The Gamecenter has no tab (the header is full); it is reached from the coins in the header, the Games menu, its band on `/games/` (`GamecenterCards.svelte`: slot machine, quests, players, each with a live line for accounts) and the footer ("Mehr").
 
 ## Tests
 

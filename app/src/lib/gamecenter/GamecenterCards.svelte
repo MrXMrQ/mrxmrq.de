@@ -1,0 +1,252 @@
+<script lang="ts">
+	import { account, api } from '$lib/account.svelte';
+	import { tr } from '$lib/i18n';
+	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
+	import { reveal } from '$lib/minecraft/reveal';
+	import Avatar from './Avatar.svelte';
+	import Badge from './Badge.svelte';
+	import { gc } from './store.svelte';
+	import { coins } from './texts';
+	import type { QuestBoard } from './types';
+
+	/**
+	 * The Gamecenter as cards like the games' (GameCard): slot machine, quests, players, each with
+	 * a little pixel picture and, for accounts, one live line.
+	 */
+	let board = $state<QuestBoard | null>(null);
+
+	$effect(() => {
+		void gc.bump;
+		if (!account.user) {
+			board = null;
+			return;
+		}
+		api<QuestBoard>('gc/quests')
+			.then((b) => (board = b))
+			.catch(() => (board = null));
+	});
+
+	const dailyDone = $derived(board ? board.daily.filter((q) => q.doneAt).length : 0);
+
+	const REELS = ['diamond', 'diamond', 'diamond'];
+	const TONES: Record<string, string> = { diamond: 'diamond' };
+</script>
+
+<div class="grid cards">
+	<a class="box card" data-tone="pink" href="/gamecenter/#automat" style:--i={0} use:reveal>
+		<span class="screen" aria-hidden="true">
+			<span class="reels">
+				{#each REELS as symbol, i (i)}
+					<span class="reel" data-tone={TONES[symbol]}><PixelIcon name={symbol} size={32} /></span>
+				{/each}
+				<span class="payline"></span>
+			</span>
+		</span>
+		<span class="body">
+			<span class="h3">{tr('Spielautomat', 'Slot machine')}</span>
+			<span class="tagline">{tr('Setz deine Coins, jag den Jackpot', 'Bet your coins, chase the jackpot')}</span>
+			{#if account.user && gc.ready}
+				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
+			{/if}
+			<span class="foot"><span class="go mono">{tr('Drehen', 'Spin')} <span class="arrow">→</span></span></span>
+		</span>
+	</a>
+
+	<a class="box card" data-tone="sky" href="/gamecenter/quests/" style:--i={1} use:reveal>
+		<span class="screen" aria-hidden="true">
+			<span class="badges">
+				<Badge icon="star" rarity="common" size={40} />
+				<Badge icon="shield" rarity="rare" size={40} />
+				<Badge icon="trophy" rarity="epic" size={40} />
+				<Badge icon="crown" rarity="legendary" size={40} />
+			</span>
+		</span>
+		<span class="body">
+			<span class="h3">Quests</span>
+			<span class="tagline">{tr('Tages-Quests und Abzeichen in vier Seltenheiten', 'Daily quests and badges in four rarities')}</span>
+			{#if board}
+				<span class="live" class:done={dailyDone === board.daily.length}>
+					<PixelIcon name="check" size={16} />{tr(`Heute ${dailyDone} von ${board.daily.length}`, `Today ${dailyDone} of ${board.daily.length}`)}
+				</span>
+			{/if}
+			<span class="foot"><span class="go mono">{tr('Ansehen', 'View')} <span class="arrow">→</span></span></span>
+		</span>
+	</a>
+
+	<a class="box card" data-tone="emerald" href="/gamecenter/spieler/" style:--i={2} use:reveal>
+		<span class="screen" aria-hidden="true">
+			<span class="podium">
+				<span class="spot second"><Avatar name="Pixel" size={35} /><span class="step">2</span></span>
+				<span class="spot first"><span class="crown"><PixelIcon name="crown" size={16} /></span><Avatar name="mrxmrq" size={42} /><span class="step">1</span></span>
+				<span class="spot third"><Avatar name="Quest" size={35} /><span class="step">3</span></span>
+			</span>
+		</span>
+		<span class="body">
+			<span class="h3">{tr('Spieler', 'Players')}</span>
+			<span class="tagline">{tr('Profile, Level und Abzeichen aller', 'Everyone’s profile, level and badges')}</span>
+			{#if account.user && gc.level}
+				<span class="live"><PixelIcon name="star" size={16} />{tr(`Du bist Level ${gc.level.level}`, `You are level ${gc.level.level}`)}</span>
+			{/if}
+			<span class="foot"><span class="go mono">{tr('Ansehen', 'View')} <span class="arrow">→</span></span></span>
+		</span>
+	</a>
+</div>
+
+<style>
+	.cards {
+		--min: 250px;
+		gap: 24px 20px;
+	}
+
+	.card {
+		display: flex;
+		flex-direction: column;
+		padding: 0;
+	}
+
+	/* the same little night screen as the games' pictures (GamePreview) */
+	.screen {
+		display: grid;
+		place-items: center;
+		height: 160px;
+		background:
+			linear-gradient(90deg, rgb(255 255 255 / 0.04) 2px, transparent 0) 0 0 / 12px 12px,
+			linear-gradient(rgb(255 255 255 / 0.04) 2px, transparent 0) 0 0 / 12px 12px,
+			var(--night);
+		color: var(--night-fg);
+		box-shadow: inset 0 0 0 var(--px) var(--line);
+		border: var(--px) solid var(--tone);
+		border-bottom-width: calc(var(--px) * 2);
+	}
+
+	.reels {
+		position: relative;
+		display: flex;
+		gap: 6px;
+		padding: 8px;
+		background: #111;
+		box-shadow: 0 0 0 3px var(--pink);
+	}
+
+	.reel {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 56px;
+		background: #fffaf0;
+		color: var(--tone);
+		filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--tone) 40%, #000));
+	}
+
+	.payline {
+		position: absolute;
+		inset: 50% 2px auto;
+		height: 2px;
+		background: var(--gold);
+	}
+
+	.badges {
+		display: flex;
+		gap: 6px;
+	}
+
+	.podium {
+		display: flex;
+		align-items: flex-end;
+		gap: 8px;
+	}
+
+	.spot {
+		display: grid;
+		justify-items: center;
+		gap: 2px;
+	}
+
+	.step {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		background: var(--paper-2);
+		color: var(--ink);
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+		box-shadow: var(--outline-thin);
+	}
+
+	.first .step {
+		height: 40px;
+		background: var(--gold);
+		color: var(--on-tone);
+	}
+
+	.second .step {
+		height: 28px;
+	}
+
+	.third .step {
+		height: 18px;
+	}
+
+	.crown {
+		color: var(--gold);
+	}
+
+	.body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 6px;
+		padding: 16px 18px 18px;
+	}
+
+	.h3 {
+		font-family: var(--font-display);
+		font-size: var(--pix-3);
+		line-height: 28px;
+		text-transform: uppercase;
+	}
+
+	.tagline {
+		font-weight: 600;
+		opacity: 0.92;
+	}
+
+	.live {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		align-self: flex-start;
+		padding: 1px 6px;
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		margin: 2px;
+		font-size: 0.8rem;
+		font-weight: 800;
+	}
+
+	.live.done::after {
+		content: ' ✓';
+	}
+
+	.foot {
+		display: flex;
+		align-items: center;
+		margin-top: auto;
+		padding-top: 10px;
+	}
+
+	.go {
+		text-transform: uppercase;
+	}
+
+	.arrow {
+		display: inline-block;
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.card:hover .arrow {
+		transform: translateX(5px);
+	}
+</style>
