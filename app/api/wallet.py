@@ -13,7 +13,8 @@ import db
 from db import _all, _one, _run
 from errors import ApiError
 
-# kinds whose coins count as earned (the level and the "Coins verdient" figure); slot wins don't
+# kinds whose coins count as earned (the level and the "Coins verdient" figure); a slot win counts
+# with its profit over the bet only (the spin route passes `earns`), stakes and pots never
 EARNING = ("play:", "quest", "tournament")
 
 
@@ -43,9 +44,12 @@ def booking(user_id: int, kind: str, ref: str) -> sqlite3.Row | None:
     return _one("SELECT * FROM coin_tx WHERE user_id = ? AND kind = ? AND ref = ?", user_id, kind, ref)
 
 
-def book(user_id: int, amount: int, kind: str, ref: str | None, detail: dict, now_ms: int) -> int | None:
+def book(
+    user_id: int, amount: int, kind: str, ref: str | None, detail: dict, now_ms: int, earns: int | None = None,
+) -> int | None:
     """Adds (or with a negative amount takes) coins; returns the booking's id, None if that ref
-    was booked already. Taking more than the balance raises 409 and changes nothing."""
+    was booked already. Taking more than the balance raises 409 and changes nothing. `earns`
+    overrides how much of it counts as earned (otherwise all of it for an earning kind)."""
     with db.transaction():
         ensure(user_id, now_ms)
         if ref is not None and booking(user_id, kind, ref):
@@ -54,7 +58,7 @@ def book(user_id: int, amount: int, kind: str, ref: str | None, detail: dict, no
         after = wallet["balance"] + amount
         if after < 0:
             raise ApiError(409, "Dafür reichen deine Coins nicht.")
-        earned = amount if amount > 0 and _earning(kind) else 0
+        earned = max(0, earns) if earns is not None else amount if amount > 0 and _earning(kind) else 0
         cur = _run(
             "INSERT INTO coin_tx (user_id, amount, balance, kind, ref, detail, at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
             user_id, amount, after, kind, ref, json.dumps(detail, separators=(",", ":")), now_ms,

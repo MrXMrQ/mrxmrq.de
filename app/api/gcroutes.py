@@ -141,7 +141,11 @@ def spin(body: Spin, request: Request):
         ref = str(cur.lastrowid)
         wallet.book(user_id, -body.bet, "slot-bet", ref, {"reels": list(reels)}, now)
         if payout:
-            wallet.book(user_id, payout, "slot-win", ref, {"reels": list(reels), "line": line, "times": times}, now)
+            # what the spin won over its bet counts as earned (the level), like the "+" in the spin list
+            wallet.book(
+                user_id, payout, "slot-win", ref, {"reels": list(reels), "line": line, "times": times}, now,
+                earns=payout - body.bet,
+            )
         new = gamify.evaluate(user_id, now) if line == "jackpot" else []
         row = _one("SELECT * FROM slot_spins WHERE id = ?", cur.lastrowid)
     limits["spin"].hit(str(user_id))

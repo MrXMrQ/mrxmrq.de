@@ -36,7 +36,7 @@ DAILY_GAMES = ("wordle", "sudoku", "puzzles", "pixelsweeper")
 
 
 def level(earned: int) -> dict:
-    """Level L is reached with 25 × (L − 1)² coins earned (games, quests, tournaments; not the slot machine)."""
+    """Level L is reached with 25 × (L − 1)² coins earned (games, quests, tournaments, the profit of slot wins)."""
     n = int(math.isqrt(max(0, earned) // 25)) + 1
     while 25 * n * n <= earned:  # isqrt of the floored quotient can be one short
         n += 1
