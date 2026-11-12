@@ -21,7 +21,7 @@ browser ──/api/gc/…── gcroutes.py (catalog, quests, me, history, slots
 
 Every change of a balance is a row in `coin_tx` (amount, balance after it, kind, ref, detail, time) written in the same transaction as the balance. A booking with a `ref` exists once per account and kind (unique index `coin_tx_once`), so a run, match or quest can never pay twice, whatever is sent how often. `balance` has `CHECK (balance >= 0)`; taking more raises 409 and changes nothing.
 
-Kinds: `play:<game>` (a run or match, ref = its id), `stake`, `pot`, `stake-back` (ref = `<game>:<id>`), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id). `earned` sums what games, quests and tournaments brought (not slot wins); it gives the **level**: level L at 25 × (L − 1)² coins earned.
+Kinds: `play:<game>` (a run or match, ref = its id), `stake`, `pot`, `stake-back` (ref = `<game>:<id>`), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id). `earned` sums what games, quests and tournaments brought, plus the profit of each slot win over its bet (stakes and pots never count); it gives the **level**: level L at 25 × (L − 1)² coins earned.
 
 ### Rewards per game
 

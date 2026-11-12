@@ -372,6 +372,13 @@ MIGRATIONS = [
     );
     CREATE INDEX slot_spins_user ON slot_spins(user_id, id);
     """,
+    # slot wins count as earned with their profit over the bet (wallet.book `earns`): the spins
+    # before this get it added once
+    """
+    UPDATE wallets SET earned = earned + COALESCE(
+        (SELECT SUM(payout - bet) FROM slot_spins s WHERE s.user_id = wallets.user_id AND payout > bet), 0
+    );
+    """,
 ]
 
 

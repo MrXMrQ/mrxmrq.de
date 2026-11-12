@@ -492,8 +492,8 @@ class GamecenterTest(unittest.TestCase):
         quest_coins = quests.RARITY_COINS["legendary"] + quests.RARITY_COINS["rare"]
         self.assertEqual(res["balance"], 90 - 50 + jackpot + quest_coins)
         self.assertEqual(wallet.balance(uid), self.tx_sum(uid))
-        # slot wins don't count as earned (the level), quests do
-        self.assertEqual(wallet.get(uid)["earned"], 100 + quest_coins)
+        # a slot win counts as earned with its profit over the bet, like quests
+        self.assertEqual(wallet.get(uid)["earned"], 100 + quest_coins + jackpot - 50)
         state = a.get("/api/gc/slots").json()
         self.assertEqual([s["line"] for s in state["spins"]], ["jackpot", None])
         self.assertAlmostEqual(state["table"]["rtp"], slots.rtp(), 3)
