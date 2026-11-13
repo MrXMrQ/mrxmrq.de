@@ -379,6 +379,25 @@ MIGRATIONS = [
         (SELECT SUM(payout - bet) FROM slot_spins s WHERE s.user_id = wallets.user_id AND payout > bet), 0
     );
     """,
+    # the Giga-Slots (giga.py): one row per spin with its free spins; `win` is what the spin paid,
+    # `payout` what is left after "double or nothing" (`gamble` rounds; `open` while allowed)
+    """
+    CREATE TABLE giga_spins (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        bet INTEGER NOT NULL,
+        win INTEGER NOT NULL,
+        payout INTEGER NOT NULL,
+        times INTEGER NOT NULL,
+        label TEXT,
+        pattern TEXT,
+        free INTEGER NOT NULL DEFAULT 0,
+        gamble INTEGER NOT NULL DEFAULT 0,
+        open INTEGER NOT NULL DEFAULT 0,
+        at_ms INTEGER NOT NULL
+    );
+    CREATE INDEX giga_spins_user ON giga_spins(user_id, id);
+    """,
 ]
 
 
