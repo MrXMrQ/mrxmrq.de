@@ -14,6 +14,8 @@
 		durationMs: number | null;
 		mistakes: number;
 		checks: number;
+		/** hearts at the start, if it was played with hearts */
+		hearts?: number | null;
 	}
 </script>
 
@@ -22,6 +24,7 @@
 	import { st } from '$lib/server-text';
 	import { DIFFICULTY_NAMES, fmtDay, fmtTime } from '../format';
 	import Board from './Board.svelte';
+	import Hearts from './Hearts.svelte';
 	import { conflicts } from './logic';
 	import { decode, frames, start } from './replay';
 
@@ -76,6 +79,25 @@
 		return new Set<number>();
 	});
 	const clashes = $derived(conflicts(grid.entries));
+
+	// hearts left at `pos`, counted like the server (sudoku.charge): every check takes one for each
+	// wrong cell that wasn't caught with that digit before
+	const hearts = $derived.by(() => {
+		if (!replay.hearts) return null;
+		let lost = 0;
+		const flagged = Array<string>(81).fill('0');
+		for (let i = 0; i < done; i++) {
+			if (moves[i].op !== 'c') continue;
+			const entries = boards[i].entries;
+			for (let c = 0; c < 81; c++) {
+				const e = entries[c];
+				if (e === '0' || e === replay.solution[c]) continue;
+				if (flagged[c] !== e) lost++;
+				flagged[c] = e;
+			}
+		}
+		return Math.max(0, replay.hearts - lost);
+	});
 
 	// a new replay starts from the beginning and plays
 	$effect(() => {
@@ -163,11 +185,13 @@
 			disabled
 			onselect={() => {}}
 		/>
+		{#if hearts !== null && replay.hearts}<div class="hearts-row"><Hearts max={replay.hearts} left={hearts} /></div>{/if}
 		<p class="event" aria-live="polite">
 			{#if last?.op === 'c'}{tr('Prüfen gedrückt', 'Pressed check')}{#if wrong.size} · {tr(`${wrong.size} falsch`, `${wrong.size} wrong`)}{/if}
 			{:else if last?.op === 'u'}{tr('Rückgängig', 'Undo')}
 			{:else if last?.op === 'r'}{tr('Wiederholt', 'Redo')}
-			{:else if done >= moves.length && replay.solved}{tr('Gelöst!', 'Solved!')}{/if}
+			{:else if done >= moves.length && replay.solved}{tr('Gelöst!', 'Solved!')}
+			{:else if done >= moves.length && hearts === 0}{tr('Keine Herzen mehr', 'Out of hearts')}{/if}
 		</p>
 	</div>
 
@@ -364,5 +388,11 @@
 		.speed:hover:not([aria-pressed='true']) {
 			background: var(--white);
 		}
+	}
+
+	.hearts-row {
+		display: flex;
+		justify-content: center;
+		margin-top: 8px;
 	}
 </style>

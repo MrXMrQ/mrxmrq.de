@@ -16,6 +16,7 @@
 	import { GameRun, Saver, Ticker } from '$lib/games/run.svelte';
 	import Stat from '$lib/games/Stat.svelte';
 	import Board from '$lib/games/sudoku/Board.svelte';
+	import Hearts from '$lib/games/sudoku/Hearts.svelte';
 	import { conflicts, countOf, History, isFull, move, place, toggleNote, type Grid } from '$lib/games/sudoku/logic';
 	import Pad from '$lib/games/sudoku/Pad.svelte';
 	import { MoveLog, type Op } from '$lib/games/sudoku/replay';
@@ -179,14 +180,27 @@
 	async function check() {
 		if (!playing) return;
 		try {
-			const res = await run.act<RunView<SudokuPuzzle> & { wrong: number[] }>('check', { entries: grid.entries });
+			// the log goes along: if this check takes the last heart, the Sudoku ends here
 			record('c');
+			const moves = log.text();
+			const res = await run.act<RunView<SudokuPuzzle> & { wrong: number[]; heartsTaken: number }>('check', {
+				entries: grid.entries,
+				...(moves ? { moves } : {})
+			});
 			wrong = new Set(res.wrong);
-			message = res.wrong.length
-				? res.wrong.length === 1
-					? tr('Ein Feld ist falsch (rot markiert).', 'One cell is wrong (marked red).')
-					: tr(`${res.wrong.length} Felder sind falsch (rot markiert).`, `${res.wrong.length} cells are wrong (marked red).`)
-				: tr('Bisher alles richtig.', 'All correct so far.');
+			if (res.run.status !== 'playing') {
+				log.done();
+				refresh++;
+				return;
+			}
+			const n = res.wrong.length;
+			const taken = res.heartsTaken;
+			const cells = n === 1 ? tr('Ein Feld ist falsch (rot markiert)', 'One cell is wrong (marked red)') : tr(`${n} Felder sind falsch (rot markiert)`, `${n} cells are wrong (marked red)`);
+			message = !n
+				? tr('Bisher alles richtig.', 'All correct so far.')
+				: taken
+					? `${cells}: ${taken === 1 ? tr('ein Herz weg.', 'one heart gone.') : tr(`${taken} Herzen weg.`, `${taken} hearts gone.`)}`
+					: `${cells}. ${tr('Schon bekannt, kostet nichts.', 'Already known, costs nothing.')}`;
 		} catch (err) {
 			message = errorText(err);
 		}
@@ -278,7 +292,7 @@
 			tone={game.tone}
 			freeTitle={tr('Freies Sudoku', 'Free Sudoku')}
 			freeText={tr('Jederzeit, so oft du willst. Zählt nicht fürs Tagesrätsel und hat eigene Bestenlisten.', 'Any time, as often as you like. Doesn’t count for the daily puzzle and has leaderboards of its own.')}
-			lostText={tr('Aufgegeben. Morgen gibt es ein neues.', 'Given up. There’s a new one tomorrow.')}
+			lostText={tr('Nicht geschafft. Morgen gibt es ein neues.', 'Not solved. There’s a new one tomorrow.')}
 			levels={LEVELS.map((id) => ({ id }))}
 			onplay={play}
 		>
@@ -304,7 +318,7 @@
 		{#if view && puzzle}
 			<Stat label={tr('Stufe', 'Level')} value={DIFFICULTY_NAMES[puzzle.difficulty] ?? puzzle.difficulty} />
 			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
-			<Stat label={tr('Fehler', 'Mistakes')} value={view.run.mistakes} />
+			{#if puzzle.hearts}<Hearts max={puzzle.hearts.max} left={puzzle.hearts.left} />{/if}
 			{#if view.streak}<Stat label={tr('Serie', 'Streak')} value={view.streak.current} tone={view.streak.current ? 'gold' : undefined} />{/if}
 		{/if}
 	{/snippet}
@@ -318,10 +332,13 @@
 				solved={view.run.status === 'won'}
 				title={view.run.status === 'won'
 					? tr(`${DIFFICULTY_NAMES[puzzle.difficulty]} geschafft`, `${DIFFICULTY_NAMES[puzzle.difficulty]} done`)
-					: tr('Aufgegeben', 'Given up')}
+					: puzzle.hearts?.left === 0
+						? tr('Keine Herzen mehr', 'Out of hearts')
+						: tr('Aufgegeben', 'Given up')}
 				figures={[
 					{ label: tr('Zeit', 'Time'), value: fmtTime(view.run.durationMs) },
 					{ label: tr('Fehler', 'Mistakes'), value: String(view.run.mistakes) },
+					...(puzzle.hearts ? [{ label: tr('Herzen', 'Hearts'), value: `${puzzle.hearts.left}/${puzzle.hearts.max}` }] : []),
 					{ label: tr('Prüfungen', 'Checks'), value: String(view.run.hints) }
 				]}
 				untilNext={mode === 'daily' ? run.untilNext(ticker.now) : undefined}
@@ -345,7 +362,9 @@
 				onredo={redo}
 			/>
 			<div class="actions">
-				<button class="btn small" data-tone="sky" disabled={run.busy} onclick={check}>{tr('Prüfen', 'Check')}</button>
+				<button class="btn small" data-tone="sky" disabled={run.busy} onclick={check}>
+					{tr('Prüfen', 'Check')}{#if puzzle.hearts} <span class="cost">· {tr('kostet Herzen', 'costs hearts')}</span>{/if}
+				</button>
 				<button class="btn small" disabled={run.busy} onclick={giveUp}>{confirmGiveUp ? tr('Wirklich?', 'Really?') : tr('Aufgeben', 'Give up')}</button>
 				{#if mode === 'free'}
 					<button class="btn small" disabled={run.busy} onclick={() => load({ new: true })}>{tr('Neu', 'New')}</button>
@@ -353,8 +372,8 @@
 			</div>
 			<p class="hint soft">
 				{tr(
-					'Prüfen markiert falsche Felder und zählt sie als Fehler. Die Zeit läuft ab dem Start, auch in Pausen. Tastatur: 1–9, Pfeile, Entf, N für Notizen.',
-					'Check marks wrong cells and counts them as mistakes. The time runs from the start, also during breaks. Keyboard: 1–9, arrows, Delete, N for notes.'
+					`Prüfen markiert falsche Felder: jedes kostet ein Herz (ein schon markiertes nicht noch einmal). Sind alle ${puzzle.hearts?.max ?? 3} Herzen weg, ist das Sudoku verloren. Die Zeit läuft ab dem Start, auch in Pausen. Tastatur: 1–9, Pfeile, Entf, N für Notizen.`,
+					`Check marks wrong cells: each costs a heart (one already marked not again). With all ${puzzle.hearts?.max ?? 3} hearts gone the Sudoku is lost. The time runs from the start, also during breaks. Keyboard: 1–9, arrows, Delete, N for notes.`
 				)}
 			</p>
 		{/if}
@@ -493,6 +512,11 @@
 		flex-wrap: wrap;
 		gap: 0 2px;
 		margin-top: 8px;
+	}
+
+	.cost {
+		font-size: 0.75em;
+		opacity: 0.8;
 	}
 
 	.hint {

@@ -63,6 +63,8 @@ export interface SudokuPuzzle {
 	/** candidates per cell as bits 0–8 (digits 1–9) */
 	notes: number[];
 	solution: string | null;
+	/** checks cost one per wrong cell; none left: lost (sudoku.HEARTS) */
+	hearts?: { max: number; left: number };
 }
 
 export interface ZipPuzzle {

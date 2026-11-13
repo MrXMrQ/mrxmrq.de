@@ -16,7 +16,7 @@ The rule of the whole design: **the server is the referee.** The browser sends m
 | Game | Modes | What the browser sends | What the server checks |
 |---|---|---|---|
 | Wordle | daily | one guess at a time | word in the list, feedback (also for repeated letters), at most six tries; the answer is sent only after the game |
-| Sudoku | daily, free (easy, medium, hard, expert) | the grid on "check" and at the end; entries and notes as progress | givens unchanged, the full grid equals the solution; "check" returns wrong cells and counts them as mistakes |
+| Sudoku | daily, free (easy, medium, hard, expert) | the grid on "check" and at the end; entries and notes as progress | givens unchanged, the full grid equals the solution; "check" returns wrong cells, each new one costs a heart and counts as a mistake, the last heart lost ends it as lost |
 | Zip | daily | the path (progress, hint, end) | every cell once, neighbours only, no wall crossed, numbers in order, ends on the highest |
 | Pixelsweeper | daily, free (easy, medium, hard) | clicks in small batches: open, flag, chord | the server keeps the mines, opens the cells and ends the run on the mine or the last safe cell; the mines leave it only after the end |
 | Snake | endless | the steering log and the number of moves | replays the round with the run's seed: score and survival time come from the replay; a round may not be faster than the server's clock allows |
@@ -48,6 +48,12 @@ No external API is used: the NYT's daily word is not an official API, its terms 
 The daily Sudoku's difficulty follows the weekday: Monday easy, Tuesday/Wednesday/Sunday medium, Thursday/Friday hard, Saturday expert. Free Sudokus are taken from a pool of five ready puzzles per difficulty.
 
 Opening Sudoku shows a choice (`DailyHub.svelte`, shared with Pixelsweeper): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock. Today's puzzle, once started, opens directly when someone comes back; the way back from a board (`?play=choice`) still shows the choice, so a free game stays within reach.
+
+### Sudoku hearts
+
+Every Sudoku (daily and free, accounts and guests) starts with 3 hearts (`sudoku.HEARTS`). "Prüfen" costs one heart for every wrong cell it finds; a cell that still holds the same wrong digit it was caught with costs nothing a second time (it is already marked red). When the last heart goes, the Sudoku is lost on the spot: the solution is shown, a daily puzzle can't be tried again that day, the streak breaks as with giving up. Filling the grid wrongly (the 422 of `solve`) costs nothing, it says nothing about which cell is wrong.
+
+The server counts them in the run's state (`heartsLost`, and `flagged`: per cell the wrong digit already paid for); `POST /state` from the browser can't change them (`sudoku.SERVER_KEYS`). `mistakes` is the number of hearts lost (before 13 Nov 2026 it counted every wrong cell of every check). The check request carries the replay log, so a game lost by its last heart keeps its replay; the replay player shows the hearts going for games played with hearts (`hearts` in the replay, from `heartsLost` in the state).
 
 ### Sudoku replays
 
@@ -197,7 +203,7 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 | `GET /sudoku/replays` | `?mode=daily&day=` or `?mode=free&level=` | finished Sudokus with a replay (see [Sudoku replays](#sudoku-replays)) |
 | `GET /sudoku/replays/{run}` | | one replay: puzzle, solution, log |
 | `POST /runs/{id}/guess` | `word` | Wordle |
-| `POST /runs/{id}/check` | `entries` | Sudoku: `wrong` cells, counted as mistakes |
+| `POST /runs/{id}/check` | `entries`, `moves?` | Sudoku: `wrong` cells and `heartsTaken`; the last heart ends the run as lost (`moves` is the replay log then) |
 | `POST /runs/{id}/solve` | `entries`, `moves?` | Sudoku: solved, or 422 (counted as an attempt); `moves` is the replay log |
 | `POST /runs/{id}/path` | `path` | Zip: solved, or 422 with the reason |
 | `POST /runs/{id}/hint` | `path` | Zip: `keep` (correct part) and `next` cells |
