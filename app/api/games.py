@@ -98,6 +98,11 @@ class Solve(Entries, Moves):
     pass
 
 
+class Check(Entries, Moves):
+    # Sudoku: `moves` only matters if the check takes the last heart (the replay of a lost game)
+    pass
+
+
 class Path(BaseModel):
     path: list[int] = Field(max_length=100)
 
@@ -415,6 +420,9 @@ def save_state(run_id: str, body: State, request: Request):
         if not hasattr(game, "clean_state"):
             raise ApiError(400, "Dieses Spiel speichert keinen Zwischenstand.")
         state = game.clean_state(body.state, _puzzle_of(run))
+        # what only the server writes (Sudoku's hearts) stays as it is
+        old = json.loads(run["state"])
+        state.update({k: old[k] for k in getattr(game, "SERVER_KEYS", ()) if k in old})
         if len(json.dumps(state)) > STATE_MAX:
             raise ApiError(400, "Der Spielstand ist zu groß.")
         gamedb.save_state(run["id"], state, daily.now_ms())
@@ -528,8 +536,9 @@ def activity(request: Request, run: str | None = None):
 
 
 @router.post("/runs/{run_id}/check")
-def check(run_id: str, body: Entries, request: Request):
-    """Marks wrong entries without revealing right ones; every wrong cell counts as a mistake."""
+def check(run_id: str, body: Check, request: Request):
+    """Marks wrong entries without revealing right ones. Every wrong cell not caught before costs a
+    heart and counts as a mistake; the last heart lost ends the Sudoku as lost (sudoku.HEARTS)."""
     with db.transaction():
         run = owned_run(request, run_id)
         if run["game"] != sudoku.ID:
@@ -539,9 +548,15 @@ def check(run_id: str, body: Entries, request: Request):
         state = json.loads(run["state"])
         state["entries"] = sudoku._grid(body.entries, data["givens"])
         wrong = sudoku.wrong_cells(state["entries"], data)
-        gamedb.save_state(run["id"], state, daily.now_ms(), mistakes=run["mistakes"] + len(wrong), hints=run["hints"] + 1)
-        run = gamedb.run(run["id"])
-    return present(run, wrong=wrong)
+        taken = sudoku.charge(state, wrong)
+        counters = {"mistakes": run["mistakes"] + taken, "hints": run["hints"] + 1}
+        if sudoku.hearts_left(state):
+            gamedb.save_state(run["id"], state, daily.now_ms(), **counters)
+            run = gamedb.run(run["id"])
+        else:
+            state.update(_replay(run, body.moves, solved=False))
+            run = finish(run, "lost", state, **counters)
+    return present(run, wrong=wrong, heartsTaken=taken)
 
 
 @router.post("/runs/{run_id}/solve")
@@ -625,6 +640,8 @@ def sudoku_replay(run_id: str, request: Request):
         "id": run["id"], "name": owner["name"], "mode": run["mode"], "day": run["day"], "difficulty": data["difficulty"],
         "solved": run["status"] == "won", "givens": data["givens"], "solution": data["solution"], "moves": state["moves"],
         "moveCount": state.get("moveCount"), "durationMs": run["duration_ms"], "mistakes": run["mistakes"], "checks": run["hints"],
+        # played with hearts (since 13 Nov 2026): the player shows them going
+        "hearts": sudoku.HEARTS if "heartsLost" in state else None,
     }
 
 

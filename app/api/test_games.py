@@ -524,6 +524,51 @@ class GamesTest(unittest.TestCase):
         row = self.board(a, "sudoku-alltime")["rows"][0]
         self.assertEqual((row["level"], row["date"]), ("easy", "2026-11-02"))
 
+    def test_sudoku_hearts(self):
+        a = self.user("Alpha")
+        run = self.start(a, "sudoku")
+        self.assertEqual(run["puzzle"]["hearts"], {"max": sudoku.HEARTS, "left": 3})
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        url = f"/api/games/runs/{run['run']['id']}"
+        free = [i for i, c in enumerate(data["givens"]) if c == "0"]
+        off = lambda i, k=1: str((int(data["solution"][i]) + k - 1) % 9 + 1)  # noqa: E731
+
+        # one wrong cell: one heart
+        entries = list(data["givens"])
+        entries[free[0]] = off(free[0])
+        res = a.post(f"{url}/check", json={"entries": "".join(entries)}).json()
+        self.assertEqual((res["heartsTaken"], res["puzzle"]["hearts"]["left"], res["run"]["mistakes"]), (1, 2, 1))
+        # the same wrong digit again costs nothing, saving progress keeps the hearts
+        res = a.post(f"{url}/check", json={"entries": "".join(entries)}).json()
+        self.assertEqual((res["heartsTaken"], res["puzzle"]["hearts"]["left"], res["run"]["hints"]), (0, 2, 2))
+        a.post(f"{url}/state", json={"state": {"entries": "".join(entries), "notes": [0] * 81, "heartsLost": 0}})
+        self.assertEqual(self.start(a, "sudoku")["puzzle"]["hearts"]["left"], 2)  # the browser can't refill them
+
+        # another wrong digit in that cell and two more wrong cells: only two hearts were left
+        entries[free[0]] = off(free[0], 2)
+        entries[free[1]] = off(free[1])
+        entries[free[2]] = off(free[2])
+        res = a.post(f"{url}/check", json={"entries": "".join(entries)}).json()
+        self.assertEqual(len(res["wrong"]), 3)
+        self.assertEqual((res["heartsTaken"], res["puzzle"]["hearts"]["left"]), (2, 0))
+        self.assertEqual((res["run"]["status"], res["run"]["mistakes"]), ("lost", 3))
+        self.assertEqual(res["puzzle"]["solution"], data["solution"])  # lost: the solution is shown
+        self.assertEqual(a.post(f"{url}/check", json={"entries": "".join(entries)}).status_code, 409)
+        self.assertEqual(a.post(f"{url}/solve", json={"entries": data["solution"]}).status_code, 409)
+        self.assertEqual(self.start(a, "sudoku")["run"]["status"], "lost")  # today's is over
+
+        # free Sudokus too, also for guests
+        guest = TestClient(main.app)
+        run = self.start(guest, "sudoku", mode="free", difficulty="easy")
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        free = [i for i, c in enumerate(data["givens"]) if c == "0"]
+        entries = list(data["givens"])
+        for i in free[:5]:
+            entries[i] = off(i)
+        res = guest.post(f"/api/games/runs/{run['run']['id']}/check", json={"entries": "".join(entries)},
+                         headers={"x-run-token": run["run"]["token"]}).json()
+        self.assertEqual((res["run"]["status"], res["heartsTaken"], res["run"]["mistakes"]), ("lost", 3, 3))
+
     def test_sudoku_clean_board(self):
         a, b = self.user("Alpha"), self.user("Bravo")
         for client, checks in ((a, 2), (b, 0)):

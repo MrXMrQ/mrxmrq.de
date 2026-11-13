@@ -398,8 +398,33 @@ def _notes(notes) -> list[int]:
     return notes
 
 
+# Hearts: every Sudoku starts with HEARTS. "Check" costs one for every wrong cell it finds; a cell
+# that still holds the same wrong digit it was caught with costs nothing a second time. When the last
+# one is gone the Sudoku is lost. The server counts them in the run's state (`heartsLost`, and
+# `flagged`: the wrong digit per cell that was already paid for), never the browser.
+HEARTS = 3
+SERVER_KEYS = ("heartsLost", "flagged")
+
+
+def hearts_left(state: dict) -> int:
+    return max(0, HEARTS - state.get("heartsLost", 0))
+
+
+def charge(state: dict, wrong: list[int]) -> int:
+    """Books the hearts a check costs into the state; returns how many it took."""
+    flagged = list(state.get("flagged") or "0" * 81)
+    entries = state["entries"]
+    new = [i for i in wrong if flagged[i] != entries[i]]
+    for i in wrong:
+        flagged[i] = entries[i]
+    taken = min(len(new), hearts_left(state))
+    state["flagged"] = "".join(flagged)
+    state["heartsLost"] = state.get("heartsLost", 0) + taken
+    return taken
+
+
 def initial_state(data: dict) -> dict:
-    return {"entries": data["givens"], "notes": [0] * 81}
+    return {"entries": data["givens"], "notes": [0] * 81, "heartsLost": 0}
 
 
 def clean_state(state: dict, data: dict) -> dict:
@@ -421,6 +446,7 @@ def view(state: dict, data: dict, finished: bool, day: str) -> dict:
         "entries": state["entries"],
         "notes": state["notes"],
         "solution": data["solution"] if finished else None,
+        "hearts": {"max": HEARTS, "left": hearts_left(state)},
     }
 
 
