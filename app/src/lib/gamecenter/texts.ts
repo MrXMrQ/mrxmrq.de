@@ -86,6 +86,8 @@ export function bookingName(kind: string, detail: Record<string, any>, quest?: Q
 	if (kind === 'stake-back') return tr(`${game}: Einsatz zurück`, `${game}: stake back`);
 	if (kind === 'slot-bet') return tr('Spielautomat: Einsatz', 'Slot machine: bet');
 	if (kind === 'slot-win') return tr('Spielautomat: Gewinn', 'Slot machine: win');
+	if (kind === 'pasch-roll') return tr('Pixel-Pasch gewürfelt', 'Pixel-Pasch rolled');
+	if (kind === 'daily') return tr(`Daily Coins, Tag ${detail.streak}`, `Daily Coins, day ${detail.streak}`);
 	if (kind === 'giga-bet') return tr('Giga-Slots: Einsatz', 'Giga-Slots: bet');
 	if (kind === 'giga-win') return detail.free ? tr(`Giga-Slots: Gewinn mit ${detail.free} Freispielen`, `Giga-Slots: win with ${detail.free} free spins`) : tr('Giga-Slots: Gewinn', 'Giga-Slots: win');
 	if (kind === 'giga-risk') return tr('Giga-Slots: riskiert', 'Giga-Slots: risked');

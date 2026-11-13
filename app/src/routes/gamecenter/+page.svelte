@@ -2,6 +2,7 @@
 	import { account, api } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import QuestCard from '$lib/gamecenter/QuestCard.svelte';
+	import DailyCoins from '$lib/gamecenter/DailyCoins.svelte';
 	import GamecenterCards from '$lib/gamecenter/GamecenterCards.svelte';
 	import { gc, loadCatalog } from '$lib/gamecenter/store.svelte';
 	import { bookingName, coins, fmtDate } from '$lib/gamecenter/texts';
@@ -116,6 +117,7 @@
 					<span class="bar" style:--p={gc.level.progress}><span></span></span>
 					<p class="next">{tr(`noch ${coins(gc.level.to - gc.earned)} bis Level ${gc.level.level + 1}`, `${coins(gc.level.to - gc.earned)} to level ${gc.level.level + 1}`)}</p>
 				{/if}
+				<DailyCoins />
 				<a class="profile" href="/gamecenter/profil/?name={encodeURIComponent(account.user.name)}">{tr('Mein Profil →', 'My profile →')}</a>
 			</div>
 		{:else if account.ready}

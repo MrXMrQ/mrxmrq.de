@@ -42,7 +42,7 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 export const UPDATES: Update[] = [
 	{
 		date: '2026-11-13',
-		title: ['Giga-Slots, Sudoku-Herzen, Malte-Modus und Patchnotes', 'Giga-Slots, Sudoku hearts, Malte mode and patch notes'],
+		title: ['Giga-Slots, Daily Coins, Malte-Modus und mehr', 'Giga-Slots, Daily Coins, Malte mode and more'],
 		summary: [
 			'Der große Automat mit zehn Walzen ist da, Sudoku verzeiht nicht mehr jeden Fehler, und alle Updates stehen jetzt hier.',
 			'The big machine with ten reels is here, Sudoku no longer forgives every mistake, and every update is listed here now.'
@@ -75,6 +75,30 @@ export const UPDATES: Update[] = [
 				]
 			},
 			{ area: 'gamecenter', kind: 'new', text: ['Zwei neue Quests: „Kronjuwelen“ und „Giga-Gewinn“.', 'Two new quests: “Crown jewels” and “Giga win”.'] },
+			{
+				area: 'gamecenter',
+				kind: 'new',
+				text: [
+					'Daily Coins: jeden Tag abholen, 50 am ersten Tag und 10 mehr für jeden Tag in Folge, bis zu 20.000. Wer einen Tag auslässt, fängt wieder bei 50 an.',
+					'Daily Coins: claim them every day, 50 on the first day and 10 more for every day in a row, up to 20,000. Miss a day and it starts again at 50.'
+				]
+			},
+			{
+				area: 'games',
+				kind: 'new',
+				text: [
+					'Eigener Pot in Schach, Pixel-Pasch und Pixel-Ships: jeder trägt ein, wie viele Coins er reingibt, der Sieger nimmt alles.',
+					'Custom pot in chess, Pixel-Pasch and Pixel-Ships: everyone enters how many coins they put in, the winner takes it all.'
+				]
+			},
+			{
+				area: 'games',
+				kind: 'new',
+				text: [
+					'Der Fünferpasch heißt jetzt Pixel-Pasch und bringt 500 Coins. Auf Wunsch fallen die Würfel nacheinander, wie die Walzen am Automaten.',
+					'Five of a kind is now called a Pixel-Pasch and brings 500 coins. If you like, the dice fall one after the other, like the reels of the slot machine.'
+				]
+			},
 			{
 				area: 'games',
 				kind: 'new',

@@ -9,7 +9,7 @@
 	import MediaToggle from '$lib/games/MediaToggle.svelte';
 	import { PaschConnection, paschSeats, playHref, tournamentHref } from '$lib/games/pasch/connection.svelte';
 	import Celebration from '$lib/games/pasch/Celebration.svelte';
-	import DiceTray from '$lib/games/pasch/DiceTray.svelte';
+	import DiceTray, { rollDuration } from '$lib/games/pasch/DiceTray.svelte';
 	import Die from '$lib/games/pasch/Die.svelte';
 	import ScoreSheet from '$lib/games/pasch/ScoreSheet.svelte';
 	import { BOX_COUNT, BOXES, compare, OUT_TEXT, OUT_TEXT_YOU } from '$lib/games/pasch/sheet';
@@ -43,7 +43,7 @@
 	/** the own choice of held dice while it is the own turn (sent along, the server echoes it) */
 	let held = $state([false, false, false, false, false]);
 	let heldKey = '';
-	/** the Fünferpasch party: a new key starts it, after the dice have landed */
+	/** the Pixel-Pasch party: a new key starts it, after the dice have landed */
 	let party = $state({ key: 0, text: '' });
 	/** read out for screen readers */
 	let cheer = $state<string | null>(null);
@@ -52,8 +52,24 @@
 	/** a roll was sent and its result has not landed yet (answer plus the dice tumbling): no second one */
 	let rollBusy = $state(false);
 	let rollTimer: ReturnType<typeof setTimeout> | undefined;
-	/** how long the thrown dice tumble (DiceTray); the server allows the next roll a little sooner */
-	const ROLL_MS = 420;
+	/** the dice stop one after the other, like the slot machine's reels (the player's choice, kept in this browser) */
+	const ONE_BY_ONE = 'pasch:one-by-one';
+	let oneByOne = $state(false);
+	$effect(() => {
+		try {
+			oneByOne = localStorage.getItem(ONE_BY_ONE) === '1';
+		} catch {
+			// no storage: off
+		}
+	});
+	function setOneByOne(on: boolean) {
+		oneByOne = on;
+		try {
+			localStorage.setItem(ONE_BY_ONE, on ? '1' : '0');
+		} catch {
+			// kept for this page only
+		}
+	}
 
 	const view = $derived(past ?? conn?.game ?? null);
 	const lobby = $derived(past ? null : (conn?.lobby ?? null));
@@ -179,10 +195,12 @@
 	function onGame(next: GameView, previous: GameView | null) {
 		const { thrown, changes } = compare(previous, next);
 		if (thrown.length) roll = { key: roll.key + 1, dice: thrown };
+		// how long these dice tumble (DiceTray), one by one or all at once
+		const tumble = rollDuration(thrown.length, oneByOne);
 		// the own roll has landed: the button comes back once the dice lie still
 		if (rollBusy && next.version !== previous?.version) {
 			clearTimeout(rollTimer);
-			rollTimer = setTimeout(() => (rollBusy = false), changes.includes('roll') ? ROLL_MS : 0);
+			rollTimer = setTimeout(() => (rollBusy = false), changes.includes('roll') ? tumble : 0);
 		}
 		if (changes.includes('start')) sounds.start();
 		if (changes.includes('roll') || changes.includes('tiebreak')) sounds.roll();
@@ -190,15 +208,17 @@
 			// whoever threw them: the player to move, or the last thrower of a Stechen
 			const seat = changes.includes('tiebreak') ? (next.last?.seat ?? null) : next.turn;
 			const who = seat !== null ? next.players[seat]?.name : null;
-			const text = seat === next.you ? tr('Fünferpasch!', 'Five of a kind!') : tr(`Fünferpasch für ${who}!`, `Five of a kind for ${who}!`);
+			const text = seat === next.you ? tr('Pixel-Pasch!', 'Pixel-Pasch!') : tr(`Pixel-Pasch für ${who}!`, `Pixel-Pasch for ${who}!`);
 			clearTimeout(cheerTimer);
-			// after the roll animation (420 ms), so the five faces are there
+			// after the roll animation, so the five faces are there
 			cheerTimer = setTimeout(() => {
 				sounds.fiveKind();
 				party = { key: party.key + 1, text };
+				// the own Pixel-Pasch paid coins: ask for the news now (the toast, the balance)
+				if (seat === next.you) dispatchEvent(new CustomEvent('gc:refresh'));
 				cheer = text;
 				cheerTimer = setTimeout(() => (cheer = null), 2400);
-			}, 450);
+			}, tumble + 30);
 		}
 		if (changes.includes('score')) sounds.score();
 		if (changes.includes('out')) sounds.out();
@@ -336,7 +356,7 @@
 			return tr(`${who} ${verb('wirfst', 'wirft')} im Stechen ${l.tiebreak}.`, `${who} ${verb('roll', 'rolls')} ${l.tiebreak} in the tiebreak.`);
 		if (l.box) {
 			const box = BOXES[l.box].name;
-			const bonus = l.bonus ? tr(' + 50 Fünferpasch-Bonus', ' + 50 five of a kind bonus') : '';
+			const bonus = l.bonus ? tr(' + 50 Pixel-Pasch-Bonus', ' + 50 Pixel-Pasch bonus') : '';
 			return l.points
 				? tr(`${who} ${verb('trägst', 'trägt')} ${box} ein: ${l.points}${bonus}.`, `${who} ${verb('score', 'scores')} ${box}: ${l.points}${bonus}.`)
 				: tr(`${who} ${verb('streichst', 'streicht')} ${box}.`, `${who} ${verb('cross out', 'crosses out')} ${box}.`);
@@ -368,7 +388,7 @@
 	{#snippet status()}
 		{#if view && active}
 			<Stat label={tr('Runde', 'Round')} value="{view.round}/{BOX_COUNT}" />
-			{#if view.stake}<Stat label="Pot" value={coins(view.stake * view.players.length)} tone="gold" />{/if}
+			{#if view.stake}<Stat label="Pot" value={coins(view.pot ?? view.stake * view.players.length)} tone="gold" />{/if}
 			{#if turnLeft !== null && (view?.mode === 'tournament' || turnLeft <= 60_000)}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 		{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
@@ -410,7 +430,9 @@
 			</p>
 			{#if invite.stake}
 				<p class="stake-note">
-					{tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This table plays for ${coins(invite.stake)} coins per player.`)}
+					{invite.stake < 0
+						? tr('Hier wird um einen eigenen Pot gespielt: jeder gibt, was er will.', 'This one is played for a custom pot: everyone puts in what they like.')
+						: tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This table plays for ${coins(invite.stake)} coins per player.`)}
 					{#if !account.user}<a href="/account/">{tr('Dafür brauchst du ein Konto →', 'You need an account for that →')}</a>{/if}
 				</p>
 			{/if}
@@ -476,7 +498,9 @@
 				seats={l.players.length}
 				{host}
 				hasGuest={l.players.some((p) => p.guest)}
+				players={l.players.map((p, i) => ({ name: p.name, pledge: p.pledge ?? 0, you: i === l.you }))}
 				onchange={(stake) => send('stake', { stake })}
+				onpledge={(amount) => send('pledge', { amount })}
 			/>
 		{/if}
 
@@ -579,7 +603,15 @@
 				<div class="tablecloth" class:mine={myTurn}>
 					<Celebration key={party.key} text={party.text} />
 					{#if cheer}<p class="visually-hidden" role="status">{cheer}</p>{/if}
-					<DiceTray dice={v.dice} held={myTurn ? held : v.held} {roll} cheer={party.key} ontoggle={canHold ? toggle : undefined} />
+					<DiceTray
+						dice={v.dice}
+						held={myTurn ? held : v.held}
+						{roll}
+						cheer={party.key}
+						{oneByOne}
+						onland={(k, last) => sounds.land(k, last)}
+						ontoggle={canHold ? toggle : undefined}
+					/>
 					{#if active && v.phase === 'play'}
 						<div class="roll-row">
 							{#if myTurn}
@@ -599,6 +631,15 @@
 							<button class="btn" data-tone="gold" onclick={() => conn?.tiebreak()}>{tr('Im Stechen würfeln', 'Roll in the tiebreak')}</button>
 						</div>
 					{/if}
+					<div class="one-by-one">
+						<Switch
+							checked={oneByOne}
+							label={tr('Würfel nacheinander fallen lassen', 'Let the dice fall one by one')}
+							on={tr('An', 'On')}
+							off={tr('Aus', 'Off')}
+							onchange={setOneByOne}
+						/>
+					</div>
 				</div>
 			{/if}
 
@@ -774,6 +815,14 @@
 
 	.note p {
 		margin: 0 0 8px;
+	}
+
+	/* the player's choice how the dice fall, small below the table */
+	.one-by-one {
+		display: flex;
+		justify-content: center;
+		margin-top: 10px;
+		font-size: 0.85rem;
 	}
 
 	.stake-note {

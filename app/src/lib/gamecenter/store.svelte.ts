@@ -9,7 +9,7 @@
 
 import { untrack } from 'svelte';
 import { api } from '$lib/account.svelte';
-import type { Catalog, Level, Note } from './types';
+import type { Catalog, DailyCoins, Level, Note } from './types';
 
 const POLL_MS = 30_000;
 const TOAST_MS = 6500;
@@ -34,7 +34,9 @@ export const gc = $state<{
 	toasts: Toast[];
 	/** grows on every change of the balance, for a little bump in the header */
 	bump: number;
-}>({ ready: false, balance: 0, earned: 0, level: null, unseen: 0, notes: [], toasts: [], bump: 0 });
+	/** today's Daily Coins */
+	daily: DailyCoins | null;
+}>({ ready: false, balance: 0, earned: 0, level: null, unseen: 0, notes: [], toasts: [], bump: 0, daily: null });
 
 let lastId = 0;
 let running = false;
@@ -107,7 +109,17 @@ interface MeAnswer {
 	level: Level;
 	unseen: number;
 	notifications: Note[];
+	daily: DailyCoins;
 	serverNow: number;
+}
+
+/** Claims today's Daily Coins; the coins, or throws (claimed already, offline). */
+export async function claimDaily(): Promise<number> {
+	const res = await api<DailyCoins & { coins: number; balance: number }>('gc/daily', {});
+	gc.daily = { claimed: res.claimed, streak: res.streak, amount: res.amount, next: res.next, max: res.max, nextAt: res.nextAt };
+	setBalance(res.balance);
+	refreshGamecenter();
+	return res.coins;
 }
 
 let held = false;
@@ -135,6 +147,7 @@ async function poll() {
 		gc.earned = me.earned;
 		gc.level = me.level;
 		gc.unseen = me.unseen;
+		gc.daily = me.daily ?? null;
 		if (me.notifications.length) {
 			lastId = Math.max(lastId, ...me.notifications.map((n) => n.id));
 			gc.notes = first ? me.notifications : [...gc.notes, ...me.notifications].slice(-50);

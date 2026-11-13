@@ -266,7 +266,7 @@
 			<Stat label={tr('Bedenkzeit', 'Time control')} value={`${view.timeControl.base.white / 60000}+${view.timeControl.inc / 1000}`} />
 		{/if}
 		{#if view}<Stat label={tr('Zug', 'Move')} value={Math.floor(view.position.ply / 2) + 1} />{/if}
-		{#if view?.stake}<Stat label="Pot" value={coins(view.stake * 2)} tone="gold" />{/if}
+		{#if view?.stake}<Stat label="Pot" value={coins(view.pot ?? view.stake * 2)} tone="gold" />{/if}
 		<MediaToggle kind="sound" on={!muted} onclick={toggleSound} />
 	{/snippet}
 
@@ -306,7 +306,9 @@
 			</p>
 			{#if invite.stake}
 				<p class="stake-note">
-					{tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This game is played for ${coins(invite.stake)} coins per player.`)}
+					{invite.stake < 0
+						? tr('Hier wird um einen eigenen Pot gespielt: jeder gibt, was er will.', 'This one is played for a custom pot: everyone puts in what they like.')
+						: tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This game is played for ${coins(invite.stake)} coins per player.`)}
 					{#if !account.user}<a href="/account/">{tr('Dafür brauchst du ein Konto →', 'You need an account for that →')}</a>{/if}
 				</p>
 			{/if}
@@ -391,7 +393,12 @@
 				seats={2}
 				{host}
 				hasGuest={!!l.guest?.guest}
+				players={[
+					{ name: l.host.name, pledge: l.pledges?.host ?? 0, you: l.you === 'host' },
+					...(l.guest ? [{ name: l.guest.name, pledge: l.pledges?.guest ?? 0, you: l.you === 'guest' }] : [])
+				]}
 				onchange={(stake) => send('settings', { stake })}
+				onpledge={(amount) => send('pledge', { amount })}
 			/>
 		{/if}
 

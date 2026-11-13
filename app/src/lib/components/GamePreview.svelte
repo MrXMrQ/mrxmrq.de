@@ -32,7 +32,7 @@
 	const CHESS = ['', 'p', '', 'k', 'p', '', 'p', '', '', 'P', '', '', 'N', '', 'P', 'K'];
 	const CHESS_LAST = [12];
 
-	// Pixel-Pasch: four fives held, the last die still rolling for the Fünferpasch
+	// Pixel-Pasch: four fives held, the last die still rolling for the Pixel-Pasch
 	const DICE = [5, 5, 2, 5, 5];
 	const DICE_HELD = [true, true, false, true, true];
 

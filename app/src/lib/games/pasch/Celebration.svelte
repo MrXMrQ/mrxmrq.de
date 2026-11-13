@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 
 	/**
-	 * The Fünferpasch party over the dice table: a burst of pixel confetti in the site's tones and a
+	 * The Pixel-Pasch party over the dice table: a burst of pixel confetti in the site's tones and a
 	 * big banner that rises in. Every new `key` starts it again; the key it is mounted with is the
 	 * past (a table built again, the next round) and starts nothing. Decoration only (aria-hidden;
 	 * the page announces the text itself); nothing turns, the confetti only moves.

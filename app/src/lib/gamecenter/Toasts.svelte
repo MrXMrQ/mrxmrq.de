@@ -38,6 +38,7 @@
 			};
 		}
 		if (d.pot) return { eyebrow: tr('Pot gewonnen!', 'Pot won!'), title: gameName(d.game), sub: '', href: '/gamecenter/#buchungen' };
+		if (d.pasch) return { eyebrow: tr('Pixel-Pasch!', 'Pixel-Pasch!'), title: tr('Fünf gleiche gewürfelt', 'Five of a kind rolled'), sub: '', href: '/gamecenter/#buchungen' };
 		const outcome = d.tournament
 			? tr(`Turnier, Platz ${d.place}`, `Tournament, place ${d.place}`)
 			: d.outcome === 'win'

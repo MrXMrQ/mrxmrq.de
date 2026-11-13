@@ -47,12 +47,26 @@ export interface Note {
 	seen: boolean;
 }
 
+/** Today's Daily Coins (gamify.daily_view) */
+export interface DailyCoins {
+	claimed: boolean;
+	/** days in a row with today's claim (0: none going) */
+	streak: number;
+	/** what today pays (or paid) */
+	amount: number;
+	/** what tomorrow pays if claimed */
+	next: number;
+	max: number;
+	nextAt: number;
+}
+
 export interface Me {
 	balance: number;
 	earned: number;
 	level: Level;
 	unseen: number;
 	notifications: Note[];
+	daily: DailyCoins;
 	serverNow: number;
 }
 

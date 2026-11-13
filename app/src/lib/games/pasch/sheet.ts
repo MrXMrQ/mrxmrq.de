@@ -25,7 +25,7 @@ export const BOXES: Record<Box, { name: string; hint: string }> = {
 	full_house: box(['Full House', 'Full house'], ['3 + 2 gleiche · 25', '3 + 2 the same · 25']),
 	small_straight: box(['Kleine Straße', 'Small straight'], ['4 in Folge · 30', '4 in a row · 30']),
 	large_straight: box(['Große Straße', 'Large straight'], ['5 in Folge · 40', '5 in a row · 40']),
-	five_kind: box(['Fünferpasch', 'Five of a kind'], ['5 gleiche · 50', '5 the same · 50']),
+	five_kind: box(['Pixel-Pasch', 'Pixel-Pasch'], ['5 gleiche · 50', '5 the same · 50']),
 	chance: box(['Chance', 'Chance'], ['Summe', 'sum'])
 };
 

@@ -27,7 +27,7 @@ export interface PlayerView {
 	connected: boolean;
 	out: OutReason | null;
 	sheet: Partial<Record<Box, number>>;
-	/** Fünferpasch bonuses (50 each) */
+	/** Pixel-Pasch bonuses (50 each) */
 	bonuses: number;
 	/** five of a kinds rolled and entered */
 	fiveKinds: number;
@@ -56,6 +56,8 @@ export interface GameView {
 	mode: 'casual' | 'tournament';
 	/** coins each seat put in; the winner takes the pot (0: none) */
 	stake: number;
+	/** all stakes together, as booked (also for a custom pot) */
+	pot?: number;
 	status: 'active' | 'finished' | 'aborted';
 	phase: 'play' | 'tiebreak';
 	/** how it ended: complete, forfeit (one was left), aborted */
@@ -97,6 +99,8 @@ export interface LobbySeat {
 	connected: boolean;
 	ready: boolean;
 	host: boolean;
+	/** what this seat puts into a custom pot (stake -1) */
+	pledge?: number;
 }
 
 export interface LobbyView {

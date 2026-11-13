@@ -49,12 +49,12 @@ test('an entry and the next turn', () => {
 	const rolled = view({ version: 1, rolls: 1, you: 1 });
 	const scored = view({ version: 2, turn: 1, you: 1, last: { seat: 0, box: 'chance', points: 17, bonus: false, dice: [1, 2, 3, 5, 6] } });
 	assert.deepEqual(compare(rolled, scored).changes, ['score', 'yourTurn']);
-	// entering a Fünferpasch is an entry: it was celebrated when it was rolled
+	// entering a Pixel-Pasch is an entry: it was celebrated when it was rolled
 	const entered = view({ version: 2, turn: 1, last: { seat: 0, box: 'five_kind', points: 50, bonus: false, dice: [4, 4, 4, 4, 4] } });
 	assert.deepEqual(compare(rolled, entered).changes, ['score']);
 });
 
-test('a Fünferpasch is celebrated when it is rolled', () => {
+test('a Pixel-Pasch is celebrated when it is rolled', () => {
 	const before = view({ version: 1, rolls: 1, dice: [4, 4, 4, 2, 4], held: [true, true, true, false, true] });
 	const rolled = view({ version: 2, rolls: 2, dice: [4, 4, 4, 4, 4], held: [true, true, true, false, true] });
 	assert.deepEqual(compare(before, rolled), { thrown: [3], changes: ['roll', 'fiveKind'] });

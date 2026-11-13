@@ -239,7 +239,7 @@ export const SERVER_EN: Record<string, string> = {
 	'Ungültige Auswahl der Würfel.': 'Invalid choice of dice.',
 	'Erst würfeln.': 'Roll first.',
 	'Dieses Feld ist schon belegt.': 'This box is already filled.',
-	'Ein weiterer Fünferpasch muss nach der Joker-Regel eingetragen werden.': 'A further five of a kind must be scored by the joker rule.',
+	'Ein weiterer Pixel-Pasch muss nach der Joker-Regel eingetragen werden.': 'A further Pixel-Pasch must be scored by the joker rule.',
 	'Dieses Feld gibt es nicht.': 'This box doesn’t exist.',
 	'Diesen Spieler gibt es nicht.': 'This player doesn’t exist.',
 	'Eine neue Runde gibt es nach einem Spiel mit Freunden.': 'A new round is for games with friends.',

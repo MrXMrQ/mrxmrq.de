@@ -118,7 +118,7 @@
 		Mit Konto bringen deine Spiele Coins, Quests und Abzeichen. Dafür speichern wir zu deinem Konto: dein Coin-Guthaben
 		und wie viele Coins du insgesamt verdient hast, jede Buchung (Betrag, Stand danach, wofür, Zeitpunkt), welche Quests
 		du wann abgeschlossen und welche Abzeichen du wann bekommen hast, an welchen Tagen du ein Spiel beendet hast (für
-		„Tage in Folge“), deine Drehungen am Spielautomaten (Einsatz, Symbole, Gewinn, Zeitpunkt) und an den Giga-Slots (Einsatz, Gewinn,
+		„Tage in Folge“), deine Drehungen am Spielautomaten (Einsatz, Symbole, Gewinn, Zeitpunkt) den Tag deiner letzten Daily Coins und wie viele Tage in Folge du sie abgeholt hast, und an den Giga-Slots (Einsatz, Gewinn,
 		Freispiele, „Doppelt oder nichts“, Zeitpunkt) und deine
 		Benachrichtigungen (die neuesten 200). Den Fortschritt der Quests berechnet der Server aus deinen gespeicherten
 		Partien und Spielen. Coins sind reines Spielgeld: Man kann sie weder kaufen noch verkaufen noch auszahlen.
@@ -207,7 +207,7 @@
 		Laufende Spiele liegen in der Datenbank, damit sie einen Neustart des Servers überstehen; offene Lobbys hält der Server
 		nur im Arbeitsspeicher. Bei Turnieren kommen der Name des Turniers, die Teilnehmenden, die ausgeloste Setzliste, der
 		Turnierbaum mit den Ergebnissen und die Plätze dazu. Aus deinen beendeten Spielen berechnen wir deine Statistik (Spiele,
-		Siege, bestes Spiel, Schnitt, Fünferpasche, Turnierplätze).
+		Siege, bestes Spiel, Schnitt, Pixel-Pasche, Turnierplätze).
 	</p>
 	<p>
 		Ein Spiel sehen nur die, die mitspielen, Turnierspiele auch die anderen Teilnehmenden des Turniers. Öffentlich ist die
@@ -383,6 +383,12 @@
 					<td><code>pasch:name</code>, <code>pasch:muted</code></td>
 					<td>lokaler Speicher</td>
 					<td>dein zuletzt benutzter Name für Pixel-Pasch ohne Konto und ob die Pixel-Pasch-Töne aus sind</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>pasch:one-by-one</code></td>
+					<td>lokaler Speicher</td>
+					<td>ob die Würfel in Pixel-Pasch nacheinander fallen</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

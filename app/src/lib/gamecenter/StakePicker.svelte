@@ -8,15 +8,21 @@
 	/**
 	 * The stake of a multiplayer lobby (gamify.STAKES on the server): the host picks it, the others
 	 * see it with the pot. Every seat pays it at the start, the winner takes the pot, a draw or an
-	 * aborted game gives it back. Only accounts play for coins.
+	 * aborted game gives it back. Only accounts play for coins. CUSTOM (-1): a custom pot, every
+	 * player enters their own amount (`players`, `onpledge`).
 	 */
+	const CUSTOM = -1;
+	const MAX = 1_000_000;
+
 	let {
 		stake,
 		stakes,
 		seats,
 		host,
 		hasGuest = false,
-		onchange
+		players = [],
+		onchange,
+		onpledge
 	}: {
 		stake: number;
 		stakes: number[];
@@ -25,11 +31,29 @@
 		host: boolean;
 		/** a guest sits in the lobby: the host can't pick a stake until they leave */
 		hasGuest?: boolean;
+		/** the seats with their amounts for a custom pot (you: the own one) */
+		players?: { name: string; pledge: number; you: boolean }[];
 		onchange: (stake: number) => void;
+		/** the own amount for a custom pot */
+		onpledge?: (amount: number) => void;
 	} = $props();
 
-	const pot = $derived(stake * Math.max(2, seats));
-	const short = $derived(!!account.user && gc.ready && stake > gc.balance);
+	const custom = $derived(stake === CUSTOM);
+	const mine = $derived(players.find((p) => p.you)?.pledge ?? 0);
+	const pot = $derived(custom ? players.reduce((sum, p) => sum + p.pledge, 0) : stake * Math.max(2, seats));
+	const short = $derived(!!account.user && gc.ready && (custom ? mine : stake) > gc.balance);
+
+	// the own amount as typed; sent with the button or Enter
+	let typed = $state('');
+	$effect(() => {
+		typed = String(mine);
+	});
+	const parsed = $derived(Math.floor(Number(typed.replace(/[.\s]/g, ''))));
+	const valid = $derived(Number.isFinite(parsed) && parsed >= 0 && parsed <= MAX);
+	function sendPledge(event?: SubmitEvent) {
+		event?.preventDefault();
+		if (valid && parsed !== mine) onpledge?.(parsed);
+	}
 </script>
 
 <div class="stake" data-tone="gold">
@@ -47,13 +71,37 @@
 					disabled={s > 0 && hasGuest}
 					onclick={() => s !== stake && onchange(s)}
 				>
-					{s ? coins(s) : tr('Ohne', 'None')}
+					{s === CUSTOM ? tr('Eigener', 'Custom') : s ? coins(s) : tr('Ohne', 'None')}
 				</button>
 			{/each}
 		</div>
 	{/if}
+	{#if custom}
+		<ul class="pledges">
+			{#each players as p (p.name)}
+				<li class:you={p.you}>
+					<span class="who">{p.name}{p.you ? tr(' (du)', ' (you)') : ''}</span>
+					<span class="amount num">{coins(p.pledge)}</span>
+				</li>
+			{/each}
+		</ul>
+		{#if onpledge && account.user}
+			<form class="own" onsubmit={sendPledge}>
+				<label>
+					<span>{tr('Dein Einsatz', 'Your stake')}</span>
+					<input type="text" inputmode="numeric" autocomplete="off" bind:value={typed} aria-invalid={!valid} />
+				</label>
+				<button class="btn small" data-tone="gold" disabled={!valid || parsed === mine}>{tr('Setzen', 'Set')}</button>
+			</form>
+		{/if}
+	{/if}
 	<p class="line">
-		{#if stake}
+		{#if custom}
+			{tr(
+				`Eigener Pot: jeder gibt, was er will, zusammen ${coins(pot)}. Der Sieger bekommt alles, bei Gleichstand wird geteilt, Remis oder Abbruch: jeder bekommt seins zurück. Wer geht, verliert seinen Einsatz.`,
+				`Custom pot: everyone puts in what they like, ${coins(pot)} together. The winner takes it all, a shared first place shares it, a draw or abort gives everyone their own back. Leaving loses your stake.`
+			)}
+		{:else if stake}
 			{tr(
 				`Einsatz ${coins(stake)} pro Spieler, Pot ${coins(pot)}. Der Sieger bekommt alles, bei Gleichstand wird geteilt, Remis oder Abbruch: alles zurück. Wer geht, verliert seinen Einsatz.`,
 				`Stake ${coins(stake)} per player, pot ${coins(pot)}. The winner takes it all, a shared first place shares it, a draw or abort gives it back. Leaving loses your stake.`
@@ -145,5 +193,53 @@
 	.warn {
 		color: color-mix(in srgb, var(--redstone) 75%, var(--ink));
 		font-weight: 800;
+	}
+
+	.pledges {
+		display: grid;
+		gap: 2px;
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.pledges li {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 4px 8px;
+		background: color-mix(in srgb, var(--white) 70%, transparent);
+		font-weight: 700;
+	}
+
+	.pledges li.you {
+		background: var(--white);
+	}
+
+	.amount {
+		font-size: var(--pix-2);
+	}
+
+	.own {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 8px;
+		margin-top: 8px;
+	}
+
+	.own label {
+		display: grid;
+		gap: 4px;
+		font-size: 0.82rem;
+		font-weight: 800;
+	}
+
+	.own input {
+		width: 12ch;
+	}
+
+	.own .btn {
+		margin: 0;
 	}
 </style>
