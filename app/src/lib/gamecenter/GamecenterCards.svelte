@@ -29,6 +29,9 @@
 	const dailyDone = $derived(board ? board.daily.filter((q) => q.doneAt).length : 0);
 
 	const REELS = ['diamond', 'diamond', 'diamond'];
+	// the Giga-Slots' picture: 5 × 5 with a line of diamonds lit up
+	const MINI = ['heart', 'skull', 'star', 'bell', 'crown', 'skull', 'emerald', 'skull', 'heart', 'skull', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'bell', 'skull', 'star', 'skull', 'emerald', 'crown', 'heart', 'skull', 'bell', 'skull'];
+	const MINI_TONES: Record<string, string> = { heart: 'redstone', bell: 'lava', star: 'sky', emerald: 'emerald', diamond: 'diamond', crown: 'gold', skull: 'dirt' };
 	const TONES: Record<string, string> = { diamond: 'diamond' };
 </script>
 
@@ -52,7 +55,25 @@
 		</span>
 	</a>
 
-	<a class="box card" data-tone="sky" href="/gamecenter/quests/" style:--i={1} use:reveal>
+	<a class="box card" data-tone="amethyst" href="/gamecenter/giga/" style:--i={1} use:reveal>
+		<span class="screen" aria-hidden="true">
+			<span class="mini-grid">
+				{#each MINI as symbol, i (i)}
+					<span class="mini-cell" class:lit={i >= 10 && i < 15} data-tone={MINI_TONES[symbol]}><PixelIcon name={symbol} size={16} /></span>
+				{/each}
+			</span>
+		</span>
+		<span class="body">
+			<span class="h3">Giga-Slots</span>
+			<span class="tagline">{tr('10 × 10 Felder, Einsätze bis 20.000, Gewinne bis 5.000×', '10 × 10 cells, bets up to 20,000, wins up to 5,000×')}</span>
+			{#if account.user && gc.ready}
+				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
+			{/if}
+			<span class="foot"><span class="go mono">{tr('Alles riskieren', 'Risk it all')} <span class="arrow">→</span></span></span>
+		</span>
+	</a>
+
+	<a class="box card" data-tone="sky" href="/gamecenter/quests/" style:--i={2} use:reveal>
 		<span class="screen" aria-hidden="true">
 			<span class="badges">
 				<Badge icon="star" rarity="common" size={40} />
@@ -73,7 +94,7 @@
 		</span>
 	</a>
 
-	<a class="box card" data-tone="emerald" href="/gamecenter/spieler/" style:--i={2} use:reveal>
+	<a class="box card" data-tone="emerald" href="/gamecenter/spieler/" style:--i={3} use:reveal>
 		<span class="screen" aria-hidden="true">
 			<span class="podium">
 				<span class="spot second"><Avatar name="Pixel" size={35} /><span class="step">2</span></span>
@@ -143,6 +164,32 @@
 		inset: 50% 2px auto;
 		height: 2px;
 		background: var(--gold);
+	}
+
+	.mini-grid {
+		display: grid;
+		grid-template-columns: repeat(5, 24px);
+		gap: 2px;
+		padding: 6px;
+		background: #111;
+		box-shadow: 0 0 0 3px var(--amethyst);
+	}
+
+	.mini-cell {
+		display: grid;
+		place-items: center;
+		height: 24px;
+		background: #fffaf0;
+		color: var(--tone);
+	}
+
+	.mini-cell[data-tone='dirt'] {
+		color: #c9bfae;
+	}
+
+	.mini-cell.lit {
+		background: color-mix(in srgb, var(--diamond) 40%, #fffaf0);
+		box-shadow: inset 0 0 0 2px var(--gold);
 	}
 
 	.badges {

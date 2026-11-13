@@ -68,6 +68,25 @@ Coins are play money: they can't be bought, sold or paid out, so the slot machin
 
 The machine plays pixel sounds made with Web Audio (`games/beep.ts`, no files): lever and coin, a tick for each passing symbol, a thud per reel, a jingle per win, a fanfare for the jackpot and a falling tone for three skulls; the switch beside the title mutes them (`slots:muted` in local storage). **Autospin**: 10, 25, 50 or 100 spins in a row with the chosen bet, each one an ordinary request (the server doesn't know the difference). It stops when the count is done, on the stop button or Space, when the bet is more than the balance, on any error, when the tab goes to the background, when the page is left, and (switchable, on by default) on a win of 20× or more or the jackpot. Between spins it waits 350 ms (900 ms after a win) and never less than the server's gap; an hour of autospin stays below the per-account limit (3000 spins an hour). Space spins while the machine is on screen (not when a field, link or another button has the focus); the spin button stays focusable while the reels turn (`aria-disabled`), so Space never scrolls the page. The result line and the list of the last 8 spins keep their height, so nothing below moves.
 
+## Giga-Slots (`giga.py`, `/gamecenter/giga/`)
+
+The big machine, built for the swing: most spins lose, about a quarter pay back part of the bet, and very rarely a spin pays thousands of times the bet. Bets 10, 50, 100, 250, 500, 1k, 2.5k, 5k, 10k, 20k.
+
+- **Grid**: 10 × 10 cells, each drawn on its own from `WEIGHTS` (skull 380, heart 160, bell 140, star 115, emerald 85, diamond 55, totem 8, crown 5, orb 3).
+- **Clusters**: 5 or more equal symbols touching up/down/left/right pay by size (`SIZES` × `PAYS`, from 0.25× for five hearts to 450× for 30 diamonds). The totem is a joker in any cluster (also in two at once); skulls pay nothing.
+- **Patterns** inside a cluster multiply it and stack: Linie (5 straight in a row or column) ×2, Volle Linie (all 10) ×10, Block (a full 3 × 3) ×3.
+- **Tumble**: winning clusters vanish, the rest falls, new cells drop in from the top, until nothing wins (at most 40 steps).
+- **Orbs** (×2 … ×100) left on the grid add up and multiply the spin's win, if it won anything.
+- **Free spins**: 4/5/6+ crowns start 10/12/15 free spins with `FREE_WEIGHTS` (fewer skulls, more jokers and orbs). There every orb adds to a multiplier that stays for the rest of the round; 3 crowns in a free spin give 5 more (at most 50).
+- **Cap**: one spin pays at most 5,000× the bet (free spins stop once it is reached).
+- **Figures** (`scripts/giga-sim.py`, 7.2 million spins): payout 94.8 %, 38 % of spins win something (26.5 % less than the bet), free spins 1 in 449 (174× on average), 20× or more 1 in 190, 500× or more 1 in 8,100. They are in `giga.FIGURES` and on the page; run the script again after changing any number (two runs of 3.6 million differ by about half a percent, so short runs say nothing).
+
+A spin is one request and one transaction (`POST /api/gc/giga/spin`): the server draws the whole spin with its tumble and free spins, books `giga-bet` and `giga-win` (ref = spin id) and stores a `giga_spins` row; the answer carries every grid, step, cluster, pattern and orb, and the browser only plays it back (`GigaMachine.svelte`). The win counts as earned with its profit over the bet, like the small machine. At most one spin per 1.2 s and 2000 an hour per account. Completed quests: "Kronjuwelen" (free spins, rare) and "Giga-Gewinn" (500× or more, legendary).
+
+**Double or nothing** (`POST /api/gc/giga/gamble`, `{spin, pick: diamond|skull}`): after a win the player may bet the whole win on a fair coin, up to 5 times, within 10 minutes and only until the next spin (`giga_spins.open`). Each round books `giga-risk` (−stake) and on a hit `giga-double` (+2 × stake), ref `<spin>:<round>`. Neither counts as earned: a fair coin would otherwise raise the level at no cost.
+
+The page: columns drop in, clusters light up with their patterns (banner), pop, the rest falls; orbs light up one by one and multiply; free spins get an intro, a counter and the running multiplier on the display; 20×/100×/500× wins get "Großer/Mega/Giga-Gewinn" with coin rain (Giga flashes and shakes, never turns); a lost bet of 1,000 or more (or a quarter of the balance) gets "Giga-Verlust" with a skull rain. Space or a click on the grid fast-forwards, Turbo plays everything faster, autospin 10/25/50/100/250 stops like the small machine's (and at 100× when switched on). While a spin plays, the store holds back its polls (`holdNews`), so neither the header nor a toast gives the result away. Sounds are muted with `giga:muted`.
+
 ## Stakes in multiplayer lobbies
 
 The host of a chess, Pixel-Pasch or Pixel-Ships lobby picks a stake per seat (`gamify.STAKES`: none, 10, 25, 50, 100, 250, 500; `StakePicker.svelte`). With a stake only accounts can join (the join refuses guests, the host can't pick one while a guest sits there); changing it makes the others confirm again.
@@ -100,6 +119,9 @@ All under `/api/gc/`, JSON, errors as in [accounts.md](accounts.md#endpoints).
 | `GET /history?before=` | account | own bookings, 30 at a time |
 | `GET /slots` | everyone (spins with an account) | table, balance, the last 12 spins |
 | `POST /slots/spin` | account | `{bet}`: the spin, `times`, new balance, quests completed |
+| `GET /giga` | everyone (spins with an account) | Giga-Slots table, balance, the last 12 spins |
+| `POST /giga/spin` | account | `{bet}`: the whole spin (rounds, steps, orbs, free spins), new balance, quests completed |
+| `POST /giga/gamble` | account | `{spin, pick}`: double or nothing on the newest spin's win |
 | `GET /players?q=` | everyone | the player list |
 | `GET /players/{name}` | everyone | a profile |
 
@@ -109,7 +131,7 @@ Finished runs of accounts carry `reward` (`{coins, lines, balance}`) in `/api/ga
 
 ## Data
 
-Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_days`, `notifications`, `slot_spins`, all `ON DELETE CASCADE` with the account and part of the data export (`gamecenter`). The Datenschutzerklärung describes them (section "Gamecenter").
+Migration 11 adds `giga_spins` (bet, win, payout after double or nothing, times in hundredths, label, best pattern, free spins played, gamble rounds, open). Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_days`, `notifications`, `slot_spins`, all `ON DELETE CASCADE` with the account and part of the data export (`gamecenter`). The Datenschutzerklärung describes them (section "Gamecenter").
 
 ## Frontend
 
@@ -121,9 +143,10 @@ Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_d
 | `RewardHint.svelte` | the coin chip beside every game's title (GameShell) with the rules |
 | `CoinReward.svelte` | coins on the result card (ResultCard's `reward`) |
 | `Badge.svelte`, `Avatar.svelte`, `QuestCard.svelte`, `SlotMachine.svelte` | the parts of the pages |
-| `routes/gamecenter/` | `/gamecenter/` (balance, slot machine, today, rewards, bookings), `quests/`, `spieler/`, `profil/?name=` |
+| `GigaMachine.svelte` | the Giga-Slots with their playback, double or nothing and autospin |
+| `routes/gamecenter/` | `/gamecenter/` (balance, slot machine, today, rewards, bookings), `giga/` (Giga-Slots), `quests/`, `spieler/`, `profil/?name=` |
 
-The Gamecenter has no tab (the header is full); it is reached from the coins in the header, the Games menu, its band on `/games/` (`GamecenterCards.svelte`: slot machine, quests, players, each with a live line for accounts) and the footer ("Mehr").
+The Gamecenter has no tab (the header is full); it is reached from the coins in the header, the Games menu, its band on `/games/` (`GamecenterCards.svelte`: slot machine, Giga-Slots, quests, players, each with a live line for accounts) and the footer ("Mehr"). The Giga-Slots also have a band on `/gamecenter/` below the small machine.
 
 ## Tests
 

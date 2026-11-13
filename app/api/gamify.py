@@ -187,6 +187,8 @@ def metrics(user_id: int, day: str) -> dict[str, int]:
     m["badges"] = _one("SELECT COUNT(*) FROM badges WHERE user_id = ?", user_id)[0]
     m["coins.earned"] = (wallet.get(user_id) or {"earned": 0})["earned"]
     m["slots.jackpots"] = _one("SELECT COUNT(*) FROM slot_spins WHERE user_id = ? AND line = 'jackpot'", user_id)[0]
+    m["giga.free"] = _one("SELECT COUNT(*) FROM giga_spins WHERE user_id = ? AND free > 0", user_id)[0]
+    m["giga.giga"] = _one("SELECT COUNT(*) FROM giga_spins WHERE user_id = ? AND label = 'giga'", user_id)[0]
     return dict(m)
 
 
@@ -626,6 +628,11 @@ def export(user_id: int) -> dict:
         "spielautomat": [
             {"einsatz": r["bet"], "gewinn": r["payout"], "walzen": r["reels"].split(","), "amMs": r["at_ms"]}
             for r in _all("SELECT * FROM slot_spins WHERE user_id = ? ORDER BY id", user_id)
+        ],
+        "gigaAutomat": [
+            {"einsatz": r["bet"], "gewinn": r["win"], "nachRisiko": r["payout"], "risikoRunden": r["gamble"],
+             "freispiele": r["free"], "amMs": r["at_ms"]}
+            for r in _all("SELECT * FROM giga_spins WHERE user_id = ? ORDER BY id", user_id)
         ],
         "benachrichtigungen": [
             {"art": r["kind"], "daten": json.loads(r["data"]), "amMs": r["at_ms"], "gesehen": bool(r["seen"])}

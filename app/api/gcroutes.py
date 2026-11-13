@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 import daily
 import db
 import gamify
+import giga
 import quests
 import rewards
 import slots
@@ -27,11 +28,18 @@ router = APIRouter(prefix="/api/gc")
 limits = {
     # an hour of autospin stays below it (a spin takes about 2 s on screen; GAP_MS is the hard floor)
     "spin": Limiter(3000, 3600),
+    "giga": Limiter(2000, 3600),
+    "gamble": Limiter(600, 3600),
 }
 
 
 class Spin(BaseModel):
     bet: int
+
+
+class Gamble(BaseModel):
+    spin: int
+    pick: str
 
 
 class Seen(BaseModel):
@@ -51,6 +59,7 @@ def catalog():
         "dailyBonus": quests.DAILY_ALL.public(),
         "rarities": quests.RARITY_COINS,
         "slots": slots.table(),
+        "giga": giga.table(),
     }
 
 
@@ -150,6 +159,139 @@ def spin(body: Spin, request: Request):
         row = _one("SELECT * FROM slot_spins WHERE id = ?", cur.lastrowid)
     limits["spin"].hit(str(user_id))
     return {"spin": _spin_row(row), "times": times, "balance": wallet.balance(user_id), "quests": new}
+
+
+# ---------- Giga-Slots ----------
+
+
+def _giga_row(r: sqlite3.Row, now: int) -> dict:
+    return {
+        "id": r["id"], "bet": r["bet"], "win": r["win"], "payout": r["payout"], "times": r["times"] / 100,
+        "label": r["label"], "pattern": r["pattern"], "free": r["free"], "gamble": r["gamble"],
+        "open": bool(r["open"]) and now - r["at_ms"] < giga.GAMBLE_MS, "at": r["at_ms"],
+    }
+
+
+def _giga_round(r: dict, bet: int) -> dict:
+    """One grid and its tumble for the browser, with the amounts in coins."""
+    return {
+        "grid": r["grid"],
+        "steps": [
+            {
+                "grid": s["grid"],
+                "coins": giga.coins(bet, s["pays"]),
+                "wins": [{**w, "times": w["pays"] / 100, "coins": giga.coins(bet, w["pays"])} for w in s["wins"]],
+            }
+            for s in r["steps"]
+        ],
+        "orbs": r["orbs"],
+        "crowns": r["crowns"],
+        "multi": r["multi"],
+        "base": giga.coins(bet, r["base"]),
+        "coins": giga.coins(bet, r["pays"]),
+        "more": r.get("more", 0),
+    }
+
+
+@router.get("/giga")
+def giga_state(request: Request):
+    session = current_session(request)
+    out: dict = {"table": giga.table()}
+    if session:
+        now = daily.now_ms()
+        out["balance"] = wallet.balance(session["id"])
+        out["spins"] = [_giga_row(r, now) for r in db._all(
+            "SELECT * FROM giga_spins WHERE user_id = ? ORDER BY id DESC LIMIT 12", session["id"],
+        )]
+    return out
+
+
+@router.post("/giga/spin")
+def giga_spin(body: Spin, request: Request):
+    """One spin of the Giga-Slots with its whole tumble and free spins, decided and paid here in
+    one step; the browser only plays it back."""
+    session = require_session(request)
+    user_id = session["id"]
+    if body.bet not in giga.BETS:
+        raise ApiError(400, "Diesen Einsatz gibt es nicht.")
+    if wait := limits["giga"].blocked(str(user_id)):
+        raise too_many(wait)
+    now = daily.now_ms()
+    with db.transaction():
+        last = _one("SELECT at_ms FROM giga_spins WHERE user_id = ? ORDER BY id DESC LIMIT 1", user_id)
+        if last and now - last["at_ms"] < giga.GAP_MS:
+            raise ApiError(429, "Die Walzen drehen sich noch.")
+        if wallet.balance(user_id) < body.bet:
+            raise ApiError(409, "Dafür reichen deine Coins nicht.")
+        result = giga.spin()
+        win = giga.coins(body.bet, result["total"])
+        label = giga.label(result)
+        pattern = giga.best_pattern(result)
+        free = len(result["free"]["rounds"]) if result["free"] else 0
+        # a new spin ends "double or nothing" of the one before
+        _run("UPDATE giga_spins SET open = 0 WHERE user_id = ? AND open = 1", user_id)
+        cur = _run(
+            "INSERT INTO giga_spins (user_id, bet, win, payout, times, label, pattern, free, open, at_ms) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            user_id, body.bet, win, win, result["total"], label, pattern, free, 1 if win else 0, now,
+        )
+        ref = str(cur.lastrowid)
+        wallet.book(user_id, -body.bet, "giga-bet", ref, {}, now)
+        if win:
+            # like the small machine: what it won over the bet counts as earned
+            wallet.book(user_id, win, "giga-win", ref, {"times": result["total"] / 100, "free": free}, now, earns=win - body.bet)
+        new = gamify.evaluate(user_id, now) if free or label == "giga" else []
+        row = _one("SELECT * FROM giga_spins WHERE id = ?", cur.lastrowid)
+    limits["giga"].hit(str(user_id))
+    bet = body.bet
+    return {
+        "spin": _giga_row(row, now),
+        "base": _giga_round(result["base"], bet),
+        "free": {
+            **{k: result["free"][k] for k in ("count", "extra", "multi")},
+            "coins": giga.coins(bet, result["free"]["pays"]),
+            "rounds": [_giga_round(r, bet) for r in result["free"]["rounds"]],
+        } if result["free"] else None,
+        "capped": result["capped"],
+        "balance": wallet.balance(user_id),
+        "quests": new,
+    }
+
+
+@router.post("/giga/gamble")
+def giga_gamble(body: Gamble, request: Request):
+    """Double or nothing on the newest spin's win: pick diamond or skull, a fair coin decides.
+    Allowed GAMBLE_MAX times, within GAMBLE_MS, until the next spin; a loss takes the whole win."""
+    session = require_session(request)
+    user_id = session["id"]
+    if body.pick not in ("diamond", "skull"):
+        raise ApiError(400, "Wähle Diamant oder Schädel.")
+    if wait := limits["gamble"].blocked(str(user_id)):
+        raise too_many(wait)
+    now = daily.now_ms()
+    with db.transaction():
+        row = _one("SELECT * FROM giga_spins WHERE user_id = ? ORDER BY id DESC LIMIT 1", user_id)
+        if (
+            not row or row["id"] != body.spin or not row["open"] or not row["payout"]
+            or row["gamble"] >= giga.GAMBLE_MAX or now - row["at_ms"] >= giga.GAMBLE_MS
+        ):
+            raise ApiError(409, "Dieser Gewinn kann nicht mehr riskiert werden.")
+        stake = row["payout"]
+        step = row["gamble"] + 1
+        ref = f"{row['id']}:{step}"
+        wallet.book(user_id, -stake, "giga-risk", ref, {"spin": row["id"], "step": step}, now)
+        side = giga.flip()
+        won = side == body.pick
+        payout = stake * 2 if won else 0
+        if won:
+            wallet.book(user_id, payout, "giga-double", ref, {"spin": row["id"], "step": step}, now)
+        _run(
+            "UPDATE giga_spins SET payout = ?, gamble = ?, open = ? WHERE id = ?",
+            payout, step, 1 if won and step < giga.GAMBLE_MAX else 0, row["id"],
+        )
+        row = _one("SELECT * FROM giga_spins WHERE id = ?", row["id"])
+    limits["gamble"].hit(str(user_id))
+    return {"side": side, "won": won, "spin": _giga_row(row, now), "balance": wallet.balance(user_id)}
 
 
 # ---------- players ----------

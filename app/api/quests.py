@@ -153,6 +153,10 @@ PERMANENT: list[Quest] = [
        ("Goldener Drache", "Golden dragon"), ("Verdiene insgesamt 10.000 Coins.", "Earn 10,000 coins in total."), "coins-1000"),
     _q("jackpot", "general", "diamond", "legendary", "slots.jackpots", 1,
        ("Jackpot!", "Jackpot!"), ("Triff am Spielautomaten drei Diamanten.", "Hit three diamonds on the slot machine.")),
+    _q("giga-free", "general", "crown", "rare", "giga.free", 1,
+       ("Kronjuwelen", "Crown jewels"), ("Hol dir am Giga-Automaten die Freispiele.", "Win the free spins at the Giga machine.")),
+    _q("giga-win", "general", "diamond", "legendary", "giga.giga", 1,
+       ("Giga-Gewinn", "Giga win"), ("Gewinn am Giga-Automaten 500-mal deinen Einsatz.", "Win 500 times your bet at the Giga machine.")),
 ]
 BY_ID = {q.id: q for q in PERMANENT}
 

@@ -3,7 +3,8 @@
 Every change of a balance is a row in `coin_tx` with the balance after it, written in the same
 transaction as the balance. A booking with a `ref` (a run, a match, a quest) can exist only once
 per account and kind (unique index), so a repeated or concurrent request never pays twice.
-Kinds: play:<game> (a game), quest, tournament, slot-bet, slot-win.
+Kinds: play:<game> (a game), quest, tournament, slot-bet, slot-win, giga-bet, giga-win, giga-risk and
+giga-double (the Giga-Slots and their "double or nothing").
 """
 
 import json
@@ -14,7 +15,8 @@ from db import _all, _one, _run
 from errors import ApiError
 
 # kinds whose coins count as earned (the level and the "Coins verdient" figure); a slot win counts
-# with its profit over the bet only (the spin route passes `earns`), stakes and pots never
+# with its profit over the bet only (the spin route passes `earns`); stakes, pots and "double or
+# nothing" never (a fair coin flip would otherwise raise the level at no cost)
 EARNING = ("play:", "quest", "tournament")
 
 
