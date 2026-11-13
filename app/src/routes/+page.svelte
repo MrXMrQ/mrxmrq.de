@@ -9,6 +9,7 @@
 	import McHero from '$lib/minecraft/McHero.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
+	import { LATEST } from '$lib/patchnotes';
 
 	// the daily puzzles first: they are what changes here every day
 	const DAILY = DAILY_GAMES;
@@ -53,6 +54,12 @@
 		<a class="btn" data-tone="amethyst" href="/games/">{tr('Zu den Games →', 'To the games →')}</a>
 		<a class="btn" href="/minecraft/">{tr('Zu Minecraft →', 'To Minecraft →')}</a>
 	</div>
+	<!-- the newest update, linked to its patch notes -->
+	<a class="news" href="/patchnotes/#update-{LATEST.date}">
+		<span class="new" data-tone="grass">{tr('Neu', 'New')}</span>
+		<span class="news-text">{tr(LATEST.title[0], LATEST.title[1])}</span>
+		<span class="news-go">{tr('Patchnotes →', 'Patch notes →')}</span>
+	</a>
 </McHero>
 
 <section class="band teeth" data-band="night" aria-labelledby="today-h">
@@ -140,6 +147,40 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px 10px;
+	}
+
+	.news {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 10px;
+		margin-top: 18px;
+		padding: 6px 10px 6px 6px;
+		background: var(--white);
+		color: var(--ink);
+		font-weight: 700;
+		text-decoration: none;
+		box-shadow: var(--outline-thin);
+		transition: transform var(--fast) var(--ease);
+	}
+
+	.news:hover {
+		transform: translateY(-2px);
+	}
+
+	.new {
+		padding: 2px 8px;
+		background: var(--tone);
+		color: var(--on-tone);
+		font-size: 0.72rem;
+		font-weight: 900;
+		text-transform: uppercase;
+		box-shadow: var(--bevel);
+	}
+
+	.news-go {
+		font-weight: 900;
+		color: var(--ink-soft);
 	}
 
 	.actions {

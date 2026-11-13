@@ -187,6 +187,17 @@ export const GAMECENTER: NavSection = {
 	banded: true
 };
 
+/** Every update of the site (src/lib/patchnotes.ts): in the footer under "Mehr" and on the home page. */
+export const PATCHNOTES: NavLink = {
+	href: '/patchnotes/',
+	label: 'Patchnotes',
+	get description() {
+		return tr('Alle Updates, das Neueste oben', 'Every update, the newest on top');
+	},
+	icon: 'book',
+	tone: 'sky'
+};
+
 export const LEGAL: NavLink[] = [
 	{
 		href: '/impressum/',
@@ -233,6 +244,6 @@ export const FOOTER_GROUPS: FooterGroup[] = [
 		get label() {
 			return tr('Mehr', 'More');
 		},
-		items: [...SECTIONS.filter((s) => !s.items), GAMECENTER, ACCOUNT, ...LEGAL]
+		items: [...SECTIONS.filter((s) => !s.items), GAMECENTER, PATCHNOTES, ACCOUNT, ...LEGAL]
 	}
 ];
