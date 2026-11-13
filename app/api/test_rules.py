@@ -135,14 +135,23 @@ class WordleTest(unittest.TestCase):
 
 class SudokuTest(unittest.TestCase):
     def valid(self, grid: str) -> bool:
-        return all(sorted(grid[i] for i in unit) == list("123456789") for unit in sudoku.UNITS)
+        shape = sudoku.shape_of(grid)
+        return all(sorted(grid[i] for i in unit) == sorted(sudoku.SYMBOLS[1 : shape.n + 1]) for unit in shape.units)
+
+    def unique(self, givens: list[int]) -> bool:
+        """9 × 9 by counting; 16 × 16 (counting takes minutes) by the human solver, whose every step
+        is forced: if it finishes, there is only one solution."""
+        if len(givens) == 81:
+            return sudoku.count_solutions(givens) == 1
+        return sudoku.rate(givens) <= 3
 
     def test_generated_puzzles(self):
         for difficulty in sudoku.DIFFICULTIES:
             with self.subTest(difficulty=difficulty):
                 p = sudoku.generate(difficulty, random.Random(difficulty))
-                givens = [int(c) for c in p["givens"]]
-                self.assertEqual(sudoku.count_solutions(givens), 1)
+                givens = [sudoku.SYMBOLS.index(c) for c in p["givens"]]
+                self.assertEqual(len(givens), sudoku.SIZE.get(difficulty, 9) ** 2)
+                self.assertTrue(self.unique(givens))
                 self.assertTrue(self.valid(p["solution"]))
                 self.assertTrue(all(g in ("0", s) for g, s in zip(p["givens"], p["solution"])))
                 fewest, most, levels = sudoku.TARGETS[difficulty]
@@ -177,6 +186,40 @@ class SudokuTest(unittest.TestCase):
         with self.assertRaises(ApiError):
             sudoku.clean_state({"entries": "x" * 81}, p)
         self.assertNotIn(p["solution"], json.dumps(sudoku.view(sudoku.initial_state(p), p, False, "2026-11-02")))
+
+    def test_malte_mode(self):
+        p = sudoku.generate("malte", random.Random(5))
+        self.assertEqual((len(p["givens"]), p["difficulty"]), (256, "malte"))
+        self.assertTrue(set("ABCDEFG") <= set(p["solution"]))
+        # the human solver finds exactly the stored solution
+        board = sudoku._Board([sudoku.SYMBOLS.index(c) for c in p["givens"]])
+        while not board.solved():
+            self.assertTrue(any(getattr(board, step)() for _, steps in sudoku.LEVELS for step in steps))
+        self.assertEqual("".join(sudoku.SYMBOLS[v] for v in board.cells), p["solution"])
+        # playing: letters are entries, a wrong letter is found, nothing outside 1–G is allowed
+        state = sudoku.initial_state(p)
+        self.assertEqual(len(state["notes"]), 256)
+        free = [i for i, c in enumerate(p["givens"]) if c == "0"]
+        entries = list(p["givens"])
+        entries[free[0]] = p["solution"][free[0]]
+        entries[free[1]] = "G" if p["solution"][free[1]] != "G" else "A"
+        clean = sudoku.clean_state({"entries": "".join(entries), "notes": [0xFFFF] + [0] * 255}, p)
+        self.assertEqual(sudoku.wrong_cells(clean["entries"], p), [free[1]])
+        for bad in ("H" + "".join(entries[1:]), "".join(entries)[:81]):
+            with self.assertRaises(ApiError):
+                sudoku.clean_state({"entries": bad}, p)
+        with self.assertRaises(ApiError):
+            sudoku.clean_state({"entries": "".join(entries), "notes": [0x10000] + [0] * 255}, p)
+        # replays: letters as base-36 digits (g = 16), cells up to 255; a 9 × 9 can't take them
+        cell = free[0]
+        enc = lambda c: (sudoku.SYMBOLS.index(c) and format(sudoku.SYMBOLS.index(c), "x")) or "0"  # noqa: E731
+        b36 = lambda n: "0123456789abcdefghijklmnopqrstuvwxyz"[n // 36] + "0123456789abcdefghijklmnopqrstuvwxyz"[n % 36]  # noqa: E731
+        moves = sudoku.parse_moves(f"5p{b36(cell)}{enc(p['solution'][cell])},3n{b36(free[2])}g")
+        played = sudoku.play_moves(p["givens"], moves)
+        self.assertEqual(played[0][cell], p["solution"][cell])
+        self.assertEqual(played[1][free[2]], 1 << 15)
+        nine = sudoku.generate("easy", random.Random(1))
+        self.assertIsNone(sudoku.play_moves(nine["givens"], sudoku.parse_moves("5p00g")))
 
 
 class ZipTest(unittest.TestCase):

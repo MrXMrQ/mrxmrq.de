@@ -86,7 +86,7 @@ class Guess(BaseModel):
 
 
 class Entries(BaseModel):
-    entries: str = Field(max_length=81)
+    entries: str = Field(max_length=256)  # 9 × 9 or the Malte mode's 16 × 16
 
 
 class Moves(BaseModel):
