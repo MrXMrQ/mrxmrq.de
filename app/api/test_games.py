@@ -569,6 +569,32 @@ class GamesTest(unittest.TestCase):
                          headers={"x-run-token": run["run"]["token"]}).json()
         self.assertEqual((res["run"]["status"], res["heartsTaken"], res["run"]["mistakes"]), ("lost", 3, 3))
 
+    def test_sudoku_malte_mode(self):
+        a = self.user("Alpha")
+        self.assertEqual(a.post("/api/games/sudoku/start", json={"mode": "daily", "difficulty": "malte"}).json()["run"]["difficulty"], "easy")
+        run = self.start(a, "sudoku", mode="free", difficulty="malte")
+        self.assertEqual((run["run"]["difficulty"], len(run["puzzle"]["givens"]), len(run["puzzle"]["notes"])), ("malte", 256, 256))
+        data = gamedb.puzzle(gamedb.run(run["run"]["id"])["puzzle_key"])
+        url = f"/api/games/runs/{run['run']['id']}"
+        free = [i for i, c in enumerate(data["givens"]) if c == "0"]
+        # progress with letters and 16-bit notes is saved
+        entries = list(data["givens"])
+        entries[free[0]] = data["solution"][free[0]]
+        notes = [0] * 256
+        notes[free[1]] = 1 << 15
+        self.assertEqual(a.post(f"{url}/state", json={"state": {"entries": "".join(entries), "notes": notes}}).status_code, 200)
+        # a wrong letter costs a heart
+        entries[free[1]] = "G" if data["solution"][free[1]] != "G" else "A"
+        res = a.post(f"{url}/check", json={"entries": "".join(entries)}).json()
+        self.assertEqual((res["wrong"], res["puzzle"]["hearts"]["left"]), ([free[1]], 2))
+        later(30 * 60_000)
+        res = a.post(f"{url}/solve", json={"entries": data["solution"]}).json()
+        self.assertEqual(res["run"]["status"], "won")
+        self.assertGreater(res["reward"]["coins"], 0)
+        self.assertEqual(self.board(a, "sudoku-malte")["rows"][0]["name"], "Alpha")
+        done = {q["id"] for q in a.get("/api/gc/quests").json()["permanent"] if q.get("doneAt")}
+        self.assertTrue({"sudoku-malte", "sudoku-hard"} <= done)
+
     def test_sudoku_clean_board(self):
         a, b = self.user("Alpha"), self.user("Bravo")
         for client, checks in ((a, 2), (b, 0)):

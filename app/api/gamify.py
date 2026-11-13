@@ -84,10 +84,10 @@ def metrics(user_id: int, day: str) -> dict[str, int]:
             continue
         clean = not r["mistakes"] and not r["hints"]
         m[f"won.{game}"] += 1
-        if level_ in ("hard", "expert"):
+        if level_ in ("hard", "expert", "malte"):
             m[f"won.{game}.hard"] += 1
-        if level_ == "expert":
-            m[f"won.{game}.expert"] += 1
+        if level_ in ("expert", "malte"):
+            m[f"won.{game}.{level_}"] += 1
         if game == "sudoku":
             m["sudoku.under5"] += ms is not None and ms < 300_000
             m["sudoku.clean"] += clean

@@ -101,7 +101,7 @@ BOARDS: list[Board] = [
     *[
         Board(f"sudoku-{level}", "sudoku", name, "Bestzeit je Spieler, freie Sudokus", "Freies Spiel", ("time", "mistakes", "checks"),
               order="duration_ms, mistakes", mode="free", difficulty=level, best_per_user=True)
-        for level, name in (("easy", "Leicht"), ("medium", "Mittel"), ("hard", "Schwer"), ("expert", "Experte"))
+        for level, name in (("easy", "Leicht"), ("medium", "Mittel"), ("hard", "Schwer"), ("expert", "Experte"), ("malte", "Malte"))
     ],
     _streak("sudoku"),
     # ----- Zip (game id "puzzles") -----

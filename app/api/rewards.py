@@ -12,7 +12,7 @@ for a fast solve (linear between a fast and a slow time per level), a bonus for 
 from dataclasses import dataclass, field
 
 # harder levels pay more: base × factor
-LEVELS = {"easy": 1.0, "medium": 1.5, "hard": 2.2, "expert": 3.0}
+LEVELS = {"easy": 1.0, "medium": 1.5, "hard": 2.2, "expert": 3.0, "malte": 4.0}
 SWEEPER_LEVELS = {"easy": 1.0, "medium": 1.5, "hard": 2.5}
 
 # free play and multiplayer: this many rewarded games per game and day pay fully, then LATE_RATE
@@ -38,13 +38,15 @@ class RunRule:
 
 RUNS: dict[tuple[str, str], RunRule] = {
     ("wordle", "daily"): RunRule(12, daily=True, speed=0, clean=0),
+    # the daily Sudoku is never the Malte mode (16 × 16, free games only)
     ("sudoku", "daily"): RunRule(
-        15, LEVELS, daily=True,
+        15, {k: v for k, v in LEVELS.items() if k != "malte"}, daily=True,
         pace={"easy": (180_000, 900_000), "medium": (300_000, 1_500_000), "hard": (480_000, 2_400_000), "expert": (720_000, 3_600_000)},
     ),
     ("sudoku", "free"): RunRule(
         8, LEVELS,
-        pace={"easy": (180_000, 900_000), "medium": (300_000, 1_500_000), "hard": (480_000, 2_400_000), "expert": (720_000, 3_600_000)},
+        pace={"easy": (180_000, 900_000), "medium": (300_000, 1_500_000), "hard": (480_000, 2_400_000), "expert": (720_000, 3_600_000),
+              "malte": (1_200_000, 5_400_000)},
     ),
     ("puzzles", "daily"): RunRule(12, daily=True, pace={"": (60_000, 600_000)}),
     ("pixelsweeper", "daily"): RunRule(
