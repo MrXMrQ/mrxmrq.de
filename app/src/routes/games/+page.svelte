@@ -55,26 +55,9 @@
 			{#each GAMES as game, i (game.id)}
 				<GameCard {game} day={today?.games[game.id]} index={i} />
 			{/each}
+			<!-- coins, quests and the machines: one card among the games -->
+			<GamecenterCards cards={['center']} inline start={GAMES.length} />
 		</div>
-	</div>
-</section>
-
-<section class="band teeth" data-tone="gold" aria-labelledby="gamecenter-h">
-	<BandDeco seed={23} count={5} />
-	<div class="wrap">
-		<div class="band-head" use:reveal>
-			<div>
-				<h2 id="gamecenter-h" class="h-band">Gamecenter</h2>
-				<p class="soft">
-					{tr(
-						'Jedes Spiel bringt Coins. Dazu Quests, Abzeichen, Spieler-Profile und ein Spielautomat.',
-						'Every game brings coins. Plus quests, badges, player profiles and a slot machine.'
-					)}
-				</p>
-			</div>
-			<a class="btn small" href="/gamecenter/">{tr('Zum Gamecenter →', 'To the Gamecenter →')}</a>
-		</div>
-		<GamecenterCards />
 	</div>
 </section>
 

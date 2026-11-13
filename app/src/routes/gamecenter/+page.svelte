@@ -2,10 +2,10 @@
 	import { account, api } from '$lib/account.svelte';
 	import { useFooter } from '$lib/footer.svelte';
 	import QuestCard from '$lib/gamecenter/QuestCard.svelte';
-	import SlotMachine from '$lib/gamecenter/SlotMachine.svelte';
+	import GamecenterCards from '$lib/gamecenter/GamecenterCards.svelte';
 	import { gc, loadCatalog } from '$lib/gamecenter/store.svelte';
 	import { bookingName, coins, fmtDate } from '$lib/gamecenter/texts';
-	import type { Catalog, QuestBoard, Spin, Transaction } from '$lib/gamecenter/types';
+	import type { Catalog, QuestBoard, Transaction } from '$lib/gamecenter/types';
 	import { GAMES, gameHref } from '$lib/games';
 	import { tr } from '$lib/i18n';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
@@ -14,12 +14,11 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	/**
-	 * The Gamecenter: the own coins and level, the slot machine, today's quests, what every game
+	 * The Gamecenter: the own coins and level, the two slot machines (as tiles), today's quests, what every game
 	 * pays and the own bookings. Everything is decided on the server (docs/gamecenter.md).
 	 */
 	let catalog = $state<Catalog | null>(null);
 	let board = $state<QuestBoard | null>(null);
-	let spins = $state<Spin[]>([]);
 	let txs = $state<Transaction[]>([]);
 	let more = $state(false);
 
@@ -37,13 +36,9 @@
 			.then((b) => (board = b))
 			.catch(() => (board = null));
 		if (!account.user) {
-			spins = [];
 			txs = [];
 			return;
 		}
-		api<{ spins: Spin[] }>('gc/slots')
-			.then((s) => (spins = s.spins ?? []))
-			.catch(() => {});
 		loadTxs(true);
 	});
 
@@ -75,7 +70,7 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '#automat', label: tr('Spielautomat', 'Slot machine') },
+			{ href: '/gamecenter/automat/', label: tr('Spielautomat', 'Slot machine') },
 			{ href: '/gamecenter/giga/', label: 'Giga-Slots' },
 			{ href: '#heute', label: tr('Heute', 'Today') },
 			{ href: '#verdienen', label: tr('Coins verdienen', 'Earn coins') }
@@ -88,8 +83,8 @@
 	<meta
 		name="description"
 		content={tr(
-			'Coins für jedes Spiel, Tages-Quests, Abzeichen und ein Spielautomat: das Gamecenter von mrxmrq.',
-			'Coins for every game, daily quests, badges and a slot machine: the Gamecenter of mrxmrq.'
+			'Coins für jedes Spiel, Tages-Quests, Abzeichen und zwei Automaten: das Gamecenter von mrxmrq.',
+			'Coins for every game, daily quests, badges and two slot machines: the Gamecenter of mrxmrq.'
 		)}
 	/>
 </svelte:head>
@@ -99,8 +94,8 @@
 	eyebrow="Gamecenter"
 	title="Gamecenter"
 	lead={tr(
-		'Jedes Spiel bringt Coins, Quests bringen mehr und dazu Abzeichen. Ausgeben kannst du sie am Spielautomaten.',
-		'Every game brings coins, quests bring more and badges too. Spend them at the slot machine.'
+		'Jedes Spiel bringt Coins, Quests bringen mehr und dazu Abzeichen. Ausgeben kannst du sie an den Automaten.',
+		'Every game brings coins, quests bring more and badges too. Spend them at the slot machines.'
 	)}
 >
 	<div class="hero-links">
@@ -138,28 +133,11 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="slots-h" class="h-band">{tr('Spielautomat', 'Slot machine')}</h2>
-				<p class="soft">{tr('Setz deine Coins. Drei Diamanten sind der Jackpot.', 'Bet your coins. Three diamonds are the jackpot.')}</p>
+				<h2 id="slots-h" class="h-band">{tr('Automaten', 'Slot machines')}</h2>
+				<p class="soft">{tr('Setz deine Coins: klassisch mit drei Walzen oder riesig mit zehn.', 'Bet your coins: classic with three reels or huge with ten.')}</p>
 			</div>
 		</div>
-		{#if catalog}
-			<SlotMachine table={catalog.slots} bind:spins />
-		{:else}
-			<span class="skeleton block"></span>
-		{/if}
-		<a class="box lift giga-teaser" data-tone="amethyst" href="/gamecenter/giga/" use:reveal>
-			<span class="g-ico"><PixelIcon name="crown" size={32} /></span>
-			<span class="g-txt">
-				<strong>Giga-Slots</strong>
-				<span>
-					{tr(
-						'Zu klein? Der große Automat: 10 × 10 Felder, Einsätze bis 20.000, Freispiele und Gewinne bis 5.000-mal den Einsatz.',
-						'Too small? The big machine: 10 × 10 cells, bets up to 20,000, free spins and wins up to 5,000 times the bet.'
-					)}
-				</span>
-			</span>
-			<span class="g-go mono">{tr('Hin da →', 'Go →')}</span>
-		</a>
+		<GamecenterCards cards={['slots', 'giga']} />
 	</div>
 </section>
 
@@ -327,57 +305,6 @@
 	.profile {
 		font-weight: 800;
 		color: inherit;
-	}
-
-	.giga-teaser {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		margin-top: 28px;
-		color: var(--on-tone);
-		text-decoration: none;
-	}
-
-	.g-ico {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 56px;
-		height: 56px;
-		background: var(--night);
-		color: var(--gold);
-		box-shadow: var(--outline-thin);
-	}
-
-	.g-txt {
-		display: grid;
-		gap: 4px;
-		font-weight: 700;
-	}
-
-	.g-txt strong {
-		font-family: var(--font-display);
-		font-size: var(--pix-3);
-		font-weight: 400;
-		line-height: 28px;
-		text-transform: uppercase;
-	}
-
-	.g-go {
-		margin-left: auto;
-		font-weight: 800;
-		text-transform: uppercase;
-		white-space: nowrap;
-	}
-
-	@media (max-width: 560px) {
-		.giga-teaser {
-			flex-wrap: wrap;
-		}
-
-		.g-go {
-			margin-left: 0;
-		}
 	}
 
 	.skeleton.block {

@@ -10,14 +10,21 @@
 	import type { QuestBoard } from './types';
 
 	/**
-	 * The Gamecenter as cards like the games' (GameCard): slot machine, quests, players, each with
-	 * a little pixel picture and, for accounts, one live line.
+	 * The Gamecenter as cards like the games' (GameCard), each with a little pixel picture and,
+	 * for accounts, one live line: the Gamecenter itself (for the games grid on /games/), the two
+	 * machines, quests and players. `inline` leaves out the own grid, so the cards join the
+	 * surrounding one.
 	 */
+	type CardId = 'center' | 'slots' | 'giga' | 'quests' | 'players';
+	let { cards = ['slots', 'giga', 'quests', 'players'], inline = false, start = 0 }: { cards?: CardId[]; inline?: boolean; start?: number } = $props();
+	const has = (id: CardId) => cards.includes(id);
+	const at = (id: CardId) => (start + cards.indexOf(id)) % 4;
+
 	let board = $state<QuestBoard | null>(null);
 
 	$effect(() => {
 		void gc.bump;
-		if (!account.user) {
+		if (!account.user || !(has('quests') || has('center'))) {
 			board = null;
 			return;
 		}
@@ -35,8 +42,31 @@
 	const TONES: Record<string, string> = { diamond: 'diamond' };
 </script>
 
-<div class="grid cards">
-	<a class="box card" data-tone="pink" href="/gamecenter/#automat" style:--i={0} use:reveal>
+<div class={inline ? 'inline' : 'grid cards'}>
+	{#if has('center')}
+		<a class="box card" data-tone="gold" href="/gamecenter/" style:--i={at('center')} use:reveal>
+			<span class="screen" aria-hidden="true">
+				<span class="center-pic">
+					<span class="big-coin"><PixelIcon name="coin" size={48} /></span>
+					<span class="mini-badges">
+						<Badge icon="star" rarity="common" size={28} />
+						<Badge icon="crown" rarity="legendary" size={28} />
+					</span>
+				</span>
+			</span>
+			<span class="body">
+				<span class="h3">Gamecenter</span>
+				<span class="tagline">{tr('Coins, Quests, Abzeichen und zwei Automaten', 'Coins, quests, badges and two slot machines')}</span>
+				{#if account.user && gc.ready}
+					<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
+				{/if}
+				<span class="foot"><span class="go mono">{tr('Öffnen', 'Open')} <span class="arrow">→</span></span></span>
+			</span>
+		</a>
+	{/if}
+
+	{#if has('slots')}
+	<a class="box card" data-tone="pink" href="/gamecenter/automat/" style:--i={at('slots')} use:reveal>
 		<span class="screen" aria-hidden="true">
 			<span class="reels">
 				{#each REELS as symbol, i (i)}
@@ -55,7 +85,10 @@
 		</span>
 	</a>
 
-	<a class="box card" data-tone="amethyst" href="/gamecenter/giga/" style:--i={1} use:reveal>
+	{/if}
+
+	{#if has('giga')}
+	<a class="box card" data-tone="amethyst" href="/gamecenter/giga/" style:--i={at('giga')} use:reveal>
 		<span class="screen" aria-hidden="true">
 			<span class="mini-grid">
 				{#each MINI as symbol, i (i)}
@@ -73,7 +106,10 @@
 		</span>
 	</a>
 
-	<a class="box card" data-tone="sky" href="/gamecenter/quests/" style:--i={2} use:reveal>
+	{/if}
+
+	{#if has('quests')}
+	<a class="box card" data-tone="sky" href="/gamecenter/quests/" style:--i={at('quests')} use:reveal>
 		<span class="screen" aria-hidden="true">
 			<span class="badges">
 				<Badge icon="star" rarity="common" size={40} />
@@ -94,7 +130,10 @@
 		</span>
 	</a>
 
-	<a class="box card" data-tone="emerald" href="/gamecenter/spieler/" style:--i={3} use:reveal>
+	{/if}
+
+	{#if has('players')}
+	<a class="box card" data-tone="emerald" href="/gamecenter/spieler/" style:--i={at('players')} use:reveal>
 		<span class="screen" aria-hidden="true">
 			<span class="podium">
 				<span class="spot second"><Avatar name="Pixel" size={35} /><span class="step">2</span></span>
@@ -111,9 +150,33 @@
 			<span class="foot"><span class="go mono">{tr('Ansehen', 'View')} <span class="arrow">→</span></span></span>
 		</span>
 	</a>
+	{/if}
 </div>
 
 <style>
+	/* the cards join the grid around them (the games on /games/) */
+	.inline {
+		display: contents;
+	}
+
+	.center-pic {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+
+	.big-coin {
+		display: grid;
+		place-items: center;
+		color: var(--gold);
+		filter: drop-shadow(3px 3px 0 color-mix(in srgb, var(--gold) 35%, #000));
+	}
+
+	.mini-badges {
+		display: grid;
+		gap: 6px;
+	}
+
 	.cards {
 		--min: 250px;
 		gap: 24px 20px;
