@@ -17,7 +17,7 @@ from errors import ApiError
 # kinds whose coins count as earned (the level and the "Coins verdient" figure); a slot win counts
 # with its profit over the bet only (the spin route passes `earns`); stakes, pots and "double or
 # nothing" never (a fair coin flip would otherwise raise the level at no cost)
-EARNING = ("play:", "quest", "tournament")
+EARNING = ("play:", "quest", "tournament", "pasch-roll", "daily")
 
 
 def _earning(kind: str) -> bool:

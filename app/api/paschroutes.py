@@ -33,6 +33,7 @@ import db
 import paschdb
 import knockout
 import gamify
+from paschrules import is_five_kind
 import rooms
 import security
 from daily import now_ms
@@ -73,8 +74,10 @@ class Lobby:
     public: bool
     last_ms: int
     guests: list[Player] = field(default_factory=list)
-    # coins each seat puts in (gamify.STAKES); then guests can't take part
+    # coins each seat puts in (gamify.STAKES); then guests can't take part. With gamify.CUSTOM
+    # every account enters its own amount: user_id -> coins
     stake: int = 0
+    pledges: dict[int, int] = field(default_factory=dict)
 
     @property
     def seats(self) -> list[Player]:
@@ -145,7 +148,8 @@ def _lobby_view(lobby: Lobby, seat: Player) -> dict:
         "public": lobby.public,
         "max": MAX_PLAYERS,
         "players": [
-            {"name": p.name, "guest": p.guest, "connected": p.connected, "ready": p.ready or p is lobby.host, "host": p is lobby.host}
+            {"name": p.name, "guest": p.guest, "connected": p.connected, "ready": p.ready or p is lobby.host, "host": p is lobby.host,
+             "pledge": lobby.pledges.get(p.user_id, 0) if p.user_id is not None else 0}
             for p in lobby.seats
         ],
         "startable": lobby.startable,
@@ -189,6 +193,13 @@ async def _lobby_message(lobby: Lobby, seat: Player, msg: dict) -> None:
             lobby.stake = stake
             for g in lobby.guests:  # they agreed to the other stake
                 g.ready = False
+    elif kind == "pledge":
+        amount = gamify.check_pledge(lobby.stake, seat.user_id, msg.get("amount"))
+        if lobby.pledges.get(seat.user_id, 0) != amount:
+            lobby.pledges[seat.user_id] = amount
+            for g in lobby.guests:  # the others agreed to another pot
+                if g is not seat:
+                    g.ready = False
     elif kind == "kick" and host:
         name = str(msg.get("name", "")).casefold()
         guest = next((g for g in lobby.guests if g.name.casefold() == name), None)
@@ -236,7 +247,8 @@ async def _start_lobby(lobby: Lobby) -> None:
     random.SystemRandom().shuffle(order)  # the turn order by lot
     for p in order:
         p.ready = False
-    game = Game(lobby.id, "casual", order, now, host=order.index(lobby.host), stake=lobby.stake)
+    game = Game(lobby.id, "casual", order, now, host=order.index(lobby.host), stake=lobby.stake,
+                pledges=[lobby.pledges.get(p.user_id, 0) if p.user_id is not None else 0 for p in order])
     paschdb.insert_game(game)  # with a stake: ApiError if someone has too few coins, nothing started
     lobbies.pop(lobby.id, None)
     games[game.id] = game
@@ -288,6 +300,8 @@ async def _game_message(game: Game, player: Player | None, msg: dict) -> None:
         raise ApiError(403, "Du schaust nur zu.")
     if kind == "roll":
         game.roll(seat, msg.get("held"), msg.get("v"), now)
+        if is_five_kind(game.dice):  # a Pixel-Pasch pays at once (gamify.pasch_rolled)
+            gamify.pasch_rolled(game.players[seat].user_id, game.id, game.version, now)
     elif kind == "hold":
         game.hold(seat, msg.get("held"))
         await broadcast(game)  # nothing to store: the roll names the held dice again
@@ -321,6 +335,7 @@ async def _rematch(game: Game, seat: int | None) -> None:
         lobby = Lobby(
             _new_id(), Player(host.user_id, host.name, host.token_hash, gone_ms=now), public=False, last_ms=now,
             guests=[Player(p.user_id, p.name, p.token_hash, gone_ms=now) for p in stay], stake=game.stake,
+            pledges={p.user_id: a for p, a in zip(game.players, game.pledges) if p.user_id is not None and a},
         )
         lobbies[lobby.id] = lobby
         game.rematch = lobby.id

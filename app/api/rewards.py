@@ -19,6 +19,22 @@ SWEEPER_LEVELS = {"easy": 1.0, "medium": 1.5, "hard": 2.5}
 FULL_PER_DAY = 10
 LATE_RATE = 0.2
 
+# Pixel-Pasch: rolling five of a kind (a "Pixel-Pasch") pays at once, like the rest FULL_PER_DAY
+# times a day in full, then LATE_RATE
+PASCH_COINS = 500
+
+# Daily Coins: claimed once a day; the first day DAILY_START, every day in a row DAILY_STEP more,
+# at most DAILY_MAX; a day without claiming starts again at DAILY_START
+DAILY_START = 50
+DAILY_STEP = 10
+DAILY_MAX = 20_000
+
+
+def daily_coins(streak: int) -> int:
+    """What the `streak`-th day in a row pays (1: the first)."""
+    return min(DAILY_MAX, DAILY_START + DAILY_STEP * (max(1, streak) - 1))
+
+
 # a lost daily puzzle that was played to its end (not given up within seconds)
 LOSS_COINS = 3
 LOSS_MIN_MS = 60_000

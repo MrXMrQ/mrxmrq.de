@@ -472,7 +472,7 @@
 	{#snippet status()}
 		{#if view && active}
 			<Stat label={tr('Zug', 'Turn')} value={view.turns + 1} />
-			{#if view.stake}<Stat label="Pot" value={coins(view.stake * 2)} tone="gold" />{/if}
+			{#if view.stake}<Stat label="Pot" value={coins(view.pot ?? view.stake * 2)} tone="gold" />{/if}
 			{#if turnLeft !== null && turnLeft <= 60_000}<Stat label={tr('Zugzeit', 'Turn time')} value={seconds(turnLeft)} tone={turnLeft <= 30_000 ? 'redstone' : undefined} />{/if}
 			{#if them}<Stat label={tr('Gegner schwimmt', 'Enemy afloat')} value="{afloat(them)}/{FLEET.length}" tone={afloat(them) === 1 ? 'redstone' : undefined} />{/if}
 		{/if}
@@ -512,7 +512,9 @@
 			</p>
 			{#if invite.stake}
 				<p class="stake-note">
-					{tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This game is played for ${coins(invite.stake)} coins per player.`)}
+					{invite.stake < 0
+						? tr('Hier wird um einen eigenen Pot gespielt: jeder gibt, was er will.', 'This one is played for a custom pot: everyone puts in what they like.')
+						: tr(`Hier wird um ${coins(invite.stake)} Coins pro Spieler gespielt.`, `This game is played for ${coins(invite.stake)} coins per player.`)}
 					{#if !account.user}<a href="/account/">{tr('Dafür brauchst du ein Konto →', 'You need an account for that →')}</a>{/if}
 				</p>
 			{/if}
@@ -613,7 +615,9 @@
 						seats={2}
 						{host}
 						hasGuest={l.players.some((p) => p.guest)}
+						players={l.players.map((p, i) => ({ name: p.name, pledge: p.pledge ?? 0, you: i === l.you }))}
 						onchange={(stake) => send('stake', { stake })}
+						onpledge={(amount) => send('pledge', { amount })}
 					/>
 				{/if}
 				{#if !host}

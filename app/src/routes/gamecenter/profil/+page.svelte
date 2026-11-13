@@ -104,7 +104,7 @@
 				id: 'pixel-pasch',
 				figures: [
 					{ label: tr('Siege', 'Wins'), value: n(s['pixel-pasch'].won) },
-					{ label: tr('Fünferpasche', 'Five of a kinds'), value: n(s['pixel-pasch'].five) }
+					{ label: tr('Pixel-Pasche', 'Pixel-Pasches'), value: n(s['pixel-pasch'].five) }
 				]
 			},
 			{ id: 'pixel-ships', figures: [{ label: tr('Siege', 'Wins'), value: n(s['pixel-ships'].won) }] }

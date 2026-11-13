@@ -32,6 +32,8 @@ export interface GameView {
 	mode: Mode;
 	/** coins each seat put in; the winner takes the pot (0: none) */
 	stake: number;
+	/** all stakes together, as booked (also for a custom pot) */
+	pot?: number;
 	rated: boolean;
 	status: 'active' | 'finished' | 'aborted';
 	result: '1-0' | '0-1' | '1/2-1/2' | null;
@@ -73,9 +75,11 @@ export interface LobbyView {
 	/** the host's colour */
 	color: 'random' | Color;
 	ready: boolean;
-	/** coins per side (0: none) and the choices of the host */
+	/** coins per side (0: none, -1: a custom pot) and the choices of the host */
 	stake: number;
 	stakes: number[];
+	/** a custom pot: what each side puts in */
+	pledges?: { host: number; guest: number };
 }
 
 export interface LobbyInfo {

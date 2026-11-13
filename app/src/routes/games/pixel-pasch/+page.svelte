@@ -137,8 +137,8 @@
 				<li>{tr('Oben zählen die passenden Augen. Ab 63 Punkten oben gibt es 35 dazu.', 'The upper section counts the matching pips. From 63 points up there you get 35 extra.')}</li>
 				<li>
 					{tr(
-						'Jeder weitere Fünferpasch bringt 50 extra und ist ein Joker: zuerst in sein Feld oben, sonst in ein freies Feld unten (volle Punkte).',
-						'Every further five of a kind brings 50 extra and is a joker: first into its upper box, otherwise into a free lower box (full points).'
+						'Jeder weitere Pixel-Pasch bringt 50 extra und ist ein Joker: zuerst in sein Feld oben, sonst in ein freies Feld unten (volle Punkte).',
+						'Every further Pixel-Pasch brings 50 extra and is a joker: first into its upper box, otherwise into a free lower box (full points).'
 					)}
 				</li>
 				<li>{tr('Nach 13 Runden gewinnt die höchste Summe; Gleichstand teilt sich den Platz.', 'After 13 rounds the highest total wins; a tie shares the place.')}</li>
@@ -225,7 +225,7 @@
 				<ul class="lobbies">
 					{#each lobbies as l (l.id)}
 						<li>
-							<span class="lhost"><strong>{l.host}</strong> <span class="soft">{tr('lädt ein', 'invites')}</span>{#if l.stake}<span class="soft"> · {tr(`um ${l.stake} Coins`, `for ${l.stake} coins`)}</span>{/if}</span>
+							<span class="lhost"><strong>{l.host}</strong> <span class="soft">{tr('lädt ein', 'invites')}</span>{#if l.stake}<span class="soft"> · {l.stake < 0 ? tr('eigener Pot', 'custom pot') : tr(`um ${l.stake} Coins`, `for ${l.stake} coins`)}</span>{/if}</span>
 							<span class="num count" title={tr('Spieler', 'Players')}>{l.count}/{l.max}</span>
 							{#if paschSeats.get(l.id)}
 								<a class="btn small" data-tone={game.tone} href={playHref(l.id)}>{tr('Zurück', 'Back')}</a>
@@ -298,7 +298,7 @@
 				<table>
 					<thead>
 						<tr><th scope="col">#</th><th scope="col">{tr('Name', 'Name')}</th><th scope="col">{tr('Punkte', 'Points')}</th><th scope="col" class="wide-only"
-								>{tr('Fünferpasch', 'Five of a kind')}</th
+								>{tr('Pixel-Pasch', 'Pixel-Pasch')}</th
 							><th scope="col" class="wide-only">{tr('Am', 'On')}</th></tr>
 					</thead>
 					<tbody>
@@ -346,7 +346,7 @@
 						<span class="hint">{tr(`${me.wins} gewonnen`, `${me.wins} won`)}{me.forfeits ? tr(`, ${me.forfeits} verlassen`, `, ${me.forfeits} left`) : ''}</span>
 					</div>
 					<div class="box tile" use:reveal style:--i="3">
-						<span class="label">{tr('Fünferpasch', 'Five of a kind')}</span>
+						<span class="label">{tr('Pixel-Pasch', 'Pixel-Pasch')}</span>
 						<span class="value num">{me.fiveKinds}</span>
 						<span class="hint">{tr('fünf gleiche gewürfelt', 'five the same rolled')}</span>
 					</div>
@@ -397,7 +397,7 @@
 			<div class="box flat" use:reveal>
 				<p>
 					{tr(
-						'Mit einem Konto siehst du hier deine besten Spiele, deinen Schnitt, deine Fünferpasche und Turnierplätze.',
+						'Mit einem Konto siehst du hier deine besten Spiele, deinen Schnitt, deine Pixel-Pasche und Turnierplätze.',
 						'With an account you see your best games, your average, your fives of a kind and tournament places here.'
 					)}
 				</p>

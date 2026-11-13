@@ -398,6 +398,11 @@ MIGRATIONS = [
     );
     CREATE INDEX giga_spins_user ON giga_spins(user_id, id);
     """,
+    # Daily Coins (gamify.claim_daily): the day of the last claim and how many days in a row
+    """
+    ALTER TABLE wallets ADD COLUMN daily_day TEXT;
+    ALTER TABLE wallets ADD COLUMN daily_streak INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

@@ -81,6 +81,8 @@ export interface GameView {
 	mode: Mode;
 	/** coins each seat put in; the winner takes the pot (0: none) */
 	stake: number;
+	/** all stakes together, as booked (also for a custom pot) */
+	pot?: number;
 	status: 'active' | 'finished' | 'aborted';
 	/** how it ended: complete, forfeit, aborted */
 	reason: string | null;
@@ -111,6 +113,8 @@ export interface LobbySeat {
 	connected: boolean;
 	ready: boolean;
 	host: boolean;
+	/** what this seat puts into a custom pot (stake -1) */
+	pledge?: number;
 }
 
 export interface LobbyView {

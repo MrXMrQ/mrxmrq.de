@@ -23,7 +23,7 @@ import logging
 import random
 import re
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, StrictBool
@@ -90,8 +90,10 @@ class Lobby:
     last_ms: int
     guest: Side | None = None
     ready: bool = False
-    # coins each side puts in (gamify.STAKES); then guests can't take part
+    # coins each side puts in (gamify.STAKES); then guests can't take part. With gamify.CUSTOM
+    # every account enters its own amount: user_id -> coins
     stake: int = 0
+    pledges: dict[int, int] = field(default_factory=dict)
 
 
 lobbies: dict[str, Lobby] = {}
@@ -180,6 +182,10 @@ def _lobby_view(lobby: Lobby, side: Side) -> dict:
         "ready": lobby.ready,
         "stake": lobby.stake,
         "stakes": list(gamify.STAKES),
+        "pledges": {
+            role: lobby.pledges.get(s.user_id, 0) if s is not None and s.user_id is not None else 0
+            for role, s in (("host", lobby.host), ("guest", lobby.guest))
+        },
     }
 
 
@@ -212,6 +218,12 @@ async def _lobby_message(lobby: Lobby, side: Side, msg: dict) -> None:
             lobby.time, lobby.color, lobby.stake, lobby.ready = time, color, stake, False  # the guest confirms again
     elif kind == "ready" and not host:
         lobby.ready = bool(msg.get("ready"))
+    elif kind == "pledge":
+        amount = gamify.check_pledge(lobby.stake, side.user_id, msg.get("amount"))
+        if lobby.pledges.get(side.user_id, 0) != amount:
+            lobby.pledges[side.user_id] = amount
+            if host:
+                lobby.ready = False  # the guest agreed to another pot
     elif kind == "leave" and not host:
         lobby.guest, lobby.ready = None, False
         await rooms.close(side.socket, {"type": "closed", "reason": "Du hast die Lobby verlassen."})
@@ -259,7 +271,8 @@ async def _start_lobby(lobby: Lobby) -> None:
     base, inc = _clock(lobby.time)
     for side in (white, black):
         side.rating = _rating(side.user_id)
-    match = Match(lobby.id, "casual", False, white, black, base, inc, now, stake=lobby.stake)
+    match = Match(lobby.id, "casual", False, white, black, base, inc, now, stake=lobby.stake,
+                  pledges=[lobby.pledges.get(s.user_id, 0) if s.user_id is not None else 0 for s in (white, black)])
     chessdb.insert_game(match)  # with a stake: ApiError if someone has too few coins, nothing started
     lobbies.pop(lobby.id, None)
     matches[match.id] = match
@@ -339,7 +352,7 @@ async def _rematch(match: Match, side: Side) -> None:
         # colours swapped, same time control, same seats (their tokens stay valid)
         now = now_ms()
         white, black = (Side(s.user_id, s.name, s.token_hash, _rating(s.user_id), gone_ms=now) for s in (match.black, match.white))
-        new = Match(_new_id(), "casual", False, white, black, dict(match.base_ms) if match.base_ms else None, match.inc_ms, now, stake=match.stake)
+        new = Match(_new_id(), "casual", False, white, black, dict(match.base_ms) if match.base_ms else None, match.inc_ms, now, stake=match.stake, pledges=list(match.pledges))
         chessdb.insert_game(new)
         matches[new.id] = new
         match.rematch_id = new.id
@@ -358,7 +371,8 @@ def _match_from_row(row, now: int) -> Match:
     match = Match(
         row["id"], row["mode"], bool(row["rated"]), *sides, base, row["inc_ms"], row["created_ms"],
         position=Position(row["moves"].split()), turn_ms=now, tournament=row["tournament_id"], slot=row["slot"],
-        armageddon=bool(row["armageddon"]), stake=gamify.staked("chess", row["id"]),
+        armageddon=bool(row["armageddon"]), stake=gamify.staked("chess", row["id"]), pot=gamify.pot_of("chess", row["id"]),
+        pledges=gamify.pledges_of("chess", row["id"], [s.user_id for s in sides]),
     )
     if base:
         match.clock = {"white": row["white_ms"], "black": row["black_ms"]}

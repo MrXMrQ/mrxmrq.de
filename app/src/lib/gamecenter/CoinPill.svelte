@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DailyCoins from './DailyCoins.svelte';
 	import { account } from '$lib/account.svelte';
 	import { GAMES } from '$lib/games';
 	import { tr } from '$lib/i18n';
@@ -52,6 +53,7 @@
 		}
 		const game = GAMES.find((g) => g.id === d.game)?.name ?? d.game;
 		if (d.pot) return { title: tr(`${game}: Pot gewonnen`, `${game}: pot won`), sub: tr('Der Einsatz aller', 'Everyone’s stake') };
+		if (d.pasch) return { title: tr('Pixel-Pasch gewürfelt', 'Pixel-Pasch rolled'), sub: tr('Fünf gleiche', 'Five of a kind') };
 		const what = d.tournament ? tr(`Turnier, Platz ${d.place}`, `tournament, place ${d.place}`) : d.outcome === 'win' ? tr('Sieg', 'win') : d.outcome === 'draw' ? tr('Remis', 'draw') : tr('gespielt', 'played');
 		return { title: `${game}: ${what}`, sub: tr('Coins für ein Match', 'Coins for a match') };
 	}
@@ -69,13 +71,14 @@
 			class:bump={bumped && gc.ready}
 			aria-expanded={open}
 			aria-controls="gc-center"
-			aria-label={tr(`${coinsLabel(gc.balance)}, Benachrichtigungen`, `${coinsLabel(gc.balance)}, notifications`) + (gc.unseen ? tr(` (${gc.unseen} neu)`, ` (${gc.unseen} new)`) : '')}
+			aria-label={tr(`${coinsLabel(gc.balance)}, Benachrichtigungen`, `${coinsLabel(gc.balance)}, notifications`) + (gc.unseen ? tr(` (${gc.unseen} neu)`, ` (${gc.unseen} new)`) : '') + (gc.daily && !gc.daily.claimed ? tr(', Daily Coins abholbereit', ', Daily Coins ready') : '')}
 			title={tr(`${coinsLabel(gc.balance)} · Benachrichtigungen`, `${coinsLabel(gc.balance)} · notifications`)}
 			onclick={toggle}
 		>
 			<span class="coin"><PixelIcon name="coin" size={16} /></span>
 			<span class="num">{gc.ready ? coinsShort(gc.balance) : '…'}</span>
-			{#if gc.unseen}<span class="dot" aria-hidden="true"></span>{/if}
+			{#if gc.unseen}<span class="dot" aria-hidden="true"></span>
+			{:else if gc.daily && !gc.daily.claimed}<span class="dot daily" aria-hidden="true"></span>{/if}
 		</button>
 
 		{#if open}
@@ -93,6 +96,8 @@
 						</div>
 					{/if}
 				</div>
+
+				<DailyCoins compact />
 
 				<nav class="links" aria-label="Gamecenter">
 					<a href="/gamecenter/#automat" onclick={() => (open = false)}><PixelIcon name="diamond" size={16} />{tr('Automaten', 'Slot machines')}</a>
@@ -201,6 +206,11 @@
 		height: 10px;
 		background: var(--redstone);
 		box-shadow: 0 0 0 2px var(--paper);
+	}
+
+	/* Daily Coins waiting: a gold dot instead of the red one of news */
+	.dot.daily {
+		background: var(--gold);
 	}
 
 	.panel {

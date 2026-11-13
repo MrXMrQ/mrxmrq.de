@@ -82,7 +82,7 @@
 			</tr>
 			{#each LOWER as box (box)}{@render row(box)}{/each}
 			<tr class="sum">
-				<th scope="row">{tr('Fünferpasch-Bonus', 'Five of a kind bonus')} <span class="hint">{tr('je weiterer +50', '+50 each further one')}</span></th>
+				<th scope="row">{tr('Pixel-Pasch-Bonus', 'Pixel-Pasch bonus')} <span class="hint">{tr('je weiterer +50', '+50 each further one')}</span></th>
 				{#each players as p (p.seat)}<td class="num" class:turn={p.seat === turn}>{p.fiveKindBonus ? `+${p.fiveKindBonus}` : '–'}</td>{/each}
 			</tr>
 			<tr class="total">

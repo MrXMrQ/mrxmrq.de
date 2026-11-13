@@ -19,7 +19,7 @@
 		value: number;
 		held?: boolean;
 		rolling?: boolean;
-		/** part of a Fünferpasch: jumps in a wave and blinks gold */
+		/** part of a Pixel-Pasch: jumps in a wave and blinks gold */
 		cheer?: boolean;
 		index?: number;
 		small?: boolean;
@@ -140,7 +140,7 @@
 
 	/* a few hops on whole pixels while the faces flicker (DiceTray), each die a little later */
 	.die.rolling {
-		animation: hop 420ms steps(1) both;
+		animation: hop 420ms steps(1) infinite both;
 		animation-delay: calc(var(--i) * 30ms);
 	}
 
@@ -154,7 +154,7 @@
 		100% { translate: 0 0; }
 	}
 
-	/* Fünferpasch: one die after the other jumps high and blinks gold */
+	/* Pixel-Pasch: one die after the other jumps high and blinks gold */
 	.die.cheer {
 		animation: cheer 1000ms steps(1) both;
 		animation-delay: calc(var(--i) * 90ms);
