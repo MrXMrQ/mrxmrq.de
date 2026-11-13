@@ -46,7 +46,7 @@ class Player:
     name: str
     token_hash: str | None = None
     sheet: dict[str, int] = field(default_factory=dict)
-    # Fünferpasch bonuses (50 each) and five of a kinds rolled and entered anywhere
+    # Pixel-Pasch bonuses (50 each) and five of a kinds rolled and entered anywhere
     bonuses: int = 0
     five_kinds: int = 0
     # why the player is out of the game (OUT_REASONS), None while playing
@@ -112,8 +112,11 @@ class Game:
     stored: bool = False
     # the lobby of the next round that the host opened after the end (casual)
     rematch: str | None = None
-    # coins every seat put in at the start (gamify.take_stakes); the winner takes the pot
+    # coins every seat put in at the start (gamify.take_stakes); the winner takes the pot.
+    # gamify.CUSTOM: each their own `pledges` (per seat); `pot`: all of them, as booked
     stake: int = 0
+    pledges: list[int] = field(default_factory=list)
+    pot: int = 0
     rng: random.Random = field(default_factory=random.SystemRandom, repr=False)
 
     def __post_init__(self):
@@ -196,7 +199,7 @@ class Game:
             if box in player.sheet:
                 raise ApiError(409, "Dieses Feld ist schon belegt.")
             if box in BOXES:
-                raise ApiError(409, "Ein weiterer Fünferpasch muss nach der Joker-Regel eingetragen werden.")
+                raise ApiError(409, "Ein weiterer Pixel-Pasch muss nach der Joker-Regel eingetragen werden.")
             raise ApiError(400, "Dieses Feld gibt es nicht.")
         bonus = bonus_earned(player.sheet, self.dice)
         player.sheet[box] = allowed[box]
@@ -359,6 +362,7 @@ class Game:
             "id": self.id,
             "mode": self.mode,
             "stake": self.stake,
+            "pot": self.pot,
             "status": self.status,
             "phase": self.phase,
             "reason": self.reason,

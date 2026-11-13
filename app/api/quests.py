@@ -124,7 +124,7 @@ PERMANENT: list[Quest] = [
     _q("chess-win", "chess", "knight", "common", "won.chess", 1,
        ("Schachmatt", "Checkmate"), ("Gewinne eine Partie Schach.", "Win a game of chess.")),
     _q("pasch-five", "pixel-pasch", "dice", "rare", "pasch.five", 1,
-       ("Fünferpasch!", "Five of a kind!"), ("Würfle einen Fünferpasch.", "Roll five of a kind.")),
+       ("Pixel-Pasch!", "Pixel-Pasch!"), ("Würfle einen Pixel-Pasch (fünf gleiche).", "Roll a Pixel-Pasch (five of a kind).")),
     _q("ships-win", "pixel-ships", "boat", "common", "won.pixel-ships", 1,
        ("Kapitän", "Captain"), ("Gewinne eine Seeschlacht.", "Win a naval battle.")),
     _q("ships-sharp", "pixel-ships", "eye", "epic", "ships.sharp", 1,

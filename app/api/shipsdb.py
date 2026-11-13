@@ -30,7 +30,8 @@ _NAME = f"COALESCE(u.name, p.guest_name, '{GONE}') AS name"
 def insert_game(game: Game) -> None:
     """Stores a new game; with a stake both seats pay it in the same transaction (or nothing is stored)."""
     with db.transaction():
-        gamify.take_stakes("pixel-ships", game.id, [p.user_id for p in game.players], game.stake, game.created_ms)
+        gamify.take_stakes("pixel-ships", game.id, [p.user_id for p in game.players], game.stake, game.created_ms, game.pledges)
+        game.pot = gamify.pot_of("pixel-ships", game.id)
         _run(
             "INSERT INTO ships_games (id, mode, status, state, version, created_ms) VALUES (?, ?, 'active', ?, ?, ?)",
             game.id, game.mode, json.dumps(game.state()), game.version, game.created_ms,
@@ -98,6 +99,8 @@ def load(row: sqlite3.Row, now: int) -> Game:
     game = Game(row["id"], row["mode"], players, row["created_ms"])
     game.load(json.loads(row["state"]))
     game.stake = gamify.staked("pixel-ships", row["id"])
+    game.pot = gamify.pot_of("pixel-ships", row["id"])
+    game.pledges = gamify.pledges_of("pixel-ships", row["id"], [p.user_id for p in game.players])
     game.turn_ms = now
     if row["status"] != "active":
         game.status, game.reason, game.finished_ms, game.stored = row["status"], row["reason"], row["finished_ms"], True

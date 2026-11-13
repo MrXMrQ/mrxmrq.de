@@ -86,8 +86,16 @@ def me(request: Request, after: int = 0):
         **gamify.wallet_view(session["id"]),
         "unseen": gamify.unseen(session["id"]),
         "notifications": gamify.notifications(session["id"], after=after),
+        "daily": gamify.daily_view(session["id"]),
         "serverNow": daily.now_ms(),
     }
+
+
+@router.post("/daily")
+def claim_daily(request: Request):
+    """Today's Daily Coins: 50 on the first day, 10 more every day in a row (gamify.claim_daily)."""
+    session = require_session(request)
+    return gamify.claim_daily(session["id"])
 
 
 @router.post("/notifications/seen")

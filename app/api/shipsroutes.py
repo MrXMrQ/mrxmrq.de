@@ -22,7 +22,7 @@ is stored).
 import asyncio
 import logging
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, StrictBool
@@ -71,8 +71,10 @@ class Lobby:
     public: bool
     last_ms: int
     guest: Player | None = None
-    # coins each seat puts in (gamify.STAKES); then guests can't take part
+    # coins each seat puts in (gamify.STAKES); then guests can't take part. With gamify.CUSTOM
+    # every account enters its own amount: user_id -> coins
     stake: int = 0
+    pledges: dict[int, int] = field(default_factory=dict)
 
     @property
     def seats(self) -> list[Player]:
@@ -137,7 +139,8 @@ def _lobby_view(lobby: Lobby, seat: Player) -> dict:
         "max": MAX_PLAYERS,
         # only whether the guest is ready: fleets and commanders stay secret until the start
         "players": [
-            {"name": p.name, "guest": p.guest, "connected": p.connected, "ready": p.ready, "host": p is lobby.host}
+            {"name": p.name, "guest": p.guest, "connected": p.connected, "ready": p.ready, "host": p is lobby.host,
+             "pledge": lobby.pledges.get(p.user_id, 0) if p.user_id is not None else 0}
             for p in lobby.seats
         ],
         # the own fleet and commander as last sent (after a reload)
@@ -189,6 +192,12 @@ async def _lobby_message(lobby: Lobby, seat: Player, msg: dict) -> None:
         if stake != lobby.stake and lobby.guest is not None:
             lobby.guest.ready = False  # the guest agreed to the other stake
         lobby.stake = stake
+    elif kind == "pledge":
+        amount = gamify.check_pledge(lobby.stake, seat.user_id, msg.get("amount"))
+        if lobby.pledges.get(seat.user_id, 0) != amount:
+            lobby.pledges[seat.user_id] = amount
+            if host and lobby.guest is not None:
+                lobby.guest.ready = False  # the guest agreed to another pot
     elif kind == "kick" and host:
         if lobby.guest is None:
             raise ApiError(404, "Diesen Spieler gibt es nicht.")
@@ -232,7 +241,8 @@ async def _start_lobby(lobby: Lobby) -> None:
     random.SystemRandom().shuffle(order)  # who begins, by lot
     for p in order:
         p.ready = False
-    game = Game(lobby.id, lobby.mode, order, now, host=order.index(lobby.host), stake=lobby.stake)
+    game = Game(lobby.id, lobby.mode, order, now, host=order.index(lobby.host), stake=lobby.stake,
+                pledges=[lobby.pledges.get(p.user_id, 0) if p.user_id is not None else 0 for p in order])
     shipsdb.insert_game(game)  # with a stake: ApiError if someone has too few coins, nothing started
     lobbies.pop(lobby.id, None)
     games[game.id] = game
@@ -293,7 +303,8 @@ async def _rematch(game: Game, seat: int) -> None:
         host, other = game.players[game.host], game.players[1 - game.host]
         for old in [l for l in lobbies.values() if l.host.user_id == host.user_id]:
             await _close_lobby(old, "Der Host hat eine neue Lobby eröffnet.")
-        lobby = Lobby(_new_id(), Player(host.user_id, host.name, host.token_hash, gone_ms=now), game.mode, False, now, stake=game.stake)
+        lobby = Lobby(_new_id(), Player(host.user_id, host.name, host.token_hash, gone_ms=now), game.mode, False, now, stake=game.stake,
+                      pledges={p.user_id: a for p, a in zip(game.players, game.pledges) if p.user_id is not None and a})
         if other.out != "left":
             lobby.guest = Player(other.user_id, other.name, other.token_hash, gone_ms=now)
         lobbies[lobby.id] = lobby

@@ -82,8 +82,11 @@ class Match:
     stored: bool = False
     # the casual rematch both sides agreed on
     rematch_id: str | None = None
-    # coins every seat put in at the start (gamify.take_stakes); the winner takes the pot
+    # coins every seat put in at the start (gamify.take_stakes); the winner takes the pot.
+    # gamify.CUSTOM: each their own `pledges` (per seat); `pot`: all of them, as booked
     stake: int = 0
+    pledges: list[int] = field(default_factory=list)
+    pot: int = 0
 
     def __post_init__(self):
         if self.base_ms and not self.clock:
@@ -256,6 +259,7 @@ class Match:
             "id": self.id,
             "mode": self.mode,
             "stake": self.stake,
+            "pot": self.pot,
             "rated": self.rated,
             "status": self.status,
             "result": self.result,

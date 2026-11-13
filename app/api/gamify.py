@@ -427,14 +427,74 @@ def _reward_tournament(game: str, tid: str, places: list[tuple[int | None, int]]
         evaluate(user_id, now)
 
 
+def _reward_pasch(user_id: int, ref: str, now: int) -> None:
+    if not db.user_by_id(user_id):
+        return
+    late = wallet.count_since(user_id, "pasch-roll", daily.start_ms(daily.day_of(now))) >= rewards.FULL_PER_DAY
+    coins = round(rewards.PASCH_COINS * (rewards.LATE_RATE if late else 1))
+    if wallet.book(user_id, coins, "pasch-roll", ref, {"game": "pixel-pasch", "late": late}, now):
+        _notify(user_id, "reward", {"game": "pixel-pasch", "pasch": True, "coins": coins}, now)
+    evaluate(user_id, now)
+
+
+def pasch_rolled(user_id: int | None, game_id: str, version: int, now: int) -> None:
+    """A Pixel-Pasch (five of a kind) was just rolled in a game: its coins, once per roll."""
+    if user_id is not None:
+        _guarded("pasch", _reward_pasch, user_id, f"{game_id}:{version}", now)
+
+
+# ---------- Daily Coins ----------
+
+
+def daily_view(user_id: int, now: int | None = None) -> dict:
+    """Today's Daily Coins: claimed already or not, what they pay, the streak, the next claim."""
+    now = now if now is not None else daily.now_ms()
+    day = daily.day_of(now)
+    w = wallet.get(user_id)
+    last, streak = (w["daily_day"], w["daily_streak"]) if w else (None, 0)
+    claimed = last == day
+    going = claimed or last == daily.shift(day, -1)
+    # the streak that today's claim makes (or made)
+    today = streak if claimed else (streak + 1 if going else 1)
+    return {
+        "claimed": claimed,
+        # the day in a row that today's claim makes (or made): 1 after a gap
+        "streak": today,
+        "amount": rewards.daily_coins(today),
+        "next": rewards.daily_coins(today + 1),
+        "max": rewards.DAILY_MAX,
+        "nextAt": daily.start_ms(daily.shift(day, 1)),
+    }
+
+
+def claim_daily(user_id: int, now: int | None = None) -> dict:
+    """Claims today's Daily Coins (409 if done today): a day after the last claim continues the
+    streak (+DAILY_STEP), a gap starts it again at DAILY_START."""
+    now = now if now is not None else daily.now_ms()
+    day = daily.day_of(now)
+    with db.transaction():
+        wallet.ensure(user_id, now)
+        view = daily_view(user_id, now)
+        if view["claimed"]:
+            raise ApiError(409, "Die Daily Coins von heute hast du schon abgeholt.")
+        streak = view["streak"]
+        wallet.book(user_id, view["amount"], "daily", day, {"streak": streak}, now)
+        _run("UPDATE wallets SET daily_day = ?, daily_streak = ? WHERE user_id = ?", day, streak, user_id)
+        new = evaluate(user_id, now)
+    return {**daily_view(user_id, now), "coins": view["amount"], "balance": wallet.balance(user_id), "quests": new}
+
+
 def tournament_finished(game: str, tid: str, places: list[tuple[int | None, int]], now: int) -> None:
     _guarded("tournament", _reward_tournament, game, tid, places, now)
 
 
 # ---------- stakes of multiplayer lobbies ----------
 
-# coins every seat puts in at the start (0: none); the winner takes the pot
-STAKES = (0, 10, 25, 50, 100, 250, 500)
+# coins every seat puts in at the start (0: none); the winner takes the pot. CUSTOM: every
+# player enters their own amount in the lobby (a "custom pot", 0 to PLEDGE_MAX)
+CUSTOM = -1
+STAKES = (0, 10, 25, 50, 100, 250, 500, CUSTOM)
+PLEDGE_MAX = 1_000_000
 
 
 def check_stake(stake) -> int:
@@ -443,24 +503,57 @@ def check_stake(stake) -> int:
     return stake
 
 
-def take_stakes(game: str, game_id: str, user_ids: list[int | None], stake: int, now: int) -> None:
-    """Every seat pays its stake, in the transaction that stores the new game (all or nobody).
+def check_pledge(stake: int, user_id: int | None, amount) -> int:
+    """An amount a player puts into a custom pot (lobby message "pledge")."""
+    if stake != CUSTOM:
+        raise ApiError(409, "Hier gibt es keinen eigenen Pot.")
+    if user_id is None:
+        raise ApiError(409, "Um Coins spielen nur Konten.")
+    if type(amount) is not int or not 0 <= amount <= PLEDGE_MAX:
+        raise ApiError(400, f"Dein Einsatz muss zwischen 0 und {PLEDGE_MAX:,} Coins liegen.".replace(",", "."))
+    return amount
+
+
+def take_stakes(game: str, game_id: str, user_ids: list[int | None], stake: int, now: int, pledges: list[int] | None = None) -> None:
+    """Every seat pays its stake, in the transaction that stores the new game (all or nobody):
+    the same for all, or with CUSTOM each their own `pledges` (aligned with `user_ids`).
     ApiError 409 if a guest sits there or someone has too few coins (named)."""
-    if not stake:
+    if stake == CUSTOM:
+        amounts = [(pledges or [])[i] if i < len(pledges or []) else 0 for i in range(len(user_ids))]
+    else:
+        amounts = [stake] * len(user_ids)
+    if not any(amounts):
         return
     if any(u is None for u in user_ids):
         raise ApiError(409, "Um Coins spielen nur Konten.")
     with db.transaction():
-        short = [db.user_by_id(u)["name"] for u in user_ids if wallet.balance(u) < stake]
+        short = [db.user_by_id(u)["name"] for u, a in zip(user_ids, amounts) if a and wallet.balance(u) < a]
         if short:
             raise ApiError(409, f"Für den Einsatz fehlen Coins: {', '.join(short)}.")
-        for u in user_ids:
-            wallet.book(u, -stake, "stake", f"{game}:{game_id}", {"game": game, "stake": stake}, now)
+        for u, a in zip(user_ids, amounts):
+            if a:
+                wallet.book(u, -a, "stake", f"{game}:{game_id}", {"game": game, "stake": a, "custom": stake == CUSTOM}, now)
 
 
 def staked(game: str, game_id: str) -> int:
-    """The stake per seat of a game, as it was booked (0: none)."""
-    return _one("SELECT COALESCE(MAX(-amount), 0) FROM coin_tx WHERE kind = 'stake' AND ref = ?", f"{game}:{game_id}")[0]
+    """The stake of a game as it was booked: per seat, CUSTOM for a custom pot, 0 for none."""
+    rows = _all("SELECT amount, detail FROM coin_tx WHERE kind = 'stake' AND ref = ?", f"{game}:{game_id}")
+    if not rows:
+        return 0
+    if any(json.loads(r["detail"]).get("custom") for r in rows):
+        return CUSTOM
+    return max(-r["amount"] for r in rows)
+
+
+def pledges_of(game: str, game_id: str, user_ids: list[int | None]) -> list[int]:
+    """What each seat put in, as booked (for a custom pot after a restart: its rematch)."""
+    paid = {r["user_id"]: -r["amount"] for r in _all("SELECT user_id, amount FROM coin_tx WHERE kind = 'stake' AND ref = ?", f"{game}:{game_id}")}
+    return [paid.get(u, 0) if u is not None else 0 for u in user_ids]
+
+
+def pot_of(game: str, game_id: str) -> int:
+    """All the stakes of a game put together, as booked."""
+    return _one("SELECT COALESCE(SUM(-amount), 0) FROM coin_tx WHERE kind = 'stake' AND ref = ?", f"{game}:{game_id}")[0]
 
 
 def _settle(game: str, game_id: str, winners: list[int | None], now: int) -> None:

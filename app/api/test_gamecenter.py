@@ -451,6 +451,118 @@ class GamecenterTest(unittest.TestCase):
         # stakes and pots never count as earned
         self.assertEqual(wallet.get(c)["earned"], 30 + self.rewards_of(c))
 
+    def test_custom_pot(self):
+        """Every player puts in their own amount; the winner takes it all, a draw gives each their
+        own back, and a restart keeps the pot."""
+        import asyncio
+
+        import chessdb
+        import chessroutes
+        import paschdb
+        import paschroutes
+        from chessgame import Match, Side
+        from errors import ApiError
+        from paschgame import Game as PaschGame
+        from paschgame import Player as PaschPlayer
+
+        self.user("Alpha"), self.user("Bravo"), self.user("Charlie")
+        a, b, c = self.uid("Alpha"), self.uid("Bravo"), self.uid("Charlie")
+        now = daily.now_ms()
+        for u in (a, b, c):
+            wallet.book(u, 1000, "quest", "gift", {}, now)
+        custom = gamify.CUSTOM
+
+        # amounts are checked: only in a custom pot, only accounts, 0 to PLEDGE_MAX
+        self.assertEqual(gamify.check_pledge(custom, a, 0), 0)
+        for stake, user, amount in ((50, a, 10), (custom, None, 10), (custom, a, -1), (custom, a, gamify.PLEDGE_MAX + 1), (custom, a, "5")):
+            with self.assertRaises(ApiError):
+                gamify.check_pledge(stake, user, amount)
+
+        # 300 against 0: whoever wins takes 300; staked() says custom, the pot survives a restart
+        bet = Match("p1", "casual", False, Side(a, "Alpha"), Side(b, "Bravo"), None, 0, now, stake=custom, pledges=[300, 0])
+        chessdb.insert_game(bet)
+        self.assertEqual((bet.pot, wallet.balance(a), wallet.balance(b)), (300, 700, 1000))
+        self.assertEqual(gamify.staked("chess", "p1"), custom)
+        loaded = chessroutes._match_from_row(chessdb.game("p1"), now)
+        self.assertEqual((loaded.stake, loaded.pot, loaded.pledges), (custom, 300, [300, 0]))
+        bet.finish("0-1", "resign", now)
+        chessdb.finish(bet)
+        self.assertEqual(wallet.balance(b) - self.rewards_of(b), 1300)
+
+        # too few coins for one's own amount: nothing taken
+        with self.assertRaises(ApiError):
+            chessdb.insert_game(Match("p2", "casual", False, Side(a, "Alpha"), Side(b, "Bravo"), None, 0, now, stake=custom, pledges=[5000, 1]))
+        self.assertIsNone(chessdb.game("p2"))
+
+        # a draw: each gets their own amount back
+        draw = Match("p3", "casual", False, Side(a, "Alpha"), Side(b, "Bravo"), None, 0, now, stake=custom, pledges=[40, 70])
+        chessdb.insert_game(draw)
+        draw.finish("1/2-1/2", "agreement", now)
+        chessdb.finish(draw)
+        refunds = {r["user_id"]: r["amount"] for r in _all("SELECT user_id, amount FROM coin_tx WHERE kind = 'stake-back' AND ref = 'chess:p3'")}
+        self.assertEqual(refunds, {a: 40, b: 70})
+
+        # Pixel-Pasch with three amounts, a shared first place shares the pot of 60
+        pasch = PaschGame("p4", "casual", [PaschPlayer(a, "Alpha"), PaschPlayer(b, "Bravo"), PaschPlayer(c, "Charlie")], now,
+                          stake=custom, pledges=[30, 20, 10])
+        paschdb.insert_game(pasch)
+        self.assertEqual(paschdb.load(paschdb.game("p4"), now).pledges, [30, 20, 10])
+        for p, total in zip(pasch.players, (1, 5, 5)):
+            p.sheet = {"ones": total}
+        pasch.finish("done", now)
+        paschdb.finish(pasch)
+        pots = sorted(r["amount"] for r in _all("SELECT amount FROM coin_tx WHERE kind = 'pot' AND ref = 'pixel-pasch:p4'"))
+        self.assertEqual(pots, [30, 30])
+        for u in (a, b, c):
+            self.assertEqual(wallet.balance(u), self.tx_sum(u))
+
+        # the lobby: each enters their amount, the others confirm again
+        host = PaschPlayer(a, "Alpha")
+        guest = PaschPlayer(b, "Bravo")
+        guest.ready = True
+        lobby = paschroutes.Lobby("L1", host, False, now, guests=[guest], stake=custom)
+        asyncio.run(paschroutes._lobby_message(lobby, host, {"type": "pledge", "amount": 250}))
+        self.assertEqual((lobby.pledges, guest.ready), ({a: 250}, False))
+        self.assertEqual([p["pledge"] for p in paschroutes._lobby_view(lobby, guest)["players"]], [250, 0])
+
+    def test_daily_coins(self):
+        a = self.user("Alpha")
+        uid = self.uid("Alpha")
+        a.get("/api/gc/me")
+        me = a.get("/api/gc/me").json()["daily"]
+        self.assertEqual((me["claimed"], me["amount"], me["next"]), (False, 50, 60))
+        res = a.post("/api/gc/daily").json()
+        self.assertEqual((res["coins"], res["claimed"], res["streak"]), (50, True, 1))
+        self.assertEqual(a.post("/api/gc/daily").status_code, 409)  # once a day
+        later(24 * 3600_000)
+        self.assertEqual(a.post("/api/gc/daily").json()["coins"], 60)  # day 2 in a row
+        later(24 * 3600_000)
+        self.assertEqual(a.post("/api/gc/daily").json()["coins"], 70)
+        later(2 * 24 * 3600_000)  # a day missed: back to 50
+        self.assertEqual(a.post("/api/gc/daily").json()["coins"], 50)
+        # the cap: 20,000 at most
+        _run("UPDATE wallets SET daily_streak = 5000 WHERE user_id = ?", uid)
+        later(24 * 3600_000)
+        self.assertEqual(a.post("/api/gc/daily").json()["coins"], 20_000)
+        self.assertEqual(wallet.balance(uid), self.tx_sum(uid))
+        self.assertEqual(TestClient(main.app).post("/api/gc/daily").status_code, 401)
+
+    def test_a_pixel_pasch_pays(self):
+        self.user("Alpha")
+        uid = self.uid("Alpha")
+        now = daily.now_ms()
+        gamify.pasch_rolled(uid, "g1", 7, now)
+        gamify.pasch_rolled(uid, "g1", 7, now)  # the same roll again: nothing more
+        gamify.pasch_rolled(None, "g1", 8, now)  # guests get nothing
+        paid = [r["amount"] for r in _all("SELECT amount FROM coin_tx WHERE user_id = ? AND kind = 'pasch-roll'", uid)]
+        self.assertEqual(paid, [rewards.PASCH_COINS])
+        for v in range(9, 9 + rewards.FULL_PER_DAY):  # the daily limit: then a fifth
+            gamify.pasch_rolled(uid, "g1", v, now)
+        last = _one("SELECT amount FROM coin_tx WHERE user_id = ? AND kind = 'pasch-roll' ORDER BY id DESC LIMIT 1", uid)[0]
+        self.assertEqual(last, round(rewards.PASCH_COINS * rewards.LATE_RATE))
+        note = _one("SELECT data FROM notifications WHERE user_id = ? AND kind = 'reward' ORDER BY id LIMIT 1", uid)[0]
+        self.assertIn('"pasch":true', note)
+
     def rewards_of(self, user_id: int) -> int:
         """Coins from rewards and quests (not stakes), to compare balances around them."""
         return _one(

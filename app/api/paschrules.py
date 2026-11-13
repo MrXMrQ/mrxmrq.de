@@ -1,4 +1,4 @@
-"""Pixel-Pasch scoring: the 13 boxes of the score sheet, the upper bonus, the Fünferpasch bonus and the
+"""Pixel-Pasch scoring: the 13 boxes of the score sheet, the upper bonus, the Pixel-Pasch bonus and the
 joker rule (see docs/games.md#pixel-pasch). Pure functions over five dice (1 to 6) and a sheet
 ({box: points} of the boxes already used); paschgame.py applies them, the browser only shows
 what the server computed.
@@ -6,9 +6,9 @@ what the server computed.
 - Upper section: Einser to Sechser count the dice of that number. 63 or more give 35 extra.
 - Dreierpasch / Viererpasch: three / four of a kind, the sum of all dice.
 - Full House 25 (three and two of a kind), Kleine Straße 30 (four in a row), Große Straße 40
-  (five in a row), Fünferpasch 50 (five of a kind), Chance: the sum of all dice.
-- Fünferpasch bonus: every further Fünferpasch after one scored with 50 gives 50 extra.
-- Joker: a further Fünferpasch (its box is used, with 50 or 0) must go to its upper box if
+  (five in a row), Pixel-Pasch 50 (five of a kind), Chance: the sum of all dice.
+- Pixel-Pasch bonus: every further Pixel-Pasch after one scored with 50 gives 50 extra.
+- Joker: a further Pixel-Pasch (its box is used, with 50 or 0) must go to its upper box if
   that is free; otherwise to any free lower box, where Full House and both straights count in
   full; if those are all used too, to a free upper box with 0.
 """
@@ -37,7 +37,7 @@ def is_five_kind(dice) -> bool:
 
 
 def score(box: str, dice, joker: bool = False) -> int:
-    """Points of the dice in one box. `joker`: a further Fünferpasch used as a joker, so Full House
+    """Points of the dice in one box. `joker`: a further Pixel-Pasch used as a joker, so Full House
     and the straights count in full."""
     counts = Counter(dice)
     most = max(counts.values())
@@ -64,7 +64,7 @@ def score(box: str, dice, joker: bool = False) -> int:
 
 def options(sheet: dict[str, int], dice) -> dict[str, int]:
     """The boxes the dice may go into now, with their points (the joker rule decides for a further
-    Fünferpasch). Every free box otherwise, also with 0 points (striking a box)."""
+    Pixel-Pasch). Every free box otherwise, also with 0 points (striking a box)."""
     free = [box for box in BOXES if box not in sheet]
     if not is_five_kind(dice) or "five_kind" not in sheet:
         return {box: score(box, dice) for box in free}
@@ -78,12 +78,12 @@ def options(sheet: dict[str, int], dice) -> dict[str, int]:
 
 
 def bonus_earned(sheet: dict[str, int], dice) -> bool:
-    """A further Fünferpasch after one scored with 50 earns the Fünferpasch bonus."""
+    """A further Pixel-Pasch after one scored with 50 earns the Pixel-Pasch bonus."""
     return is_five_kind(dice) and sheet.get("five_kind") == 50
 
 
 def totals(sheet: dict[str, int], bonuses: int = 0) -> dict[str, int]:
-    """Sums of a sheet; `bonuses` is the number of Fünferpasch bonuses."""
+    """Sums of a sheet; `bonuses` is the number of Pixel-Pasch bonuses."""
     upper = sum(sheet.get(box, 0) for box in UPPER)
     lower = sum(sheet.get(box, 0) for box in LOWER)
     bonus = UPPER_BONUS if upper >= UPPER_BONUS_AT else 0

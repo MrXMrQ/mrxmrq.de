@@ -68,7 +68,8 @@ def insert_game(match: Match) -> None:
     """Stores a new game; with a stake every side pays it in the same transaction (or nothing is stored)."""
     with db.transaction():
         _insert(match)
-        gamify.take_stakes("chess", match.id, [match.white.user_id, match.black.user_id], match.stake, match.created_ms)
+        gamify.take_stakes("chess", match.id, [match.white.user_id, match.black.user_id], match.stake, match.created_ms, match.pledges)
+        match.pot = gamify.pot_of("chess", match.id)
 
 
 def _insert(match: Match) -> None:
