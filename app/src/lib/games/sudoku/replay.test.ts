@@ -33,3 +33,19 @@ test('every frame follows from the one before', () => {
 	assert.equal(all.at(-1), all.at(-2));
 	assert.deepEqual(start(fixture.givens).notes, Array(81).fill(0));
 });
+
+test('16 × 16: letters survive encoding and play back', () => {
+	const givens = '0'.repeat(256);
+	const moves = [
+		{ t: 5, op: 'p' as const, cell: 255, digit: 16 },
+		{ t: 9, op: 'n' as const, cell: 17, digit: 10 },
+		{ t: 12, op: 'p' as const, cell: 17, digit: 9 }
+	];
+	const text = encode(moves);
+	assert.equal(text, '5p73g,4n0ha,3p0h9');
+	assert.deepEqual(decode(text), moves);
+	const last = frames(givens, moves).at(-1)!;
+	assert.equal(last.entries[255], 'G');
+	assert.equal(last.entries[17], '9');
+	assert.equal(start(givens).notes.length, 256);
+});

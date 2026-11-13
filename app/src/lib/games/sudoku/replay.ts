@@ -3,7 +3,8 @@
  * Sudoku (app/api/sudoku.py, same format and rules) and anyone may watch it once the day's puzzle
  * is no secret any more. Format: "<tenths of a second since the last action in base 36><op>…",
  * comma-separated; ops p<cell><digit> (place, 0 clears), n<cell><digit> (note), u / r (undo / redo),
- * c (check), s (reload: the undo history starts again). Cells are two base-36 characters.
+ * c (check), s (reload: the undo history starts again). Cells are two base-36 characters, digits
+ * one (10–16, the Malte mode's A–G, as a–g; older logs only have 0–9).
  */
 
 import { History, place, toggleNote, type Grid } from './logic.ts';
@@ -24,7 +25,7 @@ export function encode(moves: Move[]): string {
 		.map((m) => {
 			const dt = (m.t - last).toString(36);
 			last = m.t;
-			return m.op === 'p' || m.op === 'n' ? `${dt}${m.op}${m.cell.toString(36).padStart(2, '0')}${m.digit}` : `${dt}${m.op}`;
+			return m.op === 'p' || m.op === 'n' ? `${dt}${m.op}${m.cell.toString(36).padStart(2, '0')}${m.digit.toString(36)}` : `${dt}${m.op}`;
 		})
 		.join(',');
 }
@@ -34,14 +35,14 @@ export function decode(text: string): Move[] {
 	let t = 0;
 	return text.split(',').map((part) => {
 		// as in sudoku.py: an entry or note always has a cell and a digit, the other ops nothing
-		const m = /^([0-9a-z]{1,5})(?:([pn])([0-9a-z]{2})([0-9])|([urcs]))$/.exec(part);
+		const m = /^([0-9a-z]{1,5})(?:([pn])([0-9a-z]{2})([0-9a-g])|([urcs]))$/.exec(part);
 		if (!m) throw new Error(`bad move ${part}`);
 		t += parseInt(m[1], 36);
-		return m[2] ? { t, op: m[2] as Op, cell: parseInt(m[3], 36), digit: Number(m[4]) } : { t, op: m[5] as Op, cell: -1, digit: 0 };
+		return m[2] ? { t, op: m[2] as Op, cell: parseInt(m[3], 36), digit: parseInt(m[4], 36) } : { t, op: m[5] as Op, cell: -1, digit: 0 };
 	});
 }
 
-export const start = (givens: string): Grid => ({ entries: givens, notes: Array(81).fill(0) });
+export const start = (givens: string): Grid => ({ entries: givens, notes: Array(givens.length).fill(0) });
 
 export const same = (a: Grid, b: Grid) => a.entries === b.entries && a.notes.every((n, i) => n === b.notes[i]);
 

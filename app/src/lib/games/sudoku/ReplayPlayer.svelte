@@ -85,11 +85,11 @@
 	const hearts = $derived.by(() => {
 		if (!replay.hearts) return null;
 		let lost = 0;
-		const flagged = Array<string>(81).fill('0');
+		const flagged = Array<string>(replay.givens.length).fill('0');
 		for (let i = 0; i < done; i++) {
 			if (moves[i].op !== 'c') continue;
 			const entries = boards[i].entries;
-			for (let c = 0; c < 81; c++) {
+			for (let c = 0; c < entries.length; c++) {
 				const e = entries[c];
 				if (e === '0' || e === replay.solution[c]) continue;
 				if (flagged[c] !== e) lost++;

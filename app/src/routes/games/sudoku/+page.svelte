@@ -17,7 +17,7 @@
 	import Stat from '$lib/games/Stat.svelte';
 	import Board from '$lib/games/sudoku/Board.svelte';
 	import Hearts from '$lib/games/sudoku/Hearts.svelte';
-	import { conflicts, countOf, History, isFull, move, place, toggleNote, type Grid } from '$lib/games/sudoku/logic';
+	import { conflicts, countOf, History, isFull, move, place, toggleNote, val, type Grid } from '$lib/games/sudoku/logic';
 	import Pad from '$lib/games/sudoku/Pad.svelte';
 	import { MoveLog, type Op } from '$lib/games/sudoku/replay';
 	import Replays from '$lib/games/sudoku/Replays.svelte';
@@ -26,7 +26,8 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	const game = getGame('sudoku')!;
-	const LEVELS = ['easy', 'medium', 'hard', 'expert'];
+	// malte: 16 × 16 with the letters A–G, free games only
+	const LEVELS = ['easy', 'medium', 'hard', 'expert', 'malte'];
 	const NOTHING = new Set<number>();
 	const ticker = new Ticker();
 
@@ -61,7 +62,9 @@
 	const puzzle = $derived(view?.puzzle);
 	const playing = $derived(view?.run.status === 'playing');
 	const clashes = $derived(conflicts(grid.entries));
-	const counts = $derived([1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => countOf(grid.entries, d)));
+	// 9, or 16 in the Malte mode
+	const n = $derived(Math.round(Math.sqrt(grid.entries.length)));
+	const counts = $derived(Array.from({ length: n }, (_, k) => countOf(grid.entries, k + 1)));
 	const canUndo = $derived(steps >= 0 && history.canUndo);
 	const canRedo = $derived(steps >= 0 && history.canRedo);
 
@@ -252,11 +255,12 @@
 		if (mod || event.altKey) return;
 		if (event.key.startsWith('Arrow')) {
 			event.preventDefault();
-			selected = move(selected ?? 0, event.key);
+			selected = move(selected ?? 0, event.key, n);
 			(document.querySelector(`[data-cell="${selected}"]`) as HTMLElement | null)?.focus();
-		} else if (/^[1-9]$/.test(event.key)) {
+		} else if (/^[1-9]$/.test(event.key) || (n > 9 && /^[a-g]$/i.test(event.key))) {
+			// 16 × 16: the letters A–G type 10–16
 			event.preventDefault();
-			enter(Number(event.key));
+			enter(val(event.key));
 		} else if (event.key === 'Backspace' || event.key === 'Delete' || event.key === '0') {
 			event.preventDefault();
 			erase(true);
@@ -293,7 +297,7 @@
 			freeTitle={tr('Freies Sudoku', 'Free Sudoku')}
 			freeText={tr('Jederzeit, so oft du willst. Zählt nicht fürs Tagesrätsel und hat eigene Bestenlisten.', 'Any time, as often as you like. Doesn’t count for the daily puzzle and has leaderboards of its own.')}
 			lostText={tr('Nicht geschafft. Morgen gibt es ein neues.', 'Not solved. There’s a new one tomorrow.')}
-			levels={LEVELS.map((id) => ({ id }))}
+			levels={LEVELS.map((id) => ({ id, detail: id === 'malte' ? tr('16 × 16 mit Buchstaben', '16 × 16 with letters') : undefined }))}
 			onplay={play}
 		>
 			{#snippet board(daily)}
@@ -350,6 +354,7 @@
 			</ResultCard>
 		{:else if puzzle}
 			<Pad
+				{n}
 				{counts}
 				{notesMode}
 				{canUndo}
@@ -372,8 +377,8 @@
 			</div>
 			<p class="hint soft">
 				{tr(
-					`Prüfen markiert falsche Felder: jedes kostet ein Herz (ein schon markiertes nicht noch einmal). Sind alle ${puzzle.hearts?.max ?? 3} Herzen weg, ist das Sudoku verloren. Die Zeit läuft ab dem Start, auch in Pausen. Tastatur: 1–9, Pfeile, Entf, N für Notizen.`,
-					`Check marks wrong cells: each costs a heart (one already marked not again). With all ${puzzle.hearts?.max ?? 3} hearts gone the Sudoku is lost. The time runs from the start, also during breaks. Keyboard: 1–9, arrows, Delete, N for notes.`
+					`Prüfen markiert falsche Felder: jedes kostet ein Herz (ein schon markiertes nicht noch einmal). Sind alle ${puzzle.hearts?.max ?? 3} Herzen weg, ist das Sudoku verloren. Die Zeit läuft ab dem Start, auch in Pausen. Tastatur: 1–9${n > 9 ? ' und A–G' : ''}, Pfeile, Entf, N für Notizen.`,
+					`Check marks wrong cells: each costs a heart (one already marked not again). With all ${puzzle.hearts?.max ?? 3} hearts gone the Sudoku is lost. The time runs from the start, also during breaks. Keyboard: 1–9${n > 9 ? ' and A–G' : ''}, arrows, Delete, N for notes.`
 				)}
 			</p>
 		{/if}

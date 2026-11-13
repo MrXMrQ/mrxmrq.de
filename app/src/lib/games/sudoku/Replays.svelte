@@ -28,7 +28,7 @@
 		me: boolean;
 	}
 
-	const LEVELS = ['easy', 'medium', 'hard', 'expert'];
+	const LEVELS = ['easy', 'medium', 'hard', 'expert', 'malte'];
 
 	let mode = $state<'daily' | 'free'>('daily');
 	let day = $state<string | null>(null);

@@ -138,6 +138,11 @@
 		gap: 2px;
 	}
 
+	/* an odd level at the end (Sudoku's Malte mode) takes the whole row */
+	.levels .btn:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
+	}
+
 	/* small text in the body font: the pixel font is only sharp at its own sizes */
 	.detail {
 		font-family: var(--font-body);
