@@ -99,7 +99,15 @@ export const UPDATES: Update[] = [
 					'The Gamecenter is a card among the games, the bar above the games only shows the daily puzzles.'
 				]
 			},
-			{ area: 'site', kind: 'new', text: ['Diese Seite: alle Updates seit dem Start.', 'This page: every update since the start.'] }
+			{ area: 'site', kind: 'new', text: ['Diese Seite: alle Updates seit dem Start.', 'This page: every update since the start.'] },
+			{
+				area: 'site',
+				kind: 'fix',
+				text: [
+					'Auf breiten Bildschirmen rutscht der Kasten neben großen Überschriften nicht mehr unter den Text.',
+					'On wide screens the box next to big headings no longer slips below the text.'
+				]
+			}
 		]
 	},
 	{

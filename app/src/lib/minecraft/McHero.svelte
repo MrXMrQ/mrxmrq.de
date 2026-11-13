@@ -74,6 +74,15 @@
 		animation: rise var(--slow) var(--ease) both;
 	}
 
+	/* wide screens with a box beside the text: two columns, the title wraps in its own one. With
+	   flex-wrap alone a long title (German "Was ist neu?", "Spielautomat") pushed the box below. */
+	@media (min-width: 1280px) {
+		.inner:has(> .aside) {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+	}
+
 	/* the text never runs behind the blocks */
 	@media (min-width: 761px) {
 		.text {
