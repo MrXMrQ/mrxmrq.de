@@ -34,7 +34,7 @@
 	useFooter(() => ({
 		links: [
 			{ href: '#giga', label: 'Giga-Slots' },
-			{ href: '/gamecenter/#automat', label: tr('Spielautomat', 'Slot machine') },
+			{ href: '/gamecenter/automat/', label: tr('Spielautomat', 'Slot machine') },
 			{ href: '/gamecenter/', label: 'Gamecenter' }
 		]
 	}));
@@ -45,8 +45,8 @@
 	<meta
 		name="description"
 		content={tr(
-			'Der große Automat im Gamecenter: 10 × 10 Felder, Cluster und Muster, Orbs, Freispiele und Gewinne bis 5.000-mal den Einsatz. Nur Spielgeld.',
-			'The big machine of the Gamecenter: a 10 × 10 grid, clusters and patterns, orbs, free spins and wins up to 5,000 times the bet. Play money only.'
+			'Der große Automat im Gamecenter: zehn Walzen, Gewinnlinien in alle Richtungen, Orbs, Freispiele und Gewinne bis 5.000-mal den Einsatz. Nur Spielgeld.',
+			'The big machine of the Gamecenter: ten reels, winning lines in every direction, orbs, free spins and wins up to 5,000 times the bet. Play money only.'
 		)}
 	/>
 </svelte:head>
@@ -62,7 +62,7 @@
 >
 	<div class="hero-links">
 		<a class="btn small" href="/gamecenter/">{tr('← Gamecenter', '← Gamecenter')}</a>
-		<a class="btn small" href="/gamecenter/#automat">{tr('Kleiner Automat →', 'Small machine →')}</a>
+		<a class="btn small" href="/gamecenter/automat/">{tr('Kleiner Automat →', 'Small machine →')}</a>
 	</div>
 	{#snippet aside()}
 		<div class="box facts" data-tone="gold">
@@ -91,8 +91,8 @@
 				<h2 id="giga-h" class="h-band">Giga-Slots</h2>
 				<p class="soft">
 					{tr(
-						'Fünf gleiche, die sich berühren, gewinnen. Muster vervielfachen, Orbs multiplizieren, vier Kronen starten die Freispiele.',
-						'Five of a kind touching each other win. Patterns multiply, orbs multiply, four crowns start the free spins.'
+						'Zehn Walzen, vier gleiche in einer Linie gewinnen, auch diagonal. Kreuzende Linien vervielfachen, Orbs multiplizieren, vier Kronen starten die Freispiele.',
+						'Ten reels, four of a kind in a line win, diagonals too. Crossing lines multiply, orbs multiply, four crowns start the free spins.'
 					)}
 				</p>
 			</div>

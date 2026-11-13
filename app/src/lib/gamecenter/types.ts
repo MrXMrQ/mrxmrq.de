@@ -88,16 +88,16 @@ export interface SlotTable {
 	gapMs: number;
 }
 
-/** The Giga-Slots' rules (giga.py `table()`); pays in times the bet per cluster size from `sizes` */
+/** The Giga-Slots' rules (giga.py `table()`); pays in times the bet per line length from `lengths` */
 export interface GigaTable {
 	bets: number[];
 	cols: number;
 	rows: number;
 	symbols: string[];
-	minCluster: number;
-	sizes: number[];
+	minRun: number;
+	lengths: number[];
 	pays: Record<string, number[]>;
-	patterns: Record<'line' | 'fullline' | 'block', number>;
+	patterns: Record<'cross' | 'star' | 'fullline', number>;
 	orbs: number[];
 	freeSpins: Record<string, number>;
 	retrigger: [number, number];
@@ -121,7 +121,8 @@ export interface GigaSpin {
 	payout: number;
 	times: number;
 	label: 'part' | 'win' | 'big' | 'mega' | 'giga' | null;
-	pattern: 'line' | 'fullline' | 'block' | null;
+	/** line and block: from the first version (clusters) */
+	pattern: 'cross' | 'star' | 'fullline' | 'line' | 'block' | null;
 	free: number;
 	gamble: number;
 	/** double or nothing still allowed */
@@ -133,7 +134,8 @@ export interface GigaWin {
 	symbol: string;
 	cells: number[];
 	size: number;
-	patterns: { id: 'line' | 'fullline' | 'block'; cells: number[] }[];
+	/** cells in order along the line */
+	patterns: { id: 'cross' | 'star' | 'fullline'; cells: number[] }[];
 	times: number;
 	coins: number;
 }

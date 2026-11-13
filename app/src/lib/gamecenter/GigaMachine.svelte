@@ -43,12 +43,15 @@
 		skull: () => tr('Schädel', 'Skull'),
 		orb: () => 'Orb'
 	};
+	// line and block: patterns of the first version, still in older spins of the list
 	const PATTERN_NAMES: Record<string, () => string> = {
-		line: () => tr('Linie', 'Line'),
+		cross: () => tr('Kreuz', 'Cross'),
+		star: () => tr('Stern', 'Star'),
 		fullline: () => tr('Volle Linie', 'Full line'),
+		line: () => tr('Linie', 'Line'),
 		block: () => 'Block'
 	};
-	const PATTERN_TONES: Record<string, string> = { line: 'sky', block: 'gold', fullline: 'amethyst' };
+	const PATTERN_TONES: Record<string, string> = { cross: 'sky', star: 'gold', fullline: 'amethyst', line: 'sky', block: 'gold' };
 
 	const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const kind = (s: string) => (s.startsWith('orb:') ? 'orb' : s);
@@ -81,7 +84,12 @@
 	}
 
 	let cells = $state<Cell[]>(cellsOf(idleGrid()));
-	let leaving = $state(false);
+	// while the reels turn: one strip of symbols per column (the new ones on top) and whether it moves
+	let reels = $state<string[][] | null>(null);
+	let reelsMoving = $state(false);
+	let reelMs = $state<number[]>([]);
+	// the winning lines drawn over the grid
+	let lines = $state<{ id: number; from: number; to: number; tone: string }[]>([]);
 	let winCells = $state(new Set<number>());
 	let winTone = $state<Record<number, string>>({});
 	let patCells = $state(new Set<number>());
@@ -126,8 +134,13 @@
 		return k ? sleep(ms * k) : Promise.resolve();
 	};
 
-	function tweenTo(set: (n: number) => void, from: number, to: number, ms: number): Promise<void> {
+	function tweenTo(set: (n: number) => void, from: number, to: number, ms: number, ticks = false): Promise<void> {
 		const dur = ms * speed();
+		// coins counting up: a quick run of little blips
+		if (ticks && to > from && !fast && dur > 150) {
+			const n = Math.min(14, Math.floor(dur / 60));
+			for (let i = 0; i < n; i++) beeper.tone(1400 + i * 45, 0.025, (i * dur) / n / 1000, 'square', 0.022);
+		}
 		if (dur < 20 || typeof requestAnimationFrame === 'undefined') {
 			set(to);
 			return Promise.resolve();
@@ -167,23 +180,55 @@
 
 	// ---------- the phases of a round ----------
 
-	/** the old grid falls out, the new one drops in column by column */
-	async function dropIn(grid: string[]) {
-		if (!reduced) {
-			leaving = true;
-			if (!fast) beeper.tone(200, 0.08, 0, 'square', 0.04);
-			await wait(300);
+	// ---------- the reels ----------
+	const REEL_MS = (c: number) => 650 + c * 150; // reel c stops after this long
+	const FILL = 12; // symbols that pass before the result
+
+	const randomSymbol = () => {
+		const pool = ['skull', 'skull', 'skull', 'heart', 'heart', 'bell', 'bell', 'star', 'emerald', 'diamond', 'totem', 'crown'];
+		return pool[Math.floor(Math.random() * pool.length)];
+	};
+	const column = (grid: string[], c: number) => Array.from({ length: COLS }, (_, r) => grid[r * COLS + c]);
+
+	/** All ten reels spin and stop one after the other, left to right, on the new grid. */
+	async function spinReels(grid: string[]) {
+		if (reduced) {
+			cells = cellsOf(grid);
+			return;
 		}
-		leaving = false;
 		const k = speed();
-		cells = cellsOf(
-			grid,
-			() => COLS,
-			(i) => (i % COLS) * 55 * k
-		);
-		if (!fast) for (let c = 0; c < COLS; c++) beeper.tone(150 + c * 12, 0.05, (c * 55 * k + 380 * k) / 1000, 'square', 0.035);
-		await wait(COLS * 55 + 420);
+		const old = cells.map((c) => c.sym);
+		// the new symbols on top, filler in between, the old ones at the bottom: moving the strip
+		// down rolls the old ones out and the new ones in, like a real reel
+		reels = Array.from({ length: COLS }, (_, c) => [...column(grid, c), ...Array.from({ length: FILL + c * 2 }, randomSymbol), ...column(old, c)]);
+		reelMs = Array.from({ length: COLS }, (_, c) => REEL_MS(c) * k);
+		reelsMoving = false;
+		await sleep(30);
+		reelsMoving = true;
+		if (!fast) {
+			beeper.tone(220, 0.06, 0, 'square', 0.05);
+			beeper.tone(1320, 0.05, 0.05, 'square', 0.04);
+			const end = (REEL_MS(COLS - 1) * k) / 1000;
+			for (let t = 0.1, gap = 0.045; t < end - 0.04; t += gap, gap *= 1.02) {
+				const left = Array.from({ length: COLS }, (_, c) => c).filter((c) => (REEL_MS(c) * k) / 1000 > t).length;
+				if (left) beeper.tone(260 + left * 45, 0.018, t, 'square', 0.02);
+			}
+			for (let c = 0; c < COLS; c++) {
+				const at = (REEL_MS(c) * k) / 1000;
+				beeper.tone(130 + c * 14, 0.1, at, 'square', 0.06);
+				// a crown on this reel: a bright ding, more of them, higher (the free spins come closer)
+				const crownsSoFar = grid.filter((sym, i) => sym === 'crown' && i % COLS <= c).length;
+				if (column(grid, c).includes('crown')) beeper.tone(880 + crownsSoFar * 180, 0.16, at + 0.02, 'triangle', 0.06);
+			}
+		}
+		await wait(REEL_MS(COLS - 1) + 160);
+		cells = cellsOf(grid);
+		reels = null;
+		reelsMoving = false;
 	}
+
+	/** the grid point (0–100) in the middle of a cell */
+	const point = (i: number) => ({ x: ((i % COLS) + 0.5) * 10, y: (Math.floor(i / COLS) + 0.5) * 10 });
 
 	function centre(list: number[]) {
 		const x = list.reduce((s, i) => s + (i % COLS), 0) / list.length;
@@ -192,33 +237,41 @@
 	}
 
 	let floatId = 0;
+	// a major scale to climb with every winning line of a step
+	const SCALE = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319, 1397, 1568, 1760, 1976, 2093];
+
 	async function showWins(wins: GigaWin[], step: number) {
-		const all = new Set<number>();
 		const tones: Record<number, string> = {};
 		const pats = new Set<number>();
-		for (const w of wins) {
-			for (const i of w.cells) {
-				all.add(i);
-				tones[i] = TONES[w.symbol];
-			}
-			for (const p of w.patterns) p.cells.forEach((i) => pats.add(i));
-		}
-		winCells = all;
-		winTone = tones;
-		patCells = pats;
+		winCells = new Set();
+		lines = [];
+		floats = [];
 		dimmed = true;
-		floats = wins.map((w) => ({ id: ++floatId, ...centre(w.cells), text: `+${coins(w.coins)}`, tone: TONES[w.symbol] }));
-		const best = Math.max(...wins.map((w) => RANK[w.symbol] ?? 0));
-		const base = [523, 587, 659, 784, 880][best];
-		notes([base, base * 1.25, base * 1.5, base * 2].slice(0, 2 + Math.min(2, step)), 0.07);
+		// one line after the other: drawn, lit, its amount, a jingle a step higher each time
+		const order = [...wins].sort((a, b) => a.coins - b.coins);
+		const gap = order.length > 6 ? 140 : 260;
+		for (const [n, w] of order.entries()) {
+			const tone = TONES[w.symbol];
+			for (const i of w.cells) tones[i] = tone;
+			winTone = { ...tones };
+			winCells = new Set([...winCells, ...w.cells]);
+			lines = [...lines, { id: ++floatId, from: w.cells[0], to: w.cells[w.cells.length - 1], tone }];
+			floats = [...floats, { id: ++floatId, ...centre(w.cells), text: `+${coins(w.coins)}`, tone }];
+			const f = SCALE[Math.min(SCALE.length - 1, n + step * 2)];
+			notes([f, f * 1.25, f * 1.5], 0.05, 0.12, 'triangle', 0.06);
+			if (!fast) beeper.tone(f * 2, 0.08, 0.13, 'square', 0.025);
+			await wait(gap);
+		}
+		for (const w of wins) for (const p of w.patterns) p.cells.forEach((i) => pats.add(i));
+		patCells = pats;
 		// the rarest pattern of the step gets a banner
 		const found = wins.flatMap((w) => w.patterns.map((p) => p.id));
-		const top = (['fullline', 'block', 'line'] as const).find((id) => found.includes(id));
+		const top = (['fullline', 'star', 'cross'] as const).find((id) => found.includes(id));
 		if (top) {
 			banner = { id: ++floatId, text: `${PATTERN_NAMES[top]()} ×${table.patterns[top]}`, tone: PATTERN_TONES[top] };
-			notes(top === 'fullline' ? [784, 988, 1175, 1568, 1976] : [659, 880, 1047], 0.08, 0.14, 'square', 0.05);
+			notes(top === 'fullline' ? [784, 988, 1175, 1568, 1976, 2349] : top === 'star' ? [659, 880, 1047, 1319] : [659, 880, 1047], 0.08, 0.14, 'square', 0.05);
 		}
-		await wait(top ? 1000 : 580);
+		await wait(top ? 950 : 520);
 	}
 
 	async function popWins() {
@@ -231,6 +284,7 @@
 		popping = false;
 		winCells = new Set();
 		patCells = new Set();
+		lines = [];
 		dimmed = false;
 		banner = null;
 	}
@@ -281,14 +335,14 @@
 
 	/** One round (the base spin or a free spin) from dropping in to the last tumble. */
 	async function playRound(round: GigaRound, before: number, freeMulti: number | null) {
-		await dropIn(round.grid);
+		await spinReels(round.grid);
 		let won = 0;
 		for (const [n, step] of round.steps.entries()) {
 			if (!alive) return;
 			await showWins(step.wins, n);
 			won += step.coins;
-			// the win counts up while the cluster pops
-			const counting = tweenTo((v) => (shown = v), shown, before + won, 360);
+			// the win counts up while the lines pop
+			const counting = tweenTo((v) => (shown = v), shown, before + won, 420, true);
 			const gone = new Set(step.wins.flatMap((w) => w.cells));
 			await popWins();
 			await counting;
@@ -304,13 +358,13 @@
 			if (round.coins > won && round.multi > 1) {
 				banner = { id: ++floatId, text: `×${round.multi}`, tone: 'pink' };
 				notes([523, 784, 1047], 0.06);
-				await tweenTo((v) => (shown = v), shown, before + round.coins, 650);
+				await tweenTo((v) => (shown = v), shown, before + round.coins, 650, true);
 				await wait(350);
 				banner = null;
 			}
 		} else if (round.coins > round.base && round.orbs.length) {
 			await orbPhase(round, round.multi, `×${round.multi}!`);
-			await tweenTo((v) => (shown = v), shown, before + round.coins, 800);
+			await tweenTo((v) => (shown = v), shown, before + round.coins, 800, true);
 			await wait(300);
 			clearOrbs();
 		} else if (round.orbs.length && !round.base) {
@@ -420,10 +474,6 @@
 		}
 		shown = 0;
 		freeHud = null;
-		if (!fast) {
-			beeper.tone(220, 0.06, 0, 'square', 0.05);
-			beeper.tone(1320, 0.05, 0.05, 'square', 0.04);
-		}
 		await playRound(res.base, 0, null);
 
 		if (res.free) {
@@ -621,11 +671,11 @@
 	const oneIn = (p: number) => `1 ${tr('zu', 'in')} ${Math.round(1 / p).toLocaleString(locale())}`;
 	const pct = (x: number) => `${(x * 100).toLocaleString(locale(), { maximumFractionDigits: 1 })} %`;
 	const times = (x: number) => `${x.toLocaleString(locale(), { maximumFractionDigits: 2 })}×`;
-	// the pay table shows these cluster sizes
-	const SHOW_SIZES = [5, 8, 10, 15, 20, 30];
+	// the pay table shows these line lengths
+	const SHOW_SIZES = [4, 5, 6, 7, 8, 10];
 	const payAt = (symbol: string, size: number) => {
 		let out = 0;
-		table.sizes.forEach((at, i) => size >= at && (out = table.pays[symbol][i]));
+		table.lengths.forEach((at, i) => size >= at && (out = table.pays[symbol][i]));
 		return out;
 	};
 	const labelName = (l: string | null) =>
@@ -663,7 +713,7 @@
 		<!-- Space does the same as the click (onKeydown) -->
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 		<div class="window" class:grey onclick={skip} role="group" aria-label={tr('Spielfeld, 10 mal 10', 'Grid, 10 by 10')} style:--k={reduced ? 0 : fast ? 0.12 : turbo ? 0.45 : 1}>
-			<div class="field" class:leaving class:dimmed class:popping>
+			<div class="field" class:dimmed class:popping>
 				{#each cells as cell, i (cell.key)}
 					{@const k = kind(cell.sym)}
 					<!-- the outer box falls, the inner one lights up and pops: two animations that never restart each other -->
@@ -686,6 +736,40 @@
 					</span>
 				{/each}
 			</div>
+
+			{#if reels}
+				<!-- ten reels over the grid while they turn; when they stop, the grid takes over -->
+				<div class="reels" aria-hidden="true">
+					{#each reels as strip, c (c)}
+						<div class="reel">
+							<div class="strip" class:moving={reelsMoving} style:--len={strip.length} style:transition-duration="{reelsMoving ? reelMs[c] : 0}ms">
+								{#each strip as sym, j (j)}
+									{@const k = kind(sym)}
+									<span class="face" class:special={k === 'orb' || k === 'crown' || k === 'totem'} data-kind={k} data-tone={TONES[k]}>
+										{#if k === 'orb'}
+											<span class="orb">×{orbValue(sym)}</span>
+										{:else}
+											<PixelIcon name={k} size={32} />
+										{/if}
+									</span>
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
+
+			<svg class="lines" class:popping viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+				{#each lines as l (l.id)}
+					{@const a = point(l.from)}
+					{@const b = point(l.to)}
+					<g data-tone={l.tone}>
+						<line class="under" x1={a.x} y1={a.y} x2={b.x} y2={b.y} pathLength="1" />
+						<line class="over" x1={a.x} y1={a.y} x2={b.x} y2={b.y} pathLength="1" />
+						<line class="core" x1={a.x} y1={a.y} x2={b.x} y2={b.y} pathLength="1" />
+					</g>
+				{/each}
+			</svg>
 
 			<div class="layer" aria-hidden="true">
 				{#each floats as f (f.id)}
@@ -754,7 +838,7 @@
 			{:else if busy}
 				<p class="small">{tr('Leertaste oder Klick ins Feld: schneller', 'Space or a click on the grid: faster')}</p>
 			{:else}
-				<p class="small">{tr(`${table.minCluster} gleiche, die sich berühren, gewinnen. Kronen bringen Freispiele.`, `${table.minCluster} of a kind touching each other win. Crowns bring free spins.`)}</p>
+				<p class="small">{tr(`${table.minRun} gleiche in einer Reihe, Spalte oder Diagonale gewinnen. Kronen bringen Freispiele.`, `${table.minRun} of a kind in a row, column or diagonal win. Crowns bring free spins.`)}</p>
 				{#if account.user}<p class="key">{tr('Leertaste: drehen', 'Space: spin')}</p>{/if}
 			{/if}
 		</div>
@@ -823,7 +907,7 @@
 					<thead>
 						<tr>
 							<th scope="col"><span class="visually-hidden">{tr('Symbol', 'Symbol')}</span></th>
-							{#each SHOW_SIZES as size (size)}<th scope="col">{size}{size === 30 ? '+' : ''}</th>{/each}
+							{#each SHOW_SIZES as size (size)}<th scope="col">{size}</th>{/each}
 						</tr>
 					</thead>
 					<tbody>
@@ -836,15 +920,24 @@
 					</tbody>
 				</table>
 			</div>
-			<p class="fine">{tr('Gezahlt wird das Vielfache des Einsatzes, nach Größe des Clusters.', 'Pays times the bet, by the size of the cluster.')}</p>
+			<p class="fine">{tr('Gezahlt wird das Vielfache des Einsatzes, nach Länge der Linie: waagerecht, senkrecht oder diagonal.', 'Pays times the bet, by the length of the line: across, down or diagonal.')}</p>
 
 			<h4 class="eyebrow sub">{tr('Muster', 'Patterns')}</h4>
 			<ul class="rules">
-				<li><span class="pat-ico" data-tone="sky"><i></i><i></i><i></i><i></i><i></i></span>{tr('Linie: 5 in einer Reihe oder Spalte', 'Line: 5 in a row or column')} <strong class="num">×{table.patterns.line}</strong></li>
-				<li><span class="pat-ico block" data-tone="gold"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>{tr('Block: ein volles 3 × 3', 'Block: a full 3 × 3')} <strong class="num">×{table.patterns.block}</strong></li>
-				<li><span class="pat-ico full" data-tone="amethyst"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>{tr('Volle Linie: alle 10', 'Full line: all 10')} <strong class="num">×{table.patterns.fullline}</strong></li>
+				<li>
+					<svg class="pat-ico" data-tone="sky" viewBox="0 0 5 5" width="25" height="25" aria-hidden="true"><path d="M0 2h5v1H0zM2 0h1v2H2zM2 3h1v2H2z" /></svg>
+					{tr('Kreuz: zwei Gewinnlinien kreuzen sich', 'Cross: two winning lines cross')} <strong class="num">×{table.patterns.cross}</strong>
+				</li>
+				<li>
+					<svg class="pat-ico" data-tone="gold" viewBox="0 0 5 5" width="25" height="25" aria-hidden="true"><path d="M0 2h5v1H0zM2 0h1v2H2zM2 3h1v2H2zM0 0h1v1H0zM1 1h1v1H1zM3 3h1v1H3zM4 4h1v1H4z" /></svg>
+					{tr('Stern: drei Linien durch ein Feld', 'Star: three lines through one cell')} <strong class="num">×{table.patterns.star}</strong>
+				</li>
+				<li>
+					<svg class="pat-ico" data-tone="amethyst" viewBox="0 0 10 5" width="30" height="15" aria-hidden="true"><path d="M0 2h10v1H0z" /></svg>
+					{tr('Volle Linie: alle 10', 'Full line: all 10')} <strong class="num">×{table.patterns.fullline}</strong>
+				</li>
 			</ul>
-			<p class="fine">{tr('Muster gelten im Cluster und multiplizieren sich.', 'Patterns count inside a cluster and multiply.')}</p>
+			<p class="fine">{tr('Muster vervielfachen die Linie und multiplizieren sich.', 'Patterns multiply the line, and each other.')}</p>
 
 			<h4 class="eyebrow sub">{tr('Spezial', 'Specials')}</h4>
 			<ul class="rules">
@@ -1065,20 +1158,23 @@
 			transform var(--fast) var(--ease);
 	}
 
-	.cell :global(svg) {
+	.cell :global(svg),
+	.reel :global(svg) {
 		width: 32px;
 		height: 32px;
 	}
 
 	@media (max-width: 600px) {
-		.cell :global(svg) {
+		.cell :global(svg),
+		.reel :global(svg) {
 			width: 24px;
 			height: 24px;
 		}
 	}
 
 	@media (max-width: 380px) {
-		.cell :global(svg) {
+		.cell :global(svg),
+		.reel :global(svg) {
 			width: 16px;
 			height: 16px;
 		}
@@ -1130,13 +1226,94 @@
 		}
 	}
 
-	.field.leaving .cell {
-		animation: fall-out calc(260ms * var(--k)) cubic-bezier(0.5, 0, 1, 0.6) calc(var(--col) * 22ms * var(--k)) both;
+	/* ----- the reels: a strip per column, the new symbols on top; moving down rolls them in ----- */
+	.reels {
+		position: absolute;
+		inset: 8px;
+		z-index: 1;
+		display: grid;
+		grid-template-columns: repeat(10, minmax(0, 1fr));
+		overflow: hidden;
+		background: color-mix(in srgb, var(--white) 92%, var(--night));
 	}
 
-	@keyframes fall-out {
+	.reel {
+		min-width: 0;
+		overflow: hidden;
+		box-shadow: inset -1px 0 0 color-mix(in srgb, var(--night) 18%, transparent);
+	}
+
+	.strip {
+		display: grid;
+		grid-template-rows: repeat(var(--len), minmax(0, 1fr));
+		height: calc(var(--len) * 10%);
+		transform: translateY(calc(-100% * (var(--len) - 10) / var(--len)));
+		transition-property: transform;
+		transition-timing-function: cubic-bezier(0.3, 0.1, 0.25, 1);
+	}
+
+	.strip.moving {
+		transform: none;
+		will-change: transform;
+	}
+
+	/* ----- winning lines, drawn from end to end ----- */
+	.lines {
+		position: absolute;
+		inset: 8px;
+		z-index: 2;
+		width: calc(100% - 16px);
+		height: calc(100% - 16px);
+		overflow: visible;
+		pointer-events: none;
+		transition: opacity calc(200ms * var(--k));
+	}
+
+	.lines.popping {
+		opacity: 0;
+	}
+
+	.lines line {
+		stroke-linecap: square;
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+		vector-effect: non-scaling-stroke;
+		animation: draw calc(240ms * var(--k)) ease-out forwards;
+	}
+
+	.lines .under {
+		stroke: var(--night);
+		stroke-width: 12px;
+	}
+
+	.lines .over {
+		stroke: var(--tone);
+		stroke-width: 7px;
+	}
+
+	.lines .core {
+		stroke: #fff;
+		stroke-width: 2px;
+		opacity: 0.85;
+	}
+
+	@media (max-width: 600px) {
+		.lines .under {
+			stroke-width: 8px;
+		}
+
+		.lines .over {
+			stroke-width: 4px;
+		}
+
+		.lines .core {
+			stroke-width: 1px;
+		}
+	}
+
+	@keyframes draw {
 		to {
-			transform: translateY(1100%);
+			stroke-dashoffset: 0;
 		}
 	}
 
@@ -1772,33 +1949,10 @@
 	}
 
 	.pat-ico {
-		display: grid;
-		grid-template-columns: repeat(5, 5px);
-		gap: 1px;
 		flex: none;
-		width: 29px;
-	}
-
-	.pat-ico.block {
-		grid-template-columns: repeat(3, 7px);
-		width: 23px;
-	}
-
-	.pat-ico.full {
-		grid-template-columns: repeat(10, 2px);
-		width: 29px;
-	}
-
-	.pat-ico i {
-		display: block;
-		aspect-ratio: 1;
-		background: var(--tone);
-		box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 50%, #000);
-	}
-
-	.pat-ico.full i {
-		height: 8px;
-		aspect-ratio: auto;
+		fill: var(--tone);
+		filter: drop-shadow(1px 1px 0 color-mix(in srgb, var(--tone) 40%, #000));
+		shape-rendering: crispEdges;
 	}
 
 	.fine {
@@ -1876,7 +2030,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.cell.falls,
-		.field.leaving .cell,
+		.lines line,
 		.face.win,
 		.face.hot,
 		.float,
@@ -1889,6 +2043,10 @@
 		.shake-hard,
 		.coin.flipping {
 			animation: none !important;
+		}
+
+		.lines line {
+			stroke-dashoffset: 0;
 		}
 
 		.drop {
