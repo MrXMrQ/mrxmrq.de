@@ -43,39 +43,37 @@ def fake(total: int, free: dict | None = None) -> dict:
 
 
 class GigaRulesTest(unittest.TestCase):
-    def test_clusters_need_five_touching(self):
-        self.assertEqual(giga.wins(grid("hhhh")), [])
-        # four hearts and a joker: five
-        found = giga.wins(grid("hhhhw"))
-        self.assertEqual(len(found), 1)
-        self.assertEqual((found[0]["symbol"], found[0]["size"]), ("heart", 5))
-        # diagonal neighbours don't touch
-        self.assertEqual(giga.wins(grid("hh", "..h", "...h", "....h")), [])
+    def test_lines_need_four_in_a_row(self):
+        self.assertEqual(giga.wins(grid("hhh")), [])
+        self.assertEqual(giga.wins(grid("hh.hh")), [])
+        self.assertEqual(giga.wins(grid("wwww")), [])  # jokers alone are nothing
+        cells = lambda g: [w["cells"] for w in giga.wins(g)]  # noqa: E731
+        self.assertEqual(cells(grid("hhhw")), [[0, 1, 2, 3]])  # a row, the joker counts
+        self.assertEqual(cells(grid("h", "h", "h", "h")), [[0, 10, 20, 30]])  # a column
+        self.assertEqual(cells(grid("h", ".h", "..h", "...h")), [[0, 11, 22, 33]])  # a diagonal
+        self.assertEqual(cells(grid("...h", "..h", ".h", "h")), [[3, 12, 21, 30]])  # the other one
+        five = giga.wins(grid("sssss"))[0]
+        self.assertEqual((five["symbol"], five["size"], five["patterns"], five["pays"]), ("star", 5, [], giga.pays("star", 5)))
 
     def test_patterns_multiply(self):
-        # five in a row: Linie ×2
-        five = giga.wins(grid("sssss"))[0]
-        self.assertEqual([p["id"] for p in five["patterns"]], ["line"])
-        self.assertEqual(five["pays"], giga.pays("star", 5) * giga.PATTERNS["line"])
-        # a bent cluster of five: no pattern
-        bent = giga.wins(grid("sss", "..ss"))[0]
-        self.assertEqual((bent["patterns"], bent["pays"]), ([], giga.pays("star", 5)))
-        # a full 3 × 3 square: Block ×3
-        block = giga.wins(grid("eee", "eee", "eee"))[0]
-        self.assertEqual([p["id"] for p in block["patterns"]], ["block"])
-        self.assertEqual(block["pays"], giga.pays("emerald", 9) * giga.PATTERNS["block"])
-        # five wide and three high: a line and a block
-        both = giga.wins(grid("ddddd", "ddddd", "ddddd"))[0]
-        self.assertEqual(sorted(p["id"] for p in both["patterns"]), ["block", "line"])
-        self.assertEqual(both["pays"], giga.pays("diamond", 15) * 6)
-        # a whole column: Volle Linie ×10
-        column = giga.wins(grid(*["b"] * 10))[0]
-        self.assertEqual([p["id"] for p in column["patterns"]], ["fullline"])
-        self.assertEqual(len(column["patterns"][0]["cells"]), 10)
+        # a row and a column crossing: Kreuz ×2 for both
+        found = giga.wins(grid("sssss", "..s", "..s", "..s"))
+        self.assertEqual(sorted(w["size"] for w in found), [4, 5])
+        for w in found:
+            self.assertEqual([(p["id"], p["cells"]) for p in w["patterns"]], [("cross", [2])])
+            self.assertEqual(w["pays"], giga.pays("star", w["size"]) * giga.PATTERNS["cross"])
+        # a row, a column and a diagonal through one cell: Stern ×4
+        found = giga.wins(grid("bb", "bbbbb", ".bb", ".b.b"))
+        self.assertEqual(len(found), 3)
+        self.assertTrue(all(w["patterns"][0]["id"] == "star" for w in found))
+        # all ten: Volle Linie ×5
+        full = giga.wins(grid(*["e"] * 10))[0]
+        self.assertEqual([p["id"] for p in full["patterns"]], ["fullline"])
+        self.assertEqual(full["pays"], giga.pays("emerald", 10) * giga.PATTERNS["fullline"])
 
-    def test_a_joker_joins_two_clusters(self):
-        found = giga.wins(grid("hhwbb", "hh.bb"))
-        self.assertEqual(sorted((w["symbol"], w["size"]) for w in found), [("bell", 5), ("heart", 5)])
+    def test_a_joker_joins_two_lines(self):
+        found = giga.wins(grid("hhhwbbb"))
+        self.assertEqual(sorted((w["symbol"], w["cells"]) for w in found), [("bell", [3, 4, 5, 6]), ("heart", [0, 1, 2, 3])])
 
     def test_fall_keeps_order_and_fills_the_top(self):
         g = grid("h", "b", "s", "e")

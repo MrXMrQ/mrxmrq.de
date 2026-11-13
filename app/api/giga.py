@@ -1,13 +1,13 @@
 """Giga-Slots: the Gamecenter's big machine, a 10 × 10 grid decided entirely on the server.
 
 How a spin works (docs/gamecenter.md, "Giga-Slots"):
-- Every cell is drawn on its own from WEIGHTS. Five or more equal symbols that touch (up, down,
-  left, right) are a **cluster** and pay by size (PAYS). The totem is a joker that joins any
-  cluster; skulls pay nothing and only stand in the way.
-- **Patterns** inside a cluster multiply its win: five in a straight row or column (Linie ×2), a
-  whole row or column (Volle Linie ×10), a full 3 × 3 square (Block ×3). They stack.
-- **Tumble**: winning clusters vanish, everything above falls down, new cells drop in from the
-  top, and whatever matches now pays again, until nothing does.
+- Every cell is drawn on its own from WEIGHTS: ten reels of ten. Four or more equal symbols in a
+  row, a column or a diagonal are a winning **line** and pay by length (PAYS). The totem is a joker
+  in any line; skulls pay nothing and only stand in the way.
+- **Patterns** multiply a line: crossing another winning line (Kreuz ×2), three or more lines
+  through one cell (Stern ×4), all ten cells (Volle Linie ×5). They stack.
+- **Tumble**: winning lines vanish, everything above falls down, new cells drop in from the top,
+  and whatever lines up now pays again, until nothing does.
 - **Orbs** carry a multiplier (×2 … ×100). If the tumble won anything, the orbs left on the grid
   add up and multiply the whole win.
 - **Crowns**: four or more on the grid start **free spins** (10/12/15). There every orb adds to a
@@ -16,9 +16,9 @@ How a spin works (docs/gamecenter.md, "Giga-Slots"):
 
 The point of this machine is the swing: most spins lose, some pay back a part of the bet, and very
 rarely the orbs and free spins turn a spin into thousands of times the bet. `simulate()` measures
-it (scripts/giga-sim.py): about 95 % of the bets come back, 38 % of spins win something (most of
-them less than the bet), one in 450 starts free spins, one in 8000 pays 500 times the bet or more.
-Coins are play money only (no money value in or out).
+it (scripts/giga-sim.py): about 93 % of the bets come back, a third of the spins win something
+(most of them less than the bet), one in 470 starts free spins, one in 8000 pays 500 times the bet
+or more. Coins are play money only (no money value in or out).
 """
 
 import random
@@ -48,18 +48,18 @@ WEIGHTS = {
 FREE_WEIGHTS = {**WEIGHTS, SKULL: 300, WILD: 10, ORB: 10}
 ORB_VALUES = {2: 400, 3: 250, 5: 160, 10: 90, 25: 40, 50: 12, 100: 4}
 
-MIN_CLUSTER = 5
-# cluster size from which a pay applies -> hundredths of the bet, per symbol (the last size
-# that fits counts)
-SIZES = (5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30)
+MIN_RUN = 4
+# length of a line from LENGTHS[0] on -> hundredths of the bet, per symbol
+LENGTHS = (4, 5, 6, 7, 8, 9, 10)
 PAYS = {
-    "heart":   (25, 30, 40, 50, 75, 100, 175, 350, 900, 1800, 4500),
-    "bell":    (30, 40, 60, 75, 100, 150, 250, 500, 1250, 2500, 7000),
-    "star":    (40, 60, 80, 100, 150, 200, 350, 900, 1800, 4500, 10000),
-    "emerald": (60, 100, 125, 175, 250, 350, 700, 1500, 3500, 9000, 22500),
-    "diamond": (100, 150, 225, 350, 500, 900, 1750, 3500, 9000, 22500, 45000),
+    "heart":   (30, 65, 140, 325, 800, 2200, 6500),
+    "bell":    (35, 80, 200, 500, 1100, 2750, 10000),
+    "star":    (50, 140, 275, 650, 1650, 4000, 13500),
+    "emerald": (80, 200, 500, 1100, 2750, 6500, 27500),
+    "diamond": (125, 325, 800, 2200, 5500, 13500, 65000),
 }
-PATTERNS = {"line": 2, "fullline": 10, "block": 3}
+# two winning lines through one cell (Kreuz), three or more (Stern), all ten in a line
+PATTERNS = {"cross": 2, "star": 4, "fullline": 5}
 
 FREE_SPINS = {4: 10, 5: 12, 6: 15}  # crowns -> free spins (6 or more: 15)
 RETRIGGER = (3, 5)  # crowns in a free spin -> more spins
@@ -82,90 +82,65 @@ def draw(rng: random.Random, n: int, weights: dict[str, int]) -> list[str]:
     return [f"orb:{rng.choices(_ORBS, _ORB_W)[0]}" if c == ORB else c for c in cells]
 
 
-def pays(symbol: str, size: int) -> int:
-    """Hundredths of the bet a cluster of this size pays (before patterns)."""
-    out = 0
-    for at, p in zip(SIZES, PAYS[symbol]):
-        if size >= at:
-            out = p
+def pays(symbol: str, length: int) -> int:
+    """Hundredths of the bet a line of this length pays (before patterns)."""
+    return PAYS[symbol][min(length, LENGTHS[-1]) - LENGTHS[0]] if length >= MIN_RUN else 0
+
+
+def _lines() -> list[list[int]]:
+    """Every straight line through the grid with room for a win: rows, columns, both diagonals."""
+    out: list[list[int]] = []
+    for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        for r0 in range(ROWS):
+            for c0 in range(COLS):
+                # only from the cell where the line enters the grid
+                if 0 <= r0 - dr < ROWS and 0 <= c0 - dc < COLS:
+                    continue
+                line = []
+                r, c = r0, c0
+                while 0 <= r < ROWS and 0 <= c < COLS:
+                    line.append(r * COLS + c)
+                    r, c = r + dr, c + dc
+                if len(line) >= MIN_RUN:
+                    out.append(line)
     return out
 
 
-def _neighbours(i: int):
-    r, c = divmod(i, COLS)
-    if r:
-        yield i - COLS
-    if r < ROWS - 1:
-        yield i + COLS
-    if c:
-        yield i - 1
-    if c < COLS - 1:
-        yield i + 1
-
-
-def patterns(cells: set[int]) -> list[dict]:
-    """The patterns inside one cluster, each with the cells that make it (for the highlight)."""
-    found: list[dict] = []
-    # straight lines: the longest run per row and column
-    best: tuple[int, list[int]] = (0, [])
-    for r in range(ROWS):
-        for line in (
-            [r * COLS + c for c in range(COLS)],  # a row
-            [c * COLS + r for c in range(ROWS)],  # a column (r used as the column here)
-        ):
-            run: list[int] = []
-            for i in line:
-                if i in cells:
-                    run.append(i)
-                    if len(run) > best[0]:
-                        best = (len(run), list(run))
-                else:
-                    run = []
-    if best[0] >= COLS:
-        found.append({"id": "fullline", "cells": best[1]})
-    elif best[0] >= 5:
-        found.append({"id": "line", "cells": best[1]})
-    for i in sorted(cells):
-        r, c = divmod(i, COLS)
-        if r > ROWS - 3 or c > COLS - 3:
-            continue
-        square = [i + dr * COLS + dc for dr in range(3) for dc in range(3)]
-        if all(j in cells for j in square):
-            found.append({"id": "block", "cells": square})
-            break
-    return found
+LINES = _lines()
 
 
 def wins(grid: list[str]) -> list[dict]:
-    """Every paying cluster on the grid: symbol, cells, size, patterns, hundredths of the bet."""
+    """Every winning line: MIN_RUN or more of one symbol in a row (jokers count as any), in a row,
+    a column or a diagonal; with its cells in order, patterns and hundredths of the bet."""
     out: list[dict] = []
-    for symbol in PAYING:
-        seen: set[int] = set()
-        for start in range(CELLS):
-            if grid[start] != symbol or start in seen:
-                continue
-            cluster = {start}
-            todo = [start]
-            while todo:
-                i = todo.pop()
-                for j in _neighbours(i):
-                    if j not in cluster and (grid[j] == symbol or grid[j] == WILD):
-                        cluster.add(j)
-                        todo.append(j)
-            seen |= {i for i in cluster if grid[i] == symbol}
-            if len(cluster) < MIN_CLUSTER:
-                continue
-            found = patterns(cluster)
-            factor = 1
-            for p in found:
-                factor *= PATTERNS[p["id"]]
-            out.append({
-                "symbol": symbol,
-                "cells": sorted(cluster),
-                "size": len(cluster),
-                "patterns": found,
-                "pays": pays(symbol, len(cluster)) * factor,
-            })
+    for line in LINES:
+        for symbol in {grid[i] for i in line} & set(PAYING):
+            run: list[int] = []
+            for i in [*line, -1]:
+                if i >= 0 and grid[i] in (symbol, WILD):
+                    run.append(i)
+                    continue
+                if len(run) >= MIN_RUN and any(grid[j] == symbol for j in run):
+                    out.append({"symbol": symbol, "cells": run, "size": len(run)})
+                run = []
+    # cells that two or more winning lines share make the patterns
+    count: dict[int, int] = {}
+    for w in out:
+        for i in w["cells"]:
+            count[i] = count.get(i, 0) + 1
+    for w in out:
+        found: list[dict] = []
+        shared = [i for i in w["cells"] if count[i] > 1]
+        if shared:
+            pid = "star" if any(count[i] > 2 for i in shared) else "cross"
+            found.append({"id": pid, "cells": shared})
+        if w["size"] >= COLS:
+            found.append({"id": "fullline", "cells": list(w["cells"])})
+        factor = 1
+        for p in found:
+            factor *= PATTERNS[p["id"]]
+        w["patterns"] = found
+        w["pays"] = pays(w["symbol"], w["size"]) * factor
     return out
 
 
@@ -259,13 +234,13 @@ def label(result: dict) -> str | None:
 
 
 def best_pattern(result: dict) -> str | None:
-    """The rarest pattern any cluster of the spin made."""
+    """The rarest pattern any line of the spin made."""
     found = {
         p["id"]
         for r in [result["base"], *(result["free"]["rounds"] if result["free"] else [])]
         for s in r["steps"] for w in s["wins"] for p in w["patterns"]
     }
-    for pid in ("fullline", "block", "line"):
+    for pid in ("fullline", "star", "cross"):
         if pid in found:
             return pid
     return None
@@ -310,8 +285,8 @@ def table() -> dict:
         "cols": COLS,
         "rows": ROWS,
         "symbols": list(PAYING),
-        "minCluster": MIN_CLUSTER,
-        "sizes": list(SIZES),
+        "minRun": MIN_RUN,
+        "lengths": list(LENGTHS),
         "pays": {s: [p / 100 for p in PAYS[s]] for s in PAYING},
         "patterns": dict(PATTERNS),
         "orbs": list(ORB_VALUES),
@@ -326,4 +301,4 @@ def table() -> dict:
 
 # measured with scripts/giga-sim.py (7.2 million spins) after the last change of the numbers
 # above; the page shows them, the tests check that a fresh simulation stays near the payout
-FIGURES = {"rtp": 0.948, "hitRate": 0.381, "partRate": 0.265, "freeChance": 1 / 449, "bigChance": 1 / 190, "gigaChance": 1 / 8100}
+FIGURES = {"rtp": 0.934, "hitRate": 0.327, "partRate": 0.213, "freeChance": 1 / 470, "bigChance": 1 / 191, "gigaChance": 1 / 7950}
