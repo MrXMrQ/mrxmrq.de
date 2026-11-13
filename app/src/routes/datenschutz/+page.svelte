@@ -118,7 +118,8 @@
 		Mit Konto bringen deine Spiele Coins, Quests und Abzeichen. Dafür speichern wir zu deinem Konto: dein Coin-Guthaben
 		und wie viele Coins du insgesamt verdient hast, jede Buchung (Betrag, Stand danach, wofür, Zeitpunkt), welche Quests
 		du wann abgeschlossen und welche Abzeichen du wann bekommen hast, an welchen Tagen du ein Spiel beendet hast (für
-		„Tage in Folge“), deine Drehungen am Spielautomaten (Einsatz, Symbole, Gewinn, Zeitpunkt) und deine
+		„Tage in Folge“), deine Drehungen am Spielautomaten (Einsatz, Symbole, Gewinn, Zeitpunkt) und an den Giga-Slots (Einsatz, Gewinn,
+		Freispiele, „Doppelt oder nichts“, Zeitpunkt) und deine
 		Benachrichtigungen (die neuesten 200). Den Fortschritt der Quests berechnet der Server aus deinen gespeicherten
 		Partien und Spielen. Coins sind reines Spielgeld: Man kann sie weder kaufen noch verkaufen noch auszahlen.
 	</p>
@@ -430,6 +431,12 @@
 					<td><code>slots:muted</code></td>
 					<td>lokaler Speicher</td>
 					<td>ob die Töne des Spielautomaten aus sind</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>giga:muted</code></td>
+					<td>lokaler Speicher</td>
+					<td>ob die Töne der Giga-Slots aus sind</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

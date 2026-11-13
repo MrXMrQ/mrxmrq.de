@@ -110,9 +110,23 @@ interface MeAnswer {
 	serverNow: number;
 }
 
+let held = false;
+
+/**
+ * While a slot machine plays back a spin the server already paid, news would spoil it (the new
+ * balance, a "Giga win" quest): the polls wait until it is over (then `gc:refresh` asks at once).
+ */
+export function holdNews(on: boolean) {
+	held = on;
+}
+
 async function poll() {
 	clearTimeout(timer);
 	if (!running) return;
+	if (held) {
+		timer = setTimeout(poll, POLL_MS / 3);
+		return;
+	}
 	try {
 		const first = !gc.ready;
 		const me = await api<MeAnswer>(`gc/me${lastId ? `?after=${lastId}` : ''}`);

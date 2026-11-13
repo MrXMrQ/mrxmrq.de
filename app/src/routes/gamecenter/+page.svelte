@@ -76,6 +76,7 @@
 	useFooter(() => ({
 		links: [
 			{ href: '#automat', label: tr('Spielautomat', 'Slot machine') },
+			{ href: '/gamecenter/giga/', label: 'Giga-Slots' },
 			{ href: '#heute', label: tr('Heute', 'Today') },
 			{ href: '#verdienen', label: tr('Coins verdienen', 'Earn coins') }
 		]
@@ -103,6 +104,7 @@
 	)}
 >
 	<div class="hero-links">
+		<a class="btn small" href="/gamecenter/giga/">{tr('Giga-Slots →', 'Giga-Slots →')}</a>
 		<a class="btn small" href="/gamecenter/quests/">{tr('Quests →', 'Quests →')}</a>
 		<a class="btn small" href="/gamecenter/spieler/">{tr('Spieler →', 'Players →')}</a>
 	</div>
@@ -145,6 +147,19 @@
 		{:else}
 			<span class="skeleton block"></span>
 		{/if}
+		<a class="box lift giga-teaser" data-tone="amethyst" href="/gamecenter/giga/" use:reveal>
+			<span class="g-ico"><PixelIcon name="crown" size={32} /></span>
+			<span class="g-txt">
+				<strong>Giga-Slots</strong>
+				<span>
+					{tr(
+						'Zu klein? Der große Automat: 10 × 10 Felder, Einsätze bis 20.000, Freispiele und Gewinne bis 5.000-mal den Einsatz.',
+						'Too small? The big machine: 10 × 10 cells, bets up to 20,000, free spins and wins up to 5,000 times the bet.'
+					)}
+				</span>
+			</span>
+			<span class="g-go mono">{tr('Hin da →', 'Go →')}</span>
+		</a>
 	</div>
 </section>
 
@@ -312,6 +327,57 @@
 	.profile {
 		font-weight: 800;
 		color: inherit;
+	}
+
+	.giga-teaser {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin-top: 28px;
+		color: var(--on-tone);
+		text-decoration: none;
+	}
+
+	.g-ico {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 56px;
+		height: 56px;
+		background: var(--night);
+		color: var(--gold);
+		box-shadow: var(--outline-thin);
+	}
+
+	.g-txt {
+		display: grid;
+		gap: 4px;
+		font-weight: 700;
+	}
+
+	.g-txt strong {
+		font-family: var(--font-display);
+		font-size: var(--pix-3);
+		font-weight: 400;
+		line-height: 28px;
+		text-transform: uppercase;
+	}
+
+	.g-go {
+		margin-left: auto;
+		font-weight: 800;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	@media (max-width: 560px) {
+		.giga-teaser {
+			flex-wrap: wrap;
+		}
+
+		.g-go {
+			margin-left: 0;
+		}
 	}
 
 	.skeleton.block {

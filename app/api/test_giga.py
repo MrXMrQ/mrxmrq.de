@@ -242,9 +242,11 @@ class GigaApiTest(unittest.TestCase):
         wallet.book(uid, 100_000, "quest", "gift", {}, daily.now_ms())
         for _ in range(20):
             res = a.post("/api/gc/giga/spin", json={"bet": 50}).json()
-            # the steps' coins add up to the round (before orbs), the rounds to the win (within rounding)
+            # the steps' coins add up to the round before orbs: each step is rounded down on its
+            # own, the round once, so they may differ by less than a coin per step
             base = res["base"]
-            self.assertEqual(base["base"], sum(s["coins"] for s in base["steps"]) if base["steps"] else 0)
+            steps = sum(s["coins"] for s in base["steps"])
+            self.assertTrue(0 <= base["base"] - steps < max(1, len(base["steps"])), (base["base"], steps))
             self.later()
         self.assertEqual(wallet.balance(uid), self.tx_sum(uid))
         export = a.get("/api/export").json()["gamecenter"]

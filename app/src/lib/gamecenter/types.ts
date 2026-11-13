@@ -88,6 +88,77 @@ export interface SlotTable {
 	gapMs: number;
 }
 
+/** The Giga-Slots' rules (giga.py `table()`); pays in times the bet per cluster size from `sizes` */
+export interface GigaTable {
+	bets: number[];
+	cols: number;
+	rows: number;
+	symbols: string[];
+	minCluster: number;
+	sizes: number[];
+	pays: Record<string, number[]>;
+	patterns: Record<'line' | 'fullline' | 'block', number>;
+	orbs: number[];
+	freeSpins: Record<string, number>;
+	retrigger: [number, number];
+	cap: number;
+	gambleMax: number;
+	gapMs: number;
+	rtp: number;
+	hitRate: number;
+	partRate: number;
+	freeChance: number;
+	bigChance: number;
+	gigaChance: number;
+}
+
+export interface GigaSpin {
+	id: number;
+	bet: number;
+	/** what the spin paid */
+	win: number;
+	/** what is left after double or nothing */
+	payout: number;
+	times: number;
+	label: 'part' | 'win' | 'big' | 'mega' | 'giga' | null;
+	pattern: 'line' | 'fullline' | 'block' | null;
+	free: number;
+	gamble: number;
+	/** double or nothing still allowed */
+	open: boolean;
+	at: number;
+}
+
+export interface GigaWin {
+	symbol: string;
+	cells: number[];
+	size: number;
+	patterns: { id: 'line' | 'fullline' | 'block'; cells: number[] }[];
+	times: number;
+	coins: number;
+}
+
+export interface GigaRound {
+	grid: string[];
+	steps: { grid: string[]; coins: number; wins: GigaWin[] }[];
+	orbs: { cell: number; value: number }[];
+	crowns: number;
+	multi: number;
+	/** coins before the orbs, and with them */
+	base: number;
+	coins: number;
+	/** free spins this round added (a free spin with three crowns) */
+	more: number;
+}
+
+export interface GigaAnswer {
+	spin: GigaSpin;
+	base: GigaRound;
+	free: { count: number; extra: number; multi: number; coins: number; rounds: GigaRound[] } | null;
+	capped: boolean;
+	balance: number;
+}
+
 export interface Catalog {
 	rewards: { games: Record<string, Record<string, ModeReward>>; lateRate: number; fullPerDay: number };
 	permanent: Quest[];
@@ -95,6 +166,7 @@ export interface Catalog {
 	dailyBonus: Quest;
 	rarities: Record<Rarity, number>;
 	slots: SlotTable;
+	giga: GigaTable;
 }
 
 export interface QuestBoard {

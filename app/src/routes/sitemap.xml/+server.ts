@@ -14,6 +14,7 @@ export function GET() {
 		...GAMES.filter((game) => !game.planned).map((game) => gameHref(game.id)),
 		'/bestenliste/',
 		'/gamecenter/',
+		'/gamecenter/giga/',
 		'/gamecenter/quests/',
 		'/gamecenter/spieler/',
 		'/minecraft/',
