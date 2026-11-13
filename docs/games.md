@@ -474,7 +474,7 @@ The notation is German (K, D, T, L, S). The board snaps to whole sprite pixels (
 
 ## Pixel-Pasch
 
-Pixel-Pasch, the dice game known as Yahtzee or Kniffel, at `/games/pixel-pasch/` for 1 to 4 players. Both of those names are trademarks (Hasbro, Schmidt Spiele), so the game has its own name, like the Pixel-Quiz, and five of a kind is the **Fünferpasch** (after Dreier- and Viererpasch). It launched as "Kniffel" for a day: migration 5 renamed its tables, nginx redirects `/games/kniffel/…` to `/games/pixel-pasch/…`, and the browser moves `kniffel:*` storage keys to `pasch:*` once. Modes: **lobbies** with friends (guests welcome) and **tournaments** (accounts, 2–4 entrants, 1 v 1 knockout). The lobby works like the chess lobby (and the Pixel-Quiz before it): an account opens it, shares the code or link, the others join and say "Bereit", the host starts.
+Pixel-Pasch, the dice game known as Yahtzee or Kniffel, at `/games/pixel-pasch/` for 1 to 4 players. Both of those names are trademarks (Hasbro, Schmidt Spiele), so the game has its own name, like the Pixel-Quiz, and five of a kind is the **Pixel-Pasch** (called Fünferpasch until 13 Nov 2026, after Dreier- and Viererpasch). It launched as "Kniffel" for a day: migration 5 renamed its tables, nginx redirects `/games/kniffel/…` to `/games/pixel-pasch/…`, and the browser moves `kniffel:*` storage keys to `pasch:*` once. Modes: **lobbies** with friends (guests welcome) and **tournaments** (accounts, 2–4 entrants, 1 v 1 knockout). The lobby works like the chess lobby (and the Pixel-Quiz before it): an account opens it, shares the code or link, the others join and say "Bereit", the host starts.
 
 ```
 browser ──HTTP /api/pasch/…──────────────▶ api (paschroutes.py)  lobbies in memory; games, tournaments in SQLite
@@ -494,12 +494,12 @@ The server is the referee: it rolls the dice (`random.SystemRandom`), knows whic
 | Dreierpasch, Viererpasch | three / four of a kind: the sum of all dice |
 | Full House | three and two of a kind: 25 |
 | Kleine Straße, Große Straße | four / five in a row: 30 / 40 |
-| Fünferpasch | five of a kind: 50 |
+| Pixel-Pasch | five of a kind: 50 |
 | Chance | the sum of all dice |
 
 - Up to three rolls per turn; between them any dice can be held; the first roll throws all five. Then the dice go into one free box, with 0 points if nothing fits (striking a box needs a second click in the browser).
-- **Fünferpasch bonus**: every further Fünferpasch after one scored with 50 gives 50 extra (none if its box was struck with 0).
-- **Joker** (official forced-joker rule): a further Fünferpasch must go into its upper box if that is free; otherwise into any free lower box, where Full House and both straights count in full; if those are all used too, into a free upper box with 0.
+- **Pixel-Pasch bonus**: every further Pixel-Pasch after one scored with 50 gives 50 extra (none if its box was struck with 0).
+- **Joker** (official forced-joker rule): a further Pixel-Pasch must go into its upper box if that is free; otherwise into any free lower box, where Full House and both straights count in full; if those are all used too, into a free upper box with 0.
 - After 13 turns each the game ends. Equal totals share a place (1, 1, 3).
 
 ### Turns, leaving and time
@@ -570,16 +570,16 @@ Games and tournaments outlive a deleted account (`ON DELETE SET NULL`, shown as 
 
 | File | Content |
 |---|---|
-| `app/api/paschrules.py` | boxes, points, upper bonus, Fünferpasch bonus, joker rule |
+| `app/api/paschrules.py` | boxes, points, upper bonus, Pixel-Pasch bonus, joker rule |
 | `app/api/paschgame.py` | one game: turn order, rolls, entries, forfeits, time rules, Stechen, places, views |
 | `app/api/paschdb.py`, `paschroutes.py` | storage, statistics; lobbies, WebSocket, tournaments, standings, ticker, restore |
 | `app/api/knockout.py` | the 2–4 player knockout bracket, shared with chess |
 | `app/api/test_pasch.py` | rules, turns and refused actions, a whole game for three, forfeits and time rules, the Stechen, storing once, standings, and the API over WebSockets (lobbies, reconnects, restart, 3- and 4-player tournaments, ties) |
-| `src/lib/games/pasch/` | `sheet.ts` (box names, pips, what changed between two states, with `sheet.test.ts`), `Die` (pixel die), `DiceTray` (the five dice, roll animation), `Celebration` (the Fünferpasch party), `ScoreSheet`, `Standings`, `connection.svelte.ts`, `sounds.ts`, `types.ts`, `legacy.ts` (old storage keys) |
+| `src/lib/games/pasch/` | `sheet.ts` (box names, pips, what changed between two states, with `sheet.test.ts`), `Die` (pixel die), `DiceTray` (the five dice, roll animation), `Celebration` (the Pixel-Pasch party), `ScoreSheet`, `Standings`, `connection.svelte.ts`, `sounds.ts`, `types.ts`, `legacy.ts` (old storage keys) |
 | `src/lib/games/Bracket.svelte`, `Podium.svelte` | shared with chess: the knockout bracket and the podium (game parts come in as snippets) |
 | `src/routes/games/pixel-pasch/` | hub (`+page`: lobbies, tournaments, best games, own statistics), `play/`, `tournament/` |
 
-Dice are ivory with dark pips in both themes and sized in whole pixels (60 px, 48 px on phones); held dice lift and turn gold; a roll hops on whole pixels while the faces flicker (nothing rotates). Five of a kind is celebrated the moment it lies on the table (also in a Stechen), for everyone at the table: the dice jump gold one after the other, pixel confetti bursts out, the table flashes and a banner rises on its lower edge; reduced motion keeps only the banner. Keyboard: `1`–`5` hold, `R` rolls.
+Dice are ivory with dark pips in both themes and sized in whole pixels (60 px, 48 px on phones); held dice lift and turn gold; a roll hops on whole pixels while the faces flicker (nothing rotates). Five of a kind is celebrated the moment it lies on the table (also in a Stechen), for everyone at the table: the dice jump gold one after the other, pixel confetti bursts out, the table flashes and a banner rises on its lower edge; reduced motion keeps only the banner. Below the table a switch ("Würfel nacheinander fallen lassen", `pasch:one-by-one` in local storage) lets the thrown dice stop one after the other from the left, like the slot machine's reels, each with a knock (`DiceTray` `oneByOne`, `rollDuration()`); the party and the next roll wait for the last one. Every Pixel-Pasch rolled by an account pays 500 coins at once (see docs/gamecenter.md). Keyboard: `1`–`5` hold, `R` rolls.
 
 ### Limits
 
