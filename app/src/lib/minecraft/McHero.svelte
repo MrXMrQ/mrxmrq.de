@@ -20,8 +20,11 @@
 		aside?: Snippet;
 	} = $props();
 
-	// on phones a word of 10 Monocraft characters doesn't fit at the hero size: one step smaller
-	const longWord = $derived(Math.max(...title.split(/[\s,-]+/).map((w) => w.length)) > 9);
+	// a word of 10 or more Monocraft characters doesn't fit beside the hero blocks at the hero size
+	// (it would break inside the word, "GAMECENT/ER"): one size smaller, from 12 characters two
+	const longest = $derived(Math.max(...title.split(/[\s,-]+/).map((w) => w.length)));
+	const longWord = $derived(longest > 9);
+	const longerWord = $derived(longest > 11);
 </script>
 
 <section class="band hero" data-tone={tone}>
@@ -32,7 +35,7 @@
 		<div class="text">
 			{#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
 			<!-- Monocraft draws a comma at the left of a full cell: pulled in, so ", " reads like one space -->
-			<h1 class="h-hero" class:long-word={longWord}>{#each title.split(', ') as part, i (i)}{#if i}<span class="comma">,</span>{' '}{/if}{part}{/each}</h1>
+			<h1 class="h-hero" class:long-word={longWord} class:longer-word={longerWord}>{#each title.split(', ') as part, i (i)}{#if i}<span class="comma">,</span>{' '}{/if}{part}{/each}</h1>
 			{#if lead}<p class="lead">{lead}</p>{/if}
 			{@render children?.()}
 		</div>
@@ -46,10 +49,50 @@
 		margin-right: calc(-4em / 9);
 	}
 
+	/* one step below the hero sizes of layout.css (.h-hero: 54 / 72 / 90 / 108px) */
 	@media (max-width: 559px) {
 		.long-word {
 			font-size: var(--pix-5);
 			line-height: 46px;
+		}
+	}
+
+	@media (max-width: 559px) {
+		.longer-word {
+			font-size: var(--pix-4);
+			line-height: 36px;
+		}
+	}
+
+	@media (min-width: 560px) {
+		.long-word {
+			font-size: var(--pix-6);
+		}
+
+		.longer-word {
+			font-size: var(--pix-5);
+			line-height: 46px;
+		}
+	}
+
+	@media (min-width: 960px) {
+		.long-word {
+			font-size: var(--pix-8);
+		}
+
+		.longer-word {
+			font-size: var(--pix-6);
+			line-height: 1;
+		}
+	}
+
+	@media (min-width: 1200px) {
+		.long-word {
+			font-size: var(--pix-10);
+		}
+
+		.longer-word {
+			font-size: var(--pix-8);
 		}
 	}
 
