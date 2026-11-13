@@ -50,5 +50,7 @@ export const DIFFICULTY_NAMES: Record<string, string> = {
 	},
 	get expert() {
 		return tr('Experte', 'Expert');
-	}
+	},
+	// Sudoku's 16 × 16 mode
+	malte: 'Malte'
 };

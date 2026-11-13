@@ -42,7 +42,7 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 export const UPDATES: Update[] = [
 	{
 		date: '2026-11-13',
-		title: ['Giga-Slots, Sudoku-Herzen und Patchnotes', 'Giga-Slots, Sudoku hearts and patch notes'],
+		title: ['Giga-Slots, Sudoku-Herzen, Malte-Modus und Patchnotes', 'Giga-Slots, Sudoku hearts, Malte mode and patch notes'],
 		summary: [
 			'Der große Automat mit zehn Walzen ist da, Sudoku verzeiht nicht mehr jeden Fehler, und alle Updates stehen jetzt hier.',
 			'The big machine with ten reels is here, Sudoku no longer forgives every mistake, and every update is listed here now.'
@@ -75,6 +75,14 @@ export const UPDATES: Update[] = [
 				]
 			},
 			{ area: 'gamecenter', kind: 'new', text: ['Zwei neue Quests: „Kronjuwelen“ und „Giga-Gewinn“.', 'Two new quests: “Crown jewels” and “Giga win”.'] },
+			{
+				area: 'games',
+				kind: 'new',
+				text: [
+					'Malte-Modus: freie Sudokus in 16 × 16 mit den Zahlen 1–9 und den Buchstaben A–G, eine eigene Stufe mit Bestenliste und Quest.',
+					'Malte mode: free Sudokus in 16 × 16 with the digits 1–9 and the letters A–G, a level of its own with a leaderboard and a quest.'
+				]
+			},
 			{
 				area: 'games',
 				kind: 'new',

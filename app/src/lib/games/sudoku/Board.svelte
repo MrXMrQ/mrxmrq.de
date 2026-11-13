@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
-	import { box, col, row } from './logic';
+	import { box, col, row, sym } from './logic';
 
 	/**
-	 * The 9 × 9 board. Highlights the selected cell, its row, column and box, and every cell with
+	 * The board, 9 × 9 or the Malte mode's 16 × 16 (by the length of the grid). Highlights the selected cell, its row, column and box, and every cell with
 	 * the same digit, also as a note; rule conflicts and cells the check found wrong are marked
 	 * (not by colour only).
 	 */
@@ -29,19 +29,22 @@
 		onselect: (i: number) => void;
 	} = $props();
 
+	const n = $derived(Math.round(Math.sqrt(givens.length)));
+	const b = $derived(Math.round(Math.sqrt(n)));
+	const DIGITS = $derived(Array.from({ length: n }, (_, k) => k + 1));
 	const digit = $derived(selected !== null && entries[selected] !== '0' ? entries[selected] : null);
 
 	function related(i: number) {
 		if (selected === null || i === selected) return false;
-		return row(i) === row(selected) || col(i) === col(selected) || box(i) === box(selected);
+		return row(i, n) === row(selected, n) || col(i, n) === col(selected, n) || box(i, n) === box(selected, n);
 	}
 
 	function label(i: number) {
 		const value = entries[i];
-		const where = tr(`Zeile ${row(i) + 1}, Spalte ${col(i) + 1}`, `Row ${row(i) + 1}, column ${col(i) + 1}`);
+		const where = tr(`Zeile ${row(i, n) + 1}, Spalte ${col(i, n) + 1}`, `Row ${row(i, n) + 1}, column ${col(i, n) + 1}`);
 		if (givens[i] !== '0') return `${where}: ${value}, ${tr('vorgegeben', 'given')}`;
 		if (value === '0') {
-			const marks = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => notes[i] & (1 << (d - 1)));
+			const marks = DIGITS.filter((d) => notes[i] & (1 << (d - 1))).map(sym);
 			return marks.length
 				? `${where}: ${tr('leer, Notizen', 'empty, notes')} ${marks.join(' ')}`
 				: `${where}: ${tr('leer', 'empty')}`;
@@ -51,11 +54,11 @@
 	}
 </script>
 
-<div class="board" role="grid" aria-label="Sudoku">
-	{#each { length: 9 }, r (r)}
+<div class="board" class:big={n > 9} role="grid" aria-label={n > 9 ? 'Sudoku 16 × 16' : 'Sudoku'} style:--n={n} style:--b={b}>
+	{#each { length: n }, r (r)}
 		<div class="line" role="row">
-			{#each { length: 9 }, c (c)}
-				{@const i = r * 9 + c}
+			{#each { length: n }, c (c)}
+				{@const i = r * n + c}
 				{@const value = entries[i]}
 				{@const given = givens[i] !== '0'}
 				<button
@@ -68,8 +71,8 @@
 					class:conflict={conflicts.has(i)}
 					class:wrong={wrong.has(i)}
 					class:revealed={!!solution && value === '0'}
-					class:right-edge={c === 2 || c === 5}
-					class:bottom-edge={r === 2 || r === 5}
+					class:right-edge={(c + 1) % b === 0 && c < n - 1}
+					class:bottom-edge={(r + 1) % b === 0 && r < n - 1}
 					aria-label={label(i)}
 					aria-selected={i === selected}
 					tabindex={i === (selected ?? 0) ? 0 : -1}
@@ -83,9 +86,9 @@
 						<span class="digit">{solution[i]}</span>
 					{:else if notes[i]}
 						<span class="notes" aria-hidden="true">
-							{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as d (d)}
+							{#each DIGITS as d (d)}
 								{@const marked = (notes[i] & (1 << (d - 1))) !== 0}
-								<span class:same={marked && String(d) === digit}>{marked ? d : ''}</span>
+								<span class:same={marked && sym(d) === digit}>{marked ? sym(d) : ''}</span>
 							{/each}
 						</span>
 					{/if}
@@ -114,8 +117,13 @@
 	}
 
 	.board {
-		/* the board takes what the screen height leaves, but never gets tiny */
-		--cell: clamp(30px, min(calc(var(--room, 600px) / 9.6), calc((100vw - 2 * var(--gutter) - 24px) / 9)), 62px);
+		/* the board takes what the screen height leaves, but never gets tiny; the same overall size
+		   for 9 × 9 and 16 × 16 (30–62px cells, or 17–35px) */
+		--cell: clamp(
+			calc(270px / var(--n, 9)),
+			min(calc(var(--room, 600px) / (var(--n, 9) + 0.6)), calc((100vw - 2 * var(--gutter) - 24px) / var(--n, 9))),
+			calc(558px / var(--n, 9))
+		);
 		display: grid;
 		width: fit-content;
 		padding: 4px;
@@ -202,6 +210,31 @@
 		}
 	}
 
+	/* 16 × 16: smaller cells, the smaller pixel size, thinner lines */
+	.big .digit {
+		font-size: var(--pix-2);
+		line-height: 1;
+	}
+
+	.big .cell {
+		border-right-width: 1px;
+		border-bottom-width: 1px;
+	}
+
+	.big .cell.right-edge {
+		border-right-width: 3px;
+	}
+
+	.big .cell.bottom-edge {
+		border-bottom-width: 3px;
+	}
+
+	.big .cell.conflict .digit,
+	.big .cell.wrong .digit {
+		text-decoration-thickness: 2px;
+		text-underline-offset: 2px;
+	}
+
 	/* problems: red tint and an underline, so they don't depend on colour alone */
 	.cell.conflict .digit,
 	.cell.wrong .digit {
@@ -220,11 +253,11 @@
 
 	.notes {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(var(--b, 3), 1fr);
 		width: 100%;
 		height: 100%;
 		padding: 2px;
-		font-size: clamp(9px, calc(var(--cell) / 4.4), 13px);
+		font-size: clamp(6px, calc(var(--cell) / (var(--b, 3) + 1.4)), 13px);
 		font-weight: 700;
 		line-height: 1;
 		color: var(--ink-soft);

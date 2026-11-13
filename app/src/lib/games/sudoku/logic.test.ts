@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { conflicts, countOf, History, isFull, move, PEERS, place, toggleNote, type Grid } from './logic.ts';
+import { conflicts, countOf, History, isFull, move, PEERS, place, toggleNote, type Grid, shapeOf, sym, val } from './logic.ts';
 
 const empty = (): Grid => ({ entries: '0'.repeat(81), notes: Array(81).fill(0) });
 
@@ -53,4 +53,24 @@ test('counting, full grid, moving', () => {
 	assert.equal(move(0, 'ArrowLeft'), 8);
 	assert.equal(move(0, 'ArrowUp'), 72);
 	assert.equal(move(80, 'ArrowRight'), 72);
+});
+
+test('16 × 16, the Malte mode: letters, boxes of 4 × 4, moving', () => {
+	const big = { entries: '0'.repeat(256), notes: Array(256).fill(0) };
+	assert.equal(shapeOf(256).peers[0].length, 3 * 15 - 6); // row 15, column 15, box 9 not counted twice
+	let g = place(big, 0, 16);
+	assert.equal(g.entries[0], 'G');
+	assert.equal(sym(10), 'A');
+	assert.equal(val('a'), 10);
+	assert.equal(val('G'), 16);
+	assert.equal(countOf(g.entries, 16), 1);
+	// a G in cell 0 clears the G note of a cell in its box (row 3, column 3), not one outside
+	g = toggleNote(toggleNote(big, 51, 16), 68, 16);
+	g = place(g, 0, 16);
+	assert.equal(g.notes[51], 0);
+	assert.equal(g.notes[68], 1 << 15);
+	assert.deepEqual([...conflicts(place(place(big, 0, 12), 255, 12).entries)], []);
+	assert.deepEqual([...conflicts(place(place(big, 0, 12), 51, 12).entries)].sort((a, b) => a - b), [0, 51]);
+	assert.equal(move(0, 'ArrowLeft', 16), 15);
+	assert.equal(move(0, 'ArrowUp', 16), 240);
 });

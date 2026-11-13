@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
-	/** Number pad and tools: digits with how many are left, notes, erase, undo, redo. */
+	import { sym } from './logic';
+	/** Number pad and tools: digits (1–9, or 1–G in the Malte mode) with how many are left, notes, erase, undo, redo. */
 	let {
+		n = 9,
 		counts,
 		notesMode,
 		canUndo,
@@ -13,7 +15,9 @@
 		onundo,
 		onredo
 	}: {
-		/** how often each digit 1–9 is on the board */
+		/** 9 or 16 */
+		n?: number;
+		/** how often each digit 1–n is on the board */
 		counts: number[];
 		notesMode: boolean;
 		canUndo: boolean;
@@ -28,17 +32,17 @@
 </script>
 
 <div class="pad">
-	<div class="digits" role="group" aria-label={tr('Ziffern', 'Digits')}>
-		{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as d (d)}
+	<div class="digits" class:big={n > 9} role="group" aria-label={tr('Ziffern', 'Digits')}>
+		{#each Array.from({ length: n }, (_, k) => k + 1) as d (d)}
 			<button
 				class="digit"
-				class:done={counts[d - 1] >= 9}
+				class:done={counts[d - 1] >= n}
 				{disabled}
-				aria-label={`${d}${notesMode ? tr(' als Notiz', ' as a note') : ''}, ${tr('noch', 'left:')} ${Math.max(0, 9 - counts[d - 1])}`}
+				aria-label={`${sym(d)}${notesMode ? tr(' als Notiz', ' as a note') : ''}, ${tr('noch', 'left:')} ${Math.max(0, n - counts[d - 1])}`}
 				onclick={() => ondigit(d)}
 			>
-				<span class="num">{d}</span>
-				<small>{Math.max(0, 9 - counts[d - 1])}</small>
+				<span class="num">{sym(d)}</span>
+				<small>{Math.max(0, n - counts[d - 1])}</small>
 			</button>
 		{/each}
 	</div>
@@ -64,10 +68,19 @@
 		gap: 6px;
 	}
 
-	/* phones: one row of nine under the board */
+	/* 16 × 16: four by four */
+	.digits.big {
+		grid-template-columns: repeat(4, 1fr);
+	}
+
+	/* phones: one row of nine under the board (16 × 16: two rows of eight) */
 	@media (max-width: 1099px) {
 		.digits {
 			grid-template-columns: repeat(9, 1fr);
+		}
+
+		.digits.big {
+			grid-template-columns: repeat(8, 1fr);
 		}
 	}
 
@@ -98,6 +111,12 @@
 		.digit .num {
 			font-size: var(--pix-3);
 			line-height: 28px;
+		}
+	}
+
+	@media (min-width: 1100px) {
+		.big .digit {
+			min-height: clamp(40px, calc(var(--room, 600px) / 11.5), 52px);
 		}
 	}
 

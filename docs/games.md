@@ -47,6 +47,15 @@ No external API is used: the NYT's daily word is not an official API, its terms 
 
 The daily Sudoku's difficulty follows the weekday: Monday easy, Tuesday/Wednesday/Sunday medium, Thursday/Friday hard, Saturday expert. Free Sudokus are taken from a pool of five ready puzzles per difficulty.
 
+### Malte mode (16 × 16)
+
+A fifth level of the free Sudokus, `malte` (never a daily puzzle): 16 × 16 with boxes of 4 × 4 and the symbols 1–9 and A–G. Grids are strings of 256 symbols from `sudoku.SYMBOLS` ("0" empty, "A" = 10 … "G" = 16); everything that handles a grid (server and browser) tells the size by its length, so the 9 × 9 code paths stayed as they were and the daily puzzles come out exactly as before (checked against a snapshot when the mode was added).
+
+- **Generating**: a full grid from a valid pattern, shuffled by rows in bands, bands, columns in stacks, stacks and symbols (backtracking takes too long at this size). Cells go in symmetric pairs only while the human solver still finishes the puzzle with techniques up to level 3 (`_dig_logical`): every step is forced, so the solution is unique, and the puzzle stays fair. That takes about 2 seconds and leaves about 100 givens (39 %), rated 2 or 3 like hard (`TARGETS["malte"]`: 90–110 givens, levels 2–3). Brute-force counting of solutions would take minutes per puzzle here.
+- **Playing**: the same rules as 9 × 9, hearts included. Notes use bits 0–15. Keys 1–9 and A–G (case doesn't matter); the pad shows 16 buttons (4 × 4, on phones two rows of eight). The board keeps the 9 × 9's overall size (cells of 17–35px instead of 30–62px), digits in the smaller pixel size.
+- **Replays**: digits 10–16 are logged as the base-36 digits a–g, so old 9 × 9 logs read as before.
+- **Rewards**: free play × 4 (hard 2.2, expert 3), fast at 20 minutes, slow at 90. A leaderboard "Malte" under "Freies Spiel", the epic quest "Malte bezwungen", and a Malte Sudoku counts for "Harte Nuss".
+
 Opening Sudoku shows a choice (`DailyHub.svelte`, shared with Pixelsweeper): today's puzzle, with its level and whether it is open, going or done, and a free game by level. The board has its own address, `/games/sudoku/?play=daily` or `?play=easy`, so a reload stays on it and the back button leads to the choice. Only a click starts a run. An address alone continues what is going and otherwise leads to the choice, so a shared or reloaded link never starts a clock. Today's puzzle, once started, opens directly when someone comes back; the way back from a board (`?play=choice`) still shows the choice, so a free game stays within reach.
 
 ### Sudoku hearts
