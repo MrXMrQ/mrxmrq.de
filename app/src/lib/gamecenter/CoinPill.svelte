@@ -95,7 +95,7 @@
 				</div>
 
 				<nav class="links" aria-label="Gamecenter">
-					<a href="/gamecenter/" onclick={() => (open = false)}><PixelIcon name="diamond" size={16} />{tr('Spielautomat', 'Slot machine')}</a>
+					<a href="/gamecenter/#automat" onclick={() => (open = false)}><PixelIcon name="diamond" size={16} />{tr('Automaten', 'Slot machines')}</a>
 					<a href="/gamecenter/quests/" onclick={() => (open = false)}><PixelIcon name="check" size={16} />Quests</a>
 					<a href="/gamecenter/spieler/" onclick={() => (open = false)}><PixelIcon name="user" size={16} />{tr('Spieler', 'Players')}</a>
 					<a href="/gamecenter/profil/?name={encodeURIComponent(account.user.name)}" onclick={() => (open = false)}><PixelIcon name="shield" size={16} />{tr('Profil', 'Profile')}</a>
@@ -141,23 +141,23 @@
 		align-items: center;
 		gap: 6px;
 		height: 40px;
-		padding: 0 10px 0 6px;
+		padding: 0 6px 0 8px;
 		border: 0;
-		background: var(--paper-2);
+		background: none;
 		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
 		cursor: pointer;
-		transition:
-			background var(--fast) var(--ease),
-			transform var(--fast) var(--ease);
+		transition: background var(--fast) var(--ease);
 	}
 
+	/* flat like the header's buttons: a soft wash under the pointer and while the panel is open */
 	@media (hover: hover) {
 		.pill:hover {
-			background: var(--white);
-			transform: translateY(-2px);
+			background: color-mix(in srgb, var(--ink) 7%, transparent);
 		}
+	}
+
+	.pill[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--gold) 22%, transparent);
 	}
 
 	.pill.bump .coin {
@@ -177,17 +177,19 @@
 		height: 28px;
 		background: var(--gold);
 		color: var(--on-tone);
-		box-shadow: var(--bevel);
 	}
 
 	/* always as wide as five characters (coinsShort never gives more), so a growing balance
 	   never moves the header's tabs (Header.svelte measures with this width) */
+	/* the number before the coin, right-aligned: the room kept for longer balances stays on the
+	   left, so the pill reads "1.234 (coin)" right next to the avatar, without a gap */
 	.pill .num {
+		order: -1;
 		width: 5.2ch;
 		font-size: 0.95rem;
 		font-weight: 800;
 		font-variant-numeric: tabular-nums;
-		text-align: left;
+		text-align: right;
 		white-space: nowrap;
 	}
 
@@ -198,7 +200,7 @@
 		width: 10px;
 		height: 10px;
 		background: var(--redstone);
-		box-shadow: 0 0 0 2px var(--line);
+		box-shadow: 0 0 0 2px var(--paper);
 	}
 
 	.panel {

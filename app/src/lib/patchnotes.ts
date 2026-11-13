@@ -107,6 +107,14 @@ export const UPDATES: Update[] = [
 					'Auf breiten Bildschirmen rutscht der Kasten neben großen Überschriften nicht mehr unter den Text.',
 					'On wide screens the box next to big headings no longer slips below the text.'
 				]
+			},
+			{
+				area: 'site',
+				kind: 'better',
+				text: [
+					'Die Leiste oben ist flach und ruhiger: keine Kästen mehr, der aktuelle Bereich ist farbig unterstrichen.',
+					'The bar at the top is flat and calmer: no more boxes, the current section is underlined in its colour.'
+				]
 			}
 		]
 	},

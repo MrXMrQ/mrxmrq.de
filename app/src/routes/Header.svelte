@@ -301,14 +301,13 @@
 		display: contents;
 	}
 
+	/* flat: the tabs stand in the bar itself, no frame around them */
 	.tabs {
 		display: flex;
-		gap: 4px;
-		margin: 2px;
-		padding: 4px;
+		gap: 2px;
+		margin: 0;
+		padding: 0;
 		list-style: none;
-		background: var(--paper-2);
-		box-shadow: var(--outline-thin);
 	}
 
 	.tab {
@@ -352,15 +351,21 @@
 
 	@media (hover: hover) {
 		.tab:hover {
-			background: var(--white);
+			background: color-mix(in srgb, var(--ink) 7%, transparent);
 		}
 	}
 
-	/* the current section in its own tone, like a pressed Minecraft button */
+	/* the current section: a wash of its tone and a bar of it underneath */
 	.tab.active {
+		background: color-mix(in srgb, var(--tone) 22%, transparent);
+	}
+
+	.tab.active::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: 3px;
 		background: var(--tone);
-		color: var(--tone-fg);
-		box-shadow: var(--bevel);
 	}
 
 	/* ----- dropdown ----- */
@@ -506,34 +511,34 @@
 		gap: 6px;
 	}
 
-	/* same height as the tab strip next to them */
+	/* flat like the tabs: no frames, a soft wash under the pointer */
 	.theme,
 	.lang,
 	.account {
 		display: flex;
 		align-items: center;
+		justify-content: center;
 		height: 40px;
 		flex: none;
 		border: 0;
 		padding: 0;
-		background: var(--paper-2);
+		background: none;
 		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
 		cursor: pointer;
 		text-decoration: none;
-		transition:
-			background var(--fast) var(--ease),
-			transform var(--fast) var(--ease);
+		transition: background var(--fast) var(--ease);
 	}
 
 	@media (hover: hover) {
 		.theme:hover,
 		.lang:hover,
 		.account:hover {
-			background: var(--white);
-			transform: translateY(-2px);
+			background: color-mix(in srgb, var(--ink) 7%, transparent);
 		}
+	}
+
+	.theme {
+		width: 40px;
 	}
 
 	/* the language: the current one in the pixel font, a square as wide as the sky button */
@@ -549,8 +554,8 @@
 	.orb {
 		position: relative;
 		display: block;
-		width: 40px;
-		height: 40px;
+		width: 28px;
+		height: 28px;
 		overflow: hidden;
 		background: var(--sky);
 		transition: --nightfall var(--dusk);
@@ -568,12 +573,10 @@
 		opacity: var(--nightfall);
 	}
 
-	/* the same Minecraft bevel as the avatar, above the sky */
+	/* a thin edge, so the night sky stands out from a dark header */
 	.orb::after {
 		z-index: 2;
-		box-shadow: var(--bevel);
-		/* softer at night, a bright edge on the dark sky looks like a lid */
-		opacity: calc(1 - var(--nightfall) * 0.6);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
 	}
 
 	:global(.theme-switch) .orb {
@@ -583,52 +586,52 @@
 	.orb svg {
 		position: absolute;
 		z-index: 1;
-		top: 12px;
-		left: 12px;
+		top: 6px;
+		left: 6px;
 	}
 
 	.orb .sun {
 		color: #ffe14f;
-		translate: 0 calc(var(--nightfall) * 26px);
+		translate: 0 calc(var(--nightfall) * 20px);
 		opacity: calc(1 - var(--nightfall));
 	}
 
 	.orb .moon {
 		color: var(--moon);
-		translate: 0 calc((1 - var(--nightfall)) * 26px);
+		translate: 0 calc((1 - var(--nightfall)) * 20px);
 		opacity: var(--nightfall);
 	}
 
 	.account {
 		position: relative;
-		gap: 10px;
-		padding-right: 10px;
+		gap: 8px;
+		padding: 0 10px 0 6px;
 	}
 
 	/* signed in: only the avatar (the coins beside it are as wide as the name was) */
 	.account:not(:has(.account-label)) {
+		width: 40px;
 		padding: 0;
 	}
 
 	/* logged in: a small green pixel on the avatar */
 	.online {
 		position: absolute;
-		left: 30px;
-		top: 26px;
-		width: 10px;
-		height: 10px;
+		left: 26px;
+		top: 24px;
+		width: 8px;
+		height: 8px;
 		background: var(--grass);
-		box-shadow: 0 0 0 2px var(--line);
+		box-shadow: 0 0 0 2px var(--paper);
 	}
 
 	.avatar {
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
+		width: 28px;
+		height: 28px;
 		background: var(--tone);
 		color: var(--tone-fg);
-		box-shadow: var(--bevel);
 	}
 
 	.account-label {
@@ -644,16 +647,17 @@
 		line-height: 1;
 	}
 
-	/* on the Konto page the whole button is one tone block with one bevel */
+	/* on the Konto page: the same wash and bar as a current tab */
 	.account[aria-current='page'] {
-		background: var(--tone);
-		color: var(--tone-fg);
-		box-shadow: var(--bevel), var(--outline-thin);
+		background: color-mix(in srgb, var(--tone) 22%, transparent);
 	}
 
-	.account[aria-current='page'] .avatar {
-		background: none;
-		box-shadow: none;
+	.account[aria-current='page']::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: 3px;
+		background: var(--tone);
 	}
 
 	/* Logo, six tabs and the buttons in one row need about 1340px: narrower, the account button
@@ -666,6 +670,17 @@
 
 		.has-menu .tab-link {
 			padding-right: 4px;
+		}
+	}
+
+	/* the tabs' own row on small tablets: closer, so all six fit without scrolling */
+	@media (max-width: 900px) and (min-width: 761px) {
+		.tab-link {
+			padding-inline: 5px;
+		}
+
+		.has-menu .tab-link {
+			padding-right: 2px;
 		}
 	}
 
