@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { GAMES, gameHref, type Game } from '$lib/games';
+	import { DAILY_GAMES, gameHref, type Game } from '$lib/games';
 	import { tr } from '$lib/i18n';
 	import ScrollArrows from '$lib/components/ScrollArrows.svelte';
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	/**
-	 * Second navigation row of the game pages, right below the site header: every game (in the
-	 * order of GAMES). It keeps its place while the page changes between games (own
+	 * Second navigation row of the game pages, right below the site header: the four games with a
+	 * puzzle of the day, then "all games" (the rest is on /games/). It keeps its place while the page changes between games (own
 	 * view-transition-name). Not sticky: it never covers the game. Where the games don't fit, the
 	 * row scrolls sideways and fades out at the edge that has more.
 	 */
@@ -42,7 +42,7 @@
 	<div class="wrap row">
 		<div class="strip">
 			<ul class="games" class:more-left={more.left} class:more-right={more.right} bind:this={list} onscroll={measure}>
-				{#each GAMES as other (other.id)}
+				{#each DAILY_GAMES as other (other.id)}
 					<li>
 						<a class="chip" data-tone={other.tone} href={gameHref(other.id)} aria-current={other.id === game.id ? 'page' : undefined}>
 							<PixelIcon name={other.icon} size={16} />
@@ -50,6 +50,7 @@
 						</a>
 					</li>
 				{/each}
+				<li><a class="chip all" href="/games/">{tr('Alle Spiele →', 'All games →')}</a></li>
 			</ul>
 			<ScrollArrows row={list} {more} />
 		</div>
@@ -115,6 +116,12 @@
 	.chip {
 		min-height: 34px;
 		font-weight: 700;
+	}
+
+	/* the way to every other game: set apart a little */
+	.chip.all {
+		margin-left: 8px;
+		white-space: nowrap;
 	}
 
 	.chip[aria-current='page'] {

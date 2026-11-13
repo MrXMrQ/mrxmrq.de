@@ -193,3 +193,6 @@ export const gameHref = (id: string) => `/games/${id}/`;
 export function getGame(id: string): Game | undefined {
 	return GAMES.find((g) => g.id === id);
 }
+
+/** The games with a puzzle of the day, in this order: the home page and the bar above every game. */
+export const DAILY_GAMES: Game[] = ['wordle', 'sudoku', 'puzzles', 'pixelsweeper'].flatMap((id) => getGame(id) ?? []);

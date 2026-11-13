@@ -2,7 +2,7 @@
 	import { tr } from '$lib/i18n';
 	import { account, api } from '$lib/account.svelte';
 	import GameCard, { type TodayGame } from '$lib/components/GameCard.svelte';
-	import { getGame } from '$lib/games';
+	import { DAILY_GAMES } from '$lib/games';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { loadProjects, projectHref } from '$lib/minecraft/api';
 	import { Live } from '$lib/minecraft/live.svelte';
@@ -11,7 +11,7 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	// the daily puzzles first: they are what changes here every day
-	const DAILY = ['wordle', 'sudoku', 'puzzles', 'pixelsweeper'].flatMap((id) => getGame(id) ?? []);
+	const DAILY = DAILY_GAMES;
 
 	let today = $state<Record<string, TodayGame> | null>(null);
 	$effect(() => {
