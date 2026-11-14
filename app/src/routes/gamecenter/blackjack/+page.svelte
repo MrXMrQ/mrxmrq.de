@@ -55,19 +55,19 @@
 		links: [
 			{ href: '#tisch', label: tr('Tisch', 'Table') },
 			{ href: '#regeln', label: tr('So geht’s', 'How to play') },
-			{ href: '/gamecenter/automat/', label: tr('Spielautomat', 'Slot machine') },
+			{ href: '/gamecenter/automat/', label: 'Pixel-Bandit' },
 			{ href: '/gamecenter/', label: 'Gamecenter' }
 		]
 	}));
 </script>
 
 <svelte:head>
-	<title>Blackjack · Gamecenter · mrxmrq</title>
+	<title>Pixel-Jack · Gamecenter · mrxmrq</title>
 	<meta
 		name="description"
 		content={tr(
-			'Blackjack gegen die Bank im Gamecenter: Chips setzen, ziehen, halten, verdoppeln, teilen. Blackjack zahlt 3:2. Nur Spielgeld.',
-			'Blackjack against the house in the Gamecenter: bet chips, hit, stand, double, split. Blackjack pays 3:2. Play money only.'
+			'Pixel-Jack: Blackjack gegen die Bank im Gamecenter: Chips setzen, ziehen, halten, verdoppeln, teilen. Blackjack zahlt 3:2. Nur Spielgeld.',
+			'Pixel-Jack: Blackjack against the house in the Gamecenter: bet chips, hit, stand, double, split. Blackjack pays 3:2. Play money only.'
 		)}
 	/>
 </svelte:head>
@@ -78,9 +78,9 @@
 		<header class="stage-head">
 			<div>
 				<a class="crumb" href="/gamecenter/">← Gamecenter</a>
-				<h1 id="bj-title" class="h-band">Blackjack</h1>
+				<h1 id="bj-title" class="h-band">Pixel-Jack</h1>
 			</div>
-			<p class="lead">{tr('Du gegen die Bank. Komm näher an 21 als der Dealer, ohne drüber zu gehen.', 'You against the house. Get closer to 21 than the dealer without going over.')}</p>
+			<p class="lead">{tr('Blackjack gegen die Bank. Komm näher an 21 als der Dealer, ohne drüber zu gehen.', 'Blackjack against the house. Get closer to 21 than the dealer without going over.')}</p>
 		</header>
 		{#if table && loaded}
 			<!-- a new account (sign-in) starts a new table -->

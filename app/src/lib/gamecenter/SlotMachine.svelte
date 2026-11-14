@@ -227,7 +227,7 @@
 <div class="machine">
 	<div class="cabinet box" data-tone="pink" class:jackpot={result?.spin.line === 'jackpot'} bind:this={cabinet}>
 		<div class="top">
-			<p class="marquee"><PixelIcon name="diamond" size={16} /> Pixel-Slots <PixelIcon name="diamond" size={16} /></p>
+			<p class="marquee"><PixelIcon name="diamond" size={16} /> Pixel-Bandit <PixelIcon name="diamond" size={16} /></p>
 			<span class="sound"><MediaToggle kind="sound" on={soundOn} onclick={toggleSound} /></span>
 		</div>
 		<div class="window" style:--cell="{CELL}px" role="group" aria-label={tr('Walzen', 'Reels')}>

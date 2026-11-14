@@ -84,27 +84,29 @@ export function bookingName(kind: string, detail: Record<string, any>, quest?: Q
 	if (kind === 'stake') return tr(`${game}: Einsatz`, `${game}: stake`);
 	if (kind === 'pot') return tr(`${game}: Pot gewonnen`, `${game}: pot won`);
 	if (kind === 'stake-back') return tr(`${game}: Einsatz zurück`, `${game}: stake back`);
-	if (kind === 'slot-bet') return tr('Spielautomat: Einsatz', 'Slot machine: bet');
-	if (kind === 'slot-win') return tr('Spielautomat: Gewinn', 'Slot machine: win');
+	if (kind === 'slot-bet') return 'Pixel-Bandit: ' + tr('Einsatz', 'bet');
+	if (kind === 'slot-win') return 'Pixel-Bandit: ' + tr('Gewinn', 'win');
 	if (kind === 'pasch-roll') return tr('Pixel-Pasch gewürfelt', 'Pixel-Pasch rolled');
 	if (kind === 'daily') return tr(`Daily Coins, Tag ${detail.streak}`, `Daily Coins, day ${detail.streak}`);
-	if (kind === 'giga-bet') return tr('Giga-Slots: Einsatz', 'Giga-Slots: bet');
-	if (kind === 'giga-win') return detail.free ? tr(`Giga-Slots: Gewinn mit ${detail.free} Freispielen`, `Giga-Slots: win with ${detail.free} free spins`) : tr('Giga-Slots: Gewinn', 'Giga-Slots: win');
-	if (kind === 'giga-risk') return tr('Giga-Slots: riskiert', 'Giga-Slots: risked');
-	if (kind === 'giga-double') return tr('Giga-Slots: verdoppelt', 'Giga-Slots: doubled');
+	if (kind === 'giga-bet') return 'Giga Pixel-Bandit: ' + tr('Einsatz', 'bet');
+	if (kind === 'giga-win') return 'Giga Pixel-Bandit: ' + (detail.free ? tr(`Gewinn mit ${detail.free} Freispielen`, `win with ${detail.free} free spins`) : tr('Gewinn', 'win'));
+	if (kind === 'giga-risk') return 'Giga Pixel-Bandit: ' + tr('riskiert', 'risked');
+	if (kind === 'giga-double') return 'Giga Pixel-Bandit: ' + tr('verdoppelt', 'doubled');
+	if (kind === 'rl-bet') return tr(`Pixellette: Einsatz (Zahl ${detail.number})`, `Pixellette: bet (number ${detail.number})`);
+	if (kind === 'rl-win') return tr(`Pixellette: Gewinn auf ${detail.number}`, `Pixellette: win on ${detail.number}`);
 	if (kind === 'bj-bet') {
 		const what: Record<string, [string, string]> = {
-			double: ['Blackjack: verdoppelt', 'Blackjack: doubled'],
-			split: ['Blackjack: geteilt', 'Blackjack: split'],
-			insure: ['Blackjack: Versicherung', 'Blackjack: insurance']
+			double: ['Pixel-Jack: verdoppelt', 'Pixel-Jack: doubled'],
+			split: ['Pixel-Jack: geteilt', 'Pixel-Jack: split'],
+			insure: ['Pixel-Jack: Versicherung', 'Pixel-Jack: insurance']
 		};
-		const pair = what[detail.what] ?? ['Blackjack: Einsatz', 'Blackjack: bet'];
+		const pair = what[detail.what] ?? ['Pixel-Jack: Einsatz', 'Pixel-Jack: bet'];
 		return tr(pair[0], pair[1]);
 	}
 	if (kind === 'bj-win') {
-		if (detail.label === 'blackjack') return tr('Blackjack: Blackjack!', 'Blackjack: blackjack!');
-		if (detail.label === 'push') return tr('Blackjack: Einsatz zurück', 'Blackjack: bet back');
-		return tr('Blackjack: Gewinn', 'Blackjack: win');
+		if (detail.label === 'blackjack') return 'Pixel-Jack: Blackjack!';
+		if (detail.label === 'push') return tr('Pixel-Jack: Einsatz zurück', 'Pixel-Jack: bet back');
+		return tr('Pixel-Jack: Gewinn', 'Pixel-Jack: win');
 	}
 	return kind;
 }

@@ -71,9 +71,10 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '/gamecenter/automat/', label: tr('Spielautomat', 'Slot machine') },
-			{ href: '/gamecenter/giga/', label: 'Giga-Slots' },
-			{ href: '/gamecenter/blackjack/', label: 'Blackjack' },
+			{ href: '/gamecenter/automat/', label: 'Pixel-Bandit' },
+			{ href: '/gamecenter/giga/', label: 'Giga Pixel-Bandit' },
+			{ href: '/gamecenter/blackjack/', label: 'Pixel-Jack' },
+			{ href: '/gamecenter/roulette/', label: 'Pixellette' },
 			{ href: '#heute', label: tr('Heute', 'Today') },
 			{ href: '#verdienen', label: tr('Coins verdienen', 'Earn coins') }
 		]
@@ -85,8 +86,8 @@
 	<meta
 		name="description"
 		content={tr(
-			'Coins für jedes Spiel, Tages-Quests, Abzeichen, zwei Automaten und Blackjack: das Gamecenter von mrxmrq.',
-			'Coins for every game, daily quests, badges, two slot machines and Blackjack: the Gamecenter of mrxmrq.'
+			'Coins für jedes Spiel, Tages-Quests, Abzeichen und Casino-Spiele: das Gamecenter von mrxmrq.',
+			'Coins for every game, daily quests, badges and casino games: the Gamecenter of mrxmrq.'
 		)}
 	/>
 </svelte:head>
@@ -96,13 +97,14 @@
 	eyebrow="Gamecenter"
 	title="Gamecenter"
 	lead={tr(
-		'Jedes Spiel bringt Coins, Quests bringen mehr und dazu Abzeichen. Setzen kannst du sie an den Automaten und beim Blackjack.',
-		'Every game brings coins, quests bring more and badges too. Bet them at the slot machines and at Blackjack.'
+		'Jedes Spiel bringt Coins, Quests bringen mehr und dazu Abzeichen. Setzen kannst du sie in der Spielhalle.',
+		'Every game brings coins, quests bring more and badges too. Bet them in the arcade.'
 	)}
 >
 	<div class="hero-links">
-		<a class="btn small" href="/gamecenter/giga/">{tr('Giga-Slots →', 'Giga-Slots →')}</a>
-		<a class="btn small" href="/gamecenter/blackjack/">{tr('Blackjack →', 'Blackjack →')}</a>
+		<a class="btn small" href="/gamecenter/giga/">Giga Pixel-Bandit →</a>
+		<a class="btn small" href="/gamecenter/blackjack/">Pixel-Jack →</a>
+		<a class="btn small" href="/gamecenter/roulette/">Pixellette →</a>
 		<a class="btn small" href="/gamecenter/quests/">{tr('Quests →', 'Quests →')}</a>
 		<a class="btn small" href="/gamecenter/spieler/">{tr('Spieler →', 'Players →')}</a>
 	</div>
@@ -138,10 +140,10 @@
 		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="slots-h" class="h-band">{tr('Spielhalle', 'Arcade')}</h2>
-				<p class="soft">{tr('Setz deine Coins: klassisch mit drei Walzen, riesig mit zehn oder am Blackjack-Tisch.', 'Bet your coins: classic with three reels, huge with ten or at the Blackjack table.')}</p>
+				<p class="soft">{tr('Setz deine Coins: an zwei Automaten, am Blackjack-Tisch oder am Roulette-Kessel.', 'Bet your coins: at two slot machines, the Blackjack table or the roulette wheel.')}</p>
 			</div>
 		</div>
-		<GamecenterCards cards={['slots', 'giga', 'blackjack']} />
+		<GamecenterCards cards={['slots', 'giga', 'blackjack', 'roulette']} />
 	</div>
 </section>
 

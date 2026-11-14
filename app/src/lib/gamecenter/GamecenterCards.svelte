@@ -7,6 +7,7 @@
 	import Badge from './Badge.svelte';
 	import Chip from './Chip.svelte';
 	import PlayingCard from './PlayingCard.svelte';
+	import RouletteWheel from './roulette/RouletteWheel.svelte';
 	import { gc } from './store.svelte';
 	import { coins } from './texts';
 	import type { QuestBoard } from './types';
@@ -17,7 +18,7 @@
 	 * machines, Blackjack, quests and players. `inline` leaves out the own grid, so the cards join the
 	 * surrounding one.
 	 */
-	type CardId = 'center' | 'slots' | 'giga' | 'blackjack' | 'quests' | 'players';
+	type CardId = 'center' | 'slots' | 'giga' | 'blackjack' | 'roulette' | 'quests' | 'players';
 	let { cards = ['slots', 'giga', 'quests', 'players'], inline = false, start = 0 }: { cards?: CardId[]; inline?: boolean; start?: number } = $props();
 	const has = (id: CardId) => cards.includes(id);
 	const at = (id: CardId) => (start + cards.indexOf(id)) % 4;
@@ -42,6 +43,8 @@
 	const MINI = ['heart', 'skull', 'star', 'bell', 'crown', 'skull', 'emerald', 'skull', 'heart', 'skull', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'bell', 'skull', 'star', 'skull', 'emerald', 'crown', 'heart', 'skull', 'bell', 'skull'];
 	const MINI_TONES: Record<string, string> = { heart: 'redstone', bell: 'lava', star: 'sky', emerald: 'emerald', diamond: 'diamond', crown: 'gold', skull: 'dirt' };
 	const TONES: Record<string, string> = { diamond: 'diamond' };
+	// the European wheel (roulette.py WHEEL) for the Pixellette picture
+	const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 </script>
 
 <div class={inline ? 'inline' : 'grid cards'}>
@@ -58,7 +61,7 @@
 			</span>
 			<span class="body">
 				<span class="h3">Gamecenter</span>
-				<span class="tagline">{tr('Coins, Quests, Abzeichen, zwei Automaten und Blackjack', 'Coins, quests, badges, two slot machines and Blackjack')}</span>
+				<span class="tagline">{tr('Coins, Quests, Abzeichen und Casino-Spiele', 'Coins, quests, badges and casino games')}</span>
 				{#if account.user && gc.ready}
 					<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 				{/if}
@@ -78,8 +81,8 @@
 			</span>
 		</span>
 		<span class="body">
-			<span class="h3">{tr('Spielautomat', 'Slot machine')}</span>
-			<span class="tagline">{tr('Setz deine Coins, jag den Jackpot', 'Bet your coins, chase the jackpot')}</span>
+			<span class="h3">Pixel-Bandit</span>
+			<span class="tagline">{tr('Der Spielautomat: drei Walzen, ein Jackpot', 'The slot machine: three reels, one jackpot')}</span>
 			{#if account.user && gc.ready}
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 			{/if}
@@ -99,7 +102,7 @@
 			</span>
 		</span>
 		<span class="body">
-			<span class="h3">Giga-Slots</span>
+			<span class="h3">Giga Pixel-Bandit</span>
 			<span class="tagline">{tr('10 × 10 Felder, Einsätze bis 20.000, Gewinne bis 5.000×', '10 × 10 cells, bets up to 20,000, wins up to 5,000×')}</span>
 			{#if account.user && gc.ready}
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
@@ -119,12 +122,34 @@
 			</span>
 		</span>
 		<span class="body">
-			<span class="h3">Blackjack</span>
-			<span class="tagline">{tr('Du gegen die Bank: Chips setzen, 21 jagen, 3:2 kassieren', 'You against the house: bet chips, chase 21, collect 3:2')}</span>
+			<span class="h3">Pixel-Jack</span>
+			<span class="tagline">{tr('Blackjack gegen die Bank: Chips setzen, 21 jagen, 3:2 kassieren', 'Blackjack against the house: bet chips, chase 21, collect 3:2')}</span>
 			{#if account.user && gc.ready}
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 			{/if}
 			<span class="foot"><span class="go mono">{tr('Platz nehmen', 'Take a seat')} <span class="arrow">→</span></span></span>
+		</span>
+	</a>
+
+	{/if}
+
+	{#if has('roulette')}
+	<a class="box card" data-tone="sky" href="/gamecenter/roulette/" style:--i={at('roulette')} use:reveal>
+		<span class="screen felt-screen" aria-hidden="true">
+			<span class="rl-pic">
+				<span class="rl-wheel"><RouletteWheel wheel={WHEEL} number={17} mini /></span>
+				<span class="rl-stack">
+					{#each [500, 500, 100, 100, 20] as value, k (k)}<span class="rl-chip" style:bottom="{k * 5}px"><Chip {value} size={48} /></span>{/each}
+				</span>
+			</span>
+		</span>
+		<span class="body">
+			<span class="h3">Pixellette</span>
+			<span class="tagline">{tr('Allein gegen die Bank oder mit Freunden an einem Tisch', 'Alone against the bank or with friends at one table')}</span>
+			{#if account.user && gc.ready}
+				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
+			{/if}
+			<span class="foot"><span class="go mono">{tr('Tisch eröffnen', 'Open a table')} <span class="arrow">→</span></span></span>
 		</span>
 	</a>
 
@@ -309,6 +334,32 @@
 
 	.bj-pic :global(.pip) {
 		display: none;
+	}
+
+	.rl-pic {
+		display: flex;
+		align-items: center;
+		gap: 18px;
+	}
+
+	.rl-wheel {
+		display: grid;
+		--wheel: 136px;
+	}
+
+	/* a pile of chips seen from above, pushed together like on the table */
+	.rl-stack {
+		position: relative;
+		align-self: flex-end;
+		width: 48px;
+		height: calc(48px + 4 * 5px);
+		margin-bottom: 6px;
+	}
+
+	.rl-chip {
+		position: absolute;
+		left: 0;
+		filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.5));
 	}
 
 	.bj-chips {

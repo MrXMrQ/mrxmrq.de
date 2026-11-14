@@ -45,6 +45,7 @@ import quizroutes
 import security
 import shipsdb
 import shipsroutes
+import rouletteroutes
 import slfroutes
 from limits import Limiter, sweep_all
 from web import COOKIE, ApiError, client_ip, current_session, end_session, require_session, start_session, too_many
@@ -101,6 +102,8 @@ async def lifespan(_app: FastAPI):
     fleet = asyncio.create_task(shipsroutes.ticker())
     # Stadt, Land, Fluss: rooms in memory; the ticker runs the round, voting and result clocks
     words = asyncio.create_task(slfroutes.ticker())
+    # Pixellette tables: in memory; the ticker runs the countdown and the next round
+    wheel = asyncio.create_task(rouletteroutes.ticker())
     # Pixel-Kino rooms: the ticker hands the host's role on and closes empty rooms
     kino_ticker = asyncio.create_task(kinoroutes.ticker())
     # Pixel-Link counts clicks in memory and stores them every few seconds
@@ -113,6 +116,7 @@ async def lifespan(_app: FastAPI):
     dice.cancel()
     fleet.cancel()
     words.cancel()
+    wheel.cancel()
     kino_ticker.cancel()
     link_clicks.cancel()
     limit_sweeper.cancel()
@@ -128,6 +132,7 @@ app.include_router(chessroutes.router)
 app.include_router(paschroutes.router)
 app.include_router(shipsroutes.router)
 app.include_router(slfroutes.router)
+app.include_router(rouletteroutes.router)
 app.include_router(linkroutes.router)
 app.include_router(kinoroutes.router)
 app.include_router(aioroutes.router)
