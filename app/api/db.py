@@ -403,6 +403,23 @@ MIGRATIONS = [
     ALTER TABLE wallets ADD COLUMN daily_day TEXT;
     ALTER TABLE wallets ADD COLUMN daily_streak INTEGER NOT NULL DEFAULT 0;
     """,
+    # Blackjack (blackjack.py): one row per hand; `state` holds the shoe and the cards while it is
+    # played (at most one open hand per account), `payout` and `label` are set when it is over
+    """
+    CREATE TABLE bj_hands (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        bet INTEGER NOT NULL,
+        staked INTEGER NOT NULL,
+        payout INTEGER,
+        label TEXT,
+        state TEXT NOT NULL,
+        at_ms INTEGER NOT NULL,
+        done_ms INTEGER
+    );
+    CREATE INDEX bj_hands_user ON bj_hands(user_id, id);
+    CREATE UNIQUE INDEX bj_hands_open ON bj_hands(user_id) WHERE done_ms IS NULL;
+    """,
 ]
 
 

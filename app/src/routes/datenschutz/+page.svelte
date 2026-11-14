@@ -119,7 +119,8 @@
 		und wie viele Coins du insgesamt verdient hast, jede Buchung (Betrag, Stand danach, wofür, Zeitpunkt), welche Quests
 		du wann abgeschlossen und welche Abzeichen du wann bekommen hast, an welchen Tagen du ein Spiel beendet hast (für
 		„Tage in Folge“), deine Drehungen am Spielautomaten (Einsatz, Symbole, Gewinn, Zeitpunkt) den Tag deiner letzten Daily Coins und wie viele Tage in Folge du sie abgeholt hast, und an den Giga-Slots (Einsatz, Gewinn,
-		Freispiele, „Doppelt oder nichts“, Zeitpunkt) und deine
+		Freispiele, „Doppelt oder nichts“, Zeitpunkt), deine Hände beim Blackjack (Einsatz, Karten, Züge, was zurückkam,
+		Zeitpunkt) und deine
 		Benachrichtigungen (die neuesten 200). Den Fortschritt der Quests berechnet der Server aus deinen gespeicherten
 		Partien und Spielen. Coins sind reines Spielgeld: Man kann sie weder kaufen noch verkaufen noch auszahlen.
 	</p>
@@ -443,6 +444,12 @@
 					<td><code>giga:muted</code></td>
 					<td>lokaler Speicher</td>
 					<td>ob die Töne der Giga-Slots aus sind</td>
+					<td>bis du ihn im Browser löschst</td>
+				</tr>
+				<tr>
+					<td><code>blackjack:muted</code></td>
+					<td>lokaler Speicher</td>
+					<td>ob die Töne beim Blackjack aus sind</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

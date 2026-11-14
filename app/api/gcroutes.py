@@ -5,11 +5,13 @@ Coins only ever change on the server: games and quests pay through gamify.py, th
 here, always in one transaction with its booking. The browser sends a bet, never a result.
 """
 
+import json
 import sqlite3
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+import blackjack
 import daily
 import db
 import gamify
@@ -30,6 +32,8 @@ limits = {
     "spin": Limiter(3000, 3600),
     "giga": Limiter(2000, 3600),
     "gamble": Limiter(600, 3600),
+    # every Blackjack request (deal and each action)
+    "bj": Limiter(6000, 3600),
 }
 
 
@@ -40,6 +44,15 @@ class Spin(BaseModel):
 class Gamble(BaseModel):
     spin: int
     pick: str
+
+
+class Deal(BaseModel):
+    bet: int
+
+
+class Act(BaseModel):
+    hand: int
+    action: str
 
 
 class Seen(BaseModel):
@@ -60,6 +73,7 @@ def catalog():
         "rarities": quests.RARITY_COINS,
         "slots": slots.table(),
         "giga": giga.table(),
+        "blackjack": blackjack.table(),
     }
 
 
@@ -300,6 +314,122 @@ def giga_gamble(body: Gamble, request: Request):
         row = _one("SELECT * FROM giga_spins WHERE id = ?", row["id"])
     limits["gamble"].hit(str(user_id))
     return {"side": side, "won": won, "spin": _giga_row(row, now), "balance": wallet.balance(user_id)}
+
+
+# ---------- Blackjack ----------
+
+
+def _bj_row(r: sqlite3.Row) -> dict:
+    """A finished hand for the list: the cards of both sides and what came back."""
+    state = json.loads(r["state"])
+    return {
+        "id": r["id"], "bet": r["bet"], "staked": r["staked"], "payout": r["payout"], "label": r["label"],
+        "dealer": blackjack.total(state["dealer"])[0], "hands": [blackjack.total(h["cards"])[0] for h in state["hands"]],
+        "at": r["at_ms"],
+    }
+
+
+def _bj_answer(user_id: int, r: sqlite3.Row, state: dict, quests_done: list | None = None) -> dict:
+    balance = wallet.balance(user_id)
+    return {
+        "hand": {
+            "id": r["id"], "bet": r["bet"], "staked": r["staked"], "payout": r["payout"], "label": r["label"],
+            **blackjack.view(state), "actions": blackjack.actions(state, balance),
+        },
+        "balance": balance,
+        "quests": quests_done or [],
+    }
+
+
+def _bj_store(user_id: int, hand_id: int, state: dict, now: int) -> list:
+    """Writes the hand back; a finished one is paid (the profit counts as earned, like a slot win)."""
+    done = state["phase"] == "done"
+    staked = blackjack.staked(state)
+    payout = blackjack.payout(state) if done else None
+    label = blackjack.label(state) if done else None
+    _run(
+        "UPDATE bj_hands SET staked = ?, payout = ?, label = ?, state = ?, done_ms = ? WHERE id = ?",
+        staked, payout, label, json.dumps(state, separators=(",", ":")), now if done else None, hand_id,
+    )
+    if not done:
+        return []
+    if payout:
+        wallet.book(
+            user_id, payout, "bj-win", str(hand_id),
+            {"label": label, "staked": staked, "hands": len(state["hands"])}, now, earns=payout - staked,
+        )
+    return gamify.evaluate(user_id, now) if label in ("win", "blackjack") else []
+
+
+@router.get("/blackjack")
+def bj_state(request: Request):
+    """The table, and with an account the balance, the open hand (to go on after a reload) and the last hands."""
+    session = current_session(request)
+    out: dict = {"table": blackjack.table()}
+    if session:
+        user_id = session["id"]
+        out["balance"] = wallet.balance(user_id)
+        row = _one("SELECT * FROM bj_hands WHERE user_id = ? AND done_ms IS NULL", user_id)
+        out["hand"] = _bj_answer(user_id, row, json.loads(row["state"]))["hand"] if row else None
+        out["hands"] = [_bj_row(r) for r in db._all(
+            "SELECT * FROM bj_hands WHERE user_id = ? AND done_ms IS NOT NULL ORDER BY id DESC LIMIT 12", user_id,
+        )]
+    return out
+
+
+@router.post("/blackjack/deal")
+def bj_deal(body: Deal, request: Request):
+    """A new hand: the bet is taken and the cards are dealt here; a blackjack on either side ends it at once."""
+    session = require_session(request)
+    user_id = session["id"]
+    if problem := blackjack.check_bet(body.bet):
+        raise ApiError(400, problem)
+    if wait := limits["bj"].blocked(str(user_id)):
+        raise too_many(wait)
+    now = daily.now_ms()
+    with db.transaction():
+        if _one("SELECT 1 FROM bj_hands WHERE user_id = ? AND done_ms IS NULL", user_id):
+            raise ApiError(409, "Spiel erst deine offene Hand zu Ende.")
+        if wallet.balance(user_id) < body.bet:
+            raise ApiError(409, "Dafür reichen deine Coins nicht.")
+        state = blackjack.deal(body.bet)
+        cur = _run(
+            "INSERT INTO bj_hands (user_id, bet, staked, state, at_ms) VALUES (?, ?, ?, '{}', ?)",
+            user_id, body.bet, body.bet, now,
+        )
+        hand_id = cur.lastrowid
+        wallet.book(user_id, -body.bet, "bj-bet", str(hand_id), {"what": "bet"}, now)
+        new = _bj_store(user_id, hand_id, state, now)
+        row = _one("SELECT * FROM bj_hands WHERE id = ?", hand_id)
+    limits["bj"].hit(str(user_id))
+    return _bj_answer(user_id, row, state, new)
+
+
+@router.post("/blackjack/act")
+def bj_act(body: Act, request: Request):
+    """One move on the open hand: hit, stand, double, split, insure or no-insure. Doubling,
+    splitting and insurance take their coins in the same step."""
+    session = require_session(request)
+    user_id = session["id"]
+    if wait := limits["bj"].blocked(str(user_id)):
+        raise too_many(wait)
+    now = daily.now_ms()
+    with db.transaction():
+        row = _one("SELECT * FROM bj_hands WHERE user_id = ? AND done_ms IS NULL", user_id)
+        if not row or row["id"] != body.hand:
+            raise ApiError(409, "Diese Hand ist schon vorbei.")
+        state = json.loads(row["state"])
+        if body.action not in blackjack.actions(state, wallet.balance(user_id)):
+            raise ApiError(409, "Das geht gerade nicht.")
+        if extra := blackjack.cost(state, body.action):
+            # one booking per move: the n-th extra stake of this hand
+            n = _one("SELECT COUNT(*) FROM coin_tx WHERE user_id = ? AND kind = 'bj-bet' AND ref LIKE ?", user_id, f"{row['id']}:%")[0]
+            wallet.book(user_id, -extra, "bj-bet", f"{row['id']}:{n + 1}", {"what": body.action}, now)
+        blackjack.apply(state, body.action)
+        new = _bj_store(user_id, row["id"], state, now)
+        row = _one("SELECT * FROM bj_hands WHERE id = ?", row["id"])
+    limits["bj"].hit(str(user_id))
+    return _bj_answer(user_id, row, state, new)
 
 
 # ---------- players ----------
