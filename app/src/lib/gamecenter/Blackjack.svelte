@@ -41,6 +41,16 @@
 	let motion = $state<Map<string, { kind: 'deal' | 'reveal'; delay: number }>>(new Map());
 
 	const bet = $derived(stack.reduce((a, b) => a + b, 0));
+	// the stacks on the table: 3 px per chip pixel, 2 on phones (nine stacks fit in a row)
+	let narrow = $state(false);
+	$effect(() => {
+		const query = matchMedia('(max-width: 720px)');
+		narrow = query.matches;
+		const on = () => (narrow = query.matches);
+		query.addEventListener('change', on);
+		return () => query.removeEventListener('change', on);
+	});
+	const chipSize = $derived(narrow ? 32 : 48);
 	const balance = $derived(gc.balance);
 	const playing = $derived(hand !== null && hand.phase !== 'done');
 	const canBet = $derived(!playing && !busy && !!account.user);
@@ -201,6 +211,15 @@
 		stack = [...stack, value];
 	}
 
+	/** a click on a stack on the table takes one chip of that value back */
+	function removeChip(value: number) {
+		if (!canBet) return;
+		const at = stack.lastIndexOf(value);
+		if (at < 0) return;
+		stack = [...stack.slice(0, at), ...stack.slice(at + 1)];
+		chipSound();
+	}
+
 	function undoChip() {
 		if (!canBet || !stack.length) return;
 		stack = stack.slice(0, -1);
@@ -217,28 +236,30 @@
 	const totalText = (total: number, soft: boolean) => (soft && total < 21 ? `${total - 10}/${total}` : String(total));
 
 	const RESULT: Record<BjResult, { tone: string; text: () => string }> = {
-		blackjack: { tone: 'gold', text: () => 'Blackjack!' },
-		win: { tone: 'grass', text: () => tr('Gewonnen', 'Won') },
+		blackjack: { tone: 'gold', text: () => 'Blackjack 3:2' },
+		win: { tone: 'grass', text: () => tr('Gewonnen 1:1', 'Won 1:1') },
 		push: { tone: 'sky', text: () => tr('Unentschieden', 'Push') },
 		lose: { tone: 'redstone', text: () => tr('Verloren', 'Lost') },
 		bust: { tone: 'redstone', text: () => tr('Überkauft', 'Bust') }
 	};
 
 	/** the line in the middle of the felt: a result, the insurance question or a hint */
-	const message = $derived.by(() => {
+	const message = $derived.by((): { tone: string; big: string; small: string; blackjack?: boolean } | null => {
 		if (!hand || dealing || busy) return null;
 		if (hand.phase === 'insurance') {
 			return {
 				tone: 'lava',
 				big: tr('Versicherung?', 'Insurance?'),
-				small: tr(`Die Bank zeigt ein Ass. Kostet ${coins(hand.hands[0].bet / 2)}, zahlt 2:1, wenn sie Blackjack hat.`, `The dealer shows an ace. Costs ${coins(hand.hands[0].bet / 2)}, pays 2:1 if it has blackjack.`)
+				small: tr(`Die Bank zeigt ein Ass: absichern für ${coins(hand.hands[0].bet / 2)}? Zahlt 2:1 bei ihrem Blackjack.`, `The dealer shows an ace: insure for ${coins(hand.hands[0].bet / 2)}? Pays 2:1 if it has blackjack.`)
 			};
 		}
 		if (hand.phase === 'player') return null;
 		const net = (hand.payout ?? 0) - hand.staked;
 		const ins = hand.insurancePay ? tr(` · Versicherung zahlt ${coins(hand.insurancePay)}`, ` · insurance pays ${coins(hand.insurancePay)}`) : '';
-		if (hand.label === 'blackjack') return { tone: 'gold', big: 'Blackjack!', small: `+${coinsLabel(net)}${ins}` };
-		if (hand.label === 'win') return { tone: 'grass', big: `+${coins(net)}`, small: tr(`Gewonnen${ins}`, `You win${ins}`) };
+		if (hand.label === 'blackjack') {
+			return { tone: 'gold', blackjack: true, big: 'Blackjack!', small: tr(`zahlt 3:2 · +${coinsLabel(net)}${ins}`, `pays 3:2 · +${coinsLabel(net)}${ins}`) };
+		}
+		if (hand.label === 'win') return { tone: 'grass', big: `+${coins(net)}`, small: tr(`Gewonnen, zahlt 1:1${ins}`, `You win, pays 1:1${ins}`) };
 		if (hand.label === 'push') return { tone: 'sky', big: tr('Unentschieden', 'Push'), small: tr(`Einsatz zurück${ins}`, `Bet back${ins}`) };
 		const bust = hand.hands.every((h) => h.result === 'bust');
 		return {
@@ -255,7 +276,8 @@
 			const which = hand.hands.length > 1 ? tr(`Hand ${hand.active + 1}: `, `Hand ${hand.active + 1}: `) : '';
 			return tr(`${which}${totalText(h.total, h.soft)} · Karte oder halten?`, `${which}${totalText(h.total, h.soft)} · hit or stand?`);
 		}
-		if (!playing && !stack.length) return tr('Klick Chips aus der Ablage auf den Einsatz.', 'Click chips from the tray onto the bet.');
+		if (!playing && !stack.length) return tr('Klick Chips aus der Ablage unten, um deinen Einsatz zu setzen.', 'Click chips in the tray below to place your bet.');
+		if (!playing && stack.length) return tr('Klick auf einen Stapel nimmt einen Chip zurück.', 'Click a stack to take a chip back.');
 		return null;
 	});
 
@@ -287,12 +309,36 @@
 		}
 	}
 
-	const MOVES: { action: BjAction; key: string; tone: string; label: () => string }[] = [
-		{ action: 'hit', key: 'H', tone: 'grass', label: () => tr('Karte', 'Hit') },
-		{ action: 'stand', key: 'S', tone: 'redstone', label: () => tr('Halten', 'Stand') },
-		{ action: 'double', key: 'D', tone: 'gold', label: () => tr('Verdoppeln', 'Double') },
-		{ action: 'split', key: 'P', tone: 'sky', label: () => tr('Teilen', 'Split') }
+	const MOVES: { action: BjAction; icon: string; tone: string; label: () => string; short?: () => string }[] = [
+		{ action: 'hit', icon: 'card', tone: 'grass', label: () => tr('Karte ziehen', 'Hit'), short: () => tr('Karte', 'Hit') },
+		{ action: 'stand', icon: 'check', tone: 'redstone', label: () => tr('Halten', 'Stand') },
+		{ action: 'double', icon: 'coin', tone: 'gold', label: () => tr('Verdoppeln', 'Double') },
+		{ action: 'split', icon: 'split', tone: 'sky', label: () => tr('Teilen', 'Split') }
 	];
+
+	/** one short line under each move: what it does, or why it can't be done now */
+	function explain(action: BjAction): string {
+		if (!hand) return '';
+		const h = hand.hands[hand.active];
+		const can = hand.actions.includes(action);
+		const pts = (c: string) => (c[0] === 'A' ? 11 : 'TJQK'.includes(c[0]) ? 10 : Number(c[0]));
+		if (action === 'hit') return tr('eine Karte mehr', 'one more card');
+		if (action === 'stand') return tr('Zug beenden', 'end your turn');
+		if (action === 'double') {
+			if (can) return tr(`+${coins(h.bet)} · genau 1 Karte`, `+${coins(h.bet)} · exactly 1 card`);
+			if (h.cards.length !== 2) return tr('nur mit 2 Karten', 'only with 2 cards');
+			if (balance < h.bet) return tr('zu wenig Coins', 'not enough coins');
+			return tr('nicht bei geteilten Assen', 'not on split aces');
+		}
+		if (action === 'split') {
+			if (can) return tr(`+${coins(h.bet)} · zwei Hände`, `+${coins(h.bet)} · two hands`);
+			if (h.cards.length !== 2 || pts(h.cards[0]) !== pts(h.cards[1])) return tr('nur bei zwei gleichen Werten', 'only with two equal values');
+			if (hand.hands.length >= table.maxHands) return tr(`höchstens ${table.maxHands} Hände`, `at most ${table.maxHands} hands`);
+			if (balance < h.bet) return tr('zu wenig Coins', 'not enough coins');
+			return tr('nicht bei geteilten Assen', 'not on split aces');
+		}
+		return '';
+	}
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -327,8 +373,12 @@
 			<!-- the middle of the table: the print, or what just happened -->
 			<div class="middle" aria-live="polite">
 				{#if message}
-					<div class="banner" data-tone={message.tone}>
-						<p class="big">{message.big}</p>
+					<div class="banner" data-tone={message.tone} class:bj-win={message.blackjack}>
+						<p class="big">
+							{#if message.blackjack}<PixelIcon name="crown" size={24} />{/if}
+							{message.big}
+							{#if message.blackjack}<PixelIcon name="crown" size={24} />{/if}
+						</p>
 						<p class="small">{message.small}</p>
 					</div>
 				{:else}
@@ -339,60 +389,85 @@
 				{/if}
 			</div>
 
-			<!-- the player's seat: the betting spot beside the hands -->
-			<div class="seat">
-				<!-- the betting spot with the chips on it -->
-				<div class="spot" class:empty={!stack.length} class:live={playing}>
-					<span class="spot-chips">{#if stack.length}<ChipStack chips={stack} unit={4} />{/if}</span>
-					<span class="spot-sum">
-						{#if stack.length}<strong class="num">{coins(bet)}</strong>{:else}{tr('Einsatz', 'Bet')}{/if}
-					</span>
-				</div>
-
-				<!-- the player: one hand, or up to four after splitting -->
-				<div class="zone player" role="group" aria-label={tr('Deine Hand', 'Your hand')}>
-					{#if hand}
-						{#key hand.id}
-							<div class="hands" class:many={hand.hands.length > 1}>
-								{#each hand.hands as h, hi (hi)}
-									<div class="hand" class:active={hand.phase === 'player' && hand.active === hi && !dealing}>
-										<div class="cards">
-											{#each h.cards as card, i (pKey(hi, i, card))}
-												{@const m = motion.get(pKey(hi, i, card))}
-												<span class="slot-card" use:fromShoe><PlayingCard {card} motion={m?.kind ?? 'none'} delay={m?.delay ?? 0} /></span>
-											{/each}
-										</div>
-										<p class="hand-foot">
-											{#if !dealing}<span class="total num">{hand.phase === 'done' ? h.total : totalText(h.total, h.soft)}</span>{/if}
-											{#if hand.hands.length > 1 || h.doubled}
-												<span class="stake"><PixelIcon name="coin" size={16} />{coins(h.bet)}{#if h.doubled}<span class="doubled">{tr('verdoppelt', 'doubled')}</span>{/if}</span>
-											{/if}
-											{#if h.result && !dealing}<span class="res" data-tone={RESULT[h.result].tone}>{RESULT[h.result].text()}</span>{/if}
-										</p>
+			<!-- the player: one hand, or up to four after splitting -->
+			<div class="zone player" role="group" aria-label={tr('Deine Hand', 'Your hand')}>
+				{#if hand}
+					{#key hand.id}
+						<div class="hands" class:many={hand.hands.length > 1}>
+							{#each hand.hands as h, hi (hi)}
+								<div class="hand" class:active={hand.phase === 'player' && hand.active === hi && !dealing}>
+									<div class="cards">
+										{#each h.cards as card, i (pKey(hi, i, card))}
+											{@const m = motion.get(pKey(hi, i, card))}
+											<span class="slot-card" use:fromShoe><PlayingCard {card} motion={m?.kind ?? 'none'} delay={m?.delay ?? 0} /></span>
+										{/each}
 									</div>
-								{/each}
-							</div>
-						{/key}
-					{:else}
-						<div class="cards"><span class="ghost"></span><span class="ghost"></span></div>
-					{/if}
-				</div>
+									<p class="hand-foot">
+										{#if !dealing}<span class="total num">{hand.phase === 'done' ? h.total : totalText(h.total, h.soft)}</span>{/if}
+										{#if hand.hands.length > 1 || h.doubled}
+											<span class="stake"><PixelIcon name="coin" size={16} />{coins(h.bet)}{#if h.doubled}<span class="doubled">{tr('verdoppelt', 'doubled')}</span>{/if}</span>
+										{/if}
+										{#if h.result && !dealing}<span class="res" data-tone={RESULT[h.result].tone}>{RESULT[h.result].text()}</span>{/if}
+									</p>
+								</div>
+							{/each}
+						</div>
+					{/key}
+				{:else}
+					<div class="cards"><span class="ghost"></span><span class="ghost"></span></div>
+				{/if}
+			</div>
+
+			<!-- the bet: one stack per chip value, seen from above -->
+			<div class="betzone" class:empty={!stack.length} class:live={playing}>
+				<span class="bz-label">{tr('Einsatz', 'Bet')}</span>
+				{#if stack.length}
+					<ChipStack chips={stack} size={chipSize} onremove={canBet ? removeChip : undefined} />
+					<span class="bz-sum"><PixelIcon name="coin" size={16} /><strong class="num">{coins(bet)}</strong></span>
+				{:else}
+					<span class="bz-empty">{tr('Chips aus der Ablage hierher', 'Chips from the tray go here')}</span>
+				{/if}
 			</div>
 		</div>
 
-		<!-- the chip tray in the rail -->
-		<div class="tray" role="group" aria-label={tr('Chips', 'Chips')}>
-			{#each table.chips as value (value)}
-				<button
-					class="tray-chip"
-					aria-label={tr(`${coins(value)} setzen`, `Bet ${coins(value)}`)}
-					aria-disabled={!canBet || bet + value > balance || bet + value > table.max}
-					onclick={() => addChip(value)}
-				>
-					<Chip {value} />
+		<!-- the rail's slot: the chip tray while betting, the moves during a hand -->
+		{#if hand?.phase === 'insurance'}
+			<div class="tray moves" role="group" aria-label={tr('Versicherung', 'Insurance')}>
+				<button class="btn move" data-tone="lava" aria-disabled={busy || dealing || !hand.actions.includes('insure')} onclick={() => act('insure')}>
+					<PixelIcon name="shield" size={16} />
+					<span class="m-text">
+						<span class="m-label">{tr('Versichern', 'Insure')}</span>
+						<span class="m-sub">{hand.actions.includes('insure') ? tr(`kostet ${coins(hand.hands[0].bet / 2)} · zahlt 2:1`, `costs ${coins(hand.hands[0].bet / 2)} · pays 2:1`) : tr('zu wenig Coins', 'not enough coins')}</span>
+					</span>
 				</button>
-			{/each}
-		</div>
+				<button class="btn move" aria-disabled={busy || dealing} onclick={() => act('no-insure')}>
+					<PixelIcon name="cross" size={16} />
+					<span class="m-text"><span class="m-label">{tr('Ohne', 'No thanks')}</span><span class="m-sub">{tr('weiterspielen', 'play on')}</span></span>
+				</button>
+			</div>
+		{:else if playing && hand}
+			<div class="tray moves" role="group" aria-label={tr('Dein Zug', 'Your move')}>
+				{#each MOVES as move (move.action)}
+					<button class="btn move" data-tone={move.tone} aria-disabled={busy || dealing || !hand.actions.includes(move.action)} onclick={() => act(move.action)}>
+						<PixelIcon name={move.icon} size={16} />
+						<span class="m-text"><span class="m-label"><span class="long">{move.label()}</span>{#if move.short}<span class="short">{move.short()}</span>{/if}</span><span class="m-sub">{explain(move.action)}</span></span>
+					</button>
+				{/each}
+			</div>
+		{:else}
+			<div class="tray" role="group" aria-label={tr('Chips', 'Chips')}>
+				{#each table.chips as value (value)}
+					<button
+						class="tray-chip"
+						aria-label={tr(`${coins(value)} setzen`, `Bet ${coins(value)}`)}
+						aria-disabled={!canBet || bet + value > balance || bet + value > table.max}
+						onclick={() => addChip(value)}
+					>
+						<Chip {value} />
+					</button>
+				{/each}
+			</div>
+		{/if}
 	</div>
 
 	<!-- the bar below the table: balance, the moves, the sound -->
@@ -404,23 +479,10 @@
 			{/if}
 		</div>
 
-		<div class="moves">
+		<div class="bet-buttons">
 			{#if !account.user}
 				<a class="btn" data-tone="gold" href="/account/">{tr('Anmelden zum Spielen', 'Sign in to play')}</a>
-			{:else if hand?.phase === 'insurance'}
-				<button class="btn" data-tone="lava" aria-disabled={busy || dealing || !hand.actions.includes('insure')} onclick={() => act('insure')}>
-					{tr(`Versichern · ${coins(hand.hands[0].bet / 2)}`, `Insure · ${coins(hand.hands[0].bet / 2)}`)}<kbd>I</kbd>
-				</button>
-				<button class="btn" aria-disabled={busy || dealing} onclick={() => act('no-insure')}>
-					{tr('Ohne', 'No insurance')}<kbd>N</kbd>
-				</button>
-			{:else if playing && hand}
-				{#each MOVES as move (move.action)}
-					<button class="btn" data-tone={move.tone} aria-disabled={busy || dealing || !hand.actions.includes(move.action)} onclick={() => act(move.action)}>
-						{move.label()}<kbd>{move.key}</kbd>
-					</button>
-				{/each}
-			{:else}
+			{:else if !playing}
 				<button class="btn small" aria-disabled={!canBet || !stack.length} onclick={undoChip}>{tr('Zurück', 'Undo')}</button>
 				<button class="btn small" aria-disabled={!canBet || !stack.length} onclick={clearChips}>{tr('Leeren', 'Clear')}</button>
 				<button class="btn deal" data-tone="gold" aria-disabled={!canDeal} onclick={deal}>
@@ -437,6 +499,19 @@
 			{#if problem}<strong>{problem}</strong>{:else if hint}{hint}{:else}&nbsp;{/if}
 		</p>
 	</div>
+
+	{#if account.user}
+		<!-- the keys, on their own below everything (touch screens have none) -->
+		<p class="keys">
+			<span class="keys-h">{tr('Tastatur', 'Keyboard')}</span>
+			<span><kbd>{tr('Leertaste', 'Space')}</kbd> {tr('Austeilen', 'Deal')}</span>
+			<span><kbd>H</kbd> {tr('Karte', 'Hit')}</span>
+			<span><kbd>S</kbd> {tr('Halten', 'Stand')}</span>
+			<span><kbd>D</kbd> {tr('Verdoppeln', 'Double')}</span>
+			<span><kbd>P</kbd> {tr('Teilen', 'Split')}</span>
+			<span><kbd>I</kbd>/<kbd>N</kbd> {tr('Versicherung ja/nein', 'Insurance yes/no')}</span>
+		</p>
+	{/if}
 </div>
 
 <style>
@@ -465,14 +540,14 @@
 
 	.felt {
 		--felt: #17643f;
-		--card-w: 84px;
-		--card-h: 120px;
+		--card-w: 78px;
+		--card-h: 112px;
 		position: relative;
 		display: grid;
-		grid-template-rows: auto 104px auto;
+		grid-template-rows: auto 92px auto auto;
 		justify-items: center;
-		gap: 8px;
-		padding: 20px 16px 22px;
+		gap: 6px;
+		padding: 16px 16px 18px;
 		overflow: hidden;
 		background:
 			radial-gradient(ellipse at 50% 38%, rgb(255 255 255 / 0.09), transparent 62%),
@@ -490,9 +565,9 @@
 	.arc {
 		position: absolute;
 		left: 50%;
-		top: 118px;
+		top: 104px;
 		width: min(84%, 720px);
-		height: 176px;
+		height: 150px;
 		transform: translateX(-50%);
 		border: 3px solid rgb(255 216 63 / 0.35);
 		border-top: 0;
@@ -623,7 +698,7 @@
 		display: grid;
 		justify-items: center;
 		gap: 6px;
-		max-width: min(100%, 560px);
+		max-width: min(100%, 760px);
 		padding: 10px 18px 12px;
 		background: var(--tone);
 		color: var(--tone-fg);
@@ -635,7 +710,28 @@
 		animation: rise var(--fast) var(--ease) both;
 	}
 
+	/* Blackjack is more than a win: gold, crowns, a light that runs around it (nothing turns) */
+	.banner.bj-win {
+		padding-inline: 26px;
+		animation:
+			rise var(--fast) var(--ease) both,
+			glow 0.9s steps(2) 4;
+	}
+
+	@keyframes glow {
+		50% {
+			box-shadow:
+				var(--bevel),
+				0 0 0 3px #16120f,
+				0 0 0 9px rgb(255 216 63 / 0.55),
+				6px 6px 0 0 rgb(0 0 0 / 0.35);
+		}
+	}
+
 	.big {
+		display: flex;
+		align-items: center;
+		gap: 12px;
 		margin: 0;
 		font-family: var(--font-display);
 		font-size: var(--pix-4);
@@ -712,68 +808,59 @@
 		opacity: 0.82;
 	}
 
-	/* ----- the seat: the betting spot to the left of the hands, which stay in the middle ----- */
-	.seat {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-		align-items: center;
-		gap: 16px;
-		width: 100%;
-	}
-
-	.seat .spot {
-		justify-self: end;
-	}
-
-	.seat .player {
-		grid-column: 2;
-		grid-row: 1;
-	}
-
-	.seat .spot {
-		grid-column: 1;
-		grid-row: 1;
-	}
-
-	/* ----- the betting spot ----- */
-	.spot {
-		display: grid;
-		grid-template-rows: 1fr auto;
-		justify-items: center;
-		align-items: end;
-		gap: 4px;
-		width: 188px;
-		height: 188px;
-		padding: 18px 0 22px;
-		border-radius: 50%;
+	/* ----- the bet: stacks of chips in a field below the hands ----- */
+	.betzone {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: center;
+		gap: 10px 22px;
+		min-width: min(100%, 300px);
+		min-height: 100px;
+		margin-top: 8px;
+		padding: 16px 22px 24px;
 		box-shadow:
-			inset 0 0 0 3px rgb(255 216 63 / 0.75),
-			inset 0 0 0 10px rgb(0 0 0 / 0.12);
+			inset 0 0 0 3px rgb(255 216 63 / 0.6),
+			inset 0 0 0 9px rgb(0 0 0 / 0.1);
 	}
 
-	.spot.live {
+	.betzone.live {
 		box-shadow:
 			inset 0 0 0 3px var(--gold),
-			inset 0 0 0 10px rgb(255 216 63 / 0.12);
+			inset 0 0 0 9px rgb(255 216 63 / 0.1);
 	}
 
-	.spot-chips {
-		display: flex;
-		align-items: flex-end;
-	}
-
-
-	.spot-sum {
-		font-weight: 800;
-	}
-
-	.spot.empty .spot-sum {
-		align-self: center;
-		color: rgb(255 246 224 / 0.75);
+	.bz-label {
+		position: absolute;
+		top: -9px;
+		left: 50%;
+		translate: -50% 0;
+		padding: 0 8px;
+		background: var(--felt);
+		color: var(--gold);
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 18px;
 		text-transform: uppercase;
+	}
+
+	.bz-sum {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		align-self: center;
+		padding: 4px 10px;
+		background: #fffaf0;
+		color: #16120f;
+		box-shadow: 0 0 0 2px #16120f;
+		font-weight: 800;
+	}
+
+	.bz-empty {
+		align-self: center;
+		color: rgb(255 246 224 / 0.7);
+		font-weight: 700;
 	}
 
 	/* ----- the chip tray ----- */
@@ -782,6 +869,7 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 6px 10px;
+		min-height: 84px;
 		padding: 10px 12px;
 		background: var(--wood-dark);
 		box-shadow:
@@ -829,9 +917,12 @@
 	.bar {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		grid-template-areas:
+			'wallet buttons tools'
+			'note note note';
 		align-items: center;
 		gap: 10px 16px;
-		padding: 14px 16px 12px;
+		padding: 10px 14px 8px;
 		background: var(--white);
 		color: var(--ink);
 		box-shadow: var(--outline), var(--drop);
@@ -839,8 +930,10 @@
 	}
 
 	.wallet {
-		display: grid;
-		gap: 2px;
+		grid-area: wallet;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 20px;
 		font-weight: 700;
 	}
 
@@ -855,7 +948,8 @@
 		font-size: 0.88rem;
 	}
 
-	.moves {
+	.bet-buttons {
+		grid-area: buttons;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -863,17 +957,83 @@
 		gap: 8px;
 	}
 
+	.bet-buttons .btn,
 	.moves .btn {
 		margin-block: 0;
 	}
 
+	/* the moves in the rail, where the chips lie while betting: the same height */
+	.tray.moves {
+		align-items: center;
+		gap: 10px;
+		min-height: 84px;
+	}
+
+	/* a move: its icon, its name and one line on what it does (or why not now) */
+	.move {
+		justify-content: flex-start;
+		gap: 10px;
+		min-width: 168px;
+		padding: 8px 14px;
+		text-align: left;
+	}
+
+	.m-text {
+		display: grid;
+		gap: 4px;
+	}
+
+	.m-label {
+		line-height: 18px;
+	}
+
+	.m-label .short {
+		display: none;
+	}
+
+	.m-sub {
+		font-family: var(--font-body);
+		font-size: 0.74rem;
+		font-weight: 700;
+		line-height: 1.1;
+		text-transform: none;
+		opacity: 0.85;
+	}
+
+	/* the keys, below the table */
+	.keys {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 6px 16px;
+		margin: 14px 0 0;
+		font-size: 0.82rem;
+		font-weight: 700;
+		opacity: 0.85;
+	}
+
+	.keys-h {
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+
+	.keys kbd {
+		margin: 0 2px 0 0;
+		padding: 1px 5px;
+		background: var(--white);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+		font-size: var(--pix-2);
+	}
+
 	.tools {
+		grid-area: tools;
 		display: flex;
 		justify-content: flex-end;
 	}
 
 	.note {
-		grid-column: 1 / -1;
+		grid-area: note;
 		min-height: 22px;
 		margin: 0;
 		color: var(--ink-soft);
@@ -887,9 +1047,6 @@
 	}
 
 	kbd {
-		margin-left: 8px;
-		padding: 0 4px;
-		background: rgb(0 0 0 / 0.12);
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 18px;
@@ -902,7 +1059,7 @@
 	}
 
 	@media (hover: none) {
-		kbd {
+		.keys {
 			display: none;
 		}
 	}
@@ -912,26 +1069,13 @@
 		.felt {
 			--card-w: 64px;
 			--card-h: 92px;
-			grid-template-rows: auto 112px auto;
+			grid-template-rows: auto 112px auto auto;
 			padding: 16px 8px 20px;
 		}
 
-		/* phones: the spot goes below the hands */
-		.seat {
-			grid-template-columns: minmax(0, 1fr);
-			justify-items: center;
-		}
-
-		.seat .player,
-		.seat .spot {
-			grid-column: 1;
-			justify-self: center;
-		}
-
-		.seat .spot {
-			grid-row: 2;
-			width: 160px;
-			height: 160px;
+		.betzone {
+			padding: 18px 10px 24px;
+			gap: 10px 14px;
 		}
 
 		.hands.many {
@@ -962,13 +1106,26 @@
 			line-height: 18px;
 		}
 
-		.bar {
-			grid-template-columns: minmax(0, 1fr) auto;
+		.banner {
+			padding: 8px 12px 10px;
 		}
 
-		.moves {
-			grid-column: 1 / -1;
-			grid-row: 2;
+		.big {
+			gap: 8px;
+			font-size: var(--pix-3);
+			line-height: 28px;
+		}
+
+
+	}
+
+	@media (max-width: 720px) {
+		.bar {
+			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-areas:
+				'wallet tools'
+				'buttons buttons'
+				'note note';
 		}
 	}
 
@@ -982,8 +1139,22 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 
-		.moves .deal {
-			grid-column: 1 / -1;
+		/* two by two: the names need the whole width, the icons go */
+		.move {
+			min-width: 0;
+			padding: 8px;
+		}
+
+		.move > :global(svg) {
+			display: none;
+		}
+
+		.m-label .long:has(+ .short) {
+			display: none;
+		}
+
+		.m-label .short {
+			display: inline;
 		}
 
 		/* five and four chips */
