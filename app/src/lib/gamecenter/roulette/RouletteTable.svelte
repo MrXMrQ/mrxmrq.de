@@ -15,7 +15,7 @@
 	import { colorOf, SEAT_TONES, spotLabel } from './spots';
 
 	/**
-	 * A Pixel-Roulette table: the wheel and the board on the felt, the chip tray in the rail, the
+	 * A Pixellette table: the wheel and the board on the felt, the chip tray in the rail, the
 	 * bar with "Drehen" (alone) or "Fertig" (with others) and the countdown, and the table's
 	 * standing. The bets are sent as a whole after every change; the server checks them, draws the
 	 * number and pays (rouletteroutes.py), the wheel only plays the ball back.

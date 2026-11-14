@@ -17,13 +17,13 @@ browser ──/api/gc/…── gcroutes.py (catalog, quests, me, history, slots
 
 **The server decides everything.** The browser never sends coins, a score or progress: rewards are computed from runs and matches the game servers already validated, quest progress is counted from the stored results, and the slot machine draws its symbols with `SystemRandom` on the server.
 
-**Names on the pages** (since 14 Nov 2026): the slot machine is **Pixel-Bandit** (`slots.py`, `/gamecenter/automat/`), the Giga-Slots are **Giga Pixel-Bandit** (`giga.py`, `/gamecenter/giga/`), Blackjack is **Pixel-Jack** (`blackjack.py`, `/gamecenter/blackjack/`), and roulette is **Pixel-Roulette** (`roulette.py`, `/gamecenter/roulette/`). The code, the booking kinds and this file keep the technical names; the addresses stayed, so old links work.
+**Names on the pages** (since 14 Nov 2026): the slot machine is **Pixel-Bandit** (`slots.py`, `/gamecenter/automat/`), the Giga-Slots are **Giga Pixel-Bandit** (`giga.py`, `/gamecenter/giga/`), Blackjack is **Pixel-Jack** (`blackjack.py`, `/gamecenter/blackjack/`), and roulette is **Pixellette** (`roulette.py`, `/gamecenter/roulette/`). The code, the booking kinds and this file keep the technical names; the addresses stayed, so old links work.
 
 ## Coins (`rewards.py`, `wallet.py`)
 
 Every change of a balance is a row in `coin_tx` (amount, balance after it, kind, ref, detail, time) written in the same transaction as the balance. A booking with a `ref` exists once per account and kind (unique index `coin_tx_once`), so a run, match or quest can never pay twice, whatever is sent how often. `balance` has `CHECK (balance >= 0)`; taking more raises 409 and changes nothing.
 
-Kinds (besides `rl-bet` and `rl-win` of Pixel-Roulette, ref = round row): `play:<game>` (a run or match, ref = its id), `stake`, `pot`, `stake-back` (ref = `<game>:<id>`), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id), `bj-bet` and `bj-win` (ref = hand id, extra stakes `<id>:<n>`). `earned` sums what games, quests and tournaments brought, plus the profit of each slot win over its bet (stakes and pots never count); it gives the **level**: level L at 25 × (L − 1)² coins earned.
+Kinds (besides `rl-bet` and `rl-win` of Pixellette, ref = round row): `play:<game>` (a run or match, ref = its id), `stake`, `pot`, `stake-back` (ref = `<game>:<id>`), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id), `bj-bet` and `bj-win` (ref = hand id, extra stakes `<id>:<n>`). `earned` sums what games, quests and tournaments brought, plus the profit of each slot win over its bet (stakes and pots never count); it gives the **level**: level L at 25 × (L − 1)² coins earned.
 
 ### Rewards per game
 
@@ -107,7 +107,7 @@ One player against the house, one hand at a time.
 - **Quests**: "Natürlich!" (a blackjack, common) and "Kartenhai" (50 hands won, epic, after the first).
 - **The page** (`Blackjack.svelte`, `PlayingCard.svelte`, `Chip.svelte`, `ChipStack.svelte`): the table is the page and comes first; below it "So geht Blackjack" explains the game for someone who never played, in five parts (goal and card values, how a hand goes, the moves with icons, special rules with the 3:2 against 1:1 payout, the table's figures), then the last hands. The table is green felt in a wooden rail: the dealer and the shoe at the top, the insurance arc and the result in the middle (a blackjack gets its own gold banner with crowns and "zahlt 3:2", a win says "zahlt 1:1"), the player's hands, and the bet field below them. The bet shows one stack per chip value seen from above, its chips pushed together so the height shows, the count below it; a click on a stack takes a chip back. The rail's slot holds the chip tray while betting and the moves during a hand: each move has an icon, its name and one line on what it does or why it can't be done now ("nur bei zwei gleichen Werten"). The bar below has balance, bet, Undo/Clear/Deal and the sound switch; the keys are listed on their own below it (not on touch screens). Chips are round pixel chips on a 16 × 16 grid (`Chip.svelte`, 64 px in the tray, 48 px in the bet, 32 px on phones). The class is `.poker-chip`: `.chip` is a global class of layout.css (a white box). Chips stay on the bet after a hand, so "Deal" plays the same bet again. The cards of an answer fly one after the other out of the shoe (the start offset is measured per card), the hidden card is turned over by a squeeze (nothing rotates). Sounds are muted with `blackjack:muted`; while cards are dealt the store holds back its polls (`holdNews`).
 
-## Pixel-Roulette (`roulette.py`, `rouletteroutes.py`, `/gamecenter/roulette/`)
+## Pixellette (`roulette.py`, `rouletteroutes.py`, `/gamecenter/roulette/`)
 
 European roulette (one zero) at tables: alone against the bank, or with whoever sits down. Accounts only (the chips are coins).
 
@@ -181,7 +181,7 @@ Migration 14 adds `rl_rounds` (one row per player and round: table code, number,
 | `GigaMachine.svelte` | the Giga-Slots with their playback, double or nothing and autospin |
 | `Blackjack.svelte`, `PlayingCard.svelte`, `Chip.svelte`, `ChipStack.svelte` | the Blackjack table, its cards, chips and chip stacks |
 | `roulette/` | `RouletteTable`, `RouletteWheel`, `RouletteBoard`, `spots.ts`, `connection.svelte.ts` |
-| `routes/gamecenter/` | `/gamecenter/` (balance, the machines and Blackjack as tiles, today, rewards, bookings), `automat/` (Pixel-Bandit), `giga/` (Giga Pixel-Bandit), `blackjack/` (Pixel-Jack), `roulette/` and `roulette/tisch/` (Pixel-Roulette), `quests/`, `spieler/`, `profil/?name=` |
+| `routes/gamecenter/` | `/gamecenter/` (balance, the machines and Blackjack as tiles, today, rewards, bookings), `automat/` (Pixel-Bandit), `giga/` (Giga Pixel-Bandit), `blackjack/` (Pixel-Jack), `roulette/` and `roulette/tisch/` (Pixellette), `quests/`, `spieler/`, `profil/?name=` |
 
 The Gamecenter has no tab (the header is full); it is reached from the coins in the header, the Games menu, its card among the games on `/games/` and the footer ("Mehr"). `GamecenterCards.svelte` draws its cards like the games' (Gamecenter, slot machine, Giga-Slots, quests, players, each with a live line for accounts; `cards` picks them, `inline` joins the surrounding grid): the Gamecenter card on `/games/`, the two machines as tiles on `/gamecenter/`, each leading to its own page.
 

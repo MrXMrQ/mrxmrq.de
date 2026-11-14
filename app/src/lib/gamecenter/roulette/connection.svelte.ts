@@ -5,7 +5,7 @@ import type { RlState } from '../types';
 export const tableHref = (id: string) => `/gamecenter/roulette/tisch/?t=${encodeURIComponent(id)}`;
 
 /**
- * The WebSocket of one seat at a Pixel-Roulette table (accounts only: the session says who it is).
+ * The WebSocket of one seat at a Pixellette table (accounts only: the session says who it is).
  * `at` is when the last state arrived, so the countdown runs from there.
  */
 export class RouletteConnection extends GameSocket {

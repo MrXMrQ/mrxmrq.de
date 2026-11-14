@@ -162,9 +162,9 @@ PERMANENT: list[Quest] = [
     _q("bj-natural", "general", "spade", "common", "bj.naturals", 1,
        ("Natürlich!", "A natural!"), ("Bekomm bei Pixel-Jack mit den ersten zwei Karten 21.", "Get 21 with your first two cards at Pixel-Jack.")),
     _q("rl-number", "general", "roulette", "rare", "rl.straight", 1,
-       ("Volltreffer", "Bullseye"), ("Gewinn bei Pixel-Roulette mit einer einzelnen Zahl.", "Win with a single number at Pixel-Roulette.")),
+       ("Volltreffer", "Bullseye"), ("Gewinn bei Pixellette mit einer einzelnen Zahl.", "Win with a single number at Pixellette.")),
     _q("rl-table", "general", "roulette", "common", "rl.shared", 1,
-       ("Tischgesellschaft", "Table company"), ("Spiel eine Runde Pixel-Roulette mit anderen am Tisch.", "Play a round of Pixel-Roulette with others at the table.")),
+       ("Tischgesellschaft", "Table company"), ("Spiel eine Runde Pixellette mit anderen am Tisch.", "Play a round of Pixellette with others at the table.")),
     _q("bj-wins-50", "general", "spade", "epic", "bj.wins", 50,
        ("Kartenhai", "Card shark"), ("Gewinn 50 Hände bei Pixel-Jack.", "Win 50 hands at Pixel-Jack."), "bj-natural"),
 ]

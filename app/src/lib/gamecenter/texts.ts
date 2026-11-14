@@ -92,8 +92,8 @@ export function bookingName(kind: string, detail: Record<string, any>, quest?: Q
 	if (kind === 'giga-win') return 'Giga Pixel-Bandit: ' + (detail.free ? tr(`Gewinn mit ${detail.free} Freispielen`, `win with ${detail.free} free spins`) : tr('Gewinn', 'win'));
 	if (kind === 'giga-risk') return 'Giga Pixel-Bandit: ' + tr('riskiert', 'risked');
 	if (kind === 'giga-double') return 'Giga Pixel-Bandit: ' + tr('verdoppelt', 'doubled');
-	if (kind === 'rl-bet') return tr(`Pixel-Roulette: Einsatz (Zahl ${detail.number})`, `Pixel-Roulette: bet (number ${detail.number})`);
-	if (kind === 'rl-win') return tr(`Pixel-Roulette: Gewinn auf ${detail.number}`, `Pixel-Roulette: win on ${detail.number}`);
+	if (kind === 'rl-bet') return tr(`Pixellette: Einsatz (Zahl ${detail.number})`, `Pixellette: bet (number ${detail.number})`);
+	if (kind === 'rl-win') return tr(`Pixellette: Gewinn auf ${detail.number}`, `Pixellette: win on ${detail.number}`);
 	if (kind === 'bj-bet') {
 		const what: Record<string, [string, string]> = {
 			double: ['Pixel-Jack: verdoppelt', 'Pixel-Jack: doubled'],

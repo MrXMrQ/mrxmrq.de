@@ -1,4 +1,4 @@
-"""Tests of Pixel-Roulette: spots, payouts and the house edge, checked bets, and the tables over
+"""Tests of Pixellette: spots, payouts and the house edge, checked bets, and the tables over
 WebSockets: alone ("Drehen" spins at once), with others (the countdown, "Fertig"), the bookings,
 the table's standing, leaving, the quests and the data export."""
 

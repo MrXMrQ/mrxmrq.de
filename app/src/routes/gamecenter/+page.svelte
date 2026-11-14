@@ -74,7 +74,7 @@
 			{ href: '/gamecenter/automat/', label: 'Pixel-Bandit' },
 			{ href: '/gamecenter/giga/', label: 'Giga Pixel-Bandit' },
 			{ href: '/gamecenter/blackjack/', label: 'Pixel-Jack' },
-			{ href: '/gamecenter/roulette/', label: 'Pixel-Roulette' },
+			{ href: '/gamecenter/roulette/', label: 'Pixellette' },
 			{ href: '#heute', label: tr('Heute', 'Today') },
 			{ href: '#verdienen', label: tr('Coins verdienen', 'Earn coins') }
 		]
@@ -104,7 +104,7 @@
 	<div class="hero-links">
 		<a class="btn small" href="/gamecenter/giga/">Giga Pixel-Bandit →</a>
 		<a class="btn small" href="/gamecenter/blackjack/">Pixel-Jack →</a>
-		<a class="btn small" href="/gamecenter/roulette/">Pixel-Roulette →</a>
+		<a class="btn small" href="/gamecenter/roulette/">Pixellette →</a>
 		<a class="btn small" href="/gamecenter/quests/">{tr('Quests →', 'Quests →')}</a>
 		<a class="btn small" href="/gamecenter/spieler/">{tr('Spieler →', 'Players →')}</a>
 	</div>

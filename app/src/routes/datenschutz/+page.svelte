@@ -120,7 +120,7 @@
 		du wann abgeschlossen und welche Abzeichen du wann bekommen hast, an welchen Tagen du ein Spiel beendet hast (für
 		„Tage in Folge“), deine Drehungen am Pixel-Bandit (Einsatz, Symbole, Gewinn, Zeitpunkt) den Tag deiner letzten Daily Coins und wie viele Tage in Folge du sie abgeholt hast, und am Giga Pixel-Bandit (Einsatz, Gewinn,
 		Freispiele, „Doppelt oder nichts“, Zeitpunkt), deine Hände bei Pixel-Jack (Einsatz, Karten, Züge, was zurückkam,
-		Zeitpunkt), deine Runden bei Pixel-Roulette (Tisch-Code, gezogene Zahl, deine Einsätze je Feld, was zurückkam, wie
+		Zeitpunkt), deine Runden bei Pixellette (Tisch-Code, gezogene Zahl, deine Einsätze je Feld, was zurückkam, wie
 		viele mitgesetzt haben, Zeitpunkt) und deine
 		Benachrichtigungen (die neuesten 200). Den Fortschritt der Quests berechnet der Server aus deinen gespeicherten
 		Partien und Spielen. Coins sind reines Spielgeld: Man kann sie weder kaufen noch verkaufen noch auszahlen.
@@ -458,7 +458,7 @@
 				<tr>
 					<td><code>roulette:muted</code></td>
 					<td>lokaler Speicher</td>
-					<td>ob die Töne bei Pixel-Roulette aus sind</td>
+					<td>ob die Töne bei Pixellette aus sind</td>
 					<td>bis du ihn im Browser löschst</td>
 				</tr>
 				<tr>

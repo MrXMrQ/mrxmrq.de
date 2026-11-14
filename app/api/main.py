@@ -102,7 +102,7 @@ async def lifespan(_app: FastAPI):
     fleet = asyncio.create_task(shipsroutes.ticker())
     # Stadt, Land, Fluss: rooms in memory; the ticker runs the round, voting and result clocks
     words = asyncio.create_task(slfroutes.ticker())
-    # Pixel-Roulette tables: in memory; the ticker runs the countdown and the next round
+    # Pixellette tables: in memory; the ticker runs the countdown and the next round
     wheel = asyncio.create_task(rouletteroutes.ticker())
     # Pixel-Kino rooms: the ticker hands the host's role on and closes empty rooms
     kino_ticker = asyncio.create_task(kinoroutes.ticker())

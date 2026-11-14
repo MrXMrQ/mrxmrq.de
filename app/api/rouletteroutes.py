@@ -1,5 +1,5 @@
-"""Pixel-Roulette tables: open a table, play alone against the bank, or with whoever joins
-(docs/gamecenter.md, "Pixel-Roulette").
+"""Pixellette tables: open a table, play alone against the bank, or with whoever joins
+(docs/gamecenter.md, "Pixellette").
 
 A table lives in memory, like a Stadt, Land, Fluss room; its rounds are stored as they are played
 (`rl_rounds`), each one paid in one transaction before the ball rolls, so a restart of the api can't

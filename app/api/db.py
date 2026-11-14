@@ -420,7 +420,7 @@ MIGRATIONS = [
     CREATE INDEX bj_hands_user ON bj_hands(user_id, id);
     CREATE UNIQUE INDEX bj_hands_open ON bj_hands(user_id) WHERE done_ms IS NULL;
     """,
-    # Pixel-Roulette (rouletteroutes.py): one row per player and round, paid when it was spun;
+    # Pixellette (rouletteroutes.py): one row per player and round, paid when it was spun;
     # `straight` marks a win on a single number, `players` how many had chips in that round
     """
     CREATE TABLE rl_rounds (

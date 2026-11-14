@@ -1,7 +1,7 @@
-"""Pixel-Roulette: the rules of European roulette (one zero), everything decided on the server.
+"""Pixellette: the rules of European roulette (one zero), everything decided on the server.
 
 The browser sends where its chips lie; the number comes from SystemRandom here and every payout is
-computed here (`settle`). Bets in this first version (docs/gamecenter.md, "Pixel-Roulette"):
+computed here (`settle`). Bets in this first version (docs/gamecenter.md, "Pixellette"):
 
 | Spot | Covers | Pays |
 |---|---|---|

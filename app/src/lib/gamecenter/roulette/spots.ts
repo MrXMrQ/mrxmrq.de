@@ -1,5 +1,5 @@
 /**
- * The spots of the Pixel-Roulette board (the same as roulette.py `SPOTS`), their labels and where
+ * The spots of the Pixellette board (the same as roulette.py `SPOTS`), their labels and where
  * they sit on the board: wide (0 on the left, three rows of numbers, the columns on the right, the
  * dozens and even chances below) and tall for phones (0 on top, twelve rows of three, the columns
  * at the bottom, dozens and even chances on the left).

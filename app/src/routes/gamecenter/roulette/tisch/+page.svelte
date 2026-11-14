@@ -13,7 +13,7 @@
 	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 
 	/**
-	 * A Pixel-Roulette table (?t=CODE, prerendered page). Coming here sits down at the table (an
+	 * A Pixellette table (?t=CODE, prerendered page). Coming here sits down at the table (an
 	 * invitation link does the same), then the WebSocket carries the rounds (rouletteroutes.py).
 	 */
 	let rules = $state<RlRules | null>(null);
@@ -88,7 +88,7 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '/gamecenter/roulette/', label: 'Pixel-Roulette' },
+			{ href: '/gamecenter/roulette/', label: 'Pixellette' },
 			{ href: '/gamecenter/blackjack/', label: 'Pixel-Jack' },
 			{ href: '/gamecenter/', label: 'Gamecenter' }
 		]
@@ -96,7 +96,7 @@
 </script>
 
 <svelte:head>
-	<title>{id ? `Tisch ${id}` : 'Tisch'} · Pixel-Roulette · mrxmrq</title>
+	<title>{id ? `Tisch ${id}` : 'Tisch'} · Pixellette · mrxmrq</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
@@ -105,7 +105,7 @@
 	<div class="wrap">
 		<header class="stage-head">
 			<div>
-				<a class="crumb" href="/gamecenter/roulette/">← Pixel-Roulette</a>
+				<a class="crumb" href="/gamecenter/roulette/">← Pixellette</a>
 				<h1 id="rl-title" class="h-band">{tr('Tisch', 'Table')} {id ?? ''}</h1>
 			</div>
 			{#if conn?.state}

@@ -13,7 +13,7 @@
 	import { reveal } from '$lib/minecraft/reveal';
 
 	/**
-	 * Pixel-Roulette: open a table (alone against the bank, or with whoever joins), join one by
+	 * Pixellette: open a table (alone against the bank, or with whoever joins), join one by
 	 * code or from the list, and the rules for someone who never played (rouletteroutes.py).
 	 */
 	let rules = $state<RlRules | null>(null);
@@ -105,12 +105,12 @@
 </script>
 
 <svelte:head>
-	<title>Pixel-Roulette · Gamecenter · mrxmrq</title>
+	<title>Pixellette · Gamecenter · mrxmrq</title>
 	<meta
 		name="description"
 		content={tr(
-			'Pixel-Roulette im Gamecenter: Tisch eröffnen und allein gegen die Bank spielen, oder Freunde einladen und gemeinsam auf dieselbe Kugel setzen. Nur Spielgeld.',
-			'Pixel-Roulette in the Gamecenter: open a table and play alone against the bank, or invite friends and bet on the same ball together. Play money only.'
+			'Pixellette im Gamecenter: Tisch eröffnen und allein gegen die Bank spielen, oder Freunde einladen und gemeinsam auf dieselbe Kugel setzen. Nur Spielgeld.',
+			'Pixellette in the Gamecenter: open a table and play alone against the bank, or invite friends and bet on the same ball together. Play money only.'
 		)}
 	/>
 </svelte:head>
@@ -121,7 +121,7 @@
 		<header class="stage-head">
 			<div>
 				<a class="crumb" href="/gamecenter/">← Gamecenter</a>
-				<h1 id="rl-title" class="h-band">Pixel-Roulette</h1>
+				<h1 id="rl-title" class="h-band">Pixellette</h1>
 			</div>
 			<p class="lead">{tr('Allein gegen die Bank oder mit Freunden an einem Tisch: alle setzen auf dieselbe Kugel.', 'Alone against the bank or with friends at one table: everyone bets on the same ball.')}</p>
 		</header>

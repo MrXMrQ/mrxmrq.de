@@ -309,7 +309,7 @@ export interface Profile {
 	permanent: Quest[];
 }
 
-/** Pixel-Roulette (roulette.py `table()`) */
+/** Pixellette (roulette.py `table()`) */
 export interface RlRules {
 	chips: number[];
 	step: number;

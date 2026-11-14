@@ -7,6 +7,7 @@
 	import Badge from './Badge.svelte';
 	import Chip from './Chip.svelte';
 	import PlayingCard from './PlayingCard.svelte';
+	import RouletteWheel from './roulette/RouletteWheel.svelte';
 	import { gc } from './store.svelte';
 	import { coins } from './texts';
 	import type { QuestBoard } from './types';
@@ -42,6 +43,8 @@
 	const MINI = ['heart', 'skull', 'star', 'bell', 'crown', 'skull', 'emerald', 'skull', 'heart', 'skull', 'diamond', 'diamond', 'diamond', 'diamond', 'diamond', 'bell', 'skull', 'star', 'skull', 'emerald', 'crown', 'heart', 'skull', 'bell', 'skull'];
 	const MINI_TONES: Record<string, string> = { heart: 'redstone', bell: 'lava', star: 'sky', emerald: 'emerald', diamond: 'diamond', crown: 'gold', skull: 'dirt' };
 	const TONES: Record<string, string> = { diamond: 'diamond' };
+	// the European wheel (roulette.py WHEEL) for the Pixellette picture
+	const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 </script>
 
 <div class={inline ? 'inline' : 'grid cards'}>
@@ -134,14 +137,14 @@
 	<a class="box card" data-tone="sky" href="/gamecenter/roulette/" style:--i={at('roulette')} use:reveal>
 		<span class="screen felt-screen" aria-hidden="true">
 			<span class="rl-pic">
-				<span class="rl-wheel"><PixelIcon name="roulette" size={64} /></span>
-				<span class="rl-nums">
-					<span class="rl-n" data-c="red">7</span><span class="rl-n" data-c="black">22</span><span class="rl-n" data-c="green">0</span>
+				<span class="rl-wheel"><RouletteWheel wheel={WHEEL} number={17} mini /></span>
+				<span class="rl-stack">
+					{#each [500, 500, 100, 100, 20] as value, k (k)}<span class="rl-chip" style:bottom="{k * 5}px"><Chip {value} size={48} /></span>{/each}
 				</span>
 			</span>
 		</span>
 		<span class="body">
-			<span class="h3">Pixel-Roulette</span>
+			<span class="h3">Pixellette</span>
 			<span class="tagline">{tr('Allein gegen die Bank oder mit Freunden an einem Tisch', 'Alone against the bank or with friends at one table')}</span>
 			{#if account.user && gc.ready}
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
@@ -341,34 +344,22 @@
 
 	.rl-wheel {
 		display: grid;
-		color: #c92f27;
-		filter: drop-shadow(0 0 0 #16120f) drop-shadow(4px 4px 0 rgb(0 0 0 / 0.4));
+		--wheel: 136px;
 	}
 
-	.rl-nums {
-		display: grid;
-		gap: 4px;
+	/* a pile of chips seen from above, pushed together like on the table */
+	.rl-stack {
+		position: relative;
+		align-self: flex-end;
+		width: 48px;
+		height: calc(48px + 4 * 5px);
+		margin-bottom: 6px;
 	}
 
-	.rl-n {
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 30px;
-		background: #1d1a17;
-		color: #fff6e0;
-		box-shadow: 0 0 0 2px #16120f;
-		font-family: var(--font-display);
-		font-size: var(--pix-2);
-		line-height: 18px;
-	}
-
-	.rl-n[data-c='red'] {
-		background: #c92f27;
-	}
-
-	.rl-n[data-c='green'] {
-		background: #17803d;
+	.rl-chip {
+		position: absolute;
+		left: 0;
+		filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.5));
 	}
 
 	.bj-chips {
