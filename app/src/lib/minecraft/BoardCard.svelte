@@ -38,7 +38,7 @@
 			{#each top as player, rank (player.uuid)}
 				<li style:--r={rank}>
 					<span class="rank num">{rank + 1}</span>
-					<PlayerHead uuid={player.uuid} name="" size={28} />
+					<PlayerHead uuid={player.uuid} name="" size={32} />
 					<a class="name" href={playerHref(slug, player.name)}>{player.name}</a>
 					<span class="value num">{fmtMetric(player.values[metric.id], metric)}</span>
 				</li>

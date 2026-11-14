@@ -460,7 +460,7 @@
 		text-transform: uppercase;
 	}
 
-	.small {
+	.small:not(.btn) {
 		font-size: 0.85rem;
 	}
 

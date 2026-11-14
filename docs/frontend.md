@@ -170,8 +170,12 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 
 - sizes only from `--pix-N` (18, 27, 36, 45, 54, 72, 90, 108px); never `rem` or `clamp()`, step sizes with media queries instead
 - the line height must be an even number of pixels (`line-height: 1` is fine except at 27px and 45px: use 28px and 46px)
-- no `em` letter-spacing, no rotation, no lasting fractional transforms (parallax only moves decoration), no synthetic bold (`font-synthesis: none` on `body`)
+- no `em` letter-spacing (one font pixel is `calc(var(--pix-2) / 9)`), no rotation, no lasting fractional transforms (parallax only moves decoration), no synthetic bold (`font-synthesis: none` on `body`)
 - labels that need to be smaller than 18px use the body font (bold, uppercase) instead
+- scaled screens and zoom (125 %, 150 %, 110 % …): an inline script in `src/app.html` overrides the `--pix-N` values with the nearest size that is sharp on that screen (so they may differ from the table above by a few pixels there); it runs again when the zoom changes. Never hard-code the px values in place of the variables.
+- the global `.btn.small` is a button size: a component's own small-print class must not match buttons (`.small:not(.btn)`), or their pixel font shrinks to 13.6px.
+
+**Pixel art must stay even, too.** An image or `shape-rendering="crispEdges"` SVG shows each of its pixels on a whole number of screen pixels: the 16×16 logo at 16/32/48px, 8×8 icons (`PixelIcon`, Minecraft heads) at multiples of 8, the 7×7 avatar at multiples of 7. In between, some pixels come out a pixel wider than others. Canvases draw at whole device pixels per cell and are shown 1:1 (Snake: `fit()` in `snake/draw.ts`).
 
 - Monocraft: `src/lib/assets/Monocraft.woff2` (OFL, license in `static/fonts/`), bundled with a hash, loaded with `@font-face` and preloaded in `+layout.svelte`.
 - Bricolage Grotesque: `@fontsource-variable/bricolage-grotesque` (dev dependency, bundled at build time).

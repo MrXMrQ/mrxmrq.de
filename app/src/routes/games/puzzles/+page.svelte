@@ -255,7 +255,7 @@
 	}
 
 	.rules p,
-	.small {
+	.small:not(.btn) {
 		margin: 0 0 10px;
 		font-size: 0.86rem;
 		font-weight: 600;

@@ -276,7 +276,7 @@
 			const which = hand.hands.length > 1 ? tr(`Hand ${hand.active + 1}: `, `Hand ${hand.active + 1}: `) : '';
 			return tr(`${which}${totalText(h.total, h.soft)} · Karte oder halten?`, `${which}${totalText(h.total, h.soft)} · hit or stand?`);
 		}
-		if (!playing && !stack.length) return tr('Klick Chips aus der Ablage unten, um deinen Einsatz zu setzen.', 'Click chips in the tray below to place your bet.');
+		if (!playing && !stack.length) return tr('Klick oben Chips in der Ablage an, um deinen Einsatz zu setzen.', 'Click chips in the tray above to place your bet.');
 		if (!playing && stack.length) return tr('Klick auf einen Stapel nimmt einen Chip zurück.', 'Click a stack to take a chip back.');
 		return null;
 	});
@@ -739,7 +739,7 @@
 		text-transform: uppercase;
 	}
 
-	.small {
+	.small:not(.btn) {
 		margin: 0;
 		font-weight: 800;
 	}

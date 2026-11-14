@@ -73,8 +73,12 @@
 		void account.user;
 		for (const record of RECORDS) {
 			api<BoardData>(`games/boards/${record.board}`)
-				.then((res) => (boards[record.board] = res))
-				.catch(() => (boards[record.board] = null));
+				.then((res) => {
+					boards[record.board] = res;
+				})
+				.catch(() => {
+					boards[record.board] = null;
+				});
 		}
 	});
 

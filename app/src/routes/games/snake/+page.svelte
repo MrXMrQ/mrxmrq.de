@@ -9,7 +9,7 @@
 	import PlayerStats from '$lib/games/PlayerStats.svelte';
 	import ResultCard from '$lib/games/ResultCard.svelte';
 	import { GameRun } from '$lib/games/run.svelte';
-	import { draw } from '$lib/games/snake/draw';
+	import { draw, fit } from '$lib/games/snake/draw';
 	import { COMBO_APPLES, COMBO_TICKS, encode, Game, OPPOSITE, SUPER_POINTS, tickMs, type Dir } from '$lib/games/snake/engine';
 	import Stat from '$lib/games/Stat.svelte';
 	import type { GameStats, RunView, SnakePuzzle } from '$lib/games/types';
@@ -77,13 +77,18 @@
 	$effect(() => {
 		if (canvas) draw(canvas, current);
 		const redraw = () => canvas && draw(canvas, current);
-		addEventListener('resize', redraw);
+		const resize = () => {
+			if (!canvas) return;
+			fit(canvas);
+			draw(canvas, current);
+		};
+		addEventListener('resize', resize);
 		const scheme = matchMedia('(prefers-color-scheme: dark)');
 		scheme.addEventListener('change', redraw);
 		const theme = new MutationObserver(() => requestAnimationFrame(redraw));
 		theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 		return () => {
-			removeEventListener('resize', redraw);
+			removeEventListener('resize', resize);
 			scheme.removeEventListener('change', redraw);
 			theme.disconnect();
 		};
@@ -471,7 +476,7 @@
 		text-transform: uppercase;
 	}
 
-	.small {
+	.small:not(.btn) {
 		margin: 0;
 		font-size: 0.85rem;
 		opacity: 0.8;

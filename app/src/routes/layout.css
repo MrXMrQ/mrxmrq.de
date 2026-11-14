@@ -238,6 +238,9 @@ h4 {
 	line-height: 1;
 	margin: 0 0 0.5em;
 	text-wrap: balance;
+	/* a single word wider than a small phone ("Verantwortlicher" at 320px) breaks instead of
+	   pushing the page sideways; nothing else changes */
+	overflow-wrap: break-word;
 }
 
 h1 {
@@ -724,7 +727,8 @@ input[type='radio']:disabled {
 	font-size: var(--pix-2);
 	line-height: 1;
 	text-transform: uppercase;
-	letter-spacing: 2px;
+	/* one font pixel, also where --pix-2 snaps to another size (app.html) */
+	letter-spacing: calc(var(--pix-2) / 9);
 }
 
 /*

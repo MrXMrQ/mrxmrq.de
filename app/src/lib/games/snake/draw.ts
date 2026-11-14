@@ -4,16 +4,28 @@ import { HEIGHT, WIDTH, type Game } from './engine';
 const SUPER_BLINK = 10;
 
 /** Paints the board in the site's pixel look; colours come from the page's CSS tokens (light and dark field). */
-export function draw(canvas: HTMLCanvasElement, game: Game | null) {
-	const ctx = canvas.getContext('2d');
-	if (!ctx) return;
+/** Sizes the board so a cell is a whole number of device pixels and narrows the field (the
+ * canvas's parent) to exactly that width: the canvas is then shown 1:1. A canvas stretched by a
+ * few pixels to fill the field looks blurry. Again on resize and zoom. */
+export function fit(canvas: HTMLCanvasElement) {
+	const field = canvas.parentElement;
+	if (field) field.style.width = '';
+	if (!canvas.clientWidth) return; // not laid out yet: the next draw tries again
 	const ratio = devicePixelRatio || 1;
-	// whole device pixels per cell, so edges stay sharp
 	const cell = Math.max(4, Math.floor((canvas.clientWidth * ratio) / WIDTH));
+	if (field) field.style.width = `${(cell * WIDTH) / ratio}px`;
 	if (canvas.width !== cell * WIDTH || canvas.height !== cell * HEIGHT) {
 		canvas.width = cell * WIDTH;
 		canvas.height = cell * HEIGHT;
 	}
+	canvas.dataset.fitted = '';
+}
+
+export function draw(canvas: HTMLCanvasElement, game: Game | null) {
+	const ctx = canvas.getContext('2d');
+	if (!ctx) return;
+	if (!('fitted' in canvas.dataset)) fit(canvas);
+	const cell = canvas.width / WIDTH;
 	const css = getComputedStyle(canvas);
 	const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
 

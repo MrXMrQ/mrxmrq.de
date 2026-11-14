@@ -150,9 +150,18 @@
 		--night-fg: var(--ink);
 	}
 
+	/* at least this high, and higher when a board needs it (Pixelsweeper's field on a phone) */
 	.preview.large {
 		--cell: 24px;
-		height: clamp(240px, 40vw, 320px);
+		height: auto;
+		min-height: clamp(240px, 40vw, 320px);
+		padding: 16px 0;
+	}
+
+	@media (max-width: 380px) {
+		.preview.large {
+			--cell: 20px;
+		}
 	}
 
 	/* ----- snake ----- */
@@ -294,7 +303,8 @@
 	/* ----- chess ----- */
 	.chess {
 		display: grid;
-		grid-template-columns: repeat(4, calc(var(--cell) * 2.6));
+		/* 32px squares (64 large): the 16-pixel pieces at whole pixels */
+		grid-template-columns: repeat(4, calc(var(--cell) * 8 / 3));
 		box-shadow: 0 0 0 var(--px) var(--night-fg);
 	}
 
@@ -321,8 +331,9 @@
 	/* ----- minesweeper ----- */
 	.field-board {
 		display: grid;
-		grid-template-columns: repeat(6, calc(var(--cell) * 2.2));
-		grid-auto-rows: calc(var(--cell) * 2.2);
+		/* whole pixels per cell (×2, not ×2.2), so all cells and their edges are the same */
+		grid-template-columns: repeat(6, calc(var(--cell) * 2));
+		grid-auto-rows: calc(var(--cell) * 2);
 		padding: 3px;
 		background: #16120f;
 	}
@@ -381,8 +392,8 @@
 	/* ----- pixel-ships ----- */
 	.sea {
 		display: grid;
-		grid-template-columns: repeat(6, calc(var(--cell) * 1.6));
-		grid-auto-rows: calc(var(--cell) * 1.6);
+		grid-template-columns: repeat(6, calc(var(--cell) * 1.5));
+		grid-auto-rows: calc(var(--cell) * 1.5);
 		box-shadow: 0 0 0 2px #16120f;
 	}
 

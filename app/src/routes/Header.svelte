@@ -111,7 +111,7 @@
 <header>
 	<div class="wrap bar">
 		<a class="brand" href="/">
-			<img src={logo} alt="" width="26" height="26" />
+			<img src={logo} alt="" width="32" height="32" />
 			<span>mrxmrq</span>
 		</a>
 

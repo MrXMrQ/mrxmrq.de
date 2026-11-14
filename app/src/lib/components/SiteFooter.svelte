@@ -53,7 +53,7 @@
 							{#each players.slice(0, HEAD_LIMIT) as p (p.uuid)}
 								<li>
 									<a href={playerHref(ctx.slug, p.name)} title={p.name} aria-label={tr(`Spielerseite von ${p.name}`, `Player page of ${p.name}`)}>
-										<PlayerHead uuid={p.uuid} name="" size={28} />
+										<PlayerHead uuid={p.uuid} name="" size={32} />
 									</a>
 								</li>
 							{/each}
@@ -91,7 +91,7 @@
 		<div class="cols">
 			<div class="brand">
 				<a class="logo" href="/">
-					<img src={logo} alt="" width="28" height="28" />
+					<img src={logo} alt="" width="32" height="32" />
 					<span>mrxmrq</span>
 				</a>
 				<p class="soft">
@@ -457,7 +457,7 @@
 		overflow-wrap: anywhere;
 	}
 
-	.small {
+	.small:not(.btn) {
 		font-size: 0.82rem;
 	}
 

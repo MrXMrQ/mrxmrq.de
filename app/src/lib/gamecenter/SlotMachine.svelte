@@ -493,7 +493,7 @@
 		animation: rise var(--fast) var(--ease) both;
 	}
 
-	.small {
+	.small:not(.btn) {
 		margin: 6px 0 0;
 		font-weight: 700;
 	}
