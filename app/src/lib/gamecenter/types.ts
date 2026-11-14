@@ -79,10 +79,13 @@ export interface ModeReward extends Span {
 	levels?: Record<string, Span>;
 	speed?: boolean;
 	clean?: boolean;
-	tries?: boolean;
+	/** Wordle: coins per guess left over (0 for other games) */
+	tries?: number;
 	loss?: number;
 	limit?: number | null;
+	/** Snake: `coins` coins per `per` points */
 	per?: number;
+	coins?: number;
 	best?: number;
 	play?: number;
 	win?: number;

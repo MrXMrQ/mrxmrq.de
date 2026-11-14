@@ -6,8 +6,8 @@
 	import { coins } from './texts';
 
 	/**
-	 * Daily Coins: once a day a click claims them. The first day 50, every day in a row 10 more
-	 * (at most 20,000); a day without claiming starts again at 50 (gamify.claim_daily). Used in the
+	 * Daily Coins: once a day a click claims them. The first day 150, every day in a row 30 more
+	 * (at most 20,000); a day without claiming starts again at 150 (gamify.claim_daily). Used in the
 	 * coins' panel in the header and on the Gamecenter page.
 	 */
 	let { compact = false }: { compact?: boolean } = $props();
