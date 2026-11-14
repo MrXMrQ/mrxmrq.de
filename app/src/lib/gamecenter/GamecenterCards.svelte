@@ -5,6 +5,8 @@
 	import { reveal } from '$lib/minecraft/reveal';
 	import Avatar from './Avatar.svelte';
 	import Badge from './Badge.svelte';
+	import Chip from './Chip.svelte';
+	import PlayingCard from './PlayingCard.svelte';
 	import { gc } from './store.svelte';
 	import { coins } from './texts';
 	import type { QuestBoard } from './types';
@@ -12,10 +14,10 @@
 	/**
 	 * The Gamecenter as cards like the games' (GameCard), each with a little pixel picture and,
 	 * for accounts, one live line: the Gamecenter itself (for the games grid on /games/), the two
-	 * machines, quests and players. `inline` leaves out the own grid, so the cards join the
+	 * machines, Blackjack, quests and players. `inline` leaves out the own grid, so the cards join the
 	 * surrounding one.
 	 */
-	type CardId = 'center' | 'slots' | 'giga' | 'quests' | 'players';
+	type CardId = 'center' | 'slots' | 'giga' | 'blackjack' | 'quests' | 'players';
 	let { cards = ['slots', 'giga', 'quests', 'players'], inline = false, start = 0 }: { cards?: CardId[]; inline?: boolean; start?: number } = $props();
 	const has = (id: CardId) => cards.includes(id);
 	const at = (id: CardId) => (start + cards.indexOf(id)) % 4;
@@ -56,7 +58,7 @@
 			</span>
 			<span class="body">
 				<span class="h3">Gamecenter</span>
-				<span class="tagline">{tr('Coins, Quests, Abzeichen und zwei Automaten', 'Coins, quests, badges and two slot machines')}</span>
+				<span class="tagline">{tr('Coins, Quests, Abzeichen, zwei Automaten und Blackjack', 'Coins, quests, badges, two slot machines and Blackjack')}</span>
 				{#if account.user && gc.ready}
 					<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 				{/if}
@@ -103,6 +105,26 @@
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 			{/if}
 			<span class="foot"><span class="go mono">{tr('Alles riskieren', 'Risk it all')} <span class="arrow">→</span></span></span>
+		</span>
+	</a>
+
+	{/if}
+
+	{#if has('blackjack')}
+	<a class="box card" data-tone="emerald" href="/gamecenter/blackjack/" style:--i={at('blackjack')} use:reveal>
+		<span class="screen felt-screen" aria-hidden="true">
+			<span class="bj-pic">
+				<span class="bj-cards"><PlayingCard card="AS" /><PlayingCard card="KH" /></span>
+				<span class="bj-chips"><Chip value={100} size={42} /><Chip value={500} size={42} /></span>
+			</span>
+		</span>
+		<span class="body">
+			<span class="h3">Blackjack</span>
+			<span class="tagline">{tr('Du gegen die Bank: Chips setzen, 21 jagen, 3:2 kassieren', 'You against the house: bet chips, chase 21, collect 3:2')}</span>
+			{#if account.user && gc.ready}
+				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
+			{/if}
+			<span class="foot"><span class="go mono">{tr('Platz nehmen', 'Take a seat')} <span class="arrow">→</span></span></span>
 		</span>
 	</a>
 
@@ -258,6 +280,44 @@
 	.badges {
 		display: flex;
 		gap: 6px;
+	}
+
+	/* Blackjack: two cards and two chips on green */
+	.felt-screen {
+		background:
+			linear-gradient(90deg, rgb(255 255 255 / 0.04) 2px, transparent 0) 0 0 / 12px 12px,
+			linear-gradient(rgb(255 255 255 / 0.04) 2px, transparent 0) 0 0 / 12px 12px,
+			#17643f;
+	}
+
+	.bj-pic {
+		display: flex;
+		align-items: flex-end;
+		gap: 16px;
+		--card-w: 64px;
+		--card-h: 92px;
+	}
+
+	.bj-cards {
+		display: flex;
+	}
+
+	.bj-cards > :global(.card + .card) {
+		margin-left: -28px;
+		margin-top: 10px;
+	}
+
+	.bj-pic :global(.pip) {
+		display: none;
+	}
+
+	.bj-chips {
+		display: grid;
+		gap: 0;
+	}
+
+	.bj-chips > :global(.chip + .chip) {
+		margin-top: -34px;
 	}
 
 	.podium {

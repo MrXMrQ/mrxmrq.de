@@ -92,6 +92,20 @@ export function bookingName(kind: string, detail: Record<string, any>, quest?: Q
 	if (kind === 'giga-win') return detail.free ? tr(`Giga-Slots: Gewinn mit ${detail.free} Freispielen`, `Giga-Slots: win with ${detail.free} free spins`) : tr('Giga-Slots: Gewinn', 'Giga-Slots: win');
 	if (kind === 'giga-risk') return tr('Giga-Slots: riskiert', 'Giga-Slots: risked');
 	if (kind === 'giga-double') return tr('Giga-Slots: verdoppelt', 'Giga-Slots: doubled');
+	if (kind === 'bj-bet') {
+		const what: Record<string, [string, string]> = {
+			double: ['Blackjack: verdoppelt', 'Blackjack: doubled'],
+			split: ['Blackjack: geteilt', 'Blackjack: split'],
+			insure: ['Blackjack: Versicherung', 'Blackjack: insurance']
+		};
+		const pair = what[detail.what] ?? ['Blackjack: Einsatz', 'Blackjack: bet'];
+		return tr(pair[0], pair[1]);
+	}
+	if (kind === 'bj-win') {
+		if (detail.label === 'blackjack') return tr('Blackjack: Blackjack!', 'Blackjack: blackjack!');
+		if (detail.label === 'push') return tr('Blackjack: Einsatz zurück', 'Blackjack: bet back');
+		return tr('Blackjack: Gewinn', 'Blackjack: win');
+	}
 	return kind;
 }
 

@@ -175,6 +175,73 @@ export interface GigaAnswer {
 	balance: number;
 }
 
+/** Blackjack (blackjack.py): the table's limits */
+export interface BjTable {
+	chips: number[];
+	min: number;
+	max: number;
+	step: number;
+	decks: number;
+	maxHands: number;
+	/** the house edge per hand with basic strategy (0.0043) */
+	edge: number;
+}
+
+/** A card: rank (A 2–9 T J Q K) and suit (S H D C), e.g. "TH"; null is the dealer's hidden card */
+export type BjCard = string | null;
+export type BjAction = 'hit' | 'stand' | 'double' | 'split' | 'insure' | 'no-insure';
+export type BjResult = 'blackjack' | 'win' | 'push' | 'lose' | 'bust';
+
+export interface BjPlayerHand {
+	cards: string[];
+	bet: number;
+	doubled: boolean;
+	split: boolean;
+	total: number;
+	soft: boolean;
+	done: boolean;
+	/** once the hand is over */
+	result?: BjResult;
+	payout?: number;
+}
+
+/** The open (or just finished) hand as the server shows it */
+export interface BjHand {
+	id: number;
+	bet: number;
+	staked: number;
+	payout: number | null;
+	label: 'blackjack' | 'win' | 'push' | 'lose' | null;
+	phase: 'insurance' | 'player' | 'done';
+	dealer: BjCard[];
+	dealerTotal: number;
+	dealerSoft: boolean;
+	hands: BjPlayerHand[];
+	active: number;
+	insurance: number | null;
+	insurancePay?: number;
+	dealerBlackjack?: boolean;
+	actions: BjAction[];
+}
+
+/** A finished hand in the list */
+export interface BjRow {
+	id: number;
+	bet: number;
+	staked: number;
+	payout: number;
+	label: 'blackjack' | 'win' | 'push' | 'lose';
+	dealer: number;
+	hands: number[];
+	at: number;
+}
+
+export interface BjAnswer {
+	hand: BjHand;
+	balance: number;
+	quests: Quest[];
+}
+
 export interface Catalog {
 	rewards: { games: Record<string, Record<string, ModeReward>>; lateRate: number; fullPerDay: number };
 	permanent: Quest[];
@@ -183,6 +250,7 @@ export interface Catalog {
 	rarities: Record<Rarity, number>;
 	slots: SlotTable;
 	giga: GigaTable;
+	blackjack: BjTable;
 }
 
 export interface QuestBoard {
