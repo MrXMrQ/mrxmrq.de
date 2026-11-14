@@ -140,7 +140,7 @@
 
 	/* "1,5k": Monocraft leaves room between letters; taking 2 px keeps it on the chip, on whole pixels */
 	.text.long {
-		letter-spacing: -2px;
+		letter-spacing: calc(var(--pix-2) / -9);
 	}
 
 	.poker-chip[data-chip='white'] {

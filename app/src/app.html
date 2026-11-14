@@ -16,6 +16,21 @@
 				const lang = localStorage.getItem('lang') || (navigator.languages.some((l) => l.toLowerCase().startsWith('de')) ? 'de' : 'en');
 				if (lang === 'en') document.documentElement.classList.add('lang-wait');
 			} catch {}
+			// The pixel font is only sharp when a font pixel covers whole screen pixels. At a scaled
+			// screen or zoom (125 %, 150 %, 110 % …) the --pix-N sizes of layout.css miss that, so
+			// they snap to the nearest sharp size of this screen; again when the zoom changes.
+			(function snapPixelFont() {
+				const dpr = window.devicePixelRatio || 1;
+				const style = document.documentElement.style;
+				for (const n of [2, 3, 4, 5, 6, 8, 10, 12]) {
+					const exact = n * dpr;
+					// halfway: the small size rounds up (readable), the large ones down (no overflow)
+					const device = Math.max(1, exact % 1 === 0.5 ? (n === 2 ? Math.ceil(exact) : Math.floor(exact)) : Math.round(exact));
+					if (Number.isInteger(exact)) style.removeProperty(`--pix-${n}`);
+					else style.setProperty(`--pix-${n}`, `${(device * 9) / dpr}px`);
+				}
+				matchMedia(`(resolution: ${dpr}dppx)`).addEventListener('change', snapPixelFont, { once: true });
+			})();
 		</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />

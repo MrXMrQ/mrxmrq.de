@@ -724,7 +724,8 @@ input[type='radio']:disabled {
 	font-size: var(--pix-2);
 	line-height: 1;
 	text-transform: uppercase;
-	letter-spacing: 2px;
+	/* one font pixel, also where --pix-2 snaps to another size (app.html) */
+	letter-spacing: calc(var(--pix-2) / 9);
 }
 
 /*
