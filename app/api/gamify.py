@@ -190,6 +190,8 @@ def metrics(user_id: int, day: str) -> dict[str, int]:
     m["giga.free"] = _one("SELECT COUNT(*) FROM giga_spins WHERE user_id = ? AND free > 0", user_id)[0]
     m["giga.giga"] = _one("SELECT COUNT(*) FROM giga_spins WHERE user_id = ? AND label = 'giga'", user_id)[0]
     m["bj.naturals"] = _one("SELECT COUNT(*) FROM bj_hands WHERE user_id = ? AND label = 'blackjack'", user_id)[0]
+    m["rl.straight"] = _one("SELECT COUNT(*) FROM rl_rounds WHERE user_id = ? AND straight = 1", user_id)[0]
+    m["rl.shared"] = _one("SELECT COUNT(*) FROM rl_rounds WHERE user_id = ? AND players > 1", user_id)[0]
     m["bj.wins"] = _one("SELECT COUNT(*) FROM bj_hands WHERE user_id = ? AND label IN ('win', 'blackjack')", user_id)[0]
     return dict(m)
 
@@ -735,6 +737,11 @@ def export(user_id: int) -> dict:
              "amMs": r["at_ms"]}
             for r in _all("SELECT * FROM bj_hands WHERE user_id = ? ORDER BY id", user_id)
             for st in [json.loads(r["state"])]
+        ],
+        "roulette": [
+            {"tisch": r["table_id"], "zahl": r["number"], "gesetzt": r["staked"], "zurueck": r["payout"],
+             "einsaetze": json.loads(r["bets"]), "spieler": r["players"], "amMs": r["at_ms"]}
+            for r in _all("SELECT * FROM rl_rounds WHERE user_id = ? ORDER BY id", user_id)
         ],
         "benachrichtigungen": [
             {"art": r["kind"], "daten": json.loads(r["data"]), "amMs": r["at_ms"], "gesehen": bool(r["seen"])}

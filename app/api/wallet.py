@@ -4,7 +4,7 @@ Every change of a balance is a row in `coin_tx` with the balance after it, writt
 transaction as the balance. A booking with a `ref` (a run, a match, a quest) can exist only once
 per account and kind (unique index), so a repeated or concurrent request never pays twice.
 Kinds: play:<game> (a game), quest, tournament, slot-bet, slot-win, giga-bet, giga-win, giga-risk and
-giga-double (the Giga-Slots and their "double or nothing"), bj-bet and bj-win (Blackjack).
+giga-double (the Giga-Slots and their "double or nothing"), bj-bet and bj-win (Pixel-Jack), rl-bet and rl-win (Pixel-Roulette).
 """
 
 import json
