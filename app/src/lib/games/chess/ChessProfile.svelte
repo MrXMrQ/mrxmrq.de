@@ -229,7 +229,8 @@
 
 	dd {
 		margin: 2px 0 0;
-		font-size: 1.2rem;
+		font-size: var(--pix-3);
+		line-height: 28px;
 	}
 
 	.spark {

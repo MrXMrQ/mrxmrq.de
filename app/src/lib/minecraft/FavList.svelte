@@ -22,7 +22,7 @@
 
 <section class="box fav" style:--i={i % 3} use:reveal aria-label={title}>
 	<header>
-		<span class="icon" data-tone={tone}><PixelIcon name={icon} size={20} /></span>
+		<span class="icon" data-tone={tone}><PixelIcon name={icon} size={24} /></span>
 		<h3>{title}</h3>
 	</header>
 	{#if top.length}

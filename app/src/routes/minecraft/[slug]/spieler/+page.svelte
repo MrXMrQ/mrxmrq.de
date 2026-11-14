@@ -360,7 +360,7 @@
 {#snippet statCard(group: { title: string; tone: string; icon: string; rows: StatRow[] })}
 	<section class="box stat-card" aria-label={group.title}>
 		<header>
-			<span class="card-icon" data-tone={group.tone}><PixelIcon name={group.icon} size={20} /></span>
+			<span class="card-icon" data-tone={group.tone}><PixelIcon name={group.icon} size={24} /></span>
 			<h3>{group.title}</h3>
 			<span class="card-count">{group.rows.length}</span>
 		</header>
@@ -673,7 +673,7 @@
 										{#each shownAdvancements as adv, i (adv.id)}
 											{@const frame = FRAME[adv.frame ?? 'task']}
 											<li class="adv" class:open={!adv.done} data-tone={frame.tone} style:--i={Math.min(i, 16)}>
-												<span class="adv-icon"><PixelIcon name={frame.icon} size={20} /></span>
+												<span class="adv-icon"><PixelIcon name={frame.icon} size={24} /></span>
 												<div class="adv-text">
 													<span class="adv-meta">{advGroup(adv.id)} · {adv.done ? frame.label : tr('in Arbeit', 'in progress')}</span>
 													<strong>{advName(adv)}</strong>
@@ -736,11 +736,19 @@
 	.head-box :global(.head),
 	.head-box img {
 		display: block;
-		width: clamp(84px, 16vw, 112px);
+		/* steps of whole pixels per face pixel (8 × 11, 8 × 14), never in between */
+		width: 88px;
 		height: auto;
 		margin: 0;
 		image-rendering: pixelated;
 		box-shadow: none;
+	}
+
+	@media (min-width: 700px) {
+		.head-box :global(.head),
+		.head-box img {
+			width: 112px;
+		}
 	}
 
 	/* online: small pulsing badge on the head */

@@ -27,7 +27,7 @@
 			<span class="name">{p.name}{p.seat === view.you ? tr(' (du)', ' (you)') : ''}</span>
 			<span class="num score">{p.score}</span>
 			<!-- always there, even empty: the rows below don't jump between the phases -->
-			<span class="state" class:on={state?.on}>{#if state?.on}<PixelIcon name="check" size={12} />{/if}{state?.text ?? ' '}</span>
+			<span class="state" class:on={state?.on}>{#if state?.on}<PixelIcon name="check" size={16} />{/if}{state?.text ?? ' '}</span>
 		</li>
 	{/each}
 </ul>

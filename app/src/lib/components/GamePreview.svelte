@@ -303,7 +303,8 @@
 	/* ----- chess ----- */
 	.chess {
 		display: grid;
-		grid-template-columns: repeat(4, calc(var(--cell) * 2.6));
+		/* 32px squares (64 large): the 16-pixel pieces at whole pixels */
+		grid-template-columns: repeat(4, calc(var(--cell) * 8 / 3));
 		box-shadow: 0 0 0 var(--px) var(--night-fg);
 	}
 
@@ -391,8 +392,8 @@
 	/* ----- pixel-ships ----- */
 	.sea {
 		display: grid;
-		grid-template-columns: repeat(6, calc(var(--cell) * 1.6));
-		grid-auto-rows: calc(var(--cell) * 1.6);
+		grid-template-columns: repeat(6, calc(var(--cell) * 1.5));
+		grid-auto-rows: calc(var(--cell) * 1.5);
 		box-shadow: 0 0 0 2px #16120f;
 	}
 

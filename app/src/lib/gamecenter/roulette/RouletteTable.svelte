@@ -388,7 +388,7 @@
 						<span class="rank num">{rank + 1}</span>
 						<span class="who">
 							<span class="tone" data-tone={s.tone}></span>
-							<Avatar name={s.name} size={32} />
+							<Avatar name={s.name} size={35} />
 							<span class="name">
 								<strong>{s.name}</strong>
 								<span class="tags">

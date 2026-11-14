@@ -45,7 +45,7 @@
 			</p>
 		{/key}
 		<button class="btn" data-tone="gold" onclick={another}>
-			<svg viewBox="0 0 8 8" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+			<svg viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
 				<!-- pixel die -->
 				<path fill="currentColor" d="M1 0h6v1h1v6H7v1H1V7H0V1h1zM1 1v6h6V1zM2 2h1v1H2zM5 2h1v1H5zM2 5h1v1H2zM5 5h1v1H5z" fill-rule="evenodd" />
 			</svg>

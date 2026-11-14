@@ -191,8 +191,6 @@
 	.pill .num {
 		order: -1;
 		width: 5.2ch;
-		font-size: 0.95rem;
-		font-weight: 800;
 		font-variant-numeric: tabular-nums;
 		text-align: right;
 		white-space: nowrap;

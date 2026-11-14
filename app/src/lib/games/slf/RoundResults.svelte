@@ -59,8 +59,8 @@
 							{STATUS_LABELS[row.status]}
 							{#if voted(row)}
 								<span class="votes">
-									<span title={tr('Dafür', 'For')}><PixelIcon name="check" size={12} /> {row.yes}</span>
-									<span title={tr('Dagegen', 'Against')}><PixelIcon name="cross" size={12} /> {row.no}</span>
+									<span title={tr('Dafür', 'For')}><PixelIcon name="check" size={16} /> {row.yes}</span>
+									<span title={tr('Dagegen', 'Against')}><PixelIcon name="cross" size={16} /> {row.no}</span>
 									{#if row.missing}<span title={tr('Nicht abgestimmt', 'Didn’t vote')}>– {row.missing}</span>{/if}
 								</span>
 							{/if}

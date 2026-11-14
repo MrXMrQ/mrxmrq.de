@@ -122,7 +122,7 @@
 										{#each online.slice(0, 12) as p, i (p.uuid)}
 											<li style:--i={i}>
 												<a class="above" href={playerHref(project.slug, p.name)} title={p.name}>
-													<PlayerHead uuid={p.uuid} name={p.name} size={36} />
+													<PlayerHead uuid={p.uuid} name={p.name} size={32} />
 												</a>
 											</li>
 										{/each}
