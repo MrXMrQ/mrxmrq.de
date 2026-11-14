@@ -71,7 +71,7 @@
 		</header>
 		<GamePreview id={run.game} large themed />
 		<p>{freeText}</p>
-		<div class="levels" style:--columns={levels.length % 3 === 0 ? 3 : 2} role="group" aria-label={tr('Stufe wählen', 'Choose a level')}>
+		<div class="levels" class:pairs={levels.length % 3 !== 0} style:--columns={levels.length % 3 === 0 ? 3 : 2} role="group" aria-label={tr('Stufe wählen', 'Choose a level')}>
 			{#each levels as l (l.id)}
 				<button class="btn small" data-tone={tone} onclick={() => onplay(l.id)}>
 					{DIFFICULTY_NAMES[l.id]}
@@ -138,8 +138,9 @@
 		gap: 2px;
 	}
 
-	/* an odd level at the end (Sudoku's Malte mode) takes the whole row */
-	.levels .btn:last-child:nth-child(odd) {
+	/* in pairs, an odd level at the end (Sudoku's Malte mode) takes the whole row; three levels
+	   (Pixelsweeper) share one row */
+	.levels.pairs .btn:last-child:nth-child(odd) {
 		grid-column: 1 / -1;
 	}
 
