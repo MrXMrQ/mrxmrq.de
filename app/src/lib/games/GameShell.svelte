@@ -42,6 +42,8 @@
 
 	/** height of the games row, taken off the screen height of the stage */
 	const NAV_H = $derived(nav ? 52 : 0);
+	// a name with a long word that can't wrap ("Pixelsweeper") steps down a size on small phones
+	const longWord = $derived(Math.max(...game.name.split(/[\s-]+/).map((w) => w.length)) > 10);
 </script>
 
 {#if nav}<GameNav {game} height={NAV_H} />{/if}
@@ -54,7 +56,7 @@
 				<span class="ico" data-tone={game.tone}><PixelIcon name={game.icon} size={24} /></span>
 				<div>
 					<p class="eyebrow">{eyebrow}</p>
-					<h1 id="game-title" class="name">{game.name}</h1>
+					<h1 id="game-title" class="name" class:long-word={longWord}>{game.name}</h1>
 					{#if jumps}
 						<ul class="jumps">
 							<li><a href="#bestenlisten">{tr('Bestenlisten ↓', 'Leaderboards ↓')}</a></li>
@@ -181,6 +183,13 @@
 		line-height: 1;
 		text-transform: uppercase;
 		text-shadow: 3px 3px 0 color-mix(in oklab, var(--band-bg) 70%, #000);
+	}
+
+	@media (max-width: 400px) {
+		.name.long-word {
+			font-size: var(--pix-3);
+			line-height: 28px;
+		}
 	}
 
 	.status {
