@@ -58,7 +58,7 @@
 			</span>
 			<span class="body">
 				<span class="h3">Gamecenter</span>
-				<span class="tagline">{tr('Coins, Quests, Abzeichen, zwei Automaten und Blackjack', 'Coins, quests, badges, two slot machines and Blackjack')}</span>
+				<span class="tagline">{tr('Coins, Quests, Abzeichen und Casino-Spiele', 'Coins, quests, badges and casino games')}</span>
 				{#if account.user && gc.ready}
 					<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 				{/if}
@@ -78,8 +78,8 @@
 			</span>
 		</span>
 		<span class="body">
-			<span class="h3">{tr('Spielautomat', 'Slot machine')}</span>
-			<span class="tagline">{tr('Setz deine Coins, jag den Jackpot', 'Bet your coins, chase the jackpot')}</span>
+			<span class="h3">Pixel-Bandit</span>
+			<span class="tagline">{tr('Der Spielautomat: drei Walzen, ein Jackpot', 'The slot machine: three reels, one jackpot')}</span>
 			{#if account.user && gc.ready}
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 			{/if}
@@ -99,7 +99,7 @@
 			</span>
 		</span>
 		<span class="body">
-			<span class="h3">Giga-Slots</span>
+			<span class="h3">Giga Pixel-Bandit</span>
 			<span class="tagline">{tr('10 × 10 Felder, Einsätze bis 20.000, Gewinne bis 5.000×', '10 × 10 cells, bets up to 20,000, wins up to 5,000×')}</span>
 			{#if account.user && gc.ready}
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
@@ -119,8 +119,8 @@
 			</span>
 		</span>
 		<span class="body">
-			<span class="h3">Blackjack</span>
-			<span class="tagline">{tr('Du gegen die Bank: Chips setzen, 21 jagen, 3:2 kassieren', 'You against the house: bet chips, chase 21, collect 3:2')}</span>
+			<span class="h3">Pixel-Jack</span>
+			<span class="tagline">{tr('Blackjack gegen die Bank: Chips setzen, 21 jagen, 3:2 kassieren', 'Blackjack against the house: bet chips, chase 21, collect 3:2')}</span>
 			{#if account.user && gc.ready}
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 			{/if}

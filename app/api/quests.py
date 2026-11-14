@@ -154,15 +154,15 @@ PERMANENT: list[Quest] = [
     _q("coins-10000", "general", "coin", "legendary", "coins.earned", 10000,
        ("Goldener Drache", "Golden dragon"), ("Verdiene insgesamt 10.000 Coins.", "Earn 10,000 coins in total."), "coins-1000"),
     _q("jackpot", "general", "diamond", "legendary", "slots.jackpots", 1,
-       ("Jackpot!", "Jackpot!"), ("Triff am Spielautomaten drei Diamanten.", "Hit three diamonds on the slot machine.")),
+       ("Jackpot!", "Jackpot!"), ("Triff am Pixel-Bandit drei Diamanten.", "Hit three diamonds on the Pixel-Bandit.")),
     _q("giga-free", "general", "crown", "rare", "giga.free", 1,
-       ("Kronjuwelen", "Crown jewels"), ("Hol dir am Giga-Automaten die Freispiele.", "Win the free spins at the Giga machine.")),
+       ("Kronjuwelen", "Crown jewels"), ("Hol dir am Giga Pixel-Bandit die Freispiele.", "Win the free spins at the Giga Pixel-Bandit.")),
     _q("giga-win", "general", "diamond", "legendary", "giga.giga", 1,
-       ("Giga-Gewinn", "Giga win"), ("Gewinn am Giga-Automaten 500-mal deinen Einsatz.", "Win 500 times your bet at the Giga machine.")),
+       ("Giga-Gewinn", "Giga win"), ("Gewinn am Giga Pixel-Bandit 500-mal deinen Einsatz.", "Win 500 times your bet at the Giga Pixel-Bandit.")),
     _q("bj-natural", "general", "spade", "common", "bj.naturals", 1,
-       ("Natürlich!", "A natural!"), ("Bekomm beim Blackjack mit den ersten zwei Karten 21.", "Get 21 with your first two cards at Blackjack.")),
+       ("Natürlich!", "A natural!"), ("Bekomm bei Pixel-Jack mit den ersten zwei Karten 21.", "Get 21 with your first two cards at Pixel-Jack.")),
     _q("bj-wins-50", "general", "spade", "epic", "bj.wins", 50,
-       ("Kartenhai", "Card shark"), ("Gewinn 50 Hände beim Blackjack.", "Win 50 hands at Blackjack."), "bj-natural"),
+       ("Kartenhai", "Card shark"), ("Gewinn 50 Hände bei Pixel-Jack.", "Win 50 hands at Pixel-Jack."), "bj-natural"),
 ]
 BY_ID = {q.id: q for q in PERMANENT}
 

@@ -688,7 +688,7 @@
 	<div class="cabinet box" data-tone="amethyst" class:shake-soft={shake === 'soft'} class:shake-hard={shake === 'hard'} bind:this={cabinet}>
 		<div class="top">
 			<p class="marquee">
-				<PixelIcon name="crown" size={16} /> Giga-Slots <PixelIcon name="crown" size={16} />
+				<PixelIcon name="crown" size={16} /> Giga Pixel-Bandit <PixelIcon name="crown" size={16} />
 			</p>
 			<span class="sound"><MediaToggle kind="sound" on={soundOn} onclick={toggleSound} /></span>
 		</div>

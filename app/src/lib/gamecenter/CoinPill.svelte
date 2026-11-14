@@ -100,7 +100,7 @@
 				<DailyCoins compact />
 
 				<nav class="links" aria-label="Gamecenter">
-					<a href="/gamecenter/#automat" onclick={() => (open = false)}><PixelIcon name="diamond" size={16} />{tr('Automaten', 'Slot machines')}</a>
+					<a href="/gamecenter/#automat" onclick={() => (open = false)}><PixelIcon name="diamond" size={16} />{tr('Spielhalle', 'Arcade')}</a>
 					<a href="/gamecenter/quests/" onclick={() => (open = false)}><PixelIcon name="check" size={16} />Quests</a>
 					<a href="/gamecenter/spieler/" onclick={() => (open = false)}><PixelIcon name="user" size={16} />{tr('Spieler', 'Players')}</a>
 					<a href="/gamecenter/profil/?name={encodeURIComponent(account.user.name)}" onclick={() => (open = false)}><PixelIcon name="shield" size={16} />{tr('Profil', 'Profile')}</a>

@@ -30,20 +30,20 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '#automat', label: tr('Spielautomat', 'Slot machine') },
-			{ href: '/gamecenter/giga/', label: 'Giga-Slots' },
+			{ href: '#automat', label: 'Pixel-Bandit' },
+			{ href: '/gamecenter/giga/', label: 'Giga Pixel-Bandit' },
 			{ href: '/gamecenter/', label: 'Gamecenter' }
 		]
 	}));
 </script>
 
 <svelte:head>
-	<title>{tr('Spielautomat', 'Slot machine')} · Gamecenter · mrxmrq</title>
+	<title>Pixel-Bandit · Gamecenter · mrxmrq</title>
 	<meta
 		name="description"
 		content={tr(
-			'Der klassische Spielautomat im Gamecenter: drei Walzen, eine Linie, drei Diamanten sind der Jackpot. Nur Spielgeld.',
-			'The classic slot machine of the Gamecenter: three reels, one line, three diamonds are the jackpot. Play money only.'
+			'Pixel-Bandit, der klassische Spielautomat im Gamecenter: drei Walzen, eine Linie, drei Diamanten sind der Jackpot. Nur Spielgeld.',
+			'Pixel-Bandit, the classic slot machine of the Gamecenter: three reels, one line, three diamonds are the jackpot. Play money only.'
 		)}
 	/>
 </svelte:head>
@@ -51,7 +51,7 @@
 <McHero
 	tone="pink"
 	eyebrow="Gamecenter"
-	title={tr('Spielautomat', 'Slot machine')}
+	title="Pixel-Bandit"
 	lead={tr(
 		'Drei Walzen, eine Linie, kleine Einsätze. Drei Diamanten sind der Jackpot.',
 		'Three reels, one line, small bets. Three diamonds are the jackpot.'
@@ -59,7 +59,7 @@
 >
 	<div class="hero-links">
 		<a class="btn small" href="/gamecenter/">{tr('← Gamecenter', '← Gamecenter')}</a>
-		<a class="btn small" href="/gamecenter/giga/">{tr('Giga-Slots →', 'Giga-Slots →')}</a>
+		<a class="btn small" href="/gamecenter/giga/">Giga Pixel-Bandit →</a>
 	</div>
 	{#snippet aside()}
 		<div class="box facts" data-tone="gold">
@@ -85,7 +85,7 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="slots-h" class="h-band">{tr('Spielautomat', 'Slot machine')}</h2>
+				<h2 id="slots-h" class="h-band">Pixel-Bandit</h2>
 				<p class="soft">{tr('Setz deine Coins. Drei Diamanten sind der Jackpot.', 'Bet your coins. Three diamonds are the jackpot.')}</p>
 			</div>
 		</div>

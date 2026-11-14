@@ -33,15 +33,15 @@
 
 	useFooter(() => ({
 		links: [
-			{ href: '#giga', label: 'Giga-Slots' },
-			{ href: '/gamecenter/automat/', label: tr('Spielautomat', 'Slot machine') },
+			{ href: '#giga', label: 'Giga Pixel-Bandit' },
+			{ href: '/gamecenter/automat/', label: 'Pixel-Bandit' },
 			{ href: '/gamecenter/', label: 'Gamecenter' }
 		]
 	}));
 </script>
 
 <svelte:head>
-	<title>Giga-Slots · Gamecenter · mrxmrq</title>
+	<title>Giga Pixel-Bandit · Gamecenter · mrxmrq</title>
 	<meta
 		name="description"
 		content={tr(
@@ -54,7 +54,7 @@
 <McHero
 	tone="amethyst"
 	eyebrow="Gamecenter"
-	title="Giga-Slots"
+	title="Giga Pixel-Bandit"
 	lead={tr(
 		'100 Felder, Einsätze bis 20.000. Meistens verlierst du, manchmal kommt ein Teil zurück, und ganz selten explodiert alles.',
 		'100 cells, bets up to 20,000. Mostly you lose, sometimes a part comes back, and very rarely everything explodes.'
@@ -62,7 +62,7 @@
 >
 	<div class="hero-links">
 		<a class="btn small" href="/gamecenter/">{tr('← Gamecenter', '← Gamecenter')}</a>
-		<a class="btn small" href="/gamecenter/automat/">{tr('Kleiner Automat →', 'Small machine →')}</a>
+		<a class="btn small" href="/gamecenter/automat/">Pixel-Bandit →</a>
 	</div>
 	{#snippet aside()}
 		<div class="box facts" data-tone="gold">
@@ -88,7 +88,7 @@
 	<div class="wrap">
 		<div class="band-head" use:reveal>
 			<div>
-				<h2 id="giga-h" class="h-band">Giga-Slots</h2>
+				<h2 id="giga-h" class="h-band">Giga Pixel-Bandit</h2>
 				<p class="soft">
 					{tr(
 						'Zehn Walzen, vier gleiche in einer Linie gewinnen, auch diagonal. Kreuzende Linien vervielfachen, Orbs multiplizieren, vier Kronen starten die Freispiele.',
