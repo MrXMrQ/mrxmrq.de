@@ -17,6 +17,7 @@ export function GET() {
 		'/gamecenter/automat/',
 		'/gamecenter/giga/',
 		'/gamecenter/blackjack/',
+		'/gamecenter/roulette/',
 		'/gamecenter/quests/',
 		'/gamecenter/spieler/',
 		'/minecraft/',

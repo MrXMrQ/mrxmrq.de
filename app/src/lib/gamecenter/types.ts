@@ -308,3 +308,70 @@ export interface Profile {
 	stats: Record<string, Record<string, number | null>>;
 	permanent: Quest[];
 }
+
+/** Pixel-Roulette (roulette.py `table()`) */
+export interface RlRules {
+	chips: number[];
+	step: number;
+	max: number;
+	/** the pockets clockwise from zero */
+	wheel: number[];
+	red: number[];
+	edge: number;
+}
+
+export interface RlLast {
+	round: number;
+	staked: number;
+	payout: number;
+	/** what came back per winning spot */
+	wins: Record<string, number>;
+	skipped?: boolean;
+}
+
+export interface RlSeat {
+	name: string;
+	host: boolean;
+	connected: boolean;
+	ready: boolean;
+	bets: Record<string, number>;
+	total: number;
+	rounds: number;
+	net: number;
+	best: number;
+	last: RlLast | null;
+}
+
+/** a table as one seat sees it (rouletteroutes `_view`) */
+export interface RlState {
+	type: 'state';
+	id: string;
+	you: number;
+	host: boolean;
+	public: boolean;
+	round: number;
+	phase: 'betting' | 'spin';
+	/** ms until the countdown runs out (betting with others) or the next round starts (spin) */
+	left: number | null;
+	spinMs: number;
+	number: number | null;
+	history: number[];
+	max: number;
+	balance: number;
+	lastBets: Record<string, number>;
+	seats: RlSeat[];
+}
+
+export interface RlPublicTable {
+	id: string;
+	host: string;
+	count: number;
+	max: number;
+	status: 'open' | 'full';
+	history: number[];
+}
+
+export interface RlMe {
+	tables: number;
+	me: { table: string | null; rounds: number; net: number; best: number; straight: number } | null;
+}

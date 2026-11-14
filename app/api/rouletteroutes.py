@@ -130,6 +130,8 @@ def _view(table: Table, me: Seat, now: int) -> dict:
         "history": table.history,
         "max": MAX_SEATS,
         "balance": wallet.balance(me.user_id),
+        # this seat's bets of its last round, for "Wiederholen"
+        "lastBets": me.last_bets,
         "seats": [
             {
                 "name": s.name, "host": s.user_id == table.host_id, "connected": s.connected, "ready": s.ready,

@@ -74,6 +74,7 @@
 			{ href: '/gamecenter/automat/', label: 'Pixel-Bandit' },
 			{ href: '/gamecenter/giga/', label: 'Giga Pixel-Bandit' },
 			{ href: '/gamecenter/blackjack/', label: 'Pixel-Jack' },
+			{ href: '/gamecenter/roulette/', label: 'Pixel-Roulette' },
 			{ href: '#heute', label: tr('Heute', 'Today') },
 			{ href: '#verdienen', label: tr('Coins verdienen', 'Earn coins') }
 		]
@@ -103,6 +104,7 @@
 	<div class="hero-links">
 		<a class="btn small" href="/gamecenter/giga/">Giga Pixel-Bandit →</a>
 		<a class="btn small" href="/gamecenter/blackjack/">Pixel-Jack →</a>
+		<a class="btn small" href="/gamecenter/roulette/">Pixel-Roulette →</a>
 		<a class="btn small" href="/gamecenter/quests/">{tr('Quests →', 'Quests →')}</a>
 		<a class="btn small" href="/gamecenter/spieler/">{tr('Spieler →', 'Players →')}</a>
 	</div>
@@ -138,10 +140,10 @@
 		<div class="band-head" use:reveal>
 			<div>
 				<h2 id="slots-h" class="h-band">{tr('Spielhalle', 'Arcade')}</h2>
-				<p class="soft">{tr('Setz deine Coins: klassisch mit drei Walzen, riesig mit zehn oder am Blackjack-Tisch.', 'Bet your coins: classic with three reels, huge with ten or at the Blackjack table.')}</p>
+				<p class="soft">{tr('Setz deine Coins: an zwei Automaten, am Blackjack-Tisch oder am Roulette-Kessel.', 'Bet your coins: at two slot machines, the Blackjack table or the roulette wheel.')}</p>
 			</div>
 		</div>
-		<GamecenterCards cards={['slots', 'giga', 'blackjack']} />
+		<GamecenterCards cards={['slots', 'giga', 'blackjack', 'roulette']} />
 	</div>
 </section>
 

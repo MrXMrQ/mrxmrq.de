@@ -42,28 +42,44 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 export const UPDATES: Update[] = [
 	{
 		date: '2026-11-14',
-		title: ['Blackjack im Gamecenter', 'Blackjack in the Gamecenter'],
+		title: ['Pixel-Jack, Pixel-Roulette und neue Namen', 'Pixel-Jack, Pixel-Roulette and new names'],
 		summary: [
-			'Nimm Platz am grünen Tisch: Setz deine Coins als Chips und spiel Blackjack gegen die Bank.',
-			'Take a seat at the green table: bet your coins as chips and play Blackjack against the house.'
+			'Zwei neue Tische im Gamecenter: Blackjack gegen die Bank und Roulette, allein oder mit Freunden. Und die Automaten heißen jetzt Pixel-Bandit.',
+			'Two new tables in the Gamecenter: Blackjack against the house and roulette, alone or with friends. And the slot machines are called Pixel-Bandit now.'
 		],
 		tone: 'emerald',
-		icon: 'spade',
+		icon: 'roulette',
 		changes: [
 			{
 				area: 'gamecenter',
 				kind: 'new',
 				text: [
-					'Blackjack: Chips von 10 bis 1.500 setzen, ziehen, halten, verdoppeln, teilen und versichern. Blackjack zahlt 3:2.',
-					'Blackjack: bet chips from 10 to 1,500, hit, stand, double, split and take insurance. Blackjack pays 3:2.'
+					'Pixel-Jack: Blackjack gegen die Bank. Chips von 10 bis 1.500 setzen, ziehen, halten, verdoppeln, teilen und versichern. Blackjack zahlt 3:2.',
+					'Pixel-Jack: Blackjack against the house. Bet chips from 10 to 1,500, hit, stand, double, split and take insurance. Blackjack pays 3:2.'
 				]
 			},
 			{
 				area: 'gamecenter',
 				kind: 'new',
 				text: [
-					'Zwei neue Quests mit Abzeichen: „Natürlich!“ für deinen ersten Blackjack und „Kartenhai“ für 50 gewonnene Hände.',
-					'Two new quests with badges: “A natural!” for your first blackjack and “Card shark” for 50 hands won.'
+					'Pixel-Roulette: Tisch eröffnen und allein gegen die Bank spielen, oder Freunde einladen und gemeinsam auf dieselbe Kugel setzen, mit Tischwertung.',
+					'Pixel-Roulette: open a table and play alone against the bank, or invite friends and bet on the same ball together, with a table standing.'
+				]
+			},
+			{
+				area: 'gamecenter',
+				kind: 'better',
+				text: [
+					'Neue Namen: Der Spielautomat heißt jetzt Pixel-Bandit, der große Automat Giga Pixel-Bandit.',
+					'New names: the slot machine is now Pixel-Bandit, the big machine Giga Pixel-Bandit.'
+				]
+			},
+			{
+				area: 'gamecenter',
+				kind: 'new',
+				text: [
+					'Vier neue Quests mit Abzeichen: „Natürlich!“ und „Kartenhai“ bei Pixel-Jack, „Volltreffer“ und „Tischgesellschaft“ bei Pixel-Roulette.',
+					'Four new quests with badges: “A natural!” and “Card shark” at Pixel-Jack, “Bullseye” and “Table company” at Pixel-Roulette.'
 				]
 			}
 		]

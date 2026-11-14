@@ -17,7 +17,7 @@
 	 * machines, Blackjack, quests and players. `inline` leaves out the own grid, so the cards join the
 	 * surrounding one.
 	 */
-	type CardId = 'center' | 'slots' | 'giga' | 'blackjack' | 'quests' | 'players';
+	type CardId = 'center' | 'slots' | 'giga' | 'blackjack' | 'roulette' | 'quests' | 'players';
 	let { cards = ['slots', 'giga', 'quests', 'players'], inline = false, start = 0 }: { cards?: CardId[]; inline?: boolean; start?: number } = $props();
 	const has = (id: CardId) => cards.includes(id);
 	const at = (id: CardId) => (start + cards.indexOf(id)) % 4;
@@ -125,6 +125,28 @@
 				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
 			{/if}
 			<span class="foot"><span class="go mono">{tr('Platz nehmen', 'Take a seat')} <span class="arrow">→</span></span></span>
+		</span>
+	</a>
+
+	{/if}
+
+	{#if has('roulette')}
+	<a class="box card" data-tone="sky" href="/gamecenter/roulette/" style:--i={at('roulette')} use:reveal>
+		<span class="screen felt-screen" aria-hidden="true">
+			<span class="rl-pic">
+				<span class="rl-wheel"><PixelIcon name="roulette" size={64} /></span>
+				<span class="rl-nums">
+					<span class="rl-n" data-c="red">7</span><span class="rl-n" data-c="black">22</span><span class="rl-n" data-c="green">0</span>
+				</span>
+			</span>
+		</span>
+		<span class="body">
+			<span class="h3">Pixel-Roulette</span>
+			<span class="tagline">{tr('Allein gegen die Bank oder mit Freunden an einem Tisch', 'Alone against the bank or with friends at one table')}</span>
+			{#if account.user && gc.ready}
+				<span class="live"><PixelIcon name="coin" size={16} />{tr(`Guthaben ${coins(gc.balance)}`, `Balance ${coins(gc.balance)}`)}</span>
+			{/if}
+			<span class="foot"><span class="go mono">{tr('Tisch eröffnen', 'Open a table')} <span class="arrow">→</span></span></span>
 		</span>
 	</a>
 
@@ -309,6 +331,44 @@
 
 	.bj-pic :global(.pip) {
 		display: none;
+	}
+
+	.rl-pic {
+		display: flex;
+		align-items: center;
+		gap: 18px;
+	}
+
+	.rl-wheel {
+		display: grid;
+		color: #c92f27;
+		filter: drop-shadow(0 0 0 #16120f) drop-shadow(4px 4px 0 rgb(0 0 0 / 0.4));
+	}
+
+	.rl-nums {
+		display: grid;
+		gap: 4px;
+	}
+
+	.rl-n {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 30px;
+		background: #1d1a17;
+		color: #fff6e0;
+		box-shadow: 0 0 0 2px #16120f;
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 18px;
+	}
+
+	.rl-n[data-c='red'] {
+		background: #c92f27;
+	}
+
+	.rl-n[data-c='green'] {
+		background: #17803d;
 	}
 
 	.bj-chips {
