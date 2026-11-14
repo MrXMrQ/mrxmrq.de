@@ -245,7 +245,7 @@
 		vector-effect: non-scaling-stroke;
 	}
 
-	.small {
+	.small:not(.btn) {
 		font-size: 0.85rem;
 	}
 

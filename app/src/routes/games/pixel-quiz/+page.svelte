@@ -366,7 +366,7 @@
 		font-weight: 700;
 	}
 
-	.small {
+	.small:not(.btn) {
 		font-size: 0.85rem;
 	}
 

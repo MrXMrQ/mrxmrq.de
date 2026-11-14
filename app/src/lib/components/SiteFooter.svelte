@@ -457,7 +457,7 @@
 		overflow-wrap: anywhere;
 	}
 
-	.small {
+	.small:not(.btn) {
 		font-size: 0.82rem;
 	}
 

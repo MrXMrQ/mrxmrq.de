@@ -316,7 +316,7 @@
 		margin: 2px;
 	}
 
-	.small {
+	.small:not(.btn) {
 		margin: 0;
 		font-size: 0.9rem;
 	}

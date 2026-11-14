@@ -739,7 +739,7 @@
 		text-transform: uppercase;
 	}
 
-	.small {
+	.small:not(.btn) {
 		margin: 0;
 		font-weight: 800;
 	}
