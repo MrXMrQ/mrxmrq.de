@@ -84,13 +84,15 @@ class RewardRulesTest(unittest.TestCase):
     def test_wordle_by_tries(self):
         one = rewards.total(rewards.for_run(run_row(game="wordle", difficulty=None, attempts=1)))
         six = rewards.total(rewards.for_run(run_row(game="wordle", difficulty=None, attempts=6)))
-        self.assertEqual(six, 12)
-        self.assertEqual(one, 12 + 5 * rewards.WORDLE_TRY)
+        base = rewards.RUNS[("wordle", "daily")].base
+        self.assertEqual(six, base)
+        self.assertEqual(one, base + 5 * rewards.WORDLE_TRY)
 
     def test_snake_by_score_with_personal_best(self):
         row = run_row(game="snake", mode="endless", status="done", score=30, difficulty=None)
-        self.assertEqual(rewards.total(rewards.for_run(row, best_before=40)), 15)
-        self.assertEqual(rewards.total(rewards.for_run(row, best_before=20)), 15 + rewards.SNAKE_BEST)
+        coins = 30 // rewards.SNAKE_PER * rewards.SNAKE_COINS  # 45 for 30 points
+        self.assertEqual(rewards.total(rewards.for_run(row, best_before=40)), coins)
+        self.assertEqual(rewards.total(rewards.for_run(row, best_before=20)), coins + rewards.SNAKE_BEST)
         self.assertEqual(rewards.total(rewards.for_run({**row, "score": 400}, best_before=0)), rewards.SNAKE_MAX + rewards.SNAKE_BEST)
         self.assertEqual(rewards.total(rewards.for_run({**row, "score": 400})), rewards.SNAKE_MAX)  # the first round: no best to beat
         self.assertEqual(rewards.for_run({**row, "score": 1}), [])
@@ -107,7 +109,7 @@ class RewardRulesTest(unittest.TestCase):
         best = rewards.total(rewards.for_run(run_row(difficulty="expert", duration_ms=1, mode="daily")))
         self.assertEqual(cat["sudoku"]["daily"]["max"], best)
         self.assertEqual(cat["sudoku"]["daily"]["min"], rewards.total(rewards.for_run(run_row(difficulty="easy", duration_ms=10**9, mistakes=1))))
-        self.assertEqual(cat["wordle"]["daily"]["max"], 12 + 5 * rewards.WORDLE_TRY)
+        self.assertEqual(cat["wordle"]["daily"]["max"], rewards.RUNS[("wordle", "daily")].base + 5 * rewards.WORDLE_TRY)
         for game in ("chess", "pixel-pasch", "pixel-ships", "snake", "puzzles", "pixelsweeper"):
             self.assertIn(game, cat)
 
@@ -185,7 +187,7 @@ class GamecenterTest(unittest.TestCase):
         a.get("/api/gc/me")  # the account is known to the Gamecenter (no catch-up later)
         res = self.solve_wordle(a, misses=1)
         reward = res["reward"]
-        self.assertEqual(reward["coins"], 12 + 4 * rewards.WORDLE_TRY)
+        self.assertEqual(reward["coins"], rewards.RUNS[("wordle", "daily")].base + 4 * rewards.WORDLE_TRY)
         self.assertEqual([line["id"] for line in reward["lines"]], ["base", "tries"])
         # the result card asks again: the same reward, not a second one
         again = a.get(f"/api/games/runs/{res['run']['id']}").json()
@@ -530,16 +532,17 @@ class GamecenterTest(unittest.TestCase):
         uid = self.uid("Alpha")
         a.get("/api/gc/me")
         me = a.get("/api/gc/me").json()["daily"]
-        self.assertEqual((me["claimed"], me["amount"], me["next"]), (False, 50, 60))
+        start, step = rewards.DAILY_START, rewards.DAILY_STEP
+        self.assertEqual((me["claimed"], me["amount"], me["next"]), (False, start, start + step))
         res = a.post("/api/gc/daily").json()
-        self.assertEqual((res["coins"], res["claimed"], res["streak"]), (50, True, 1))
+        self.assertEqual((res["coins"], res["claimed"], res["streak"]), (start, True, 1))
         self.assertEqual(a.post("/api/gc/daily").status_code, 409)  # once a day
         later(24 * 3600_000)
-        self.assertEqual(a.post("/api/gc/daily").json()["coins"], 60)  # day 2 in a row
+        self.assertEqual(a.post("/api/gc/daily").json()["coins"], start + step)  # day 2 in a row
         later(24 * 3600_000)
-        self.assertEqual(a.post("/api/gc/daily").json()["coins"], 70)
-        later(2 * 24 * 3600_000)  # a day missed: back to 50
-        self.assertEqual(a.post("/api/gc/daily").json()["coins"], 50)
+        self.assertEqual(a.post("/api/gc/daily").json()["coins"], start + 2 * step)
+        later(2 * 24 * 3600_000)  # a day missed: back to the start
+        self.assertEqual(a.post("/api/gc/daily").json()["coins"], start)
         # the cap: 20,000 at most
         _run("UPDATE wallets SET daily_streak = 5000 WHERE user_id = ?", uid)
         later(24 * 3600_000)
