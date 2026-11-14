@@ -41,6 +41,34 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 
 export const UPDATES: Update[] = [
 	{
+		date: '2026-11-14',
+		title: ['Blackjack im Gamecenter', 'Blackjack in the Gamecenter'],
+		summary: [
+			'Nimm Platz am grünen Tisch: Setz deine Coins als Chips und spiel Blackjack gegen die Bank.',
+			'Take a seat at the green table: bet your coins as chips and play Blackjack against the house.'
+		],
+		tone: 'emerald',
+		icon: 'spade',
+		changes: [
+			{
+				area: 'gamecenter',
+				kind: 'new',
+				text: [
+					'Blackjack: Chips von 10 bis 1.500 setzen, ziehen, halten, verdoppeln, teilen und versichern. Blackjack zahlt 3:2.',
+					'Blackjack: bet chips from 10 to 1,500, hit, stand, double, split and take insurance. Blackjack pays 3:2.'
+				]
+			},
+			{
+				area: 'gamecenter',
+				kind: 'new',
+				text: [
+					'Zwei neue Quests mit Abzeichen: „Natürlich!“ für deinen ersten Blackjack und „Kartenhai“ für 50 gewonnene Hände.',
+					'Two new quests with badges: “A natural!” for your first blackjack and “Card shark” for 50 hands won.'
+				]
+			}
+		]
+	},
+	{
 		date: '2026-11-13',
 		title: ['Giga-Slots, Daily Coins, Malte-Modus und mehr', 'Giga-Slots, Daily Coins, Malte mode and more'],
 		summary: [

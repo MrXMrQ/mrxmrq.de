@@ -21,7 +21,7 @@ browser ──/api/gc/…── gcroutes.py (catalog, quests, me, history, slots
 
 Every change of a balance is a row in `coin_tx` (amount, balance after it, kind, ref, detail, time) written in the same transaction as the balance. A booking with a `ref` exists once per account and kind (unique index `coin_tx_once`), so a run, match or quest can never pay twice, whatever is sent how often. `balance` has `CHECK (balance >= 0)`; taking more raises 409 and changes nothing.
 
-Kinds: `play:<game>` (a run or match, ref = its id), `stake`, `pot`, `stake-back` (ref = `<game>:<id>`), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id). `earned` sums what games, quests and tournaments brought, plus the profit of each slot win over its bet (stakes and pots never count); it gives the **level**: level L at 25 × (L − 1)² coins earned.
+Kinds: `play:<game>` (a run or match, ref = its id), `stake`, `pot`, `stake-back` (ref = `<game>:<id>`), `quest` (ref = quest id, daily ones `<id>:<day>`), `tournament` (`<game>:<id>`), `slot-bet` and `slot-win` (ref = spin id), `bj-bet` and `bj-win` (ref = hand id, extra stakes `<id>:<n>`). `earned` sums what games, quests and tournaments brought, plus the profit of each slot win over its bet (stakes and pots never count); it gives the **level**: level L at 25 × (L − 1)² coins earned.
 
 ### Rewards per game
 
@@ -94,6 +94,17 @@ A spin is one request and one transaction (`POST /api/gc/giga/spin`): the server
 
 The page: ten reels spin and stop one after the other from the left (a ding for every crown, higher with each); the winning lines of a step are drawn one by one across the grid with their amount and a jingle a step higher each time, patterns get a banner, the lines pop, the rest falls and the win counts up with coin blips; orbs light up one by one and multiply; free spins get an intro, a counter and the running multiplier on the display; 20×/100×/500× wins get "Großer/Mega/Giga-Gewinn" with coin rain (Giga flashes and shakes, never turns); a lost bet of 1,000 or more (or a quarter of the balance) gets "Giga-Verlust" with a skull rain. Space or a click on the grid fast-forwards, Turbo plays everything faster, autospin 10/25/50/100/250 stops like the small machine's (and at 100× when switched on). While a spin plays, the store holds back its polls (`holdNews`), so neither the header nor a toast gives the result away. Sounds are muted with `giga:muted`.
 
+## Blackjack (`blackjack.py`, `/gamecenter/blackjack/`)
+
+One player against the house, one hand at a time.
+
+- **Rules**: six decks, shuffled fresh with `SystemRandom` before every hand (nothing to count). The dealer stands on every 17 (also soft) and peeks under an ace or a ten: a dealer blackjack ends the hand at once. Blackjack pays 3:2, a win 1:1, a tie (push) gives the bet back. Double on any first two cards (also after a split) for exactly one card. Split two cards of the same value (10, J, Q, K count alike) up to `MAX_HANDS` (4); split aces get one card each and can't be split or doubled again; 21 on a split hand is no blackjack. Insurance (half the bet, pays 2:1) is offered when the dealer shows an ace; with a blackjack it amounts to even money.
+- **Bets**: 10 to 20,000 in steps of 10 (`MIN_BET`, `MAX_BET`, `BETS_STEP`), put together from the chips 10, 20, 50, 100, 150, 200, 500, 1000, 1500 (`CHIPS`). Multiples of 10 keep 3:2 and the half for insurance whole.
+- **Figures** (`scripts/blackjack-sim.py`, basic strategy, 1.8 million hands): the house keeps 0.43 % per hand (`EDGE`, on the page), the player wins 43 % of hands (4.5 % blackjacks), 9 % are pushes.
+- **A hand on the server**: `POST /api/gc/blackjack/deal` (`{bet}`) books `bj-bet` (ref = hand id), deals and stores a `bj_hands` row whose `state` holds the shoe and every card; `POST /api/gc/blackjack/act` (`{hand, action}`: hit, stand, double, split, insure, no-insure) checks the move against `actions()` and the balance, books the extra stake as `bj-bet` (ref `<id>:<n>`), applies it and, when the player is done, plays the dealer and settles. The payout is one `bj-win` booking (ref = hand id); its profit over everything staked counts as earned, like a slot win. At most one open hand per account (unique index); it stays open over a reload and `GET /api/gc/blackjack` brings it back. The browser never sees the shoe, and the hole card only once the hand is over. All requests share one limit (6000 an hour).
+- **Quests**: "Natürlich!" (a blackjack, common) and "Kartenhai" (50 hands won, epic, after the first).
+- **The page** (`Blackjack.svelte`, `PlayingCard.svelte`, `Chip.svelte`): chips go onto the betting spot one by one (Undo, Clear) and stay there after a hand, so "Deal" plays the same bet again. The cards of an answer are dealt one after the other from the shoe (player, dealer, player, dealer at the start), the hidden card is turned over by a squeeze (nothing rotates). Keys: Space deals, H/S/D/P hit, stand, double, split, I/N for insurance. Sounds are muted with `blackjack:muted`; while cards are dealt the store holds back its polls (`holdNews`).
+
 ## Stakes in multiplayer lobbies
 
 The host of a chess, Pixel-Pasch or Pixel-Ships lobby picks a stake per seat (`gamify.STAKES`: none, 10, 25, 50, 100, 250, 500, or `CUSTOM`; `StakePicker.svelte`). **Custom pot** (`CUSTOM` = -1): every player with an account enters their own amount in the lobby (message `pledge` with `amount`, 0 to `PLEDGE_MAX` 1,000,000, `gamify.check_pledge`; the lobby keeps `pledges` by account and shows each seat's amount); a change makes the others confirm again. At the start each pays their own amount (`take_stakes(..., pledges)`, bookings marked `custom`), the game's `pot` is the sum and is shown as "Pot"; settling is the same as always: the winner takes all, a shared first place shares, a draw or abort gives each their own amount back. `staked()` returns `CUSTOM` for such a game, `pledges_of()` reads the amounts back after a restart (chess rematch, the rematch lobbies of Pixel-Pasch and Pixel-Ships start with the old amounts). With a stake only accounts can join (the join refuses guests, the host can't pick one while a guest sits there); changing it makes the others confirm again.
@@ -129,6 +140,9 @@ All under `/api/gc/`, JSON, errors as in [accounts.md](accounts.md#endpoints).
 | `GET /giga` | everyone (spins with an account) | Giga-Slots table, balance, the last 12 spins |
 | `POST /giga/spin` | account | `{bet}`: the whole spin (rounds, steps, orbs, free spins), new balance, quests completed |
 | `POST /giga/gamble` | account | `{spin, pick}`: double or nothing on the newest spin's win |
+| `GET /blackjack` | everyone (hands with an account) | the table, balance, the open hand, the last 12 hands |
+| `POST /blackjack/deal` | account | `{bet}`: a new hand (may be over at once) |
+| `POST /blackjack/act` | account | `{hand, action}`: one move; the hand, new balance, quests completed |
 | `GET /players?q=` | everyone | the player list |
 | `GET /players/{name}` | everyone | a profile |
 
@@ -138,7 +152,7 @@ Finished runs of accounts carry `reward` (`{coins, lines, balance}`) in `/api/ga
 
 ## Data
 
-Migration 11 adds `giga_spins` (bet, win, payout after double or nothing, times in hundredths, label, best pattern, free spins played, gamble rounds, open). Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_days`, `notifications`, `slot_spins`, all `ON DELETE CASCADE` with the account and part of the data export (`gamecenter`). The Datenschutzerklärung describes them (section "Gamecenter").
+Migration 13 adds `bj_hands` (bet, staked, payout, label, the state with shoe and cards, start and end). Migration 11 adds `giga_spins` (bet, win, payout after double or nothing, times in hundredths, label, best pattern, free spins played, gamble rounds, open). Migration 9 in `db.py`: `wallets`, `coin_tx`, `quests_done`, `badges`, `active_days`, `notifications`, `slot_spins`, all `ON DELETE CASCADE` with the account and part of the data export (`gamecenter`). The Datenschutzerklärung describes them (section "Gamecenter").
 
 ## Frontend
 
@@ -151,12 +165,15 @@ Migration 11 adds `giga_spins` (bet, win, payout after double or nothing, times 
 | `CoinReward.svelte` | coins on the result card (ResultCard's `reward`) |
 | `Badge.svelte`, `Avatar.svelte`, `QuestCard.svelte`, `SlotMachine.svelte` | the parts of the pages |
 | `GigaMachine.svelte` | the Giga-Slots with their playback, double or nothing and autospin |
-| `routes/gamecenter/` | `/gamecenter/` (balance, the machines as tiles, today, rewards, bookings), `automat/` (the slot machine), `giga/` (Giga-Slots), `quests/`, `spieler/`, `profil/?name=` |
+| `Blackjack.svelte`, `PlayingCard.svelte`, `Chip.svelte` | the Blackjack table, its cards and chips |
+| `routes/gamecenter/` | `/gamecenter/` (balance, the machines and Blackjack as tiles, today, rewards, bookings), `automat/` (the slot machine), `giga/` (Giga-Slots), `blackjack/`, `quests/`, `spieler/`, `profil/?name=` |
 
 The Gamecenter has no tab (the header is full); it is reached from the coins in the header, the Games menu, its card among the games on `/games/` and the footer ("Mehr"). `GamecenterCards.svelte` draws its cards like the games' (Gamecenter, slot machine, Giga-Slots, quests, players, each with a live line for accounts; `cards` picks them, `inline` joins the surrounding grid): the Gamecenter card on `/games/`, the two machines as tiles on `/gamecenter/`, each leading to its own page.
 
 ## Tests
 
 `app/api/test_gamecenter.py`: reward rules, levels, slot odds and payout, the whole way of a solved Wordle (reward, no double pay, quests, notifications), daily quests and bonus, the daily limit, the silent catch-up, matches through the real stores, a failing hook, the slot machine (balance, gap, jackpot), privacy of profiles, export and deletion.
+
+`app/api/test_blackjack.py`: totals, the dealer (soft 17, peeking), every payout, doubles, splits (aces, tens, four hands), insurance, 3,000 random hands within the rules, the routes with their bookings, an open hand over a reload, the quests, export and deletion.
 
 Limits of this first version: the Pixel-Quiz and Stadt, Land, Fluss keep nothing on the server, so they bring no coins or quests; "every game" means the eight with stored results.
