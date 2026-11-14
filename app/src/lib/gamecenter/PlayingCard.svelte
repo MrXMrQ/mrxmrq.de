@@ -110,17 +110,17 @@
 		box-shadow: 0 0 0 2px #ffd83f;
 	}
 
-	/* dealt from the shoe (top right of the table) */
+	/* dealt from the shoe: --from-x/--from-y are the shoe's place relative to the card (set by the table) */
 	[data-motion='deal'] {
-		animation: deal 300ms var(--ease) var(--delay) both;
+		animation: deal 340ms var(--ease) var(--delay) both;
 	}
 
 	@keyframes deal {
 		from {
 			opacity: 0;
-			transform: translate(140px, -90px);
+			transform: translate(var(--from-x, 140px), var(--from-y, -90px));
 		}
-		60% {
+		12% {
 			opacity: 1;
 		}
 	}

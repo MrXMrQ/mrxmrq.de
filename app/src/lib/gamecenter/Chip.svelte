@@ -18,39 +18,83 @@
 		return String(value);
 	}
 
-	const rects = (list: number[][]) => list.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('');
-	// 14 × 14 pixels: a round chip, white edge marks, a darker inner ring
-	export const BODY = rects([[4, 0, 6, 1], [2, 1, 10, 1], [1, 2, 12, 2], [0, 4, 14, 6], [1, 10, 12, 2], [2, 12, 10, 1], [4, 13, 6, 1]]);
-	export const MARKS = rects([[6, 0, 2, 2], [6, 12, 2, 2], [0, 6, 2, 2], [12, 6, 2, 2], [2, 2, 2, 1], [2, 3, 1, 1], [10, 2, 2, 1], [11, 3, 1, 1], [2, 11, 2, 1], [2, 10, 1, 1], [10, 11, 2, 1], [11, 10, 1, 1]]);
-	export const RING = rects([[5, 3, 4, 1], [5, 10, 4, 1], [3, 5, 1, 4], [10, 5, 1, 4], [4, 4, 1, 1], [9, 4, 1, 1], [4, 9, 1, 1], [9, 9, 1, 1]]);
+	/**
+	 * The chip seen from above, as pixels on a 16 × 16 grid: a dark rim, the edge with white
+	 * inserts, a ring and the face in the middle. Worked out once from the distance to the centre,
+	 * one path per part (rows of equal cells joined).
+	 */
+	const N = 16;
+	type Part = 'rim' | 'body' | 'stripe' | 'ring' | 'face';
+
+	function partAt(x: number, y: number): Part | null {
+		const dx = x + 0.5 - N / 2;
+		const dy = y + 0.5 - N / 2;
+		const d = Math.hypot(dx, dy);
+		if (d > N / 2) return null;
+		if (d > N / 2 - 0.9) return 'rim';
+		if (d > 5.6) {
+			// eight inserts around the edge
+			const a = ((Math.atan2(dy, dx) * 180) / Math.PI + 360 + 10) % 45;
+			return a < 20 ? 'stripe' : 'body';
+		}
+		if (d > 4.7) return 'ring';
+		return 'face';
+	}
+
+	function paths(): Record<Part, string> {
+		const runs: Record<Part, string[]> = { rim: [], body: [], stripe: [], ring: [], face: [] };
+		for (let y = 0; y < N; y++) {
+			let current: Part | null = null;
+			let start = 0;
+			for (let x = 0; x <= N; x++) {
+				const part = x < N ? partAt(x, y) : null;
+				if (part === current) continue;
+				if (current) runs[current].push(`M${start} ${y}h${x - start}v1h${start - x}z`);
+				current = part;
+				start = x;
+			}
+		}
+		return {
+			rim: runs.rim.join(''),
+			body: runs.body.join(''),
+			stripe: runs.stripe.join(''),
+			ring: runs.ring.join(''),
+			face: runs.face.join('')
+		};
+	}
+
+	export const TOP = paths();
 </script>
 
 <script lang="ts">
 	import { i18n } from '$lib/i18n';
 
 	/**
-	 * A pixel casino chip; `size` (or `--size` from outside) is a multiple of 14 so every pixel
-	 * stays whole. Below 56 px the value doesn't fit and only the colour tells it (the stack on the
-	 * table shows the sum).
+	 * A round pixel poker chip seen from above. `size` is a multiple of 16 so every pixel stays
+	 * whole (64: 4 px per pixel); from 64 px the value stands on it, smaller chips only show their
+	 * colour.
 	 */
-	let { value, size = 56 }: { value: number; size?: number } = $props();
+	let { value, size = 64 }: { value: number; size?: number } = $props();
 	const tone = $derived(CHIP_TONES[value] ?? 'gold');
-	const text = $derived(size >= 56 ? chipText(value, i18n.lang === 'en' ? '.' : ',') : '');
+	const text = $derived(size >= 64 ? chipText(value, i18n.lang === 'en' ? '.' : ',') : '');
 </script>
 
-<span class="chip" data-chip={tone} style:--size="{size}px">
-	<svg viewBox="0 0 14 14" width={size} height={size} shape-rendering="crispEdges" aria-hidden="true">
-		<path class="body" d={BODY} />
-		<path class="marks" d={MARKS} />
-		<path class="ring" d={RING} />
+<span class="poker-chip" data-chip={tone} style:--size="{size}px">
+	<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+		<path class="body" d={TOP.body} />
+		<path class="stripe" d={TOP.stripe} />
+		<path class="ring" d={TOP.ring} />
+		<path class="face" d={TOP.face} />
+		<path class="rim" d={TOP.rim} />
 	</svg>
-	{#if text}<span class="text">{text}</span>{/if}
+	{#if text}<span class="text" class:long={text.length > 3}>{text}</span>{/if}
 </span>
 
 <style>
-	.chip {
+	.poker-chip {
 		--c: var(--gold);
 		--fg: #16120f;
+		--mark: #fffaf0;
 		position: relative;
 		display: inline-grid;
 		place-items: center;
@@ -59,57 +103,31 @@
 		flex: none;
 	}
 
-	.chip[data-chip='white'] {
-		--c: #f2ece0;
-	}
-	.chip[data-chip='sky'] {
-		--c: var(--sky);
-	}
-	.chip[data-chip='redstone'] {
-		--c: var(--redstone);
-	}
-	.chip[data-chip='grass'] {
-		--c: var(--grass);
-	}
-	.chip[data-chip='lava'] {
-		--c: var(--lava);
-	}
-	.chip[data-chip='amethyst'] {
-		--c: var(--amethyst);
-	}
-	.chip[data-chip='ender'] {
-		--c: #6a2f80;
-		--fg: #fff6e0;
-	}
-	.chip[data-chip='gold'] {
-		--c: var(--gold);
-	}
-	.chip[data-chip='diamond'] {
-		--c: var(--diamond);
-	}
-
 	svg {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
-		filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.45));
 	}
 
 	.body {
 		fill: var(--c);
 	}
 
-	.marks {
-		fill: #fffaf0;
-	}
-
-	.chip[data-chip='white'] .marks {
-		fill: #2e62c9;
+	.stripe {
+		fill: var(--mark);
 	}
 
 	.ring {
-		fill: color-mix(in srgb, var(--c) 60%, #000);
+		fill: color-mix(in srgb, var(--c) 62%, #000);
+	}
+
+	.face {
+		fill: color-mix(in srgb, var(--c) 82%, #fff);
+	}
+
+	.rim {
+		fill: color-mix(in srgb, var(--c) 45%, #000);
 	}
 
 	.text {
@@ -118,5 +136,43 @@
 		font-family: var(--font-display);
 		font-size: var(--pix-2);
 		line-height: 18px;
+	}
+
+	/* "1,5k": Monocraft leaves room between letters; taking 2 px keeps it on the chip, on whole pixels */
+	.text.long {
+		letter-spacing: -2px;
+	}
+
+	.poker-chip[data-chip='white'] {
+		--c: #ece4d4;
+		--mark: #2e62c9;
+	}
+	.poker-chip[data-chip='sky'] {
+		--c: var(--sky);
+	}
+	.poker-chip[data-chip='redstone'] {
+		--c: var(--redstone);
+	}
+	.poker-chip[data-chip='grass'] {
+		--c: var(--grass);
+	}
+	.poker-chip[data-chip='lava'] {
+		--c: var(--lava);
+	}
+	.poker-chip[data-chip='amethyst'] {
+		--c: var(--amethyst);
+	}
+	.poker-chip[data-chip='ender'] {
+		--c: #6a2f80;
+		--fg: #fff6e0;
+	}
+	.poker-chip[data-chip='ender'] .face {
+		fill: #7d3a96;
+	}
+	.poker-chip[data-chip='gold'] {
+		--c: var(--gold);
+	}
+	.poker-chip[data-chip='diamond'] {
+		--c: var(--diamond);
 	}
 </style>

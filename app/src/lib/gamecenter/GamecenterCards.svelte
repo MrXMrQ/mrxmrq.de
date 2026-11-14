@@ -115,7 +115,7 @@
 		<span class="screen felt-screen" aria-hidden="true">
 			<span class="bj-pic">
 				<span class="bj-cards"><PlayingCard card="AS" /><PlayingCard card="KH" /></span>
-				<span class="bj-chips"><Chip value={100} size={42} /><Chip value={500} size={42} /></span>
+				<span class="bj-chips"><Chip value={100} size={48} /><Chip value={500} size={48} /></span>
 			</span>
 		</span>
 		<span class="body">
@@ -316,8 +316,8 @@
 		gap: 0;
 	}
 
-	.bj-chips > :global(.chip + .chip) {
-		margin-top: -34px;
+	.bj-chips > :global(.poker-chip + .poker-chip) {
+		margin-top: -36px;
 	}
 
 	.podium {
