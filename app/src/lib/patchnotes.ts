@@ -81,6 +81,30 @@ export const UPDATES: Update[] = [
 					'Vier neue Quests mit Abzeichen: „Natürlich!“ und „Kartenhai“ bei Pixel-Jack, „Volltreffer“ und „Tischgesellschaft“ bei Pixellette.',
 					'Four new quests with badges: “A natural!” and “Card shark” at Pixel-Jack, “Bullseye” and “Table company” at Pixellette.'
 				]
+			},
+			{
+				area: 'site',
+				kind: 'fix',
+				text: [
+					'Schärfer: Die Pixelschrift bleibt jetzt auch bei 125 % oder 150 % Bildschirmskalierung und beim Zoomen scharf. Kleine Knöpfe, der Coin-Zähler, das Logo, Spielerköpfe und Symbole waren an manchen Stellen verschwommen oder ungleichmäßig.',
+					'Sharper: the pixel font now stays sharp at 125 % or 150 % screen scaling and when zooming. Small buttons, the coin count, the logo, player heads and icons were blurry or uneven in places.'
+				]
+			},
+			{
+				area: 'games',
+				kind: 'fix',
+				text: [
+					'Pixelsweeper: Die drei Stufen des freien Spiels stehen in einer Reihe, und die Vorschau passt auf dem Handy wieder in ihren Rahmen. Snake zeichnet sein Feld gestochen scharf.',
+					'Pixelsweeper: the three levels of the free game share one row, and the preview fits its frame on phones again. Snake draws its board crisp.'
+				]
+			},
+			{
+				area: 'gamecenter',
+				kind: 'fix',
+				text: [
+					'Auf Englisch kommen die Meldungen von Pixellette, Pixel-Jack und den Daily Coins jetzt auch auf Englisch.',
+					'In English, the messages of Pixellette, Pixel-Jack and the Daily Coins now come in English too.'
+				]
 			}
 		]
 	},
