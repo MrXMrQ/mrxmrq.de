@@ -41,6 +41,34 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 
 export const UPDATES: Update[] = [
 	{
+		date: '2026-11-15',
+		title: ['Dreimal so viele Coins', 'Three times the coins'],
+		summary: [
+			'Spielen lohnt sich jetzt richtig: Rätsel, Matches, Tages-Quests und Daily Coins bringen das Dreifache.',
+			'Playing really pays now: puzzles, matches, daily quests and Daily Coins bring three times as much.'
+		],
+		tone: 'gold',
+		icon: 'coin',
+		changes: [
+			{
+				area: 'gamecenter',
+				kind: 'better',
+				text: [
+					'Dreimal so viele Coins: Spiele, Matches, Turniere, ein gewürfelter Pixel-Pasch, Tages-Quests und Daily Coins (jetzt 150, +30 jeden Tag in Folge) bringen das Dreifache. Ein Rätsel ist damit etwa einen Dreh am Pixel-Bandit wert.',
+					'Three times the coins: games, matches, tournaments, a rolled Pixel-Pasch, daily quests and Daily Coins (now 150, +30 every day in a row) pay triple. A puzzle is now worth about one spin of the Pixel-Bandit.'
+				]
+			},
+			{
+				area: 'site',
+				kind: 'fix',
+				text: [
+					'Bei 125 % Bildschirmskalierung rutschten die Knöpfe oben rechts unter das Logo. Passen die Tabs nicht neben Logo und Knöpfe, bekommen sie jetzt ihre eigene Zeile.',
+					'At 125 % screen scaling the buttons at the top right slipped below the logo. When the tabs don’t fit next to the logo and the buttons, they now get their own row.'
+				]
+			}
+		]
+	},
+	{
 		date: '2026-11-14',
 		title: ['Pixel-Jack, Pixellette und neue Namen', 'Pixel-Jack, Pixellette and new names'],
 		summary: [
@@ -80,14 +108,6 @@ export const UPDATES: Update[] = [
 				text: [
 					'Vier neue Quests mit Abzeichen: „Natürlich!“ und „Kartenhai“ bei Pixel-Jack, „Volltreffer“ und „Tischgesellschaft“ bei Pixellette.',
 					'Four new quests with badges: “A natural!” and “Card shark” at Pixel-Jack, “Bullseye” and “Table company” at Pixellette.'
-				]
-			},
-			{
-				area: 'gamecenter',
-				kind: 'better',
-				text: [
-					'Dreimal so viele Coins: Spiele, Matches, Turniere, Tages-Quests und Daily Coins (jetzt 150, +30 jeden Tag in Folge) bringen das Dreifache. Ein Rätsel ist damit etwa einen Dreh am Pixel-Bandit wert.',
-					'Three times the coins: games, matches, tournaments, daily quests and Daily Coins (now 150, +30 every day in a row) pay triple. A puzzle is now worth about one spin of the Pixel-Bandit.'
 				]
 			},
 			{
