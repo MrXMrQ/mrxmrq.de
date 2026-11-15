@@ -20,12 +20,25 @@
 		lost: tr('Heute nicht gelöst', 'Not solved today'),
 		playing: tr('Angefangen', 'Started')
 	});
+
+	/** A name of one long word ("Pixelsweeper") can't wrap: when it is wider than the card (narrow
+	 * cards, the larger pixel font of a scaled screen) it takes the next smaller sharp size. */
+	function fitName(node: HTMLElement) {
+		const check = () => {
+			node.classList.remove('tight');
+			if (node.scrollWidth > node.clientWidth + 1) node.classList.add('tight');
+		};
+		const observer = new ResizeObserver(check);
+		observer.observe(node);
+		document.fonts?.ready.then(check);
+		return { destroy: () => observer.disconnect() };
+	}
 </script>
 
 <a class="box game" data-tone={game.tone} href={gameHref(game.id)} style:--i={index % 4} use:reveal>
 	<GamePreview id={game.id} />
 	<span class="body">
-		<span class="h3">{game.name}</span>
+		<span class="h3" use:fitName>{game.name}</span>
 		<span class="tagline">{game.tagline}</span>
 		{#if day}
 			<span class="today">
@@ -66,6 +79,10 @@
 		font-size: var(--pix-3);
 		line-height: 28px;
 		text-transform: uppercase;
+	}
+
+	.h3:global(.tight) {
+		font-size: var(--pix-2);
 	}
 
 	/* white, so it stands out on every tone */

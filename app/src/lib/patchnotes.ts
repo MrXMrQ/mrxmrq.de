@@ -62,8 +62,16 @@ export const UPDATES: Update[] = [
 				area: 'site',
 				kind: 'fix',
 				text: [
-					'Bei 125 % Bildschirmskalierung rutschten die Knöpfe oben rechts unter das Logo. Passen die Tabs nicht neben Logo und Knöpfe, bekommen sie jetzt ihre eigene Zeile.',
-					'At 125 % screen scaling the buttons at the top right slipped below the logo. When the tabs don’t fit next to the logo and the buttons, they now get their own row.'
+					'Bei 125 % Bildschirmskalierung rutschten die Knöpfe oben rechts unter das Logo. Die Leiste wird jetzt so breit, wie Logo, Tabs und Knöpfe brauchen, und bleibt einzeilig; nur in schmalen Fenstern bekommen die Tabs ihre eigene Zeile.',
+					'At 125 % screen scaling the buttons at the top right slipped below the logo. The bar now grows as wide as the logo, the tabs and the buttons need and stays on one row; only in narrow windows do the tabs get a row of their own.'
+				]
+			},
+			{
+				area: 'games',
+				kind: 'fix',
+				text: [
+					'Das Bild auf der Pixelsweeper-Karte ist jetzt ein Feld, das wirklich aufgeht: Jede Zahl passt zu den Minen drumherum. Und der Name läuft nicht mehr über den Kartenrand.',
+					'The picture on the Pixelsweeper card is now a field that really works out: every number matches the mines around it. And the name no longer runs over the edge of the card.'
 				]
 			}
 		]

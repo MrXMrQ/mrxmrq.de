@@ -29,6 +29,10 @@
 					if (Number.isInteger(exact)) style.removeProperty(`--pix-${n}`);
 					else style.setProperty(`--pix-${n}`, `${(device * 9) / dpr}px`);
 				}
+				// how much larger the small pixel font got: the header's bar grows with it
+				const small = style.getPropertyValue('--pix-2');
+				if (small) style.setProperty('--pix-grow', String(Math.max(1, parseFloat(small) / 18)));
+				else style.removeProperty('--pix-grow');
 				matchMedia(`(resolution: ${dpr}dppx)`).addEventListener('change', snapPixelFont, { once: true });
 			})();
 		</script>

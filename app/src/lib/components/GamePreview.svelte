@@ -43,8 +43,10 @@
 	// Stadt, Land, Fluss: the letter and three answers on their lines, the last one still open
 	const SHEET = [['Stadt', 'Bonn'], ['Land', 'Belgien'], ['Fluss', '']];
 
-	// Pixelsweeper: a corner of a field, an opening with its numbers, two flags; . covered, F flag
-	const FIELD = ['..F...', '.2211.', '.1001F', '11001.', '000011'];
+	// Pixelsweeper: a whole 6 × 5 field with four mines, opened from the bottom left; every number
+	// counts the mines around it and a 0 has no covered neighbour, like in the game. Two of the mines
+	// are flagged. . covered, F flag
+	const FIELD = ['...F..', '..212.', '.F101.', '11101.', '00001.'];
 
 	// Puzzle: coloured regions on a 5 × 5 board, a few cells solved
 	const REGIONS = 'aabbbaacbbdcccbddceedddee';

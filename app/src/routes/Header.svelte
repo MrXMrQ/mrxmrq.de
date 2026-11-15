@@ -43,15 +43,18 @@
 		return () => observer.disconnect();
 	});
 
-	// Above phone width the tabs share the row with the logo and the buttons while they fit, and
-	// get their own row when they don't. The media queries below guess that from the width (for
-	// the first paint); here it is measured, because the pixel font is larger on scaled screens
-	// (app.html) and German tabs are longer. layout.css gives the taller header its --header-h.
+	// Above phone width the tabs share the row with the logo and the buttons while they fit. The
+	// pixel font is larger on scaled screens (app.html) and German tabs are longer, so it is
+	// measured: when the row is too long for the bar's --wrap but the window has the room, the bar
+	// grows; only when the window is too narrow do the tabs get their own row. The media queries
+	// below guess that from the width for the first paint. layout.css gives the taller header its
+	// --header-h.
 	let header = $state<HTMLElement>();
 	let bar = $state<HTMLElement>();
 	function fit() {
 		if (!header || !bar) return;
 		const root = document.documentElement;
+		bar.style.maxWidth = '';
 		if (matchMedia('(max-width: 760px)').matches) {
 			delete root.dataset.header;
 			return;
@@ -59,11 +62,17 @@
 		const part = (selector: string) => bar!.querySelector<HTMLElement>(selector)?.offsetWidth ?? 0;
 		const tabs = bar.querySelector<HTMLElement>('.tabs');
 		const style = getComputedStyle(bar);
-		const room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+		const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
 		// the logo keeps a little air (margin-right: auto) towards the tabs
 		const need = part('.brand') + (tabs?.scrollWidth ?? 0) + part('.actions') + 2 * parseFloat(style.columnGap) + 24;
-		if (need > room) root.dataset.header = 'stacked';
-		else delete root.dataset.header;
+		if (need <= bar.clientWidth - padding) {
+			delete root.dataset.header;
+		} else if (need + padding <= header.clientWidth) {
+			bar.style.maxWidth = `${Math.ceil(need + padding)}px`;
+			delete root.dataset.header;
+		} else {
+			root.dataset.header = 'stacked';
+		}
 	}
 
 	$effect(() => {
@@ -296,9 +305,11 @@
 		}
 	}
 
-	/* wider than the page content, so six tabs, logo and buttons keep to one row on laptops */
+	/* wider than the page content, so six tabs, logo and buttons keep to one row on laptops; wider
+	   still when the pixel font is larger on a scaled screen (--pix-grow, app.html), and fit()
+	   widens it to what the row really needs */
 	.bar {
-		--wrap: 1340px;
+		--wrap: calc(1340px * var(--pix-grow, 1));
 		position: relative;
 		display: flex;
 		align-items: center;
