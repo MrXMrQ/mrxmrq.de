@@ -43,6 +43,39 @@
 		return () => observer.disconnect();
 	});
 
+	// Above phone width the tabs share the row with the logo and the buttons while they fit, and
+	// get their own row when they don't. The media queries below guess that from the width (for
+	// the first paint); here it is measured, because the pixel font is larger on scaled screens
+	// (app.html) and German tabs are longer. layout.css gives the taller header its --header-h.
+	let header = $state<HTMLElement>();
+	let bar = $state<HTMLElement>();
+	function fit() {
+		if (!header || !bar) return;
+		const root = document.documentElement;
+		if (matchMedia('(max-width: 760px)').matches) {
+			delete root.dataset.header;
+			return;
+		}
+		const part = (selector: string) => bar!.querySelector<HTMLElement>(selector)?.offsetWidth ?? 0;
+		const tabs = bar.querySelector<HTMLElement>('.tabs');
+		const style = getComputedStyle(bar);
+		const room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+		// the logo keeps a little air (margin-right: auto) towards the tabs
+		const need = part('.brand') + (tabs?.scrollWidth ?? 0) + part('.actions') + 2 * parseFloat(style.columnGap) + 24;
+		if (need > room) root.dataset.header = 'stacked';
+		else delete root.dataset.header;
+	}
+
+	$effect(() => {
+		if (!header || !bar) return;
+		const observer = new ResizeObserver(() => fit());
+		observer.observe(header);
+		for (const el of bar.querySelectorAll('.brand, .tabs, .actions')) observer.observe(el);
+		document.fonts?.ready.then(fit);
+		fit();
+		return () => observer.disconnect();
+	});
+
 	afterNavigate(() => {
 		showCurrentTab();
 		measure();
@@ -108,8 +141,8 @@
 
 <svelte:window onkeydown={onKeydown} onpointerdown={onPointerdown} />
 
-<header>
-	<div class="wrap bar">
+<header bind:this={header}>
+	<div class="wrap bar" bind:this={bar}>
 		<a class="brand" href="/">
 			<img src={logo} alt="" width="32" height="32" />
 			<span>mrxmrq</span>
@@ -690,6 +723,20 @@
 		}
 
 		nav {
+			order: 3;
+			display: flex;
+			justify-content: center;
+			flex-basis: 100%;
+		}
+	}
+
+	/* measured (fit()): logo, tabs and buttons don't fit one row, so the tabs get their own */
+	@media (min-width: 761px) {
+		:global(html[data-header='stacked']) .actions {
+			order: 2;
+		}
+
+		:global(html[data-header='stacked']) nav {
 			order: 3;
 			display: flex;
 			justify-content: center;

@@ -153,6 +153,13 @@
 	}
 }
 
+/* the header measured that its tabs need their own row (Header.svelte, fit()) */
+@media (min-width: 761px) {
+	:root[data-header='stacked'] {
+		--header-h: 112px;
+	}
+}
+
 @media (max-width: 760px) {
 	:root {
 		--header-h: 0px;
