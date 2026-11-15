@@ -44,11 +44,11 @@
 
 	function rules(mode: string, m: ModeReward): string[] {
 		const out: string[] = [];
-		if (m.tries) out.push(tr('+3 für jeden Versuch, der übrig bleibt', '+3 for every guess left over'));
+		if (m.tries) out.push(tr(`+${m.tries} für jeden Versuch, der übrig bleibt`, `+${m.tries} for every guess left over`));
 		if (m.speed) out.push(tr('Tempo-Bonus: bis +50 %, je schneller, desto mehr', 'Speed bonus: up to +50 %, the faster the more'));
 		if (m.clean) out.push(tr('+25 % ohne Fehler und ohne Hilfe', '+25 % with no mistakes and no help'));
 		if (m.loss) out.push(tr(`Nicht gelöst, aber zu Ende gespielt: ${m.loss} Coins`, `Not solved but played to the end: ${m.loss} coins`));
-		if (m.per) out.push(tr(`1 Coin je ${m.per} Punkte, ab ${m.per * 2} Punkten`, `1 coin per ${m.per} points, from ${m.per * 2} points`));
+		if (m.per) out.push(tr(`${m.coins ?? 1} Coins je ${m.per} Punkte`, `${m.coins ?? 1} coins per ${m.per} points`));
 		if (m.best) out.push(tr(`Neuer persönlicher Rekord: +${m.best}`, `New personal best: +${m.best}`));
 		if (mode === 'match') {
 			out.push(tr(`${m.play} fürs Spielen, +${m.win} für einen Sieg`, `${m.play} for playing, +${m.win} for a win`));

@@ -83,6 +83,14 @@ export const UPDATES: Update[] = [
 				]
 			},
 			{
+				area: 'gamecenter',
+				kind: 'better',
+				text: [
+					'Dreimal so viele Coins: Spiele, Matches, Turniere, Tages-Quests und Daily Coins (jetzt 150, +30 jeden Tag in Folge) bringen das Dreifache. Ein Rätsel ist damit etwa einen Dreh am Pixel-Bandit wert.',
+					'Three times the coins: games, matches, tournaments, daily quests and Daily Coins (now 150, +30 every day in a row) pay triple. A puzzle is now worth about one spin of the Pixel-Bandit.'
+				]
+			},
+			{
 				area: 'site',
 				kind: 'fix',
 				text: [

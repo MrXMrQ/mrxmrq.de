@@ -27,35 +27,35 @@ Kinds (besides `rl-bet` and `rl-win` of Pixellette, ref = round row): `play:<gam
 
 ### Rewards per game
 
-One table, `RUNS` / `MATCHES` in `rewards.py`; the catalog the pages show (`GET /api/gc/catalog`) is computed from it, so the chip in every game always tells the truth.
+One table, `RUNS` / `MATCHES` in `rewards.py`; the catalog the pages show (`GET /api/gc/catalog`) is computed from it, so the chip in every game always tells the truth. On 2026-11-14 every running income (games, matches, tournaments, Pixel-Pasch rolls, daily quests, Daily Coins) was tripled, so a game is worth about one slot spin; the permanent quests, the casino and the level curve stayed.
 
 | Game | Mode | Base | Extras | Range |
 |---|---|---|---|---|
-| Wordle | daily | 12 | +3 per guess left | 12–27 |
-| Sudoku | daily | 15 × level (1 / 1.5 / 2.2 / 3) | speed up to +50 %, clean (no mistake, no check) +25 % | 15–79 |
-| Sudoku | free | 8 × level | same | 8–42 |
-| Zip | daily | 12 | speed up to +50 %, no hint +25 % | 12–21 |
-| Pixelsweeper | daily | 12 × level (1 / 1.5 / 2.5) | speed up to +50 % | 12–45 |
-| Pixelsweeper | free | 5 × level | speed up to +50 % | 5–20 |
-| Snake | round | 1 per 2 points, at most 40 | new personal best +10 (from 10 points) | 0–50 |
-| Schach, Pixel-Pasch, Pixel-Ships | match | 6 for playing | win +12 (chess draw +6), ranked or tournament × 1.5 | 6–27 |
-| Tournament (chess, Pixel-Pasch) | | 1st 60, 2nd 25 | | |
+| Wordle | daily | 36 | +9 per guess left | 36–81 |
+| Sudoku | daily | 45 × level (1 / 1.5 / 2.2 / 3) | speed up to +50 %, clean (no mistake, no check) +25 % | 45–237 |
+| Sudoku | free | 24 × level (also Malte × 4) | same | 24–168 |
+| Zip | daily | 36 | speed up to +50 %, no hint +25 % | 36–63 |
+| Pixelsweeper | daily | 36 × level (1 / 1.5 / 2.5) | speed up to +50 % | 36–135 |
+| Pixelsweeper | free | 15 × level | speed up to +50 % | 15–57 |
+| Snake | round | 3 per 2 points, at most 120 | new personal best +30 (from 10 points) | 0–150 |
+| Schach, Pixel-Pasch, Pixel-Ships | match | 18 for playing | win +36 (chess draw +18), ranked or tournament × 1.5 | 18–81 |
+| Tournament (chess, Pixel-Pasch) | | 1st 180, 2nd 75 | | |
 
 - **Speed**: linear between a fast and a slow time per level (`pace`), e.g. Sudoku medium 5 to 25 minutes, Pixelsweeper hard 7 to 30 minutes. Wordle has none (the first word starts the clock).
-- **Lost daily puzzles** played to the end (at least a minute, Wordle always) give 3; free losses and abandoned games give nothing.
+- **Lost daily puzzles** played to the end (at least a minute, Wordle always) give 9; free losses and abandoned games give nothing.
 - **Daily limit**: free play, Snake and matches pay in full for 10 rewarded games per game and day, then a fifth (`FULL_PER_DAY`, `LATE_RATE`). A daily puzzle is once a day anyway.
-- **Pixel-Pasch rolled**: every roll of five of a kind by an account pays `PASCH_COINS` (500) at once, kind `pasch-roll`, ref `<game>:<version>` (once per roll); the daily limit applies (10 in full, then 100). `paschroutes` calls `gamify.pasch_rolled()` after a roll; the player gets a toast right after the party (the page asks `gc:refresh`). Counts as earned.
+- **Pixel-Pasch rolled**: every roll of five of a kind by an account pays `PASCH_COINS` (1,500) at once, kind `pasch-roll`, ref `<game>:<version>` (once per roll); the daily limit applies (10 in full, then 300). `paschroutes` calls `gamify.pasch_rolled()` after a roll; the player gets a toast right after the party (the page asks `gc:refresh`). Counts as earned.
 
 ### Daily Coins
 
-Once a day an account claims Daily Coins (`POST /api/gc/daily`, `gamify.claim_daily`): the first day 50, every day in a row 10 more (`rewards.daily_coins`: `DAILY_START` 50, `DAILY_STEP` 10, at most `DAILY_MAX` 20,000); a day without claiming starts again at 50. `wallets.daily_day` and `daily_streak` (migration 12) hold the last claim; the booking is kind `daily`, ref the day (so never twice), and counts as earned. `/api/gc/me` carries `daily` (claimed, streak, amount, next, nextAt). The claim button (`DailyCoins.svelte`) is in the coins' panel in the header (the coin pill shows a gold dot while they wait) and in the wallet box on `/gamecenter/`.
+Once a day an account claims Daily Coins (`POST /api/gc/daily`, `gamify.claim_daily`): the first day 150, every day in a row 30 more (`rewards.daily_coins`: `DAILY_START` 150, `DAILY_STEP` 30, at most `DAILY_MAX` 20,000); a day without claiming starts again at 150. `wallets.daily_day` and `daily_streak` (migration 12) hold the last claim; the booking is kind `daily`, ref the day (so never twice), and counts as earned. `/api/gc/me` carries `daily` (claimed, streak, amount, next, nextAt). The claim button (`DailyCoins.svelte`) is in the coins' panel in the header (the coin pill shows a gold dot while they wait) and in the wallet box on `/gamecenter/`.
 - **Matches count only when played**: chess from 10 half-moves, Pixel-Pasch from 6 filled boxes of that seat, Pixel-Ships from 10 actions; a side that left (abandoned, no-show, left, removed, timeout) gets nothing. Guests get nothing; their seats don't matter.
 
 The values were set from the real data (2026-11-11: Snake best 58, average 19; Sudoku easy best 1 min, typical 6; Pixelsweeper medium best 98 s). Change them in `rewards.py` only.
 
 ## Quests and badges (`quests.py`, `gamify.py`)
 
-- **Daily quests**: three a day, one from each of three groups (daily puzzle; practice; harder), drawn with the day's secret seed (`daily.rng("quests:<day>")`): the same for everyone, unknown before midnight (Europe/Berlin). 25–50 coins each, more than the game itself brings. All three: the **daily bonus** (50).
+- **Daily quests**: three a day, one from each of three groups (daily puzzle; practice; harder), drawn with the day's secret seed (`daily.rng("quests:<day>")`): the same for everyone, unknown before midnight (Europe/Berlin). 75–135 coins each, more than the game itself brings. All three: the **daily bonus** (150).
 - **Permanent quests**: 45, each with a badge in one of four rarities: common 50, rare 150, epic 400, legendary 1000 coins. `after` chains them (Sudoku 10 after the first Sudoku); a quest whose predecessor is open is shown locked, its progress still counts.
 - **Progress is never counted along.** `gamify.metrics(user, day)` reads it from `runs`, `streaks`, `chess_games`, `pasch_players`, `ships_players`, the tournament entrants, `quests_done`, `badges`, `wallets` and `slot_spins`, for all time and for the day. `evaluate()` completes what is reached (pays, gives the badge, notifies) and runs again while completions unlock more (badges, coins, daily count). It runs after every game end and on `GET /api/gc/me` and `/quests`.
 - **Catch-up**: the first evaluation of an account (`wallets.ready = 0`) completes everything played before silently and leaves one "welcome" notification with the sum; `housekeeping()` does it hourly for every account not seen yet, so the player list shows everyone's badges after the deploy.

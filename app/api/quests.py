@@ -178,25 +178,25 @@ def _d(id, group, icon, reward, metric, goal, name, desc) -> Quest:
 # three groups; every day one quest of each (the third group is the hardest)
 DAILY_GROUPS: list[list[Quest]] = [
     [
-        _d("d-wordle", "wordle", "tiles", 30, "today.daily.wordle", 1, ("Wort des Tages", "Word of the day"), ("Löse das heutige Wordle.", "Solve today’s Wordle.")),
-        _d("d-sudoku", "sudoku", "grid", 40, "today.daily.sudoku", 1, ("Tages-Sudoku", "Daily Sudoku"), ("Löse das heutige Sudoku.", "Solve today’s Sudoku.")),
-        _d("d-zip", "puzzles", "puzzle", 30, "today.daily.puzzles", 1, ("Tages-Zip", "Daily Zip"), ("Löse das heutige Zip.", "Solve today’s Zip.")),
-        _d("d-sweeper", "pixelsweeper", "mine", 40, "today.daily.pixelsweeper", 1, ("Tagesminen", "Daily mines"), ("Gewinne das heutige Pixelsweeper.", "Win today’s Pixelsweeper.")),
+        _d("d-wordle", "wordle", "tiles", 90, "today.daily.wordle", 1, ("Wort des Tages", "Word of the day"), ("Löse das heutige Wordle.", "Solve today’s Wordle.")),
+        _d("d-sudoku", "sudoku", "grid", 120, "today.daily.sudoku", 1, ("Tages-Sudoku", "Daily Sudoku"), ("Löse das heutige Sudoku.", "Solve today’s Sudoku.")),
+        _d("d-zip", "puzzles", "puzzle", 90, "today.daily.puzzles", 1, ("Tages-Zip", "Daily Zip"), ("Löse das heutige Zip.", "Solve today’s Zip.")),
+        _d("d-sweeper", "pixelsweeper", "mine", 120, "today.daily.pixelsweeper", 1, ("Tagesminen", "Daily mines"), ("Gewinne das heutige Pixelsweeper.", "Win today’s Pixelsweeper.")),
     ],
     [
-        _d("d-snake-3", "snake", "snake", 25, "today.snake.rounds", 3, ("Aufwärmen", "Warm-up"), ("Spiele 3 Runden Snake.", "Play 3 rounds of Snake.")),
-        _d("d-snake-20", "snake", "snake", 35, "today.snake.best", 20, ("Appetit", "Appetite"), ("Schaffe 20 Punkte in einer Runde Snake.", "Score 20 points in one round of Snake.")),
-        _d("d-free-sudoku", "sudoku", "grid", 30, "today.free.sudoku", 1, ("Freies Sudoku", "Free Sudoku"), ("Löse ein freies Sudoku.", "Solve a free Sudoku.")),
-        _d("d-free-sweeper", "pixelsweeper", "mine", 30, "today.free.pixelsweeper", 2, ("Minensuche", "Mine hunt"), ("Gewinne 2 freie Pixelsweeper.", "Win 2 free Pixelsweeper games.")),
+        _d("d-snake-3", "snake", "snake", 75, "today.snake.rounds", 3, ("Aufwärmen", "Warm-up"), ("Spiele 3 Runden Snake.", "Play 3 rounds of Snake.")),
+        _d("d-snake-20", "snake", "snake", 105, "today.snake.best", 20, ("Appetit", "Appetite"), ("Schaffe 20 Punkte in einer Runde Snake.", "Score 20 points in one round of Snake.")),
+        _d("d-free-sudoku", "sudoku", "grid", 90, "today.free.sudoku", 1, ("Freies Sudoku", "Free Sudoku"), ("Löse ein freies Sudoku.", "Solve a free Sudoku.")),
+        _d("d-free-sweeper", "pixelsweeper", "mine", 90, "today.free.pixelsweeper", 2, ("Minensuche", "Mine hunt"), ("Gewinne 2 freie Pixelsweeper.", "Win 2 free Pixelsweeper games.")),
     ],
     [
-        _d("d-two-dailies", "general", "star", 45, "today.dailies", 2, ("Doppelt hält besser", "Double up"), ("Löse 2 verschiedene Tagesrätsel.", "Solve 2 different daily puzzles.")),
-        _d("d-clean", "sudoku", "check", 40, "today.sudoku.clean", 1, ("Sauber gelöst", "Clean solve"), ("Löse ein Sudoku ohne Fehler und ohne „Prüfen“.", "Solve a Sudoku without mistakes and without “Check”.")),
-        _d("d-match", "multiplayer", "controller", 40, "today.mp.played", 1, ("Spieleabend", "Game night"), ("Spiele ein Match in Schach, Pixel-Pasch oder Pixel-Ships zu Ende.", "Finish a match of chess, Pixel-Pasch or Pixel-Ships.")),
-        _d("d-snake-play", "snake", "snake", 40, "today.snake.rounds", 6, ("Dauerläufer", "Long runner"), ("Spiele 6 Runden Snake.", "Play 6 rounds of Snake.")),
+        _d("d-two-dailies", "general", "star", 135, "today.dailies", 2, ("Doppelt hält besser", "Double up"), ("Löse 2 verschiedene Tagesrätsel.", "Solve 2 different daily puzzles.")),
+        _d("d-clean", "sudoku", "check", 120, "today.sudoku.clean", 1, ("Sauber gelöst", "Clean solve"), ("Löse ein Sudoku ohne Fehler und ohne „Prüfen“.", "Solve a Sudoku without mistakes and without “Check”.")),
+        _d("d-match", "multiplayer", "controller", 120, "today.mp.played", 1, ("Spieleabend", "Game night"), ("Spiele ein Match in Schach, Pixel-Pasch oder Pixel-Ships zu Ende.", "Finish a match of chess, Pixel-Pasch or Pixel-Ships.")),
+        _d("d-snake-play", "snake", "snake", 120, "today.snake.rounds", 6, ("Dauerläufer", "Long runner"), ("Spiele 6 Runden Snake.", "Play 6 rounds of Snake.")),
     ],
 ]
-DAILY_ALL = _d("d-all", "general", "coin", 50, "today.quests", 3, ("Tagesbonus", "Daily bonus"), ("Schließe alle drei Tages-Quests ab.", "Complete all three daily quests."))
+DAILY_ALL = _d("d-all", "general", "coin", 150, "today.quests", 3, ("Tagesbonus", "Daily bonus"), ("Schließe alle drei Tages-Quests ab.", "Complete all three daily quests."))
 DAILY_BY_ID = {q.id: q for group in DAILY_GROUPS for q in group} | {DAILY_ALL.id: DAILY_ALL}
 
 
