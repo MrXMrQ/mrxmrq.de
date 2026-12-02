@@ -1,6 +1,28 @@
 # mrxmrq.de
 
-Personal website of MrXMrQ, served from the home server through a Cloudflare tunnel.
+![Svelte](https://img.shields.io/badge/SvelteKit-FF3E00?style=flat-square&logo=svelte&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
+
+My personal website with browser games, Minecraft stats and small tools.
+
+> [!NOTE]
+> Vibe coded side project, started in 2026 and in active development. Live at [mrxmrq.de](https://mrxmrq.de).
+
+---
+
+## About
+
+This is my personal website, served from my home server through a Cloudflare tunnel. It started as a stats page for our Minecraft servers and grew into a small platform with browser games, accounts, a watch together cinema and a URL shortener. The portfolio part will follow later.
+
+Unlike my other projects, this one is vibe coded, see [How this was built](#how-this-was-built).
+
+---
+
+## Features
 
 | Section | Route | Status |
 |---|---|---|
@@ -16,7 +38,15 @@ The Minecraft section shows every Minecraft server registered in [`app/projects.
 
 The site has a light and a dark theme (follows the system, switchable in the header, where the sun sets and the moon rises in the page header). Accounts for the browser games are just a username and a password (no e-mail); the only cookie is the login session, the theme choice is kept in the browser's local storage. No tracking, no ads, no access logs.
 
-## How It Works
+---
+
+## Tech
+
+SvelteKit (Svelte 5, TypeScript, static adapter) · nginx · Node (stats exporter) · Python · FastAPI · SQLite · Docker Compose · Cloudflare Tunnel
+
+---
+
+## Architecture
 
 ```
 app/projects.json ──build──▶ SvelteKit (static) ──▶ nginx container (web)
@@ -33,7 +63,9 @@ app/projects.json ──build──▶ SvelteKit (static) ──▶ nginx contai
 
 Details: [docs/architecture.md](docs/architecture.md).
 
-## Quick Start
+---
+
+## Getting Started
 
 ```bash
 cd app
@@ -52,6 +84,8 @@ docker compose up -d --build
 
 Everything about the development workflow is in [DEV.md](DEV.md).
 
+---
+
 ## Documentation
 
 | Document | Content |
@@ -67,7 +101,9 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 | [docs/aio.md](docs/aio.md) | the secret scenes for the cooler's LCD: three worlds, shared state, iframe |
 | [docs/frontend.md](docs/frontend.md) | routes, design system, components, Minecraft GUI styles |
 
-## Repository Layout
+---
+
+## Project Structure
 
 ```
 .
@@ -91,6 +127,27 @@ Everything about the development workflow is in [DEV.md](DEV.md).
     └── static/               fonts, fallback head (the logo/favicon is src/lib/assets/logo.svg)
 ```
 
+---
+
+## Status
+
+| Area | State | Note |
+|---|---|---|
+| Minecraft stats | ✓ Done | Live |
+| Browser games and accounts | ✓ Done | Live, new games keep coming |
+| Pixel-Kino, Pixel-Link | ✓ Done | Live |
+| Game downloads | In progress | Placeholder page |
+| Portfolio | ✗ Not done | Planned |
+| Development | Active | |
+
+---
+
+## How this was built
+
+Large parts of this project were written with AI assistance (Claude). I came up with the ideas, designed the features, reviewed the result and run it on my own server. I mark it as vibe coded to be honest about that.
+
+---
+
 ## Credits
 
 - [Monocraft](https://github.com/IdreesInc/Monocraft) font (SIL Open Font License, see `app/static/fonts/Monocraft-LICENSE.txt`)
@@ -100,3 +157,11 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 - Design inspired by [craftattack.one](https://craftattack.one/stats/)
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 MrXMrQ
+
+Fonts, Minecraft names and other third party content listed under Credits keep their own licenses.
