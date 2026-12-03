@@ -29,7 +29,7 @@ export const GAMES: Game[] = [
 			return tr('Ein Wort am Tag', 'One word a day');
 		},
 		get description() {
-			return tr('Errate das englische Wort mit fünf Buchstaben in sechs Versuchen.', 'Guess the five-letter English word in six tries.');
+			return tr('Errate das Wort mit fünf Buchstaben in sechs Versuchen, auf Englisch oder Deutsch.', 'Guess the five-letter word in six tries, in English or German.');
 		},
 		get plans() {
 			return [tr('jeden Tag ein neues Wort', 'a new word every day'), tr('Bildschirmtastatur für Handys', 'on-screen keyboard for phones'), tr('Ergebnis ohne Spoiler teilen', 'share your result without spoilers')];

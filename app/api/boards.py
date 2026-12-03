@@ -68,25 +68,36 @@ def _streak(game: str) -> Board:
     return Board(f"{game}-streak", game, "Serien", "Tage am Stück gelöst", "Serien", ("current", "best"), kind="streak")
 
 
-def _alltime(game: str, columns: tuple[str, ...], order: str) -> list[Board]:
+def _alltime(game: str, columns: tuple[str, ...], order: str, where: str = "status = 'won'", title: str = "Bestzeiten") -> list[Board]:
     """The all-time boards of a daily game: every player's fastest solve, and who solved the most days.
     The fastest one is the game's record on the Bestenliste page."""
     return [
-        Board(f"{game}-alltime", game, "Bestzeiten", "Schnellste Lösung je Spieler, alle Tage", "Allzeit", (*columns, "date"),
-              order=order, mode="daily", best_per_user=True),
+        Board(f"{game}-alltime", game, title, "Schnellste Lösung je Spieler, alle Tage", "Allzeit", (*columns, "date"),
+              where=where, order=order, mode="daily", best_per_user=True),
         Board(f"{game}-solved", game, "Am häufigsten", "Gelöste Tage je Spieler", "Allzeit", ("total", "longest"), kind="solved"),
     ]
 
 
 BOARDS: list[Board] = [
     # ----- Wordle -----
-    Board("wordle-fastest", "wordle", "Am schnellsten", "Heute gelöst, nach Zeit", "Heute", ("time", "attempts"),
+    # English (difficulty NULL) and German (difficulty "de") have a word of the day each, so
+    # boards of their own; a Wordle in either language keeps the streak going
+    Board("wordle-fastest", "wordle", "Am schnellsten", "Heute gelöst, nach Zeit", "Englisch", ("time", "attempts"),
           order="duration_ms, attempts", daily_key="wordle:{day}"),
-    Board("wordle-fewest", "wordle", "Wenigste Versuche", "Heute gelöst, nach Versuchen", "Heute", ("attempts", "time"),
+    Board("wordle-fewest", "wordle", "Wenigste Versuche", "Heute gelöst, nach Versuchen", "Englisch", ("attempts", "time"),
           order="attempts, duration_ms", daily_key="wordle:{day}"),
-    *_alltime("wordle", ("time", "attempts"), "duration_ms, attempts"),
-    Board("wordle-guests", "wordle", "Gäste", "Heute gelöst, ohne Konto", "Gäste", ("time", "attempts"),
+    Board("wordle-de-fastest", "wordle", "Am schnellsten", "Heute gelöst, nach Zeit", "Deutsch", ("time", "attempts"),
+          order="duration_ms, attempts", daily_key="wordle:de:{day}"),
+    Board("wordle-de-fewest", "wordle", "Wenigste Versuche", "Heute gelöst, nach Versuchen", "Deutsch", ("attempts", "time"),
+          order="attempts, duration_ms", daily_key="wordle:de:{day}"),
+    *_alltime("wordle", ("time", "attempts"), "duration_ms, attempts", where="status = 'won' AND difficulty IS NULL",
+              title="Bestzeiten · Englisch"),
+    Board("wordle-de-alltime", "wordle", "Bestzeiten · Deutsch", "Schnellste Lösung je Spieler, alle Tage", "Allzeit",
+          ("time", "attempts", "date"), order="duration_ms, attempts", mode="daily", difficulty="de", best_per_user=True),
+    Board("wordle-guests", "wordle", "Gäste · Englisch", "Heute gelöst, ohne Konto", "Gäste", ("time", "attempts"),
           order="duration_ms, attempts", daily_key="wordle:{day}", audience="guests"),
+    Board("wordle-de-guests", "wordle", "Gäste · Deutsch", "Heute gelöst, ohne Konto", "Gäste", ("time", "attempts"),
+          order="duration_ms, attempts", daily_key="wordle:de:{day}", audience="guests"),
     _streak("wordle"),
     # ----- Sudoku -----
     Board("sudoku-daily", "sudoku", "Am schnellsten", "Heute gelöst, nach Zeit", "Heute", ("time", "mistakes", "checks"),

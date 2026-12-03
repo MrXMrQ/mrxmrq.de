@@ -126,10 +126,11 @@ class SnakeEnd(BaseModel):
 _generating = threading.Lock()
 
 
-def _make_daily(game_id: str, day: str) -> dict:
-    """Today's (or another day's) puzzle of a game: generated once, then read from the database."""
+def _make_daily(game_id: str, day: str, lang: str | None = None) -> dict:
+    """Today's (or another day's) puzzle of a game: generated once, then read from the database.
+    `lang`: Wordle's language besides English (wordle.LANGUAGES)."""
     game = GAMES[game_id]
-    key = game.daily_key(day)
+    key = wordle.daily_key(day, lang) if game is wordle else game.daily_key(day)
     data = gamedb.puzzle(key)
     if data:
         return data
@@ -140,7 +141,7 @@ def _make_daily(game_id: str, day: str) -> dict:
         if game is sudoku:
             data, difficulty = sudoku.daily_puzzle(day), sudoku.daily_level(day)
         else:
-            _key, difficulty, data = game.new_puzzle("daily", day, None)
+            _key, difficulty, data = game.new_puzzle("daily", day, lang)
         return gamedb.save_puzzle(key, game_id, difficulty, data)
 
 
@@ -158,6 +159,8 @@ def prepare() -> None:
     for d in (day, daily.shift(day, 1)):
         for game_id in DAILY_GAMES:
             _make_daily(game_id, d)
+        for lang in wordle.LANGUAGES:
+            _make_daily(wordle.ID, d, lang)
     for difficulty in sudoku.DIFFICULTIES:
         while gamedb.pool_size(sudoku.ID, difficulty) < POOL_SIZE:
             gamedb.save_puzzle(sudoku.free_key(), sudoku.ID, difficulty, sudoku.free_puzzle(difficulty), taken=False)
@@ -316,6 +319,8 @@ def start(game_id: str, body: Start, request: Request):
         if body.difficulty not in game.DIFFICULTIES:
             raise ApiError(400, "Unbekannte Schwierigkeit.")
         difficulty = body.difficulty
+    # Wordle: English, or another language with its own word of the day (kept as the difficulty)
+    lang = wordle.language(body.difficulty) if game is wordle else None
     sweeping = game is minesweeper and body.mode == "free"
     if body.reveal is not None:
         if not sweeping:
@@ -326,7 +331,7 @@ def start(game_id: str, body: Start, request: Request):
     if body.guess is not None:
         if game is not wordle:
             raise ApiError(400, "Nur bei Wordle.")
-        wordle.check(body.guess)  # a refused word starts nothing and uses up no limit
+        wordle.check(body.guess, lang)  # a refused word starts nothing and uses up no limit
     session = current_session(request)
     user_id = session["id"] if session else None
 
@@ -341,7 +346,7 @@ def start(game_id: str, body: Start, request: Request):
         raise ApiError(401, "Ohne Konto zählt Snake nur in deinem Browser.")
 
     day = daily.today()
-    key = game.daily_key(day) if body.mode == "daily" else None
+    key = (wordle.daily_key(day, lang) if game is wordle else game.daily_key(day)) if body.mode == "daily" else None
     if user_id is not None:
         if body.mode == "daily":
             if run := gamedb.daily_run(user_id, key):
@@ -360,7 +365,7 @@ def start(game_id: str, body: Start, request: Request):
         if body.mode == "daily" and hasattr(game, "daily_level"):
             peeked["difficulty"] = game.daily_level(day)
         if game is wordle:  # nothing to hide before the first word: an empty board to type on
-            peeked["puzzle"] = wordle.view(wordle.initial_state({}), {}, False, day)
+            peeked["puzzle"] = wordle.view(wordle.initial_state({}), {"lang": lang} if lang else {}, False, day)
         if sweeping:  # nor before the first click, which draws the board
             peeked["puzzle"] = minesweeper.blank(difficulty)
         return peeked
@@ -376,8 +381,8 @@ def start(game_id: str, body: Start, request: Request):
     limiter.hit(ip)
 
     if body.mode == "daily":
-        data = _make_daily(game.ID, day)
-        difficulty = data.get("difficulty")
+        data = _make_daily(game.ID, day, lang)
+        difficulty = lang if game is wordle else data.get("difficulty")
         state = game.initial_state(data)
     elif game is sudoku:
         key, data = _free_sudoku(difficulty)
@@ -477,26 +482,32 @@ def guess(run_id: str, body: Guess, request: Request):
     return present(run)
 
 
-_activity_cache: dict = {"at": 0, "key": None, "rows": []}
+# per puzzle key (one per language): when it was read, and the rows
+_activity_cache: dict[str, tuple[int, list[sqlite3.Row]]] = {}
 _activity_lock = threading.Lock()
 
 
 def _activity_rows(key: str, now: int) -> list[sqlite3.Row]:
     with _activity_lock:
-        if _activity_cache["key"] != key or now - _activity_cache["at"] > 2000:
-            _activity_cache.update(at=now, key=key, rows=gamedb.active_runs(key, now - ACTIVE_MS))
-        return _activity_cache["rows"]
+        at, rows = _activity_cache.get(key, (0, []))
+        if now - at > 2000:
+            rows = gamedb.active_runs(key, now - ACTIVE_MS)
+            # yesterday's keys go with the first read of a new day
+            for old in [k for k in _activity_cache if k != key and k.rsplit(":", 1)[-1] != key.rsplit(":", 1)[-1]]:
+                del _activity_cache[old]
+            _activity_cache[key] = (now, rows)
+        return rows
 
 
 @router.get("/wordle/activity")
-def activity(request: Request, run: str | None = None):
-    """Who is playing today's Wordle: names and colour patterns only, never letters.
+def activity(request: Request, run: str | None = None, lang: str | None = None):
+    """Who is playing today's Wordle (in `lang`): names and colour patterns only, never letters.
 
     Accounts that keep off the leaderboards and guests are never named (guests are counted).
     Asking with one's own run counts as being there (the page asks every few seconds).
     """
     now = daily.now_ms()
-    key = wordle.daily_key(daily.today())
+    key = wordle.daily_key(daily.today(), wordle.language(lang))
     viewer = None
     if run:
         try:
@@ -835,6 +846,9 @@ def today_overview(request: Request):
         entry: dict = {"key": game.daily_key(today)}
         if session:
             run = gamedb.daily_run(session["id"], game.daily_key(today))
+            if game is wordle:  # either language: a solved one first, then the one going
+                found = [r for r in (run, *(gamedb.daily_run(session["id"], wordle.daily_key(today, lang)) for lang in wordle.LANGUAGES)) if r]
+                run = min(found, key=lambda r: ("won", "playing").index(r["status"]) if r["status"] in ("won", "playing") else 2, default=None)
             entry["status"] = run["status"] if run else None
             entry["streak"] = streaks.public(streaks.load(session["id"], game_id), today)["current"]
         games[game_id] = entry

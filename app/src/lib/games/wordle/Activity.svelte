@@ -4,11 +4,11 @@
 	import type { WordleActivity } from '../types';
 
 	/**
-	 * Who else plays today's Wordle, like Discord's activity: colour patterns only, never letters.
+	 * Who else plays today's Wordle (in the language shown), like Discord's activity: colour patterns only, never letters.
 	 * Asks every few seconds while the tab is visible; asking with the own run keeps the player
 	 * listed for the others (the server drops anyone silent for a minute).
 	 */
-	let { runId, token }: { runId: string | null; token?: string | null } = $props();
+	let { runId, token, lang = 'en' }: { runId: string | null; token?: string | null; lang?: 'en' | 'de' } = $props();
 
 	const EVERY = 5000;
 	// while the server does not answer, ask less often (up to once a minute)
@@ -18,6 +18,8 @@
 
 	$effect(() => {
 		const id = runId;
+		const language = lang;
+		activity = null;
 		let timer: ReturnType<typeof setTimeout>;
 		let stopped = false;
 		let failures = 0;
@@ -25,7 +27,10 @@
 		async function poll() {
 			if (document.visibilityState === 'visible') {
 				try {
-					const query = id ? `?run=${encodeURIComponent(id)}` : '';
+					const params = new URLSearchParams();
+					if (id) params.set('run', id);
+					if (language !== 'en') params.set('lang', language);
+					const query = params.size ? `?${params}` : '';
 					activity = await api<WordleActivity>(`games/wordle/activity${query}`, undefined, token ? { 'x-run-token': token } : undefined);
 					failed = false;
 					failures = 0;

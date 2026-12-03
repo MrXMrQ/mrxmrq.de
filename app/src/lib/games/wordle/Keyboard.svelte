@@ -1,21 +1,23 @@
 <script lang="ts">
 	import { tr } from '$lib/i18n';
-	import { KEY_ROWS, MARK_NAMES, type Mark } from './logic';
+	import { KEY_ROWS, MARK_NAMES, type Lang, type Mark } from './logic';
 
-	/** On-screen keyboard in the colours the letters have had so far. */
+	/** On-screen keyboard in the colours the letters have had so far; QWERTZ with ä, ö, ü in German. */
 	let {
 		states,
+		lang = 'en',
 		disabled = false,
 		onkey
 	}: {
 		states: Record<string, Mark>;
+		lang?: Lang;
 		disabled?: boolean;
 		onkey: (key: string) => void;
 	} = $props();
 </script>
 
 <div class="keyboard" role="group" aria-label={tr('Tastatur', 'Keyboard')}>
-	{#each KEY_ROWS as row, r (row)}
+	{#each KEY_ROWS[lang] as row, r (row)}
 		<div class="row">
 			{#if r === 2}
 				<button class="key wide" {disabled} onclick={() => onkey('Enter')}>{tr('Raten', 'Enter')}</button>

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { tr } from '$lib/i18n';
 	import { st } from '$lib/server-text';
 	import { account, ApiError, errorText } from '$lib/account.svelte';
@@ -15,13 +18,44 @@
 	import Activity from '$lib/games/wordle/Activity.svelte';
 	import Grid from '$lib/games/wordle/Grid.svelte';
 	import Keyboard from '$lib/games/wordle/Keyboard.svelte';
-	import { letterStates } from '$lib/games/wordle/logic';
+	import { isLetter, LANGS, letterStates, type Lang } from '$lib/games/wordle/logic';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 
 	const game = getGame('wordle')!;
-	const run = new GameRun<WordlePuzzle>('wordle', 'daily');
 	const ticker = new Ticker();
+
+	// English or German: each has its own word of the day, so its own run. The address says which
+	// (`?lang=de`), so a link or reload stays there; without it the last choice of this browser counts.
+	const LANG_STORE = 'wordle:lang';
+	const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'Deutsch' };
+	const runs: Record<Lang, GameRun<WordlePuzzle>> = {
+		en: new GameRun<WordlePuzzle>('wordle', 'daily'),
+		de: new GameRun<WordlePuzzle>('wordle', 'daily', 'de')
+	};
+	let stored = $state<Lang>('en');
+	if (browser) {
+		try {
+			if (localStorage.getItem(LANG_STORE) === 'de') stored = 'de';
+		} catch {
+			// blocked storage: English, unless the address says otherwise
+		}
+	}
+	const asked = $derived(browser ? page.url.searchParams.get('lang') : null);
+	const lang = $derived<Lang>(asked === 'de' || asked === 'en' ? asked : stored);
+	const run = $derived(runs[lang]);
+
+	function choose(next: Lang) {
+		if (next === lang) return;
+		stored = next;
+		try {
+			localStorage.setItem(LANG_STORE, next);
+		} catch {
+			// the address still keeps it
+		}
+		message = null;
+		goto(`?lang=${next}`, { replaceState: true, noScroll: true, keepFocus: true });
+	}
 
 	let typed = $state('');
 	let message = $state<string | null>(null);
@@ -55,8 +89,9 @@
 	$effect(() => {
 		if (!account.ready) return;
 		void account.user?.name;
+		const current = run;
 		typed = '';
-		load(() => run.peek());
+		load(() => current.peek());
 	});
 
 	function say(text: string) {
@@ -85,8 +120,8 @@
 			typed = typed.slice(0, -1);
 			return;
 		}
-		if (/^[a-z]$/.test(key) && typed.length < puzzle.length) {
-			typed += key;
+		if (isLetter(key, lang) && typed.length < puzzle.length) {
+			typed += key.normalize('NFC');
 			message = null;
 		}
 	}
@@ -95,8 +130,8 @@
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const target = event.target as HTMLElement;
 		if (target.closest('input, textarea, select, [contenteditable]')) return;
-		const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-		if (key === 'Enter' || key === 'Backspace' || /^[a-z]$/.test(key)) {
+		const key = [...event.key].length <= 2 ? event.key.normalize('NFC').toLowerCase() : event.key;
+		if (key === 'Enter' || key === 'Backspace' || isLetter(key, lang)) {
 			// Enter on a focused button presses that button instead
 			if (key === 'Enter' && target.closest('button, a')) return;
 			event.preventDefault();
@@ -110,13 +145,19 @@
 <svelte:head>
 	<title>Wordle · Games · mrxmrq</title>
 	<meta name="description" content={tr(
-			'Jeden Tag ein englisches Wort mit fünf Buchstaben, sechs Versuche. Mit Serien und Bestenlisten.',
-			'An English five-letter word every day, six tries. With streaks and leaderboards.'
+			'Jeden Tag ein Wort mit fünf Buchstaben, auf Englisch oder Deutsch, sechs Versuche. Mit Serien und Bestenlisten.',
+			'A five-letter word every day, in English or German, six tries. With streaks and leaderboards.'
 		)} />
 </svelte:head>
 
 <GameShell {game} eyebrow={puzzle ? tr(`Tägliches Rätsel #${puzzle.number}`, `Daily puzzle #${puzzle.number}`) : tr('Tägliches Rätsel', 'Daily puzzle')}>
 	{#snippet status()}
+		<!-- English | Deutsch: next to the figures, so the board keeps its height -->
+		<div class="langs" role="group" aria-label={tr('Sprache des Worts', 'Language of the word')}>
+			{#each LANGS as l (l)}
+				<button class="lang" lang={l} aria-pressed={l === lang} onclick={() => choose(l)}>{LANG_NAMES[l]}</button>
+			{/each}
+		</div>
 		{#if puzzle}
 			<Stat label={tr('Versuch', 'Guess')} value="{Math.min(puzzle.guesses.length + (playing ? 1 : 0), puzzle.tries)}/{puzzle.tries}" />
 			<Stat label={tr('Zeit', 'Time')} value={fmtTime(run.elapsed(ticker.now), false)} />
@@ -127,7 +168,7 @@
 	{/snippet}
 
 	{#snippet side()}
-		<Activity runId={run.view?.run.id ?? null} token={run.token} />
+		<Activity runId={run.view?.run.id ?? null} token={run.token} {lang} />
 	{/snippet}
 
 	{#snippet aside()}
@@ -150,7 +191,11 @@
 		{:else}
 			<section class="rules" aria-labelledby="rules-h">
 				<h2 id="rules-h" class="eyebrow">{tr('So geht’s', 'How to play')}</h2>
-				<p>{tr('Errate das englische Wort mit fünf Buchstaben. Jeder Versuch muss ein echtes Wort sein.', 'Guess the five-letter English word. Every guess must be a real word.')}</p>
+				<p>
+					{lang === 'de'
+						? tr('Errate das deutsche Wort mit fünf Buchstaben. Jeder Versuch muss ein echtes Wort sein, Ä, Ö und Ü sind eigene Buchstaben.', 'Guess the five-letter German word. Every guess must be a real word; Ä, Ö and Ü are letters of their own.')
+						: tr('Errate das englische Wort mit fünf Buchstaben. Jeder Versuch muss ein echtes Wort sein.', 'Guess the five-letter English word. Every guess must be a real word.')}
+				</p>
 				<ul>
 					<li><span class="key g"></span> {tr('richtiger Buchstabe an der richtigen Stelle', 'right letter in the right spot')}</li>
 					<li><span class="key y"></span> {tr('kommt vor, aber woanders', 'in the word, but elsewhere')}</li>
@@ -158,8 +203,8 @@
 				</ul>
 				<p class="soft">
 					{tr(
-						'Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues. Die Zeit läuft ab deinem ersten Wort.',
-						'The same word for everyone, a new one every day at midnight. The time runs from your first word.'
+						'Für alle dasselbe Wort, jeden Tag um Mitternacht ein neues, auf Englisch und auf Deutsch je eins. Die Zeit läuft ab deinem ersten Wort.',
+						'The same word for everyone, a new one every day at midnight, one in English and one in German. The time runs from your first word.'
 					)}
 					{#if account.ready && !account.user}
 						{tr('Als Gast zählt dein Ergebnis nur für die Gäste-Bestenliste.', 'As a guest your result only counts for the guest leaderboard.')}
@@ -183,7 +228,7 @@
 				{#if run.offline}{tr('Keine Verbindung, es geht gleich weiter …', 'No connection, back in a moment …')}{:else}{message ??
 					(run.view ? '' : tr('Die Zeit startet mit deinem ersten Wort.', 'The clock starts with your first word.'))}{/if}
 			</p>
-			<Keyboard {states} disabled={!playing || run.busy} onkey={press} />
+			<Keyboard {states} {lang} disabled={!playing || run.busy} onkey={press} />
 		{/if}
 	</div>
 </GameShell>
@@ -197,7 +242,7 @@
 			</div>
 			<a class="btn small" href="/bestenliste/#wordle">{tr('Alle Rekorde →', 'All records →')}</a>
 		</div>
-		<Leaderboard game="wordle" tone={game.tone} {refresh} run={run.view?.run.guest ? run.view.run.id : null} />
+		<Leaderboard game="wordle" tone={game.tone} {refresh} run={run.view?.run.guest ? run.view.run.id : null} prefer={lang === 'de' ? 'Deutsch' : 'Englisch'} />
 	</div>
 </section>
 
@@ -238,6 +283,52 @@
 		align-items: center;
 		gap: 10px;
 		width: 100%;
+	}
+
+	/* English | Deutsch, as high as the figures next to it */
+	.langs {
+		display: flex;
+		align-items: stretch;
+		gap: 2px;
+		padding: 4px;
+		background: var(--paper-2);
+		color: var(--ink);
+		box-shadow: var(--outline-thin);
+	}
+
+	.lang {
+		min-height: 36px;
+		padding: 6px 12px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	@media (hover: hover) {
+		.lang:hover:not([aria-pressed='true']) {
+			background: var(--white);
+		}
+	}
+
+	.lang[aria-pressed='true'] {
+		background: var(--grass);
+		color: var(--on-tone);
+		box-shadow: var(--bevel);
+	}
+
+	/* narrow screens: a row of its own, the figures below it */
+	@media (max-width: 700px) {
+		.langs {
+			flex: 1 0 100%;
+		}
+
+		.lang {
+			flex: 1;
+		}
 	}
 
 	.message {

@@ -58,7 +58,7 @@ class GamesTest(unittest.TestCase):
     def setUp(self):
         for limiter in [*main.limits.values(), *games.limits.values()]:
             limiter._hits.clear()
-        games._activity_cache.update(at=0, key=None, rows=[])
+        games._activity_cache.clear()
         at(MONDAY)
 
     def tearDown(self):
@@ -204,6 +204,60 @@ class GamesTest(unittest.TestCase):
         self.assertEqual([r["name"] for r in self.board(a, "wordle-alltime")["rows"]], ["Bravo"])
         stats = a.get("/api/games/wordle/stats").json()
         self.assertEqual((stats["daily"]["played"], stats["daily"]["won"], stats["daily"]["winRate"]), (1, 0, 0))
+
+    def test_german_wordle_is_a_second_daily_puzzle(self):
+        a, b = self.user("Alpha"), self.user("Bravo")
+        today = daily.today()
+        en, de = wordle.answer(today), wordle.answer(today, "de")
+        self.assertIn(de, wordle.ANSWERS_DE)
+        self.assertTrue(set(wordle.ANSWERS_DE) <= wordle.ALLOWED_DE)
+        # the empty board says which language it is; nothing is started
+        peeked = a.post("/api/games/wordle/start", json={"mode": "daily", "difficulty": "de", "peek": True}).json()
+        self.assertIsNone(peeked["run"])
+        self.assertEqual(peeked["puzzle"]["lang"], "de")
+        self.assertEqual(a.post("/api/games/wordle/start", json={"mode": "daily", "difficulty": "fr", "peek": True}).status_code, 400)
+        # umlauts are letters in German, English words that aren't German are not
+        umlaut = next(w for w in sorted(wordle.ALLOWED_DE) if set(w) & set("äöü") and wordle.feedback(w, de) != "g" * 5)
+        self.assertEqual(a.post("/api/games/wordle/start", json={"mode": "daily", "guess": umlaut}).status_code, 400)
+        run = self.start(a, "wordle", difficulty="de", guess=umlaut.upper())
+        self.assertEqual(run["run"]["difficulty"], "de")
+        self.assertEqual(run["puzzle"]["guesses"], [umlaut])
+        self.assertEqual(run["puzzle"]["marks"], [wordle.feedback(umlaut, de)])
+        self.assertEqual(self.guess(a, run, "crane").status_code, 422)
+        res = self.guess(a, run, de)
+        self.assertEqual(res.json()["run"]["status"], "won")
+        self.assertEqual(res.json()["streak"]["current"], 1)
+        # the English Wordle of the day is still open and counts the same day only once
+        english = self.start(a, "wordle")
+        self.assertIsNone(english["run"].get("difficulty"))
+        self.assertEqual(english["puzzle"]["guesses"], [])
+        self.assertEqual(self.guess(a, english, en).json()["streak"]["total"], 1)
+        # the games page shows the solved one
+        self.assertEqual(a.get("/api/games/today").json()["games"]["wordle"]["status"], "won")
+        # boards per language: Bravo only played English
+        self.solve_wordle(b)
+        self.assertEqual([r["name"] for r in self.board(a, "wordle-de-fastest")["rows"]], ["Alpha"])
+        self.assertEqual([r["name"] for r in self.board(a, "wordle-de-alltime")["rows"]], ["Alpha"])
+        self.assertEqual(sorted(r["name"] for r in self.board(a, "wordle-alltime")["rows"]), ["Alpha", "Bravo"])
+        self.assertEqual(sorted(r["name"] for r in self.board(a, "wordle-fastest")["rows"]), ["Alpha", "Bravo"])
+
+    def test_german_wordle_for_guests_and_activity(self):
+        guest, other = TestClient(main.app), TestClient(main.app)
+        de = wordle.answer(daily.today(), "de")
+        word = next(w for w in sorted(wordle.ALLOWED_DE) if w != de)
+        run = self.start(guest, "wordle", difficulty="de", guess=word)
+        ref = {"id": run["run"]["id"], "token": run["run"]["token"]}
+        again = guest.post("/api/games/wordle/start", json={"mode": "daily", "difficulty": "de", "peek": True, "resume": ref}).json()
+        self.assertEqual(again["run"]["id"], ref["id"])
+        # the English board of the same browser is a different run
+        english = guest.post("/api/games/wordle/start", json={"mode": "daily", "peek": True, "resume": ref}).json()
+        self.assertIsNone(english["run"])
+        self.assertEqual(other.get("/api/games/wordle/activity", params={"lang": "de"}).json()["guests"], 1)
+        self.assertEqual(other.get("/api/games/wordle/activity").json()["guests"], 0)
+        res = self.guess(guest, run, de, token=ref["token"])
+        self.assertEqual(res.json()["run"]["status"], "won")
+        self.assertEqual(len(self.board(other, "wordle-de-guests")["rows"]), 1)
+        self.assertEqual(len(self.board(other, "wordle-guests")["rows"]), 0)
 
     def test_yesterdays_run_expires(self):
         a = self.user("Alpha")
@@ -382,15 +436,15 @@ class GamesTest(unittest.TestCase):
 
         # gone after a minute without a sign of life, back when asking again
         later(games.ACTIVE_MS + 1000)
-        games._activity_cache.update(at=0)
+        games._activity_cache.clear()
         self.assertEqual(b.get("/api/games/wordle/activity").json()["playing"], [])
         a.get("/api/games/wordle/activity", params={"run": ra["run"]["id"]})
-        games._activity_cache.update(at=0)
+        games._activity_cache.clear()
         self.assertEqual([p["name"] for p in b.get("/api/games/wordle/activity").json()["playing"]], ["Alpha"])
 
         # finished players are listed apart
         self.guess(a, ra, wordle.answer(daily.today()))
-        games._activity_cache.update(at=0)
+        games._activity_cache.clear()
         data = b.get("/api/games/wordle/activity").json()
         self.assertEqual(data["playing"], [])
         self.assertEqual([(p["name"], p["status"]) for p in data["finished"]], [("Alpha", "won")])
@@ -468,10 +522,14 @@ class GamesTest(unittest.TestCase):
         for board in ("sudoku-daily", "sudoku-clean", "sudoku-alltime", "sudoku-solved"):
             self.assertIn(board, ids)
         # every daily game: two boards for today and two for all time
-        for game in ("wordle", "sudoku", "puzzles"):
+        for game in ("sudoku", "puzzles"):
             metas = TestClient(main.app).get(f"/api/games/{game}/boards").json()["boards"]
             self.assertEqual(sum(b["group"] == "Heute" for b in metas), 2, game)
             self.assertEqual([b["id"] for b in metas if b["group"] == "Allzeit"], [f"{game}-alltime", f"{game}-solved"])
+        # Wordle: the same two per language, English first
+        metas = TestClient(main.app).get("/api/games/wordle/boards").json()["boards"]
+        self.assertEqual([b["group"] for b in metas][:4], ["Englisch", "Englisch", "Deutsch", "Deutsch"])
+        self.assertEqual([b["id"] for b in metas if b["group"] == "Allzeit"], ["wordle-alltime", "wordle-solved", "wordle-de-alltime"])
         self.assertEqual(TestClient(main.app).get("/api/games/boards/nope").status_code, 404)
 
     # ----- Sudoku -----

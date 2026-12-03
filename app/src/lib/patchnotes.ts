@@ -41,6 +41,42 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 
 export const UPDATES: Update[] = [
 	{
+		date: '2026-12-03',
+		title: ['Wordle auf Deutsch', 'Wordle in German'],
+		summary: [
+			'Wordle gibt es jetzt auch auf Deutsch: jeden Tag ein eigenes deutsches Wort, mit Ä, Ö und Ü.',
+			'Wordle now comes in German too: a German word of its own every day, with Ä, Ö and Ü.'
+		],
+		tone: 'grass',
+		icon: 'tiles',
+		changes: [
+			{
+				area: 'games',
+				kind: 'new',
+				text: [
+					'Wordle auf Deutsch: Über dem Brett wählst du English oder Deutsch. Jede Sprache hat ihr eigenes Wort des Tages, du kannst also beide lösen. Die deutsche Tastatur ist QWERTZ mit Ä, Ö und Ü.',
+					'Wordle in German: above the board you pick English or Deutsch. Each language has its own word of the day, so you can solve both. The German keyboard is QWERTZ with Ä, Ö and Ü.'
+				]
+			},
+			{
+				area: 'games',
+				kind: 'better',
+				text: [
+					'Eigene Bestenlisten für das deutsche Wordle. Deine Wordle-Serie läuft weiter, egal in welcher Sprache du löst.',
+					'Leaderboards of its own for the German Wordle. Your Wordle streak keeps going whichever language you solve in.'
+				]
+			},
+			{
+				area: 'games',
+				kind: 'better',
+				text: [
+					'Die Seite für Spiele zum Herunterladen ist weg: Meine eigenen Spiele ziehen auf eine eigene Seite um.',
+					'The page for games to download is gone: my own games are moving to a site of their own.'
+				]
+			}
+		]
+	},
+	{
 		date: '2026-11-15',
 		title: ['Dreimal so viele Coins', 'Three times the coins'],
 		summary: [

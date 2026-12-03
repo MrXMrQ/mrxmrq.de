@@ -27,7 +27,7 @@ Unlike my other projects, this one is vibe coded, see [How this was built](#how-
 | Section | Route | Status |
 |---|---|---|
 | Portfolio | `/` | start page: today's puzzles, the running Minecraft server, the tools; the portfolio itself comes later |
-| Games | `/games/` | live: Wordle, Sudoku, the logic puzzle Zip, Pixelsweeper and Snake (`/games/<id>/`) with daily puzzles, streaks and leaderboards; the Pixel-Quiz (`/games/pixel-quiz/`), a quiz show with lobbies, buzzer and optional cameras; Schach (`/games/chess/`) with ranked games, private lobbies and tournaments; Pixel-Pasch (`/games/pixel-pasch/`), dice for up to four, with lobbies and knockout tournaments; Stadt, Land, Fluss (`/games/stadt-land-fluss/`) with custom categories and a vote on every answer; the game downloads (`/games/downloads/`) are a "kommt bald" page |
+| Games | `/games/` | live: Wordle, Sudoku, the logic puzzle Zip, Pixelsweeper and Snake (`/games/<id>/`) with daily puzzles, streaks and leaderboards; the Pixel-Quiz (`/games/pixel-quiz/`), a quiz show with lobbies, buzzer and optional cameras; Schach (`/games/chess/`) with ranked games, private lobbies and tournaments; Pixel-Pasch (`/games/pixel-pasch/`), dice for up to four, with lobbies and knockout tournaments; Stadt, Land, Fluss (`/games/stadt-land-fluss/`) with custom categories and a vote on every answer |
 | Konto | `/account/` | live: sign-up and login with username + password (no e-mail), settings, data export, deletion |
 | Impressum, Datenschutz | `/impressum/`, `/datenschutz/` | texts written; operator details only in `app/.env` (the production build stops until they are filled in) |
 | Minecraft | `/minecraft/` | live: project list, leaderboards, fun facts, events, per-player stats, world downloads |
@@ -136,7 +136,6 @@ Everything about the development workflow is in [DEV.md](DEV.md).
 | Minecraft stats | ✓ Done | Live |
 | Browser games and accounts | ✓ Done | Live, new games keep coming |
 | Pixel-Kino, Pixel-Link | ✓ Done | Live |
-| Game downloads | In progress | Placeholder page |
 | Portfolio | ✗ Not done | Planned |
 | Development | Active | |
 
