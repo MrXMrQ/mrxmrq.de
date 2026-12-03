@@ -21,7 +21,8 @@
 		tone,
 		refresh = 0,
 		run = null,
-		only
+		only,
+		prefer
 	}: {
 		game: string;
 		/** accent of the tabs and icons: the game's tone */
@@ -30,6 +31,8 @@
 		run?: string | null;
 		/** a board group (tab) to show alone */
 		only?: string;
+		/** a tab to open, also later when it changes (Wordle: the language being played) */
+		prefer?: string;
 	} = $props();
 
 	let boards = $state<BoardMeta[]>([]);
@@ -63,6 +66,11 @@
 				group = only ?? res.boards[0]?.group ?? null;
 			})
 			.catch((err) => (metaError = errorText(err)));
+	});
+
+	$effect(() => {
+		const wanted = prefer;
+		if (!only && wanted && boards.some((b) => b.group === wanted)) group = wanted;
 	});
 
 	// answers of an older request (another tab or day) must not replace newer ones

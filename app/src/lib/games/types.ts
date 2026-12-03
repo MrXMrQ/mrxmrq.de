@@ -48,6 +48,8 @@ export interface RunView<P> {
 
 export interface WordlePuzzle {
 	number: number;
+	/** the language of the word: English, or German with its own word of the day */
+	lang: 'en' | 'de';
 	length: number;
 	tries: number;
 	guesses: string[];
