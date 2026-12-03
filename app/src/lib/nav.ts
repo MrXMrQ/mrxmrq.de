@@ -75,18 +75,6 @@ export const SECTIONS: NavSection[] = [
 				icon: 'coin',
 				tone: 'gold',
 				separate: true
-			},
-			// own games to download, below the browser games
-			{
-				href: '/games/downloads/',
-				label: 'Downloads',
-				get description() {
-					return tr('Meine eigenen Spiele', 'My own games');
-				},
-				icon: 'fall',
-				tone: 'lava',
-				planned: true,
-				separate: true
 			}
 		],
 		all: {
