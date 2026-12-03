@@ -23,7 +23,9 @@ The rule of the whole design: **the server is the referee.** The browser sends m
 
 ### Wordle
 
-English, NYT rules: five letters, six tries, green/yellow/grey. The word of the day is taken from `app/api/words/answers.txt` in a secret order (HMAC of the pepper), no word repeats before the list is used up. Guesses may be any word of `app/api/words/allowed.txt` or an answer: the server checks every guess (the browser has no word list), refuses anything else with 422 and doesn't count it as a try. So obscure but real words (ENABLE has e.g. *aalii*, *ouphe*) are accepted as guesses although they are never answers, as in the original.
+NYT rules: five letters, six tries, green/yellow/grey. There are two words of the day: the original in **English**, and one in **German** (since December 2026, asked for by a player). The switch above the board picks one (`?lang=de`, the last choice is kept in `localStorage` under `wordle:lang`); each language is a daily puzzle of its own with its own run, so a player can solve both. For the server a German run is a Wordle run with `difficulty = 'de'` and the key `wordle:de:<day>`; English runs keep `difficulty` NULL and the key `wordle:<day>`. Both pay the same coins, both count for the daily quest "Wort des Tages", and a Wordle solved in either language keeps the one Wordle streak going (a day counts once). The puzzle number is the same in both languages.
+
+English: The word of the day is taken from `app/api/words/answers.txt` in a secret order (HMAC of the pepper), no word repeats before the list is used up. Guesses may be any word of `app/api/words/allowed.txt` or an answer: the server checks every guess (the browser has no word list), refuses anything else with 422 and doesn't count it as a try. So obscure but real words (ENABLE has e.g. *aalii*, *ouphe*) are accepted as guesses although they are never answers, as in the original.
 
 A Wordle has no start button: the empty board is there to type on, and the first word starts the run and its clock in one request (`guess` on `/start`). Before that word nobody knows anything about the answer, so there is nothing to hide and nothing the time would measure. A refused word starts nothing and uses up no limit. A solution at the first try therefore takes no time at all.
 
@@ -31,6 +33,11 @@ Word lists:
 
 - `answers.txt` (≈ 2000 words): the five-letter words of SCOWL/ESDB size 35 (common words) that are also in ENABLE, without simple plurals and past tenses and without a few unsuitable words. Generated with <https://app.aspell.net/create> (size 35, US, no variants); the ESDB copyright and permission notice is kept at the top of the file, as its licence requires.
 - `allowed.txt` (≈ 8600 words): all five-letter words of ENABLE2K (public domain) plus the answers.
+
+German: the letters are A–Z plus Ä, Ö and Ü as letters of their own (the keyboard is QWERTZ with the umlauts; words with ß are left out, as the keyboard has none). The browser sends NFC, the server normalises again. Both lists are built by `app/scripts/build-wordle-de.py` (usage in the file):
+
+- `de-allowed.txt` (≈ 4450 words): every five-letter word of igerman98 by Björn Jacke (the German Hunspell dictionary, GPL-2+, taken from Debian's `wngerman`), lower case. The file keeps its licence notice; it is data the API reads, not part of the MIT-licensed code.
+- `de-answers.txt` (≈ 1700 words): the 2000 most frequent of those in German subtitles ([FrequencyWords](https://github.com/hermitdave/FrequencyWords), OpenSubtitles 2018, MIT), without the words in the script's `EXCLUDE`: names, places, brands, English words, crude or hurtful words and odd inflected forms. Inflected forms that people use (`sagte`, `macht`, `bäume`) stay, unlike in English.
 
 No external API is used: the NYT's daily word is not an official API, its terms forbid scraping, and the answer is public every morning (a speed leaderboard would be meaningless). The api container has no internet access anyway.
 
@@ -117,7 +124,7 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 ## Daily Puzzles
 
 - **The day** runs from midnight to midnight in Europe/Berlin (`app/api/daily.py`, `GAMES_TIMEZONE`). Everything daily uses this one boundary: puzzles, leaderboards, streaks.
-- **Keys**: `wordle:2026-11-02`, `sudoku:daily:2026-11-02`, `puzzles:2026-11-02`, `pixelsweeper:2026-11-02`. The server derives them; the browser never sends a day.
+- **Keys**: `wordle:2026-11-02` (German: `wordle:de:2026-11-02`), `sudoku:daily:2026-11-02`, `puzzles:2026-11-02`, `pixelsweeper:2026-11-02`. The server derives them; the browser never sends a day.
 - **Same for everyone**: the daily puzzle is generated with `random.Random(HMAC(pepper, key))`, so nobody can compute tomorrow's, and stored in the `puzzles` table the first time it is needed. After that it is read from the database; later code changes never change a day that has already started.
 - **Prepared in advance**: a background thread of the api generates today's and tomorrow's puzzles and refills the Sudoku pool every 10 minutes (`GAMES_PREPARE=0` switches it off, e.g. for tests).
 - **One run per account and day**: a unique index on `(user_id, puzzle_key)`. Starting again (refresh, another device) returns the same run with its progress.
@@ -147,9 +154,10 @@ The browser records the tick of every turn (`"<ticks since the last turn in base
 
 | Game | Board | Who | Ranked by |
 |---|---|---|---|
-| Wordle | Am schnellsten | accounts | time, tries (solved today) |
-| Wordle | Wenigste Versuche | accounts | tries, time |
-| Wordle | Gäste | guests | time, tries |
+| Wordle | Am schnellsten (tabs "Englisch" and "Deutsch") | accounts | time, tries (solved today) |
+| Wordle | Wenigste Versuche (both languages) | accounts | tries, time |
+| Wordle | Gäste · Englisch, Gäste · Deutsch | guests | time, tries |
+| Wordle | Bestzeiten · Englisch, Bestzeiten · Deutsch (tab "Allzeit") | accounts | best time per player, tries |
 | Sudoku | Am schnellsten | accounts | time, mistakes (today's puzzle) |
 | Sudoku | Ohne Hilfe | accounts | checks, mistakes, time |
 | Sudoku | Gäste | guests | time, mistakes |
@@ -190,7 +198,7 @@ A new game with records: add it to `RECORDS` in the page and give it an "Allzeit
 
 "Spielen gerade" next to the Wordle board, like Discord's activity:
 
-- the page asks `GET /api/games/wordle/activity?run=<id>` every 5 seconds while the tab is visible; asking with one's own run counts as a sign of life
+- the page asks `GET /api/games/wordle/activity?run=<id>&lang=de` (`lang` only for German) every 5 seconds while the tab is visible; asking with one's own run counts as a sign of life
 - **active**: an unfinished run of today seen in the last 60 seconds; closed pages drop out after a minute
 - **finished**: today's finished runs, with solved or not
 - per player only the name, the status and the colour pattern of the rows already played (`"gybbb"`): never letters, nothing about future rows, never the answer
@@ -218,7 +226,7 @@ All under `/api/games/`, JSON, errors as in [accounts.md](accounts.md#endpoints)
 | `POST /runs/{id}/hint` | `path` | Zip: `keep` (correct part) and `next` cells |
 | `POST /runs/{id}/sweep` | `moves` (`["r12", "f40", "c33"]`, at most 300) | Pixelsweeper: the board after them, the end on a mine or the last safe cell |
 | `POST /runs/{id}/end` | `inputs`, `ticks` | Snake: replayed `result` |
-| `GET /wordle/activity` | `?run=` | see above |
+| `GET /wordle/activity` | `?run=`, `?lang=de` | see above |
 | `GET /{game}/stats` | | own statistics (accounts only) |
 | `GET /today` | | today's day; for accounts their status and streak per daily game |
 | `GET /{game}/boards` | | board metadata |
