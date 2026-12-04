@@ -1,160 +1,393 @@
 <script lang="ts">
+	import type { Action } from 'svelte/action';
 	import { tr } from '$lib/i18n';
-	import { account, api } from '$lib/account.svelte';
-	import GameCard, { type TodayGame } from '$lib/components/GameCard.svelte';
-	import { DAILY_GAMES } from '$lib/games';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
-	import { loadProjects, projectHref } from '$lib/minecraft/api';
-	import { Live } from '$lib/minecraft/live.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
-	import PixelIcon from '$lib/minecraft/PixelIcon.svelte';
 	import { reveal } from '$lib/minecraft/reveal';
 	import { LATEST } from '$lib/patchnotes';
+	import { PROJECTS } from '$lib/portfolio/projects';
+	import { progress } from '$lib/portfolio/scroll';
+	import Station from '$lib/portfolio/Station.svelte';
 
-	// the daily puzzles first: they are what changes here every day
-	const DAILY = DAILY_GAMES;
+	const GITHUB = 'https://github.com/MrXMrQ';
+	const LINKEDIN = 'https://www.linkedin.com/in/marvin-b%C3%A4umer-023b41359/';
+	const BITFROST = 'https://bitfrost.mrxmrq.de';
+	const BITFROST_GITHUB = 'https://github.com/bitfrost-studio';
 
-	let today = $state<Record<string, TodayGame> | null>(null);
-	$effect(() => {
-		if (!account.user) {
-			today = null;
-			return;
-		}
-		api<{ games: Record<string, TodayGame> }>('games/today')
-			.then((res) => (today = res.games))
-			.catch(() => (today = null));
-	});
+	/*
+	 * The walk: which stop of the path is at the middle of the screen. -1 is the start (2023),
+	 * PROJECTS.length the end ("today"). It colours the backdrop, names the year on the walker and
+	 * lights the nodes that have been passed.
+	 */
+	let active = $state(-1);
+	const END = PROJECTS.length;
 
-	const live = new Live(loadProjects);
-	$effect(() => live.start());
-	const server = $derived(live.data?.find((p) => !p.archived && p.ok));
+	// the stops that have begun above the middle of the screen; the last of them is the active one
+	const passed = new Set<number>();
+	let observer: IntersectionObserver | undefined;
+	const stops = new Map<Element, number>();
+
+	const stop: Action<HTMLElement, number> = (node, index) => {
+		// the root reaches far above the screen and ends at its middle: a stop intersects it
+		// from the moment its top has passed the middle until long after it has left the screen
+		observer ??= new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					const i = stops.get(entry.target) ?? -1;
+					if (entry.isIntersecting) passed.add(i);
+					else passed.delete(i);
+				}
+				active = passed.size ? Math.max(...passed) : -1;
+			},
+			{ rootMargin: '100000px 0px -50% 0px' }
+		);
+		stops.set(node, index);
+		observer.observe(node);
+		return {
+			destroy() {
+				observer?.unobserve(node);
+				stops.delete(node);
+				passed.delete(index);
+			}
+		};
+	};
+
+	const year = $derived(active < 0 ? '2023' : active >= END ? tr('Heute', 'Today') : String(PROJECTS[active].year));
+	const tone = $derived(active >= 0 && active < END ? PROJECTS[active].tone : undefined);
+
+	const TOOLBOX = $derived([
+		{ label: tr('Sprachen', 'Languages'), items: ['Java', 'Python', 'C#', 'TypeScript', 'C++'] },
+		{ label: tr('Frameworks & Engines', 'Frameworks & engines'), items: ['Unity', 'SvelteKit', 'React', 'Flask', 'FastAPI'] },
+		{ label: tr('Werkzeuge & Hardware', 'Tools & hardware'), items: ['Git', 'Docker', 'Linux', 'Arduino'] }
+	]);
 </script>
 
 <svelte:head>
-	<title>mrxmrq</title>
+	<title>{tr('Marvin · MrXMrQ · Portfolio', 'Marvin · MrXMrQ · Portfolio')}</title>
 	<meta
 		name="description"
 		content={tr(
-			'Browser-Games mit täglichen Rätseln und Bestenlisten, Minecraft-Projekte mit Live-Statistiken und kleine Werkzeuge von MrXMrQ.',
-			'Browser games with daily puzzles and leaderboards, Minecraft projects with live stats and small tools by MrXMrQ.'
+			'Portfolio von Marvin (MrXMrQ): Spiele, Werkzeuge für das Homelab und Webprojekte, von Galaxy Wars bis Remote Control.',
+			'Portfolio of Marvin (MrXMrQ): games, homelab tools and web projects, from Galaxy Wars to Remote Control.'
 		)}
 	/>
 </svelte:head>
 
 <McHero
 	tone="gold"
-	eyebrow="Portfolio"
-	title={tr('Hi, ich bin MrXMrQ.', 'Hi, I’m MrXMrQ.')}
+	eyebrow="Portfolio · MrXMrQ"
+	title={tr('Hi, ich bin Marvin.', 'Hi, I’m Marvin.')}
 	lead={tr(
-		'Hier baue ich Browser-Games, Minecraft-Projekte und kleine Werkzeuge. Das eigentliche Portfolio entsteht noch.',
-		'This is where I build browser games, Minecraft projects and small tools. The actual portfolio is still in the works.'
+		'Ich baue Spiele, Werkzeuge für mein Homelab und ab und zu ein Webprojekt. Scroll mit durch meine Projekte, vom ersten Remake bis zu dem, woran ich gerade sitze.',
+		'I build games, tools for my homelab and the occasional web project. Scroll along through my projects, from my first remake to what I am working on right now.'
 	)}
 >
 	<div class="actions">
-		<a class="btn" data-tone="amethyst" href="/games/">{tr('Zu den Games →', 'To the games →')}</a>
-		<a class="btn" href="/minecraft/">{tr('Zu Minecraft →', 'To Minecraft →')}</a>
+		<a class="btn" data-tone="ender" href="#projekte">{tr('Zu den Projekten ↓', 'To the projects ↓')}</a>
+		<a class="btn" href={GITHUB} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
 	</div>
-	<!-- the newest update, linked to its patch notes -->
-	<a class="news" href="/patchnotes/#update-{LATEST.date}">
-		<span class="new" data-tone="grass">{tr('Neu', 'New')}</span>
-		<span class="news-text">{tr(LATEST.title[0], LATEST.title[1])}</span>
-		<span class="news-go">{tr('Patchnotes →', 'Patch notes →')}</span>
-	</a>
 </McHero>
 
-<section class="band teeth" data-band="night" aria-labelledby="today-h">
-	<BandDeco stars seed={11} count={6} />
-	<div class="wrap">
-		<div class="band-head" use:reveal>
-			<div>
-				<h2 id="today-h" class="h-band">{tr('Heute', 'Today')}</h2>
-				<p class="soft">{tr('Jeden Tag neu, für alle dieselben Rätsel.', 'New every day, the same puzzles for everyone.')}</p>
-			</div>
-			<span class="head-links">
-				<a class="btn small" href="/bestenliste/">{tr('Bestenliste →', 'Leaderboard →')}</a>
-				<a class="btn small" href="/games/">{tr('Alle Games →', 'All games →')}</a>
+<section class="journey" id="projekte" data-tone={tone} aria-labelledby="projekte-h">
+	<div class="wrap path" use:progress={{ prop: '--p', mode: 'through' }}>
+		<!-- the path: dashed ahead, solid behind; the walker stays at the middle of the screen -->
+		<div class="rail" aria-hidden="true">
+			<span class="track"></span>
+			<span class="fill"></span>
+			<span class="walker">
+				{#key year}<span class="walker-year">{year}</span>{/key}
 			</span>
 		</div>
-		<div class="grid daily">
-			{#each DAILY as game, i (game.id)}
-				<GameCard {game} day={today?.[game.id]} index={i} />
-			{/each}
-		</div>
+
+		<header class="intro" use:stop={-1}>
+			<span class="node start" class:reached={active >= -1} aria-hidden="true"></span>
+			<div use:reveal>
+				<h2 id="projekte-h" class="h-band">{tr('Projekte', 'Projects')}</h2>
+				<p class="intro-text">
+					{tr(
+						'Angefangen hat alles 2023 mit kleinen Java-Spielen: erst ein Asteroiden-Ausweicher, dann mein erster Weltraum-Shooter. Seitdem lerne ich am liebsten, indem ich etwas Echtes baue, auch wenn es mal unfertig bleibt. Von hier an geht es Station für Station durch meine wichtigsten Projekte.',
+						'It all started in 2023 with small Java games: first an asteroid dodger, then my first space shooter. Since then I learn best by building something real, even if it stays unfinished. From here it goes stop by stop through my main projects.'
+					)}
+				</p>
+			</div>
+		</header>
+
+		{#each PROJECTS as project, i (project.id)}
+			<div class="stop" use:stop={i}>
+				<Station {project} flip={i % 2 === 1} reached={active >= i}>
+					{#if project.id === 'mrxmrq'}
+						<a class="news" href="/patchnotes/#update-{LATEST.date}">
+							<span class="new">{tr('Neu', 'New')}</span>
+							<span class="news-text">{tr(LATEST.title[0], LATEST.title[1])}</span>
+							<span class="news-go">{tr('Patchnotes →', 'Patch notes →')}</span>
+						</a>
+					{/if}
+				</Station>
+			</div>
+		{/each}
+
+		<footer class="end" use:stop={END}>
+			<span class="node finish" class:reached={active >= END} aria-hidden="true"></span>
+			<div use:reveal>
+				<p class="end-title">{tr('Fortsetzung folgt\u00a0…', 'To be continued\u00a0…')}</p>
+				<p class="end-text">
+					{tr('Neue Projekte landen zuerst auf GitHub.', 'New projects land on GitHub first.')}
+					<a href={GITHUB} target="_blank" rel="noopener noreferrer">github.com/MrXMrQ ↗</a>
+				</p>
+			</div>
+		</footer>
 	</div>
 </section>
 
-<section class="band teeth" data-tone="grass" aria-labelledby="server-h">
-	<BandDeco seed={12} count={5} />
+<section class="band teeth" data-band="night" aria-labelledby="toolbox-h">
+	<BandDeco stars seed={21} count={0} />
 	<div class="wrap">
-		<div class="band-head" use:reveal>
+		<div class="band-head">
 			<div>
-				<h2 id="server-h" class="h-band">Minecraft</h2>
-				<p class="soft">{tr('Unsere Server mit Bestenlisten, Fun Facts und jedem Tod.', 'Our servers with leaderboards, fun facts and every death.')}</p>
+				<h2 id="toolbox-h" class="h-band">{tr('Werkzeugkasten', 'Toolbox')}</h2>
+				<p class="soft">{tr('Womit ich am meisten baue.', 'What I build with most.')}</p>
 			</div>
 		</div>
-		<div class="box flat server" use:reveal>
-			{#if server}
-				<div>
-					<p class="name">{server.name}</p>
-					<p class="state">
-						{#if server.server?.reachable}
-							<span class="dot" aria-hidden="true"></span>
-							{server.server.online === 1
-								? tr('1 Person online', '1 player online')
-								: tr(`${server.server.online} online`, `${server.server.online} online`)}
-							· {tr(`${server.players ?? 0} Spieler bisher`, `${server.players ?? 0} players so far`)}
-						{:else}
-							{tr('Server gerade offline', 'Server offline right now')}
-						{/if}
-					</p>
-				</div>
-				<a class="btn" data-tone="grass" href={projectHref(server.slug)}>{tr('Zum Server →', 'To the server →')}</a>
-			{:else}
-				<p class="name">{tr('Alle Projekte', 'All projects')}</p>
-				<a class="btn" data-tone="grass" href="/minecraft/">{tr('Zu Minecraft →', 'To Minecraft →')}</a>
-			{/if}
-		</div>
-	</div>
-</section>
 
-<section class="band teeth" aria-labelledby="tools-h">
-	<BandDeco seed={13} count={4} />
-	<div class="wrap">
-		<div class="band-head" use:reveal>
-			<h2 id="tools-h" class="h-band">{tr('Werkzeuge', 'Tools')}</h2>
+		<div class="toolbox">
+			{#each TOOLBOX as group, i (i)}
+				<div class="group" style:--i={i} use:reveal>
+					<p class="group-label">{group.label}</p>
+					<ul class="tags">
+						{#each group.items as item (item)}<li>{item}</li>{/each}
+					</ul>
+				</div>
+			{/each}
 		</div>
-		<div class="grid tools">
-			<a class="box tool" data-tone="diamond" href="/pixel-link/" use:reveal>
-				<span class="ico"><PixelIcon name="link" size={24} /></span>
-				<span class="text">
-					<span class="h3">Pixel-Link</span>
-					<span>{tr('Kurze Links mit QR-Code und Aufrufzahlen, ohne Tracking.', 'Short links with QR code and click counts, without tracking.')}</span>
-				</span>
-			</a>
-			<a class="box tool" data-tone="lava" href="/pixel-kino/" style:--i={1} use:reveal>
-				<span class="ico"><PixelIcon name="screen" size={24} /></span>
-				<span class="text">
-					<span class="h3">Pixel-Kino</span>
-					<span>{tr('YouTube-Videos zusammen schauen, mit Chat und synchronem Play.', 'Watch YouTube together, with chat and synchronised play.')}</span>
-				</span>
-			</a>
+
+		<div class="grid outro">
+			<div class="box" data-tone="amethyst" use:reveal>
+				<p class="box-title">BitFrost Studio</p>
+				<p>
+					{tr(
+						'Spiele mache ich inzwischen zusammen mit einem Freund unter BitFrost Studio, einem kleinen Indie-Studio. Unsere Spiele erscheinen dort.',
+						'These days I make games together with a friend as BitFrost Studio, a small indie studio. Our games are released there.'
+					)}
+				</p>
+				<div class="box-links">
+					<a class="btn" href={BITFROST} target="_blank" rel="noopener noreferrer">{tr('Zur Website ↗', 'To the website ↗')}</a>
+					<a class="btn" href={BITFROST_GITHUB} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+				</div>
+			</div>
+			<div class="box" style:--i={1} use:reveal>
+				<p class="box-title">{tr('Kontakt', 'Contact')}</p>
+				<p>{tr('Am besten erreichst du mich über GitHub oder LinkedIn.', 'The best way to reach me is GitHub or LinkedIn.')}</p>
+				<div class="box-links">
+					<a class="btn" data-tone="gold" href={GITHUB} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+					<a class="btn" data-tone="sky" href={LINKEDIN} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+				</div>
+			</div>
 		</div>
+
+		<p class="motto">~Expect the unexpected</p>
 	</div>
 </section>
 
 <style>
-	.head-links {
+	/* the backdrop of the walk takes on the colour of the project in view */
+	@property --walk-bg {
+		syntax: '<color>';
+		inherits: true;
+		initial-value: transparent;
+	}
+
+	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px 10px;
+		margin-top: 22px;
 	}
 
+	.journey {
+		--walk-bg: var(--paper);
+		/* geometry of the rail: its width and where the track runs in it */
+		--rail-w: 120px;
+		--rail-x: 52px;
+		position: relative;
+		padding-block: var(--space-band) calc(var(--space-band) * 1.4);
+		background: var(--walk-bg);
+		transition: --walk-bg 900ms var(--ease);
+		/* pieces fly in from beside the pictures */
+		overflow-x: clip;
+	}
+
+	.journey[data-tone] {
+		--walk-bg: color-mix(in oklab, var(--tone) 17%, var(--paper));
+	}
+
+	/* pixel teeth that bite into the hero, in the colour of the walk */
+	.journey::before {
+		content: '';
+		position: absolute;
+		inset: calc(var(--teeth) * -1) 0 auto;
+		height: var(--teeth);
+		background: linear-gradient(90deg, var(--walk-bg) 50%, transparent 0) 0 0 / calc(var(--teeth) * 2) 100%;
+		pointer-events: none;
+	}
+
+	@media (max-width: 760px) {
+		.journey {
+			--rail-w: 34px;
+			--rail-x: 9px;
+		}
+	}
+
+	.path {
+		position: relative;
+		padding-left: calc(var(--gutter) + var(--rail-w));
+	}
+
+	/* ---------- the rail ---------- */
+
+	.rail {
+		position: absolute;
+		top: 18px;
+		bottom: 18px;
+		left: var(--gutter);
+		width: var(--rail-w);
+		pointer-events: none;
+	}
+
+	.track,
+	.fill {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: calc(var(--rail-x) - 3px);
+		width: 6px;
+	}
+
+	/* ahead: stepping stones */
+	.track {
+		background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--line) 30%, transparent) 0 12px, transparent 0 24px);
+	}
+
+	/* behind: solid, up to the walker */
+	.fill {
+		background: var(--line);
+		transform: scaleY(var(--p, 1));
+		transform-origin: top;
+	}
+
+	/* the walker: the year of the stop in view, always at the middle of the screen */
+	.walker {
+		position: sticky;
+		top: 50vh;
+		z-index: 2;
+		display: grid;
+		place-items: center;
+		width: calc(var(--rail-x) * 2);
+		translate: 0 -50%;
+	}
+
+	.walker-year {
+		display: block;
+		padding: 6px 8px;
+		background: var(--gold);
+		color: var(--on-tone);
+		font-family: var(--font-display);
+		font-size: var(--pix-2);
+		line-height: 1;
+		text-transform: uppercase;
+		box-shadow: var(--bevel), var(--outline), var(--drop);
+		animation: step-in 260ms var(--ease) both;
+	}
+
+	.journey[data-tone] .walker-year {
+		background: var(--tone);
+	}
+
+	@keyframes step-in {
+		from {
+			opacity: 0;
+			translate: 0 -10px;
+		}
+	}
+
+	@media (max-width: 760px) {
+		.walker-year {
+			width: 14px;
+			height: 14px;
+			padding: 0;
+			overflow: hidden;
+			font-size: 0;
+			box-shadow: var(--bevel), var(--outline);
+		}
+	}
+
+	/* the nodes of start and end (the stations draw their own) */
+	.node {
+		position: absolute;
+		top: 10px;
+		left: calc(var(--rail-x) - var(--rail-w) - 9px);
+		width: 18px;
+		height: 18px;
+		background: var(--paper);
+		box-shadow: var(--outline);
+	}
+
+	.node.reached {
+		background: var(--gold);
+		box-shadow: var(--bevel), var(--outline);
+	}
+
+	/* ---------- stops ---------- */
+
+	.intro,
+	.end {
+		position: relative;
+		max-width: 720px;
+	}
+
+	.intro {
+		margin-bottom: clamp(80px, 12vw, 150px);
+	}
+
+	.intro-text {
+		margin: 18px 0 0;
+		font-size: 1.15rem;
+		font-weight: 600;
+		line-height: 1.55;
+	}
+
+	.stop + .stop {
+		margin-top: clamp(110px, 16vw, 210px);
+	}
+
+	.end {
+		margin-top: clamp(110px, 16vw, 200px);
+	}
+
+	.end-title {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--pix-3);
+		line-height: 28px;
+		text-transform: uppercase;
+	}
+
+	.end-text {
+		margin: 12px 0 0;
+		font-weight: 600;
+	}
+
+	.end-text a {
+		font-weight: 800;
+		color: var(--ink);
+	}
+
+	/* the newest update of the site, in its station */
 	.news {
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px 10px;
-		margin-top: 18px;
+		margin-top: 22px;
 		padding: 6px 10px 6px 6px;
 		background: var(--white);
 		color: var(--ink);
@@ -170,7 +403,7 @@
 
 	.new {
 		padding: 2px 8px;
-		background: var(--tone);
+		background: var(--grass);
 		color: var(--on-tone);
 		font-size: 0.72rem;
 		font-weight: 900;
@@ -183,104 +416,85 @@
 		color: var(--ink-soft);
 	}
 
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px 10px;
-		margin-top: 22px;
+	/* ---------- toolbox, studio, contact ---------- */
+
+	.toolbox {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 24px;
 	}
 
-	/* four cards: one row on wide screens, two by two below, one under the other on phones */
-	.daily {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 24px 20px;
-	}
-
-	@media (min-width: 1180px) {
-		.daily {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
+	@media (max-width: 860px) {
+		.toolbox {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 18px;
 		}
 	}
 
-	@media (max-width: 640px) {
-		.daily {
+	.group-label {
+		margin: 0 0 10px;
+		font-size: 0.8rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		opacity: 0.78;
+	}
+
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.tags li {
+		padding: 6px 10px;
+		background: rgb(255 255 255 / 0.08);
+		box-shadow: 0 0 0 2px rgb(255 255 255 / 0.3);
+		margin: 2px;
+		font-weight: 800;
+	}
+
+	.outro {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 24px 28px;
+		margin-top: clamp(36px, 6vw, 56px);
+	}
+
+	@media (max-width: 760px) {
+		.outro {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 
-	.server {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px 24px;
-		max-width: 720px;
-	}
-
-	.server p {
-		margin: 0;
-	}
-
-	.server .btn {
-		margin-block: 0 6px;
-	}
-
-	.name {
+	.box-title {
+		margin: 0 0 10px;
 		font-family: var(--font-display);
 		font-size: var(--pix-3);
 		line-height: 28px;
 		text-transform: uppercase;
 	}
 
-	.state {
+	.box p {
+		font-weight: 600;
+		line-height: 1.5;
+	}
+
+	.box-links {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: 2px 8px;
-		font-weight: 600;
+		gap: 6px 12px;
+		margin-top: 18px;
 	}
 
-	.dot {
-		width: 10px;
-		height: 10px;
-		background: var(--grass);
-		box-shadow: var(--outline-thin);
-	}
-
-	.tools {
-		--min: 300px;
-		gap: 24px 20px;
-	}
-
-	.tool {
-		display: flex;
-		align-items: flex-start;
-		gap: 14px;
-		text-decoration: none;
-	}
-
-	.ico {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: 44px;
-		height: 44px;
-		background: var(--white);
-		color: var(--ink);
-		box-shadow: var(--outline-thin);
-		margin: 2px;
-	}
-
-	.text {
-		display: grid;
-		gap: 4px;
-		font-weight: 600;
-	}
-
-	.h3 {
+	.motto {
+		margin: clamp(40px, 6vw, 64px) 0 0;
 		font-family: var(--font-display);
-		font-size: var(--pix-3);
-		line-height: 28px;
-		text-transform: uppercase;
+		font-size: var(--pix-2);
+		line-height: 1;
+		text-align: center;
+		opacity: 0.7;
 	}
 </style>
