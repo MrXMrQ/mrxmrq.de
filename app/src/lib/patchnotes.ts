@@ -41,6 +41,34 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 
 export const UPDATES: Update[] = [
 	{
+		date: '2026-12-04',
+		title: ['Das Portfolio ist da', 'The portfolio is here'],
+		summary: [
+			'Die Startseite ist jetzt mein Portfolio: ein Weg durch meine Projekte, von Galaxy Wars bis Remote Control.',
+			'The home page is now my portfolio: a walk through my projects, from Galaxy Wars to Remote Control.'
+		],
+		tone: 'gold',
+		icon: 'star',
+		changes: [
+			{
+				area: 'site',
+				kind: 'new',
+				text: [
+					'Portfolio auf der Startseite: Beim Scrollen gehst du Station für Station durch meine Projekte, jedes Bild setzt sich dabei aus seinen Teilen zusammen. Eine Jahreszahl wandert mit und zeigt, wo du gerade bist.',
+					'Portfolio on the home page: while you scroll you walk stop by stop through my projects, and every picture puts itself together from its pieces. A year walks along and shows where you are.'
+				]
+			},
+			{
+				area: 'site',
+				kind: 'better',
+				text: [
+					'Die Rätsel des Tages, der Minecraft-Server und die Werkzeuge stehen nicht mehr auf der Startseite. Du findest sie wie gewohnt unter Games, Minecraft, Pixel-Link und Pixel-Kino.',
+					'Today’s puzzles, the Minecraft server and the tools are no longer on the home page. You find them as before under Games, Minecraft, Pixel-Link and Pixel-Kino.'
+				]
+			}
+		]
+	},
+	{
 		date: '2026-12-03',
 		title: ['Wordle auf Deutsch', 'Wordle in German'],
 		summary: [

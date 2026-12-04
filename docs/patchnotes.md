@@ -1,10 +1,10 @@
 # Patchnotes
 
-`/patchnotes/` lists every update of the site: the newest one big on top, every update before it as a timeline below, filterable by area. The home page links the newest one below its buttons ("Neu: …"), the footer has "Patchnotes" under "Mehr".
+`/patchnotes/` lists every update of the site: the newest one big on top, every update before it as a timeline below, filterable by area. The portfolio links the newest one in the mrxmrq.de station ("Neu: …"), the footer has "Patchnotes" under "Mehr".
 
 ## Adding an update
 
-Everything is in `app/src/lib/patchnotes.ts`; the page and the home page read it, nothing else changes.
+Everything is in `app/src/lib/patchnotes.ts`; the page and the portfolio read it, nothing else changes.
 
 1. Add an entry **at the top** of `UPDATES` (the list is newest first; `LATEST` is the first one, and "Update N" is counted from the bottom):
    - `date`: the day it went live (`YYYY-MM-DD`), also the anchor `#update-<date>`. One update per deploy day; small fixes of the same day join it.

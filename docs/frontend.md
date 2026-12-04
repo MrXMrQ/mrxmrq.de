@@ -6,7 +6,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 
 | Route | File | Content |
 |---|---|---|
-| `/` | `src/routes/+page.svelte` | Start page: today's puzzles, the running Minecraft server, tools (the portfolio itself comes later) |
+| `/` | `src/routes/+page.svelte` | Portfolio: hero, the walk through the projects (`src/lib/portfolio/`, see [Portfolio](#portfolio-srclibportfolio)), toolbox, BitFrost Studio and contact |
 | `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`, with today's status for accounts) |
 | `/games/wordle/`, `/games/sudoku/`, `/games/pixelsweeper/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
 | `/games/pixel-quiz/`, `host/`, `play/?lobby=…` | `src/routes/games/pixel-quiz/` | Pixel-Quiz: lobby list, hosting, the game (`src/lib/games/quiz/`, see [games.md](games.md#pixel-quiz)) |
@@ -178,6 +178,27 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 
 - Monocraft: `src/lib/assets/Monocraft.woff2` (OFL, license in `static/fonts/`), bundled with a hash, loaded with `@font-face` and preloaded in `+layout.svelte`.
 - Bricolage Grotesque: `@fontsource-variable/bricolage-grotesque` (dev dependency, bundled at build time).
+
+## Portfolio (`src/lib/portfolio/`)
+
+The home page is a walk through the flagship projects of github.com/MrXMrQ (the pinned repositories and Remote-Control), oldest first. Texts follow each repository's README.
+
+| File | Content |
+|---|---|
+| `projects.ts` | `PROJECTS`: one entry per project (year, tone, texts in both languages as getters, highlights, tech, state, repo, extra links, picture). Screenshots live in `src/lib/assets/portfolio/` (WebP, 1280px main and 720px detail picture, converted from the repositories' `docs/`) |
+| `Station.svelte` | one project: node on the path, heading, the picture (`Stage`), text, highlights, tech, status, links; every other station mirrored; stacked below 900px |
+| `Stage.svelte` | the picture: a window (title bar with the project's file name) around a screenshot or a drawn scene, a second smaller window, three blocks in the tone |
+| `LedScene`, `SiteScene`, `RemoteScene` | drawn pictures for projects without screenshots: the LED strip and the ESP8266, the site made of its own `GamePreview`s, the Remote Control blueprint (phone, UDP and TLS channel, PC) |
+| `scroll.ts` | `use:progress`: writes the scroll progress of an element as a custom property (`enter`: 0 → 1 while it rises into view; `through`: the share above the middle of the screen) |
+
+How it moves:
+
+- **Putting the pictures together:** `Stage` gets `--a` (0 → 1 while it rises from the bottom edge to 36 % of the screen). Every `.piece` inside flies from `--dx`/`--dy` into place between `--d` and `--d + --len` (ease-out, computed in CSS from `--a`), so scrolling back takes it apart again. Screenshots fall into 4 × 3 tiles (`clip-path` on full-size copies) with the whole picture under them, which fades in at the end and hides the seams. At `--a: 1` every offset is exactly 0; without JS and with reduced motion nothing is written and the CSS default (complete) applies.
+- **The path:** a dashed track in the rail left of the stations, filled solid up to the middle of the screen (`--p` from `progress` in `through` mode, `scaleY`). The walker sticks at the middle (`position: sticky; top: 50vh`) and shows the year of the active stop; nodes light up once passed. The active stop is the last one whose top is above the middle (an `IntersectionObserver` whose root reaches far above the screen and ends at its middle).
+- **The backdrop** takes on the tone of the active project (`--walk-bg`, a registered `<color>` that transitions; the teeth into the hero use it too).
+- Text never moves in a parallax layer: headings and text fade with `use:reveal` like the rest of the site; only blocks and the second window have parallax.
+
+Class names: the site has global `.card` and `.chip` classes (`layout.css`), so the scenes use other names (`.mini`, `.soc`).
 
 ## Minecraft Code (`src/lib/minecraft/`)
 
