@@ -41,7 +41,7 @@ export const KINDS: Record<Kind, { name: Pair; tone: string }> = {
 
 export const UPDATES: Update[] = [
 	{
-		date: '2026-12-04',
+		date: '2026-12-05',
 		title: ['Das Portfolio ist da', 'The portfolio is here'],
 		summary: [
 			'Die Startseite ist jetzt mein Portfolio: ein Weg durch meine Projekte, von Galaxy Wars bis Remote Control.',
@@ -54,8 +54,8 @@ export const UPDATES: Update[] = [
 				area: 'site',
 				kind: 'new',
 				text: [
-					'Portfolio auf der Startseite: Beim Scrollen gehst du Station für Station durch meine Projekte, jedes Bild setzt sich dabei aus seinen Teilen zusammen. Eine Jahreszahl wandert mit und zeigt, wo du gerade bist.',
-					'Portfolio on the home page: while you scroll you walk stop by stop through my projects, and every picture puts itself together from its pieces. A year walks along and shows where you are.'
+					'Portfolio auf der Startseite: Beim Scrollen gehst du Station für Station durch meine Projekte, jedes Bild setzt sich dabei aus seinen Teilen zusammen. Ein Pfad schlängelt sich von Projekt zu Projekt, an seiner Spitze wandert die Jahreszahl mit.',
+					'Portfolio on the home page: while you scroll you walk stop by stop through my projects, and every picture puts itself together from its pieces. A path winds from project to project, with the year walking along at its head.'
 				]
 			},
 			{
