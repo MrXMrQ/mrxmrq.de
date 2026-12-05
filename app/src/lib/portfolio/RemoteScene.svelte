@@ -10,21 +10,21 @@
 </script>
 
 <div class="scene" aria-hidden="true">
-	<span class="sticker wip piece" style:--dy="-30px" style:--d="0.5" style:--len="0.3">{tr('In Arbeit', 'In progress')}</span>
+	<span class="sticker wip piece" style:--dy="120px" style:--d="0.4" style:--len="0.45">{tr('In Arbeit', 'In progress')}</span>
 
 	<div class="row">
-		<div class="phone piece" style:--dx="-120px" style:--dy="30px" style:--d="0.1">
+		<div class="phone piece" style:--dy="200px" style:--d="0.1" style:--len="0.55">
 			<span class="pad"><span class="finger"></span></span>
 		</div>
 
 		<div class="lanes">
-			<div class="lane udp piece" style:--dy="30px" style:--d="0.3" style:--len="0.35">
+			<div class="lane udp piece" style:--dy="160px" style:--d="0.22" style:--len="0.5">
 				<span class="lane-label">UDP · {tr('Maus', 'Mouse')}</span>
 				<span class="line">
 					{#each Array(4) as _, i (i)}<span class="packet" style:--i={i}></span>{/each}
 				</span>
 			</div>
-			<div class="lane tls piece" style:--dy="40px" style:--d="0.38" style:--len="0.35">
+			<div class="lane tls piece" style:--dy="200px" style:--d="0.26" style:--len="0.5">
 				<span class="lane-label">TLS 1.3 · {tr('Befehle', 'Commands')}</span>
 				<span class="line">
 					<span class="packet slow"></span>
@@ -32,7 +32,7 @@
 			</div>
 		</div>
 
-		<div class="pc piece" style:--dx="120px" style:--dy="30px" style:--d="0.18">
+		<div class="pc piece" style:--dy="280px" style:--d="0.14" style:--len="0.55">
 			<span class="screen">
 				<span class="win-a"></span>
 				<span class="win-b"></span>

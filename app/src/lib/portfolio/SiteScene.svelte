@@ -11,15 +11,14 @@
 	const cards = IDS.map((id, i) => ({
 		id,
 		game: getGame(id),
-		// from the side the card sits on, a little from below
-		dx: [-170, 0, 170, -170, 0, 170][i],
-		dy: [-60, -130, -60, 150, 200, 150][i],
-		d: (0.12 + i * 0.08).toFixed(2)
+				// columns lag by different depths, the lower row deeper
+		dy: [140, 230, 180, 260, 340, 290][i],
+		d: (0.1 + (i % 3) * 0.05 + Math.floor(i / 3) * 0.06).toFixed(2)
 	}));
 </script>
 
 <div class="scene" aria-hidden="true">
-	<div class="head piece" style:--dy="-40px" style:--d="0.08" style:--len="0.3">
+	<div class="head piece" style:--dy="90px" style:--d="0.06" style:--len="0.4">
 		<span class="logo"></span>
 		<span class="tab on"></span>
 		<span class="tab"></span>
@@ -29,7 +28,7 @@
 	</div>
 	<div class="cards">
 		{#each cards as card (card.id)}
-			<div class="mini piece" style:--dx="{card.dx}px" style:--dy="{card.dy}px" style:--d={card.d} data-tone={card.game?.tone}>
+			<div class="mini piece" style:--dy="{card.dy}px" style:--d={card.d} style:--len="0.55" data-tone={card.game?.tone}>
 				<GamePreview id={card.id} />
 				<span class="name">{card.game?.name}</span>
 			</div>

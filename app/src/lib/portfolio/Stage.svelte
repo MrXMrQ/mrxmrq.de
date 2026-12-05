@@ -7,96 +7,46 @@
 	import { progress } from './scroll';
 
 	/**
-	 * The picture of a station: a window with the project's screenshot (or a drawn scene), a second
-	 * smaller window and a few blocks in the project's tone. It is put together while it scrolls
-	 * into view: `progress` writes --a (0 → 1) and every `.piece` flies from its offset (--dx, --dy)
-	 * into place, starting at --d. Complete at --a: 1, where every piece rests exactly in place;
-	 * without JS or with reduced motion it is complete from the start.
+	 * The picture of a station: a window with the project's screenshot (or a drawn scene) on a
+	 * slab in the project's tone, and a second smaller window in front. It is put together while
+	 * it scrolls into view: `progress` writes --a (0 → 1) and every `.piece` rises from --dy below
+	 * into place, starting at --d. The screenshot is cut into vertical strips that lag behind by
+	 * different depths, so they line up like layers of a parallax. Complete at --a: 1, where every
+	 * piece rests exactly in place; without JS or with reduced motion it is complete from the start.
 	 */
 	let { project, flip = false }: { project: Project; flip?: boolean } = $props();
 
-	// the screenshot falls apart into COLS × ROWS tiles that fly in from around it
-	const COLS = 4;
-	const ROWS = 3;
+	const STRIPS = 6;
+	// how far each strip lags (share of the deepest), a wave so neighbours stay close
+	const DEPTHS = [0.45, 0.8, 1, 0.75, 0.5, 0.3];
 
-	// small deterministic PRNG (mulberry32), so server and browser draw the same tiles
-	function random(s: number) {
-		return () => {
-			s = (s + 0x6d2b79f5) | 0;
-			let t = Math.imul(s ^ (s >>> 15), 1 | s);
-			t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-			return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-		};
-	}
-
-	const seed = $derived([...project.id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7));
-
-	const tiles = $derived.by(() => {
-		const rnd = random(seed);
-		const out = [];
-		for (let r = 0; r < ROWS; r++) {
-			for (let c = 0; c < COLS; c++) {
-				out.push({
-					// clip-path inset: top right bottom left, in % of the picture
-					clip: `inset(${(r * 100) / ROWS}% ${((COLS - c - 1) * 100) / COLS}% ${((ROWS - r - 1) * 100) / ROWS}% ${(c * 100) / COLS}%)`,
-					// outwards from the middle and a little from below: the picture rises into place
-					dx: Math.round((c - (COLS - 1) / 2) * 120 + (rnd() - 0.5) * 90),
-					dy: Math.round((r - (ROWS - 1) / 2) * 100 + 130 + rnd() * 110),
-					d: (0.08 + rnd() * 0.34).toFixed(2)
-				});
-			}
-		}
-		return out;
-	});
-
-	// blocks around the window: corner, size, offset and depth (parallax) per block
-	const blocks = $derived.by(() => {
-		const rnd = random(seed * 13);
-		// above the window's top corners and below its bottom left corner, never over the picture
-		const spots = [
-			{ x: -3, y: -9 },
-			{ x: 84, y: -12 },
-			{ x: 6, y: 90 }
-		];
-		return spots.map((spot, i) => ({
-			...spot,
-			size: [24, 16, 16][i],
-			filled: true,
-			depth: [-0.18, 0.12, -0.3][i],
-			dx: Math.round((rnd() - 0.5) * 160),
-			dy: Math.round(100 + rnd() * 80),
-			d: (0.1 + i * 0.12).toFixed(2)
-		}));
-	});
+	const strips = $derived(
+		Array.from({ length: STRIPS }, (_, k) => {
+			const depth = DEPTHS[flip ? STRIPS - 1 - k : k];
+			return {
+				clip: `inset(0 ${((STRIPS - k - 1) * 100) / STRIPS}% 0 ${(k * 100) / STRIPS}%)`,
+				dy: Math.round(60 + depth * 260),
+				d: (0.04 + depth * 0.12).toFixed(2)
+			};
+		})
+	);
 </script>
 
-<div class="stage" class:flip class:has-detail={!!project.detail} data-tone={project.tone} use:progress={{ prop: '--a', from: 1.05, to: 0.36 }}>
-	<div class="blocks" aria-hidden="true">
-		{#each blocks as b, i (i)}
-			<span class="spot" style:left="{b.x}%" style:top="{b.y}%" use:parallax={b.depth}>
-				<span class="block piece" class:filled={b.filled} style:--size="{b.size}px" style:--dx="{b.dx}px" style:--dy="{b.dy}px" style:--d={b.d}></span>
-			</span>
-		{/each}
+<div class="stage" class:flip class:has-detail={!!project.detail} data-tone={project.tone} use:progress={{ prop: '--a', from: 1.05, to: 0.4 }}>
+	<div class="slab-spot" use:parallax={0.06}>
+		<span class="slab piece" style:--dy="160px" style:--d="0.1" style:--len="0.6"></span>
 	</div>
 
-	<figure class="win piece main" class:light={project.visual === 'site'} style:--dy="70px" style:--d="0" style:--len="0.3">
+	<figure class="win piece main" class:light={project.visual === 'site'} style:--dy="90px" style:--d="0" style:--len="0.4">
 		<div class="bar" aria-hidden="true">
 			<i></i><i></i><i></i>
 			<span class="file">{project.file}</span>
 		</div>
 		{#if project.visual === 'shots' && project.main}
 			<div class="shot" style:aspect-ratio={project.main.ratio}>
-				<img class="base piece" src={project.main.src} alt={project.main.alt} loading="lazy" decoding="async" style:--d="0.8" style:--len="0.16" />
-				{#each tiles as t, i (i)}
-					<span
-						class="tile piece"
-						aria-hidden="true"
-						style:background-image="url({project.main.src})"
-						style:clip-path={t.clip}
-						style:--dx="{t.dx}px"
-						style:--dy="{t.dy}px"
-						style:--d={t.d}
-					></span>
+				<img class="base piece" src={project.main.src} alt={project.main.alt} loading="lazy" decoding="async" style:--d="0.82" style:--len="0.14" />
+				{#each strips as s, i (i)}
+					<span class="strip piece" aria-hidden="true" style:background-image="url({project.main.src})" style:clip-path={s.clip} style:--dy="{s.dy}px" style:--d={s.d} style:--len="0.6"></span>
 				{/each}
 			</div>
 		{:else if project.visual === 'leds'}
@@ -109,8 +59,8 @@
 	</figure>
 
 	{#if project.detail}
-		<div class="detail-spot" use:parallax={-0.08}>
-			<figure class="win piece detail" style:--dx={flip ? '-140px' : '140px'} style:--dy="50px" style:--d="0.42" style:--len="0.45">
+		<div class="detail-spot" use:parallax={-0.1}>
+			<figure class="win piece detail" style:--dy="260px" style:--d="0.3" style:--len="0.6">
 				<div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
 				<img src={project.detail.src} alt={project.detail.alt} loading="lazy" decoding="async" style:aspect-ratio={project.detail.ratio} />
 			</figure>
@@ -122,16 +72,14 @@
 	.stage {
 		--spread: 1;
 		position: relative;
-		/* room for the second window hanging off the bottom corner */
-		padding-bottom: 0;
 	}
 
 	.stage.has-detail {
-		padding-bottom: clamp(48px, 9vw, 96px);
+		padding-bottom: clamp(56px, 10vw, 120px);
 	}
 
 	/*
-	 * A piece of the picture: flies from (--dx, --dy) into place while --a passes from --d to
+	 * A piece of the picture: rises from (--dx, --dy) into place while --a passes from --d to
 	 * --d + --len, easing out (cubic), and fades in on the first part of the way. At --a: 1 the
 	 * offset is exactly 0, so screenshots and pixel scenes rest on whole pixels.
 	 */
@@ -148,6 +96,28 @@
 		}
 	}
 
+	/* the slab in the project's tone behind the window, a little deeper (slower) than it */
+	.slab-spot {
+		position: absolute;
+		inset: 28px -22px 0 34px;
+	}
+
+	.stage.has-detail .slab-spot {
+		bottom: clamp(56px, 10vw, 120px);
+	}
+
+	.flip .slab-spot {
+		inset: 28px 34px 0 -22px;
+	}
+
+	.slab {
+		display: block;
+		width: 100%;
+		height: 100%;
+		background: var(--tone);
+		box-shadow: var(--bevel), var(--outline);
+	}
+
 	/* the background is the one of the pictures: at fractional widths a hairline of it shows
 	   between the picture and the outline */
 	.win {
@@ -162,13 +132,13 @@
 		background: var(--paper);
 	}
 
-	/* title bar: three tone squares and the file name */
+	/* title bar: three squares and the file name */
 	.bar {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		height: 30px;
-		padding-inline: 10px;
+		gap: 7px;
+		height: 36px;
+		padding-inline: 12px;
 		background: var(--tone);
 		color: var(--on-tone);
 		box-shadow:
@@ -177,8 +147,8 @@
 	}
 
 	.bar i {
-		width: 10px;
-		height: 10px;
+		width: 12px;
+		height: 12px;
 		background: var(--white);
 		box-shadow: var(--outline-thin);
 		margin-right: 2px;
@@ -195,7 +165,7 @@
 	.file {
 		margin-left: 8px;
 		overflow: hidden;
-		font-size: 0.78rem;
+		font-size: 0.9rem;
 		font-weight: 800;
 		letter-spacing: 0.04em;
 		text-overflow: ellipsis;
@@ -205,12 +175,11 @@
 
 	.shot {
 		position: relative;
-		overflow: visible;
 		background: var(--night);
 	}
 
 	.shot img,
-	.tile {
+	.strip {
 		position: absolute;
 		inset: 0;
 		display: block;
@@ -218,26 +187,26 @@
 		height: 100%;
 	}
 
-	/* the whole picture under the tiles: it fades in at the end and hides the seams between them */
+	/* the whole picture under the strips: it fades in at the end and hides the seams between them */
 	.base {
 		object-fit: cover;
 	}
 
-	.tile {
+	.strip {
 		background-size: 100% 100%;
 	}
 
 	.detail-spot {
 		position: absolute;
-		right: -2%;
+		right: -4%;
 		bottom: 0;
 		z-index: 2;
-		width: 46%;
+		width: 44%;
 	}
 
 	.flip .detail-spot {
 		right: auto;
-		left: -2%;
+		left: -4%;
 	}
 
 	.detail img {
@@ -247,65 +216,31 @@
 	}
 
 	.detail .bar {
-		height: 22px;
-		gap: 4px;
+		height: 24px;
+		gap: 5px;
 	}
 
 	.detail .bar i {
-		width: 8px;
-		height: 8px;
-	}
-
-	.blocks {
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-	}
-
-	.spot {
-		position: absolute;
-		display: block;
-	}
-
-	.block {
-		display: block;
-		width: var(--size);
-		height: var(--size);
-		box-shadow: inset 0 0 0 3px var(--line);
-		animation: bob 6s ease-in-out infinite;
-	}
-
-	.block.filled {
-		background: var(--tone);
-		box-shadow:
-			var(--bevel),
-			inset 0 0 0 3px var(--line),
-			4px 4px 0 0 var(--hard);
-	}
-
-	.spot:nth-child(2) .block {
-		animation-delay: -2s;
-	}
-
-	.spot:nth-child(3) .block {
-		animation-delay: -4s;
-	}
-
-	/* stacked under the heading: the upper blocks would sit on its text */
-	@media (max-width: 900px) {
-		.spot:not(:last-child) {
-			display: none;
-		}
+		width: 9px;
+		height: 9px;
 	}
 
 	@media (max-width: 560px) {
+		.slab-spot {
+			inset: 18px -10px 0 18px;
+		}
+
+		.flip .slab-spot {
+			inset: 18px 18px 0 -10px;
+		}
+
 		.detail-spot {
 			width: 52%;
-			right: -1%;
+			right: -2%;
 		}
 
 		.flip .detail-spot {
-			left: -1%;
+			left: -2%;
 		}
 	}
 </style>

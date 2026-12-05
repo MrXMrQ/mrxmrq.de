@@ -18,21 +18,21 @@
 </script>
 
 <div class="scene" aria-hidden="true">
-	<div class="strip piece" style:--dy="-60px" style:--d="0.12" style:--len="0.35">
+	<div class="strip piece" style:--dy="140px" style:--d="0.1" style:--len="0.45">
 		{#each leds as led, i (i)}
 			<span class="led" style:--h={led.hue} style:--at={led.at} style:--i={i}></span>
 		{/each}
 	</div>
 
 	<div class="lower">
-		<div class="board piece" style:--dx="-90px" style:--dy="40px" style:--d="0.2">
+		<div class="board piece" style:--dy="220px" style:--d="0.16" style:--len="0.55">
 			<span class="wire"></span>
 			<span class="soc"></span>
 			<span class="antenna"></span>
 			<span class="label">ESP8266</span>
 		</div>
 
-		<div class="app piece" style:--dx="90px" style:--dy="40px" style:--d="0.28">
+		<div class="app piece" style:--dy="300px" style:--d="0.2" style:--len="0.55">
 			<span class="app-title">{tr('Animation', 'Animation')}</span>
 			<span class="modes">
 				{#each modes as mode, i (i)}

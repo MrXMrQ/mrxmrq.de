@@ -6,23 +6,16 @@
 	import Stage from './Stage.svelte';
 
 	/**
-	 * One project on the path: its node on the rail (lit once the walker has passed it), the
-	 * picture that is put together while scrolling, and the text, which only fades (never moves
-	 * in a parallax layer, so the pixel font stays sharp). Every other station is mirrored.
+	 * One project on the path (the snake draws its node beside the heading): the picture that is
+	 * put together while scrolling, and the text, which only fades (never moves in a parallax
+	 * layer, so the pixel font stays sharp). Every other station is mirrored.
 	 */
-	let {
-		project,
-		flip = false,
-		reached = false,
-		children
-	}: { project: Project; flip?: boolean; reached?: boolean; children?: Snippet } = $props();
+	let { project, flip = false, children }: { project: Project; flip?: boolean; children?: Snippet } = $props();
 
 	const STATE_TONES = { done: 'grass', stopped: 'gold', live: 'grass', wip: 'sky' } as const;
 </script>
 
 <article class="station" class:flip id={project.id} data-tone={project.tone} aria-labelledby="{project.id}-h">
-	<span class="node" class:reached aria-hidden="true"></span>
-
 	<header class="head" use:reveal>
 		<p class="meta">
 			<span class="sticker year">{project.year}</span>
@@ -66,17 +59,17 @@
 	.station {
 		position: relative;
 		display: grid;
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+		grid-template-columns: minmax(0, 13fr) minmax(0, 10fr);
 		grid-template-areas:
 			'visual head'
 			'visual body';
 		grid-template-rows: auto 1fr;
-		gap: 18px clamp(32px, 5vw, 64px);
+		gap: 22px clamp(40px, 5.5vw, 80px);
 		align-items: start;
 	}
 
 	.station.flip {
-		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+		grid-template-columns: minmax(0, 10fr) minmax(0, 13fr);
 		grid-template-areas:
 			'head visual'
 			'body visual';
@@ -111,28 +104,6 @@
 		}
 	}
 
-	/* the node on the path, left of the station in the rail (see the page for the rail's geometry) */
-	.node {
-		position: absolute;
-		top: 12px;
-		left: calc(var(--rail-x) - var(--rail-w) - 9px);
-		width: 18px;
-		height: 18px;
-		background: var(--paper);
-		box-shadow: var(--outline);
-		transition:
-			background-color var(--slow) var(--ease),
-			box-shadow var(--slow) var(--ease);
-	}
-
-	.node.reached {
-		background: var(--tone);
-		box-shadow:
-			var(--bevel),
-			var(--outline),
-			0 0 0 9px color-mix(in srgb, var(--tone) 30%, transparent);
-	}
-
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
@@ -146,7 +117,7 @@
 	}
 
 	.when {
-		font-size: 0.82rem;
+		font-size: 0.95rem;
 		font-weight: 800;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
@@ -157,11 +128,18 @@
 	.name {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: var(--pix-4);
+		font-size: var(--pix-5);
 		font-weight: 400;
-		line-height: 1;
+		line-height: 46px;
 		text-transform: uppercase;
 		overflow-wrap: anywhere;
+	}
+
+	@media (max-width: 1100px) {
+		.name {
+			font-size: var(--pix-4);
+			line-height: 1;
+		}
 	}
 
 	@media (max-width: 560px) {
@@ -172,39 +150,41 @@
 	}
 
 	.lead {
-		margin: 14px 0 0;
-		font-size: 1.15rem;
+		margin: 18px 0 0;
+		font-size: clamp(1.2rem, 1.9vw, 1.5rem);
 		font-weight: 650;
-		line-height: 1.45;
+		line-height: 1.4;
 	}
 
 	.text {
 		margin: 0;
-		line-height: 1.6;
+		font-size: clamp(1.05rem, 1.35vw, 1.17rem);
+		line-height: 1.65;
 	}
 
 	.highlights {
 		display: grid;
 		gap: 8px;
-		margin: 18px 0 0;
+		margin: 22px 0 0;
 		padding: 0;
 		list-style: none;
+		font-size: clamp(1.02rem, 1.3vw, 1.12rem);
 		font-weight: 600;
 	}
 
 	.highlights li {
 		display: grid;
-		grid-template-columns: 10px minmax(0, 1fr);
-		gap: 12px;
+		grid-template-columns: 12px minmax(0, 1fr);
+		gap: 14px;
 		line-height: 1.45;
 	}
 
 	/* pixel bullet in the station's tone */
 	.highlights li::before {
 		content: '';
-		width: 10px;
-		height: 10px;
-		margin-top: 0.45em;
+		width: 12px;
+		height: 12px;
+		margin-top: 0.42em;
 		background: var(--tone);
 		box-shadow: var(--outline-thin);
 	}
@@ -219,11 +199,11 @@
 	}
 
 	.tech li {
-		padding: 4px 9px;
+		padding: 6px 11px;
 		background: var(--white);
 		box-shadow: var(--outline-thin);
 		margin: 2px;
-		font-size: 0.78rem;
+		font-size: 0.92rem;
 		font-weight: 800;
 		letter-spacing: 0.02em;
 	}
@@ -232,7 +212,8 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		margin: 20px 0 0;
+		margin: 22px 0 0;
+		font-size: 1.05rem;
 		font-weight: 700;
 		color: var(--ink-soft);
 	}
@@ -268,6 +249,7 @@
 	}
 
 	.more {
+		font-size: 1.08rem;
 		font-weight: 800;
 		color: var(--ink);
 		text-decoration: none;
