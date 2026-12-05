@@ -54,8 +54,8 @@ export const UPDATES: Update[] = [
 				area: 'site',
 				kind: 'new',
 				text: [
-					'Portfolio auf der Startseite: Beim Scrollen gehst du Station für Station durch meine Projekte, jedes Bild setzt sich dabei aus seinen Teilen zusammen. Ein Pfad schlängelt sich von Projekt zu Projekt, an seiner Spitze wandert die Jahreszahl mit.',
-					'Portfolio on the home page: while you scroll you walk stop by stop through my projects, and every picture puts itself together from its pieces. A path winds from project to project, with the year walking along at its head.'
+					'Portfolio auf der Startseite: Beim Scrollen gehst du Station für Station durch meine Projekte, jedes Bild baut sich dabei Block für Block auf. Ein Pfad schlängelt sich von Projekt zu Projekt, an seiner Spitze wandert die Jahreszahl mit.',
+					'Portfolio on the home page: while you scroll you walk stop by stop through my projects, and every picture is built block by block. A path winds from project to project, with the year walking along at its head.'
 				]
 			},
 			{

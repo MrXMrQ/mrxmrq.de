@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { parallax } from '$lib/minecraft/parallax';
+	import Build from './Build.svelte';
 	import LedScene from './LedScene.svelte';
 	import RemoteScene from './RemoteScene.svelte';
 	import SiteScene from './SiteScene.svelte';
@@ -9,46 +10,28 @@
 	/**
 	 * The picture of a station: a window with the project's screenshot (or a drawn scene) on a
 	 * slab in the project's tone, and a second smaller window in front. It is put together while
-	 * it scrolls into view: `progress` writes --a (0 → 1) and every `.piece` rises from --dy below
-	 * into place, starting at --d. The screenshot is cut into vertical strips that lag behind by
-	 * different depths, so they line up like layers of a parallax. Complete at --a: 1, where every
-	 * piece rests exactly in place; without JS or with reduced motion it is complete from the start.
+	 * it scrolls into view: `progress` writes --a (0 → 1), the window rises into place and the
+	 * screenshots are built block by block (`Build`); drawn scenes rise piece by piece (every
+	 * `.piece` from --dy below, starting at --d). Complete at --a: 1, where everything rests exactly
+	 * in place; without JS or with reduced motion it is complete from the start.
 	 */
 	let { project, flip = false }: { project: Project; flip?: boolean } = $props();
 
-	const STRIPS = 6;
-	// how far each strip lags (share of the deepest), a wave so neighbours stay close
-	const DEPTHS = [0.45, 0.8, 1, 0.75, 0.5, 0.3];
-
-	const strips = $derived(
-		Array.from({ length: STRIPS }, (_, k) => {
-			const depth = DEPTHS[flip ? STRIPS - 1 - k : k];
-			return {
-				clip: `inset(0 ${((STRIPS - k - 1) * 100) / STRIPS}% 0 ${(k * 100) / STRIPS}%)`,
-				dy: Math.round(60 + depth * 260),
-				d: (0.04 + depth * 0.12).toFixed(2)
-			};
-		})
-	);
+	const seed = $derived([...project.id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 100000);
 </script>
 
-<div class="stage" class:flip class:has-detail={!!project.detail} data-tone={project.tone} use:progress={{ prop: '--a', from: 1.05, to: 0.4 }}>
+<div class="stage" class:flip class:has-detail={!!project.detail} data-tone={project.tone} use:progress={{ prop: '--a', from: 0.95, to: 0.3 }}>
 	<div class="slab-spot" use:parallax={0.06}>
 		<span class="slab piece" style:--dy="160px" style:--d="0.1" style:--len="0.6"></span>
 	</div>
 
-	<figure class="win piece main" class:light={project.visual === 'site'} style:--dy="90px" style:--d="0" style:--len="0.4">
+	<figure class="win piece main" class:light={project.visual === 'site'} style:--dy="70px" style:--d="0" style:--len="0.22">
 		<div class="bar" aria-hidden="true">
 			<i></i><i></i><i></i>
 			<span class="file">{project.file}</span>
 		</div>
 		{#if project.visual === 'shots' && project.main}
-			<div class="shot" style:aspect-ratio={project.main.ratio}>
-				<img class="base piece" src={project.main.src} alt={project.main.alt} loading="lazy" decoding="async" style:--d="0.82" style:--len="0.14" />
-				{#each strips as s, i (i)}
-					<span class="strip piece" aria-hidden="true" style:background-image="url({project.main.src})" style:clip-path={s.clip} style:--dy="{s.dy}px" style:--d={s.d} style:--len="0.6"></span>
-				{/each}
-			</div>
+			<Build src={project.main.src} alt={project.main.alt} ratio={project.main.ratio} {flip} {seed} start={0.08} span={0.56} />
 		{:else if project.visual === 'leds'}
 			<LedScene />
 		{:else if project.visual === 'site'}
@@ -60,9 +43,9 @@
 
 	{#if project.detail}
 		<div class="detail-spot" use:parallax={-0.1}>
-			<figure class="win piece detail" style:--dy="260px" style:--d="0.3" style:--len="0.6">
+			<figure class="win piece detail" style:--dy="160px" style:--d="0.36" style:--len="0.3">
 				<div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
-				<img src={project.detail.src} alt={project.detail.alt} loading="lazy" decoding="async" style:aspect-ratio={project.detail.ratio} />
+				<Build src={project.detail.src} alt={project.detail.alt} ratio={project.detail.ratio} cols={6} rows={4} flip={!flip} seed={seed + 1} start={0.5} span={0.36} />
 			</figure>
 		</div>
 	{/if}
@@ -173,29 +156,6 @@
 		white-space: nowrap;
 	}
 
-	.shot {
-		position: relative;
-		background: var(--night);
-	}
-
-	.shot img,
-	.strip {
-		position: absolute;
-		inset: 0;
-		display: block;
-		width: 100%;
-		height: 100%;
-	}
-
-	/* the whole picture under the strips: it fades in at the end and hides the seams between them */
-	.base {
-		object-fit: cover;
-	}
-
-	.strip {
-		background-size: 100% 100%;
-	}
-
 	.detail-spot {
 		position: absolute;
 		right: -4%;
@@ -207,12 +167,6 @@
 	.flip .detail-spot {
 		right: auto;
 		left: -4%;
-	}
-
-	.detail img {
-		display: block;
-		width: 100%;
-		height: auto;
 	}
 
 	.detail .bar {
