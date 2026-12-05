@@ -11,7 +11,7 @@
 	 * The picture of a station: a window with the project's screenshot (or a drawn scene) on a
 	 * slab in the project's tone, and a second smaller window in front. It is put together while
 	 * it scrolls into view: `progress` writes --a (0 → 1), the window rises into place and the
-	 * screenshots are built block by block (`Build`); drawn scenes rise piece by piece (every
+	 * screenshots put themselves together from pieces flying in from all sides (`Build`); drawn scenes rise piece by piece (every
 	 * `.piece` from --dy below, starting at --d). Complete at --a: 1, where everything rests exactly
 	 * in place; without JS or with reduced motion it is complete from the start.
 	 */
@@ -31,7 +31,7 @@
 			<span class="file">{project.file}</span>
 		</div>
 		{#if project.visual === 'shots' && project.main}
-			<Build src={project.main.src} alt={project.main.alt} ratio={project.main.ratio} {flip} {seed} start={0.08} span={0.56} />
+			<Build src={project.main.src} alt={project.main.alt} ratio={project.main.ratio} {seed} start={0.06} span={0.6} />
 		{:else if project.visual === 'leds'}
 			<LedScene />
 		{:else if project.visual === 'site'}
@@ -45,7 +45,7 @@
 		<div class="detail-spot" use:parallax={-0.1}>
 			<figure class="win piece detail" style:--dy="160px" style:--d="0.36" style:--len="0.3">
 				<div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
-				<Build src={project.detail.src} alt={project.detail.alt} ratio={project.detail.ratio} cols={6} rows={4} flip={!flip} seed={seed + 1} start={0.5} span={0.36} />
+				<Build src={project.detail.src} alt={project.detail.alt} ratio={project.detail.ratio} cols={4} rows={3} seed={seed + 1} start={0.46} span={0.44} />
 			</figure>
 		</div>
 	{/if}
