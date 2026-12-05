@@ -1,59 +1,34 @@
 <script lang="ts">
-	import type { Action } from 'svelte/action';
 	import { tr } from '$lib/i18n';
 	import BandDeco from '$lib/minecraft/BandDeco.svelte';
 	import McHero from '$lib/minecraft/McHero.svelte';
+	import { parallax } from '$lib/minecraft/parallax';
 	import { reveal } from '$lib/minecraft/reveal';
 	import { LATEST } from '$lib/patchnotes';
+	import PixelYear from '$lib/portfolio/PixelYear.svelte';
 	import { PROJECTS } from '$lib/portfolio/projects';
-	import { progress } from '$lib/portfolio/scroll';
+	import Snake from '$lib/portfolio/Snake.svelte';
 	import Station from '$lib/portfolio/Station.svelte';
 
 	const GITHUB = 'https://github.com/MrXMrQ';
 	const LINKEDIN = 'https://www.linkedin.com/in/marvin-b%C3%A4umer-023b41359/';
-	const BITFROST = 'https://bitfrost.mrxmrq.de';
+	const BITFROST = 'https://bitfrost-studio.mrxmrq.de';
 	const BITFROST_GITHUB = 'https://github.com/bitfrost-studio';
 
 	/*
-	 * The walk: which stop of the path is at the middle of the screen. -1 is the start (2023),
-	 * PROJECTS.length the end ("today"). It colours the backdrop, names the year on the walker and
-	 * lights the nodes that have been passed.
+	 * The walk: the last stop the snake's head has passed. -1 is the start (2023),
+	 * PROJECTS.length the end ("today"). It colours the backdrop and names the year on the walker.
 	 */
 	let active = $state(-1);
 	const END = PROJECTS.length;
-
-	// the stops that have begun above the middle of the screen; the last of them is the active one
-	const passed = new Set<number>();
-	let observer: IntersectionObserver | undefined;
-	const stops = new Map<Element, number>();
-
-	const stop: Action<HTMLElement, number> = (node, index) => {
-		// the root reaches far above the screen and ends at its middle: a stop intersects it
-		// from the moment its top has passed the middle until long after it has left the screen
-		observer ??= new IntersectionObserver(
-			(entries) => {
-				for (const entry of entries) {
-					const i = stops.get(entry.target) ?? -1;
-					if (entry.isIntersecting) passed.add(i);
-					else passed.delete(i);
-				}
-				active = passed.size ? Math.max(...passed) : -1;
-			},
-			{ rootMargin: '100000px 0px -50% 0px' }
-		);
-		stops.set(node, index);
-		observer.observe(node);
-		return {
-			destroy() {
-				observer?.unobserve(node);
-				stops.delete(node);
-				passed.delete(index);
-			}
-		};
-	};
+	let path: HTMLElement | undefined = $state();
 
 	const year = $derived(active < 0 ? '2023' : active >= END ? tr('Heute', 'Today') : String(PROJECTS[active].year));
 	const tone = $derived(active >= 0 && active < END ? PROJECTS[active].tone : undefined);
+	// tone of each stop in the order of the page: start, projects, end
+	const tones = ['gold', ...PROJECTS.map((p) => p.tone), 'gold'];
+	// a big year in the gap before the first project of each year
+	const newYear = (i: number) => i === 0 || PROJECTS[i].year !== PROJECTS[i - 1].year;
 
 	const TOOLBOX = $derived([
 		{ label: tr('Sprachen', 'Languages'), items: ['Java', 'Python', 'C#', 'TypeScript', 'C++'] },
@@ -89,18 +64,11 @@
 </McHero>
 
 <section class="journey" id="projekte" data-tone={tone} aria-labelledby="projekte-h">
-	<div class="wrap path" use:progress={{ prop: '--p', mode: 'through' }}>
-		<!-- the path: dashed ahead, solid behind; the walker stays at the middle of the screen -->
-		<div class="rail" aria-hidden="true">
-			<span class="track"></span>
-			<span class="fill"></span>
-			<span class="walker">
-				{#key year}<span class="walker-year">{year}</span>{/key}
-			</span>
-		</div>
+	<div class="wrap path" bind:this={path}>
+		<Snake container={path} {tones} {year} onactive={(i) => (active = i)} />
 
-		<header class="intro" use:stop={-1}>
-			<span class="node start" class:reached={active >= -1} aria-hidden="true"></span>
+		<header class="intro" data-stop="-1">
+			<div class="era intro-era" data-tone="gold" use:parallax={0.12}><PixelYear value="2023" /></div>
 			<div use:reveal>
 				<h2 id="projekte-h" class="h-band">{tr('Projekte', 'Projects')}</h2>
 				<p class="intro-text">
@@ -113,8 +81,11 @@
 		</header>
 
 		{#each PROJECTS as project, i (project.id)}
-			<div class="stop" use:stop={i}>
-				<Station {project} flip={i % 2 === 1} reached={active >= i}>
+			<div class="stop" data-stop={i}>
+				{#if newYear(i)}
+					<div class="era" data-tone={project.tone} use:parallax={0.12}><PixelYear value={String(project.year)} /></div>
+				{/if}
+				<Station {project} flip={i % 2 === 1}>
 					{#if project.id === 'mrxmrq'}
 						<a class="news" href="/patchnotes/#update-{LATEST.date}">
 							<span class="new">{tr('Neu', 'New')}</span>
@@ -126,10 +97,9 @@
 			</div>
 		{/each}
 
-		<footer class="end" use:stop={END}>
-			<span class="node finish" class:reached={active >= END} aria-hidden="true"></span>
+		<footer class="end" data-stop={END}>
 			<div use:reveal>
-				<p class="end-title">{tr('Fortsetzung folgt\u00a0…', 'To be continued\u00a0…')}</p>
+				<p class="end-title">{tr('Fortsetzung folgt …', 'To be continued …')}</p>
 				<p class="end-text">
 					{tr('Neue Projekte landen zuerst auf GitHub.', 'New projects land on GitHub first.')}
 					<a href={GITHUB} target="_blank" rel="noopener noreferrer">github.com/MrXMrQ ↗</a>
@@ -165,8 +135,8 @@
 				<p class="box-title">BitFrost Studio</p>
 				<p>
 					{tr(
-						'Spiele mache ich inzwischen zusammen mit einem Freund unter BitFrost Studio, einem kleinen Indie-Studio. Unsere Spiele erscheinen dort.',
-						'These days I make games together with a friend as BitFrost Studio, a small indie studio. Our games are released there.'
+						'Spiele mache ich inzwischen zusammen mit einem Freund unter BitFrost Studio, einem kleinen Indie-Studio. Unsere Spiele erscheinen auf bitfrost-studio.mrxmrq.de.',
+						'These days I make games together with a friend as BitFrost Studio, a small indie studio. Our games are released on bitfrost-studio.mrxmrq.de.'
 					)}
 				</p>
 				<div class="box-links">
@@ -196,6 +166,12 @@
 		initial-value: transparent;
 	}
 
+	@property --walk-tone {
+		syntax: '<color>';
+		inherits: true;
+		initial-value: transparent;
+	}
+
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -205,19 +181,26 @@
 
 	.journey {
 		--walk-bg: var(--paper);
-		/* geometry of the rail: its width and where the track runs in it */
-		--rail-w: 120px;
-		--rail-x: 52px;
+		--walk-tone: var(--gold);
+		/* the page is wider here, so pictures and text get room */
+		--wrap: 1400px;
+		/* the lanes the snake runs in, beside the content */
+		--lane: 110px;
 		position: relative;
 		padding-block: var(--space-band) calc(var(--space-band) * 1.4);
 		background: var(--walk-bg);
-		transition: --walk-bg 900ms var(--ease);
-		/* pieces fly in from beside the pictures */
+		transition:
+			--walk-bg 900ms var(--ease),
+			--walk-tone 900ms var(--ease);
+		/* pieces rise from below the pictures */
 		overflow-x: clip;
+		/* layers inside: the big years (-1), the snake (0), the content */
+		isolation: isolate;
 	}
 
 	.journey[data-tone] {
 		--walk-bg: color-mix(in oklab, var(--tone) 17%, var(--paper));
+		--walk-tone: var(--tone);
 	}
 
 	/* pixel teeth that bite into the hero, in the colour of the walk */
@@ -230,110 +213,26 @@
 		pointer-events: none;
 	}
 
-	@media (max-width: 760px) {
-		.journey {
-			--rail-w: 34px;
-			--rail-x: 9px;
-		}
-	}
-
 	.path {
 		position: relative;
-		padding-left: calc(var(--gutter) + var(--rail-w));
+		padding-inline: calc(var(--gutter) + var(--lane));
 	}
 
-	/* ---------- the rail ---------- */
+	/* narrower: one lane on the left, the snake runs straight down */
+	@media (max-width: 1000px) {
+		.journey {
+			--lane: 48px;
+		}
 
-	.rail {
-		position: absolute;
-		top: 18px;
-		bottom: 18px;
-		left: var(--gutter);
-		width: var(--rail-w);
-		pointer-events: none;
-	}
-
-	.track,
-	.fill {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: calc(var(--rail-x) - 3px);
-		width: 6px;
-	}
-
-	/* ahead: stepping stones */
-	.track {
-		background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--line) 30%, transparent) 0 12px, transparent 0 24px);
-	}
-
-	/* behind: solid, up to the walker */
-	.fill {
-		background: var(--line);
-		transform: scaleY(var(--p, 1));
-		transform-origin: top;
-	}
-
-	/* the walker: the year of the stop in view, always at the middle of the screen */
-	.walker {
-		position: sticky;
-		top: 50vh;
-		z-index: 2;
-		display: grid;
-		place-items: center;
-		width: calc(var(--rail-x) * 2);
-		translate: 0 -50%;
-	}
-
-	.walker-year {
-		display: block;
-		padding: 6px 8px;
-		background: var(--gold);
-		color: var(--on-tone);
-		font-family: var(--font-display);
-		font-size: var(--pix-2);
-		line-height: 1;
-		text-transform: uppercase;
-		box-shadow: var(--bevel), var(--outline), var(--drop);
-		animation: step-in 260ms var(--ease) both;
-	}
-
-	.journey[data-tone] .walker-year {
-		background: var(--tone);
-	}
-
-	@keyframes step-in {
-		from {
-			opacity: 0;
-			translate: 0 -10px;
+		.path {
+			padding-right: var(--gutter);
 		}
 	}
 
-	@media (max-width: 760px) {
-		.walker-year {
-			width: 14px;
-			height: 14px;
-			padding: 0;
-			overflow: hidden;
-			font-size: 0;
-			box-shadow: var(--bevel), var(--outline);
+	@media (max-width: 560px) {
+		.journey {
+			--lane: 36px;
 		}
-	}
-
-	/* the nodes of start and end (the stations draw their own) */
-	.node {
-		position: absolute;
-		top: 10px;
-		left: calc(var(--rail-x) - var(--rail-w) - 9px);
-		width: 18px;
-		height: 18px;
-		background: var(--paper);
-		box-shadow: var(--outline);
-	}
-
-	.node.reached {
-		background: var(--gold);
-		box-shadow: var(--bevel), var(--outline);
 	}
 
 	/* ---------- stops ---------- */
@@ -341,38 +240,80 @@
 	.intro,
 	.end {
 		position: relative;
-		max-width: 720px;
 	}
 
-	.intro {
-		margin-bottom: clamp(80px, 12vw, 150px);
+	.intro > div,
+	.end > div {
+		max-width: 760px;
 	}
 
 	.intro-text {
-		margin: 18px 0 0;
-		font-size: 1.15rem;
+		margin: 20px 0 0;
+		font-size: clamp(1.15rem, 1.8vw, 1.4rem);
 		font-weight: 600;
 		line-height: 1.55;
 	}
 
-	.stop + .stop {
-		margin-top: clamp(110px, 16vw, 210px);
+	.stop {
+		position: relative;
+		margin-top: clamp(190px, 22vw, 320px);
 	}
 
 	.end {
-		margin-top: clamp(110px, 16vw, 200px);
+		margin-top: clamp(150px, 18vw, 240px);
+	}
+
+	/* a big year in the gap before a new year, behind the snake */
+	.era {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: calc(100% + clamp(40px, 5vw, 80px));
+		z-index: -1;
+		display: flex;
+		justify-content: center;
+		color: color-mix(in srgb, var(--tone) 50%, transparent);
+		pointer-events: none;
+	}
+
+	.intro-era {
+		inset: 24px 0 auto auto;
+		bottom: auto;
+		max-width: none;
+		justify-content: flex-end;
+	}
+
+	@media (max-width: 1240px) {
+		.intro-era {
+			display: none;
+		}
+	}
+
+	@media (max-width: 700px) {
+		.era :global(svg) {
+			width: 165px;
+			height: 75px;
+		}
 	}
 
 	.end-title {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: var(--pix-3);
-		line-height: 28px;
+		font-size: var(--pix-4);
+		line-height: 1;
 		text-transform: uppercase;
 	}
 
+	@media (max-width: 560px) {
+		.end-title {
+			font-size: var(--pix-3);
+			line-height: 28px;
+		}
+	}
+
 	.end-text {
-		margin: 12px 0 0;
+		margin: 14px 0 0;
+		font-size: 1.15rem;
 		font-weight: 600;
 	}
 
@@ -387,10 +328,11 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px 10px;
-		margin-top: 22px;
-		padding: 6px 10px 6px 6px;
+		margin-top: 24px;
+		padding: 8px 12px 8px 8px;
 		background: var(--white);
 		color: var(--ink);
+		font-size: 1.05rem;
 		font-weight: 700;
 		text-decoration: none;
 		box-shadow: var(--outline-thin);
@@ -405,7 +347,7 @@
 		padding: 2px 8px;
 		background: var(--grass);
 		color: var(--on-tone);
-		font-size: 0.72rem;
+		font-size: 0.8rem;
 		font-weight: 900;
 		text-transform: uppercase;
 		box-shadow: var(--bevel);
@@ -432,8 +374,8 @@
 	}
 
 	.group-label {
-		margin: 0 0 10px;
-		font-size: 0.8rem;
+		margin: 0 0 12px;
+		font-size: 0.92rem;
 		font-weight: 800;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -450,10 +392,11 @@
 	}
 
 	.tags li {
-		padding: 6px 10px;
+		padding: 8px 13px;
 		background: rgb(255 255 255 / 0.08);
 		box-shadow: 0 0 0 2px rgb(255 255 255 / 0.3);
 		margin: 2px;
+		font-size: 1.08rem;
 		font-weight: 800;
 	}
 
@@ -478,8 +421,9 @@
 	}
 
 	.box p {
+		font-size: 1.12rem;
 		font-weight: 600;
-		line-height: 1.5;
+		line-height: 1.55;
 	}
 
 	.box-links {

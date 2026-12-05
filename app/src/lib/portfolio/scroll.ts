@@ -2,12 +2,9 @@ import type { Action } from 'svelte/action';
 
 /*
  * Scroll progress for the portfolio, written as a CSS custom property that the styles turn into
- * motion (the pieces of a picture flying together, the path filling up). Coupled to the scroll
- * position in both directions, so scrolling back takes a picture apart again.
- *
- * - `enter`: 0 while the element's top is below `from` × screen height, 1 once it has risen to
- *   `to` × screen height (a picture is complete before it is in the middle of the screen).
- * - `through`: the share of the element above the middle of the screen (the path).
+ * motion (the pieces of a picture rising into place). Coupled to the scroll position in both
+ * directions, so scrolling back takes a picture apart again: 0 while the element's top is below
+ * `from` × screen height, 1 once it has risen to `to` × screen height.
  *
  * Positions are measured once (and on resize), each frame only does arithmetic and writes the
  * value when it changed. Without JS and with reduced motion nothing is written and the CSS
@@ -17,8 +14,7 @@ import type { Action } from 'svelte/action';
 export interface Progress {
 	/** custom property to write, e.g. '--a' */
 	prop: string;
-	mode?: 'enter' | 'through';
-	/** enter: start and end line as a share of the screen height */
+	/** start and end line as a share of the screen height */
 	from?: number;
 	to?: number;
 }
@@ -54,7 +50,6 @@ function measure() {
 
 function value(item: Item, y: number, vh: number) {
 	const top = item.top - y;
-	if (item.mode === 'through') return clamp((vh / 2 - top) / item.height);
 	const start = item.from * vh;
 	const end = item.to * vh;
 	return clamp((start - top) / (start - end));
@@ -98,7 +93,7 @@ function unlisten() {
 
 export const progress: Action<HTMLElement, Progress> = (node, options) => {
 	if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-	const item: Item = { node, mode: 'enter', from: 0.95, to: 0.4, ...options, top: 0, height: 1, last: '' };
+	const item: Item = { node, from: 0.95, to: 0.4, ...options, top: 0, height: 1, last: '' };
 	items.add(item);
 	listen();
 	// the first value right away, so a picture already on screen never flashes complete
