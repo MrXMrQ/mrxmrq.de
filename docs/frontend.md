@@ -6,7 +6,7 @@ SvelteKit 2 + Svelte 5 (runes), TypeScript, built with `adapter-static`. All pag
 
 | Route | File | Content |
 |---|---|---|
-| `/` | `src/routes/+page.svelte` | Start page: today's puzzles, the running Minecraft server, tools (the portfolio itself comes later) |
+| `/` | `src/routes/+page.svelte` | Portfolio: hero, the walk through the projects (`src/lib/portfolio/`, see [Portfolio](#portfolio-srclibportfolio)), toolbox, BitFrost Studio and contact |
 | `/games/` | `src/routes/games/+page.svelte` | Games hub: browser games (from `src/lib/games.ts`, with today's status for accounts) |
 | `/games/wordle/`, `/games/sudoku/`, `/games/pixelsweeper/`, `/games/snake/`, `/games/puzzles/` | `src/routes/games/<id>/+page.svelte` | the browser games (`src/lib/games/`, see [games.md](games.md)) |
 | `/games/pixel-quiz/`, `host/`, `play/?lobby=…` | `src/routes/games/pixel-quiz/` | Pixel-Quiz: lobby list, hosting, the game (`src/lib/games/quiz/`, see [games.md](games.md#pixel-quiz)) |
@@ -178,6 +178,30 @@ In the dark theme, bands become deep, still saturated tints of their tone (`oklc
 
 - Monocraft: `src/lib/assets/Monocraft.woff2` (OFL, license in `static/fonts/`), bundled with a hash, loaded with `@font-face` and preloaded in `+layout.svelte`.
 - Bricolage Grotesque: `@fontsource-variable/bricolage-grotesque` (dev dependency, bundled at build time).
+
+## Portfolio (`src/lib/portfolio/`)
+
+The home page is a walk through the flagship projects of github.com/MrXMrQ (the pinned repositories and Remote-Control), oldest first. Texts follow each repository's README. The walk is wider than the rest of the site (`--wrap: 1400px` on `.journey`), with a lane on each side for the path.
+
+| File | Content |
+|---|---|
+| `projects.ts` | `PROJECTS`: one entry per project (year, tone, texts in both languages as getters, highlights, tech, state, repo, extra links, picture). Screenshots live in `src/lib/assets/portfolio/` (WebP, 1280px main and 720px detail picture, converted from the repositories' `docs/`) |
+| `Station.svelte` | one project: heading, the picture (`Stage`), text, highlights, tech, status, links; every other station mirrored; stacked below 900px |
+| `Stage.svelte` | the picture: a window (title bar with the project's file name) around a screenshot or a drawn scene, on a slab in the project's tone, and a second smaller window in front |
+| `Build.svelte` | a screenshot that puts itself together from pieces flying in from all sides (6 × 4 pieces, the second window 4 × 3) |
+| `LedScene`, `SiteScene`, `RemoteScene` | drawn pictures for projects without screenshots: the LED strip and the ESP8266, the site made of its own `GamePreview`s, the Remote Control blueprint (phone, UDP and TLS channel, PC) |
+| `Snake.svelte` | the path: a pixel snake beside the stops, winding across each gap to the other side, drawn up to the middle of the screen; nodes, the walker (the year) at its head; reports the active stop |
+| `PixelYear.svelte` | a year as big pixel digits (SVG squares), the decoration in the gaps |
+| `scroll.ts` | `use:progress`: writes the scroll progress of an element as a custom property (0 → 1 while it rises into view, optionally back to 0 while it leaves at the top) |
+
+How it moves:
+
+- **Putting the pictures together:** `Stage` gets `--a` (0 → 1 while it rises from 95 % to 30 % of the screen height, so the building happens in view). The window rises into place; `Build` cuts the screenshot into pieces that fly in from all sides, each from the direction it lies in (corners from the corners, edges from their edge, the middle from a random side, 220–480px away), with edges and a shadow until they sit; a faint grid marks the empty slots. The whole picture lies under the pieces and fades in at the very end, hiding their seams. The drawn scenes rise piece by piece (every `.piece` from `--dy` between `--d` and `--d + --len`). Leaving at the top takes it apart again (the bottom edge rising from 65 % to 5 % of the screen height brings `--a` back to 0, the mirror of the way in), and so does scrolling back. At `--a: 1` every offset is exactly 0; without JS and with reduced motion nothing is written and the CSS default (complete) applies.
+- **Depth:** the slab behind each window (`parallax` 0.06) and the second window (−0.1) move at their own depth, the big years in the gaps (0.12) too. Text never moves in a parallax layer: headings and text fade with `use:reveal` like the rest of the site.
+- **The snake:** the stops are the elements with `data-stop` in `.path`; the lanes are its side paddings (`--lane`). Below 1000px there is one lane on the left and the snake runs straight down (the walker is then a small block). Everything sits on a 12px grid: straight runs beside the stops, an S-curve (cubic Bézier, rasterised 4-connected) across each gap, drawn as one axis-parallel polyline, so `stroke-dasharray`/`-dashoffset` reveal it crisply. Each stretch has the tone of the stop it leads to. The drawn length follows the middle of the screen: straight on the runs, spread evenly over the scroll range of a curve. It rebuilds when `.path` changes size (fonts and pictures loading).
+- **The backdrop** takes on the tone of the active project (`--walk-bg`, `--walk-tone`: registered `<color>`s that transition; the teeth into the hero use them too). Layers: `.journey` isolates; big years at z −1, the snake at 0, the stops above it.
+
+Class names: the site has global `.card` and `.chip` classes (`layout.css`), so the scenes use other names (`.mini`, `.soc`).
 
 ## Minecraft Code (`src/lib/minecraft/`)
 
