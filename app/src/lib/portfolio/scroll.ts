@@ -4,7 +4,9 @@ import type { Action } from 'svelte/action';
  * Scroll progress for the portfolio, written as a CSS custom property that the styles turn into
  * motion (the pieces of a picture rising into place). Coupled to the scroll position in both
  * directions, so scrolling back takes a picture apart again: 0 while the element's top is below
- * `from` × screen height, 1 once it has risen to `to` × screen height.
+ * `from` × screen height, 1 once it has risen to `to` × screen height. With `out`, the value
+ * falls back to 0 as the element leaves at the top (its bottom rising from `out.from` to
+ * `out.to` × screen height), so a picture also comes apart while it scrolls out.
  *
  * Positions are measured once (and on resize), each frame only does arithmetic and writes the
  * value when it changed. Without JS and with reduced motion nothing is written and the CSS
@@ -17,9 +19,11 @@ export interface Progress {
 	/** start and end line as a share of the screen height */
 	from?: number;
 	to?: number;
+	/** optional exit: the bottom edge rising from `from` to `to` × screen height takes it back to 0 */
+	out?: { from: number; to: number };
 }
 
-interface Item extends Required<Progress> {
+interface Item extends Required<Omit<Progress, 'out'>>, Pick<Progress, 'out'> {
 	node: HTMLElement;
 	top: number;
 	height: number;
@@ -52,7 +56,11 @@ function value(item: Item, y: number, vh: number) {
 	const top = item.top - y;
 	const start = item.from * vh;
 	const end = item.to * vh;
-	return clamp((start - top) / (start - end));
+	const enter = clamp((start - top) / (start - end));
+	if (!item.out) return enter;
+	const bottom = top + item.height;
+	const exit = clamp((bottom - item.out.to * vh) / ((item.out.from - item.out.to) * vh));
+	return Math.min(enter, exit);
 }
 
 function update() {

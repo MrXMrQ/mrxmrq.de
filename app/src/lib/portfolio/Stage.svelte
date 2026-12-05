@@ -13,14 +13,15 @@
 	 * it scrolls into view: `progress` writes --a (0 → 1), the window rises into place and the
 	 * screenshots put themselves together from pieces flying in from all sides (`Build`); drawn scenes rise piece by piece (every
 	 * `.piece` from --dy below, starting at --d). Complete at --a: 1, where everything rests exactly
-	 * in place; without JS or with reduced motion it is complete from the start.
+	 * in place; when it scrolls out at the top it comes apart again the same way (--a back to 0).
+	 * Without JS or with reduced motion it is complete from the start.
 	 */
 	let { project, flip = false }: { project: Project; flip?: boolean } = $props();
 
 	const seed = $derived([...project.id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 100000);
 </script>
 
-<div class="stage" class:flip class:has-detail={!!project.detail} data-tone={project.tone} use:progress={{ prop: '--a', from: 0.95, to: 0.3 }}>
+<div class="stage" class:flip class:has-detail={!!project.detail} data-tone={project.tone} use:progress={{ prop: '--a', from: 0.95, to: 0.3, out: { from: 0.65, to: 0.05 } }}>
 	<div class="slab-spot" use:parallax={0.06}>
 		<span class="slab piece" style:--dy="160px" style:--d="0.1" style:--len="0.6"></span>
 	</div>
